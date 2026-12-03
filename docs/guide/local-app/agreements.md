@@ -21,14 +21,14 @@ For longer agreements (a price with several parts, deadlines, more than one line
 
 ## Ask
 
-<!-- screenshot: agree-ask-action -->
+<figure><img src="../../assets/screens/agree-ask-action.webp" alt="Home, the conversation with Marko: your message "Delivery of the 40 chairs on 15 Dec, total €500." with Proof recorded, Copy and Ask to confirm under it, and Ask to confirm… under the conversation."><figcaption><p>Ask to confirm on a message you sent, or Ask to confirm… under the conversation.</p></figcaption></figure>
 
 1. Open the person on [Home](home.md). On a message you sent, choose **Ask to confirm**. Or, under the conversation, choose **Ask to confirm…** and write one line (up to 160 characters).
 2. A sheet shows the exact words that will be sent, and the cost line: "{name} will be asked to confirm. When they do, a proof of your agreement is recorded ($0.10)." and "Not charged if they decline or don't answer." It also says what becomes public (see below).
 3. Choose **Continue**. Confirm with Touch ID, Windows Hello or your passkey, or with your master code, in the [paid-action sheet](confirm-paid-actions.md). It says "For: a proof of your agreement with {name}".
 4. The ask is sent. Under your message you see "Waiting for {name}".
 
-<!-- screenshot: agree-ask-sheet -->
+<figure><img src="../../assets/screens/agree-ask-sheet.webp" alt="The Ask to confirm sheet under the message: the exact words in a frame, "Marko will be asked to confirm. When they do, a proof of your agreement is recorded", "Not charged if they decline or don't answer.", what becomes public, and Continue and Discard."><figcaption><p>The ask sheet: the exact words, the cost and what becomes public.</p></figcaption></figure>
 
 **Discard** (or closing the sheet) drops the ask: nothing is sent. If your words are longer than 160 characters, the sheet says: "An ask fits in 160 characters. For longer agreements, ask your AI to propose terms."
 
@@ -39,19 +39,19 @@ While it waits, your ask shows **Change** and **Withdraw**.
 - **Change** opens the sheet again for a new version of the line, which you confirm the same way. Your contact can only confirm the newest one. If they had already confirmed the earlier version, you see "{name} confirmed the earlier version" and **Ask again**.
 - **Withdraw** takes the ask back. It is free and needs no Touch ID. The ask then shows "You withdrew this ask" (or "Your AI withdrew this ask"), and [Activity](activity.md) says who withdrew it. If their confirm arrives after you withdrew, nothing is recorded or charged. Your AI can withdraw an ask too, when you tell it to.
 
-<!-- screenshot: agree-waiting -->
+<figure><img src="../../assets/screens/agree-waiting.webp" alt="The conversation after asking: the ask with the state Waiting for Marko, and Change and Withdraw next to it."><figcaption><p>Sent: Waiting for Marko, with Change and Withdraw.</p></figcaption></figure>
 
 ## When someone asks you
 
-<!-- screenshot: agree-notification -->
+<figure><img src="../../assets/screens/agree-notification.webp" alt="Marko's notifications: "A contact asks you to confirm" with Open the conversation, and "2 new messages from a contact"."><figcaption><p>The notification never shows the words.</p></figcaption></figure>
 
 1. You get a notification: "{name} asks you to confirm". It never shows the words. Click it to open the conversation at the ask. Nothing is confirmed from a notification or a link.
 2. The card says "{name} asks you to confirm", with their words in a frame, and **Confirm** and **Decline**.
 3. **Confirm** opens a sheet with the words again: "Confirming commits you to these words.", "Your AI can't confirm this for you." and "Free for you. {name} pays for the proof." Confirm with Touch ID, Windows Hello or your passkey, or with your master code.
 4. **Decline** is free and needs no Touch ID. A decline is final for that version: if they ask again, it is a new ask.
 
-<!-- screenshot: agree-recipient-card -->
-<!-- screenshot: agree-confirm-sheet -->
+<figure><img src="../../assets/screens/agree-recipient-card.webp" alt="Marko's conversation with Tali: the card "Tali asks you to confirm" with Tali's words in a frame, and Confirm and Decline."><figcaption><p>The card your contact sees.</p></figcaption></figure>
+<figure><img src="../../assets/screens/agree-confirm-sheet.webp" alt="The confirm sheet: "Tali asks you to confirm", the words again, "Confirming commits you to these words.", "Your AI can't confirm this for you.", Cost "Free for you. Tali pays for the proof.", and Confirm with Touch ID, Use your master code instead and Cancel."><figcaption><p>Confirming takes Touch ID or the master code; your AI can't do it.</p></figcaption></figure>
 
 If the ask changes while the sheet is open, it says "This ask changed. Read it again." If one person sends you many asks, only 5 show **Confirm** at a time; the rest wait under "{n} more asks from {name}" until you answer earlier ones.
 
@@ -71,7 +71,7 @@ If the ask changes while the sheet is open, it says "This ask changed. Read it a
 
 After a decline, no answer or a withdraw, **Ask again** starts a new ask.
 
-<!-- screenshot: agree-agreed -->
+<figure><img src="../../assets/screens/agree-agreed.webp" alt="Tali's conversation after Marko confirmed: the ask shows Agreed with Proof recorded."><figcaption><p>Both sides agreed, and the proof is recorded.</p></figcaption></figure>
 
 ## Who pays
 
