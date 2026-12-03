@@ -281,6 +281,9 @@ describe('the default registry: one stub per page (M1-11s-b)', () => {
       '/api/ui/terms/decline',
       '/api/ui/terms/withdraw',
       '/api/ui/terms/confirm',
+      // PROOF-LIST-DETAIL: Check proof and Save proof file (api/proofs-detail.test.ts).
+      '/api/ui/proofs/:id/verify',
+      '/api/ui/proofs/:id/export',
     ]);
     const registry = createLocalUiRoutes();
     // M1-11b-1: the first-run page has its real status route (api/first-run.test.ts).

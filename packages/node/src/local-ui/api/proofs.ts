@@ -34,9 +34,27 @@
 //   it again and sends the agent's own `deposit` or `withdraw`. A withdrawal always goes to the
 //   agent's own account (the recipient grant is a later card, IR-M1-4c-b-1 M-1). Bad input signs
 //   nothing, and the gate answers 409 `refused`.
+//
+// PROOF-LIST-DETAIL (08 §1 Proofs; 07 §8; 04 §4; I-5, I-7): the list's detail and its two actions.
+// - A list row also carries: `id`, the record ID's 32 bytes as base64url (an opaque handle for the
+//   two paths below, never shown); `kind` (`message`, `file`, `agreement`) from the Record kind;
+//   `contact` {id, name}, the owner's own alias for the stored contact only (I-5: a contact's
+//   self-declared name never), never text from a message or a file name;
+//   `receipts` [{kind, at}] (delivered, opened, accepted); for an agreement its `version` and, with
+//   no receipt yet, one fixed `receiptNote` from the ask's state; and one fixed `cost` word
+//   (held, paid, not-charged; none for a proof a contact made). A failing contacts or ask read
+//   leaves those fields out; the row stays.
+// - `POST /api/ui/proofs/:id/verify` and `/export` are the mark kind (session, CSRF, Origin, fetch
+//   metadata, no query, input or body; no presence): both have core build the default pack of one
+//   own record (no content key, recipient or device receipt; 06 §2.4: no approval). Verify runs
+//   the platform's 07 §8 verifier on it (`valid` only for a full pass; D-95). Export has the
+//   platform write it as a new 0600 file into the rules' proofs folder (realpath, no link followed,
+//   never overwriting). Answers are fixed: never the path, the pack, a reason or an error's text.
 // Fixed answers: route-types.ts and below. Never an error's text, a key or a transaction hash.
 import { CoreError, type CreditsView, type ProofListItem } from '@4thtech-io/core';
 import {
+  decodeBase64url,
+  decodeHex0x,
   encodeBase64url,
   encodeHex,
   randomBytes,
@@ -49,6 +67,7 @@ import {
   UI_INVALID_QUERY,
   UI_NOT_SET_UP,
   UI_UNAVAILABLE,
+  type LocalUiMarkRoute,
   type LocalUiOwnerOperation,
   type LocalUiOwnerRoute,
   type LocalUiReadRoute,
@@ -99,12 +118,253 @@ function parseQuery(query: URLSearchParams): { limit: number; cursor?: string } 
   return cursor === undefined ? { limit } : { limit, cursor };
 }
 
-function row(item: ProofListItem): JsonObject | undefined {
+// ---- PROOF-LIST-DETAIL ---------------------------------------------------------------------------
+
+const RECORD_HEX = /^0x[0-9a-f]{64}$/;
+/** 32 bytes as base64url without padding: 43 characters, the last one of 16. */
+const PROOF_ID = /^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/;
+const CONTACT_ID = /^0x[0-9a-f]{40}$/;
+const MAX_NAME_CHARS = 64;
+
+/** Record kinds (05 §3.1) as the page's words: MESSAGE, FILE, OFFER and ACCEPT. */
+const KIND: Readonly<Record<number, 'message' | 'file' | 'agreement'>> = Object.freeze({
+  1: 'message',
+  2: 'file',
+  3: 'agreement',
+  4: 'agreement',
+});
+/** Receipt types (05 §3.1): DELIVERED, OPENED, ACCEPTED. REJECTED is not a receipt line. */
+const RECEIPT: Readonly<Record<number, 'delivered' | 'opened' | 'accepted'>> = Object.freeze({
+  1: 'delivered',
+  2: 'opened',
+  3: 'accepted',
+});
+/** What an own proof costs, by core status: reserved, charged, or nothing taken. */
+const COST: Readonly<Record<string, 'held' | 'paid' | 'not-charged'>> = Object.freeze({
+  signed: 'held',
+  pending: 'held',
+  recorded: 'paid',
+  announced: 'paid',
+  needs_credits: 'not-charged',
+  failed: 'not-charged',
+  conflict: 'not-charged',
+  released: 'not-charged',
+});
+/** An agreement with no receipt yet: why, by the ask's state (D-160). */
+const NOTE: Readonly<Record<string, 'asked' | 'waiting' | 'not-confirmed'>> = Object.freeze({
+  waiting: 'asked',
+  open: 'asked',
+  confirmed_recording: 'waiting',
+  confirmed_waiting_credits: 'waiting',
+  declined: 'not-confirmed',
+  withdrawn: 'not-confirmed',
+  changed: 'not-confirmed',
+  expired: 'not-confirmed',
+  confirmed_no_proof: 'not-confirmed',
+  confirmed_earlier_version: 'not-confirmed',
+});
+
+const fromTable = <T>(table: Readonly<Record<string | number, T>>, key: string | number) =>
+  Object.hasOwn(table, key) ? table[key] : undefined;
+
+/** The page's opaque handle of a record ID, or undefined for one that is not 32 bytes of hex. */
+function proofIdOf(recordId: string): string | undefined {
+  if (!RECORD_HEX.test(recordId)) return undefined;
+  return encodeBase64url(decodeHex0x(recordId, { length: 32 }));
+}
+
+/** The record ID of a well-formed handle, or undefined. */
+function recordIdOf(id: string | undefined): string | undefined {
+  if (id === undefined || !PROOF_ID.test(id)) return undefined;
+  try {
+    const bytes = decodeBase64url(id);
+    if (bytes.length !== 32) return undefined;
+    const recordId = `0x${encodeHex(bytes)}`;
+    return proofIdOf(recordId) === id ? recordId : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The contact names core shows, by contact ID (control characters out, bounded). */
+type Names = ReadonlyMap<string, string>;
+
+function cleanName(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const name = [...value]
+    .map((c) => (c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127 ? ' ' : c))
+    .join('')
+    .trim()
+    .slice(0, MAX_NAME_CHARS);
+  return name === '' ? undefined : name;
+}
+
+async function contactNames(
+  client: NonNullable<LocalUiContext['client']>,
+  items: readonly ProofListItem[],
+): Promise<Names> {
+  if (!items.some((i) => typeof i.contactId === 'string')) return new Map();
+  try {
+    const names = new Map<string, string>();
+    for (const view of await client.contacts.list()) {
+      // I-5: only a name the owner gave; a contact's own (self-declared) name never.
+      if (view.display?.nameSource !== 'owner') continue;
+      const name = cleanName(view.display.name);
+      if (typeof view.id === 'string' && name !== undefined) names.set(view.id, name);
+    }
+    return names;
+  } catch {
+    // Never the error's text; the rows stay without a contact.
+    return new Map();
+  }
+}
+
+/** An agreement's version and its receipt note from the ask's state (store read), or nothing. */
+async function askOf(
+  client: NonNullable<LocalUiContext['client']>,
+  envelopeId: string,
+): Promise<{ version?: number; note?: string }> {
+  const asks = client.asks;
+  if (asks === undefined) return {};
+  try {
+    const ask = await asks.state(envelopeId);
+    if (ask === undefined) return {};
+    const version =
+      Number.isSafeInteger(ask.version) && ask.version >= 1 ? { version: ask.version } : {};
+    const note = fromTable(NOTE, ask.state);
+    return { ...version, ...(note === undefined ? {} : { note }) };
+  } catch {
+    return {};
+  }
+}
+
+async function row(
+  client: NonNullable<LocalUiContext['client']>,
+  item: ProofListItem,
+  names: Names,
+): Promise<JsonObject | undefined> {
   const state = Object.hasOwn(STATE, item.status) ? STATE[item.status] : undefined;
   if (state === undefined) return undefined;
   if (item.direction !== 'sent' && item.direction !== 'received') return undefined;
   if (!Number.isSafeInteger(item.createdAt) || item.createdAt < 0) return undefined;
-  return { direction: item.direction, state, createdAt: item.createdAt };
+  const out: Record<string, JsonValue> = {
+    direction: item.direction,
+    state,
+    createdAt: item.createdAt,
+  };
+  const id = proofIdOf(item.recordId);
+  if (id !== undefined) out.id = id;
+  const kind = item.kind === undefined ? undefined : fromTable(KIND, item.kind);
+  if (kind !== undefined) out.kind = kind;
+  if (typeof item.contactId === 'string') {
+    const name = names.get(item.contactId);
+    if (name !== undefined) {
+      out.contact = CONTACT_ID.test(item.contactId) ? { id: item.contactId, name } : { name };
+    }
+  }
+  const receipts: JsonObject[] = [];
+  for (const r of item.receipts ?? []) {
+    const word = fromTable(RECEIPT, r.type);
+    if (word === undefined) continue;
+    receipts.push(
+      Number.isSafeInteger(r.at) && r.at >= 0 ? { kind: word, at: r.at } : { kind: word },
+    );
+  }
+  if (receipts.length > 0) out.receipts = receipts;
+  if (kind === 'agreement') {
+    const ask = await askOf(client, item.envelopeId);
+    if (ask.version !== undefined) out.version = ask.version;
+    if (receipts.length === 0 && ask.note !== undefined) out.receiptNote = ask.note;
+  }
+  if (item.direction === 'sent') {
+    const cost = fromTable(COST, item.status);
+    if (cost !== undefined) out.cost = cost;
+  }
+  return out;
+}
+
+const PROOF_NOT_FOUND: LocalUiResult = Object.freeze({
+  status: 404,
+  body: Object.freeze({ error: 'not_found' }),
+});
+const PROOF_NOT_AVAILABLE: LocalUiResult = Object.freeze({
+  status: 409,
+  body: Object.freeze({ error: 'not_available' }),
+});
+
+/**
+ * Core's default pack of one own record (no content key, recipient or device receipt), or a fixed
+ * answer. Never the error's text.
+ */
+async function defaultPack(
+  context: LocalUiContext,
+  params: Readonly<Record<string, string>>,
+): Promise<
+  | { readonly recordId: string; readonly pack: Readonly<Record<string, unknown>> }
+  | { readonly result: LocalUiResult }
+> {
+  const recordId = recordIdOf(params.id);
+  if (recordId === undefined) return { result: PROOF_NOT_FOUND };
+  const port = context.proofPacks;
+  if (context.client === undefined || port === undefined) return { result: UI_NOT_SET_UP };
+  try {
+    const built = await port.exportPack(recordId);
+    // A pending approval (never asked for here) or a refusal: nothing to check or save.
+    if (built.status !== 'ok') return { result: PROOF_NOT_AVAILABLE };
+    return { recordId: built.recordId, pack: built.pack };
+  } catch {
+    return { result: UI_UNAVAILABLE };
+  }
+}
+
+async function verifyProof(
+  context: LocalUiContext,
+  params: Readonly<Record<string, string>>,
+): Promise<LocalUiResult> {
+  const built = await defaultPack(context, params);
+  if ('result' in built) return built.result;
+  const port = context.proofPacks;
+  if (port === undefined) return UI_NOT_SET_UP;
+  try {
+    const check = await port.verify(built.pack);
+    if (check.valid) {
+      // D-95: only a full pass reads as valid; a record-only result is never one.
+      return {
+        status: 200,
+        body: { status: 'ok', result: check.verdict === 'verified' ? 'valid' : 'record_only' },
+      };
+    }
+    // The verifier could not reach the network, or could not read the pack: not a verdict.
+    if (
+      check.reason === 'chain_unavailable' ||
+      check.reason === 'malformed_pack' ||
+      check.reason === 'unsupported_pack' ||
+      check.reason === 'pack_too_large'
+    ) {
+      return UI_UNAVAILABLE;
+    }
+    return { status: 200, body: { status: 'ok', result: 'invalid' } };
+  } catch {
+    return UI_UNAVAILABLE;
+  }
+}
+
+async function exportProof(
+  context: LocalUiContext,
+  params: Readonly<Record<string, string>>,
+): Promise<LocalUiResult> {
+  const built = await defaultPack(context, params);
+  if ('result' in built) return built.result;
+  const port = context.proofPacks;
+  if (port === undefined) return UI_NOT_SET_UP;
+  try {
+    const json = `${JSON.stringify(built.pack, null, 2)}\n`;
+    const saved = await port.savePack(built.recordId, json);
+    // Never the saved path: the page names the folder in fixed words.
+    return saved.ok ? { status: 200, body: { status: 'ok', saved: true } } : UI_UNAVAILABLE;
+  } catch {
+    return UI_UNAVAILABLE;
+  }
 }
 
 async function listProofs(
@@ -117,9 +377,10 @@ async function listProofs(
   if (query === undefined) return UI_INVALID_QUERY;
   try {
     const page = await client.proofs.list(query);
+    const names = await contactNames(client, page.items);
     const items: JsonObject[] = [];
     for (const item of page.items) {
-      const r = row(item);
+      const r = await row(client, item, names);
       if (r !== undefined) items.push(r);
     }
     const next = page.nextCursor;
@@ -523,5 +784,18 @@ export const proofsRoutes: readonly LocalUiRoute[] = Object.freeze([
     path: '/api/ui/proofs/withdraw',
     presence: true,
     handler: (context, request, owner) => moveCredits('withdraw', context, request, owner),
+  }),
+  // PROOF-LIST-DETAIL: the mark kind (route-types.ts MARK_PATHS): no presence, no input.
+  Object.freeze<LocalUiMarkRoute>({
+    method: 'POST',
+    path: '/api/ui/proofs/:id/verify',
+    presence: 'mark',
+    handler: verifyProof,
+  }),
+  Object.freeze<LocalUiMarkRoute>({
+    method: 'POST',
+    path: '/api/ui/proofs/:id/export',
+    presence: 'mark',
+    handler: exportProof,
   }),
 ]);

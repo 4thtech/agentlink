@@ -742,6 +742,12 @@ export const MARK_PATHS: readonly string[] = Object.freeze([
   // value; the desktop shell installs only the update it verified itself.
   '/api/ui/app-update/install',
   '/api/ui/app-update/restart',
+  // PROOF-LIST-DETAIL: Check proof (reads only) and Save proof file (core's default pack with no
+  // content key, recipient or device receipt, which the MCP tool saves without an approval too;
+  // written as a new 0600 file into the rules' proofs folder, never overwriting). Neither signs,
+  // changes rules or sends anything.
+  '/api/ui/proofs/:id/verify',
+  '/api/ui/proofs/:id/export',
 ]);
 
 export type LocalUiRoute =

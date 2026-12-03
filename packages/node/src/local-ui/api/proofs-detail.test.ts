@@ -41,11 +41,15 @@ function item(over: Partial<ProofListItem> = {}): ProofListItem {
   };
 }
 
-function contactView(id: string, name: string): ContactView {
+function contactView(
+  id: string,
+  name: string,
+  nameSource: 'owner' | 'counterparty' = 'owner',
+): ContactView {
   return {
     id,
     name: { value: 'RAW-COUNTERPARTY-NAME', source: 'counterparty', selfDeclared: true },
-    display: { name, nameSource: 'owner', label: 'owner-named' },
+    display: { name, nameSource, label: 'owner-named' },
     status: 'active',
   } as unknown as ContactView;
 }
@@ -81,7 +85,10 @@ function fakeClient(
   } as LocalUiReadClient;
 }
 
-function ctx(client: LocalUiReadClient | undefined, proofPacks?: LocalUiProofPackPort): LocalUiContext {
+function ctx(
+  client: LocalUiReadClient | undefined,
+  proofPacks?: LocalUiProofPackPort,
+): LocalUiContext {
   return {
     client,
     ...(proofPacks === undefined ? {} : { proofPacks }),
@@ -146,7 +153,10 @@ describe('PROOF-LIST-DETAIL routes', () => {
     expect(markRoute(VERIFY).method).toBe('POST');
     expect(markRoute(EXPORT).method).toBe('POST');
     const registry = createLocalUiRoutes();
-    for (const path of [`/api/ui/proofs/${RECORD_ID}/verify`, `/api/ui/proofs/${RECORD_ID}/export`]) {
+    for (const path of [
+      `/api/ui/proofs/${RECORD_ID}/verify`,
+      `/api/ui/proofs/${RECORD_ID}/export`,
+    ]) {
       const hit = registry.match('POST', path);
       expect(hit !== undefined && hit !== 'method' && hit.route.presence).toBe('mark');
       expect(registry.match('GET', path)).toBe('method');
@@ -226,12 +236,20 @@ describe('GET /api/ui/proofs: detail fields', () => {
             item({ contactId: '0x' + '11'.repeat(20) }),
             item({ contactId: odd }),
             item({ contactId: CONTACT }),
+            item({ contactId: '0x' + '22'.repeat(20) }),
           ],
         }),
-      { contacts: [contactView(odd, 'Ana'), contactView(CONTACT, '')] },
+      {
+        contacts: [
+          contactView(odd, 'Ana'),
+          contactView(CONTACT, ''),
+          // I-5: a contact's own (self-declared) name never leaves, only the owner's alias.
+          contactView('0x' + '22'.repeat(20), 'Self Declared', 'counterparty'),
+        ],
+      },
     );
     const rows = (await list(client)).items;
-    expect(rows.map((r) => r.contact)).toEqual([undefined, { name: 'Ana' }, undefined]);
+    expect(rows.map((r) => r.contact)).toEqual([undefined, { name: 'Ana' }, undefined, undefined]);
   });
 
   it('agreements: the version and a fixed receipt note from the ask state, only without receipts', async () => {
@@ -282,9 +300,12 @@ describe('GET /api/ui/proofs: detail fields', () => {
   });
 
   it('a failing contacts or ask read still lists the rows, without those fields', async () => {
-    const client = fakeClient(() => Promise.resolve({ items: [item({ kind: 3, contactId: CONTACT })] }), {
-      asks: { state: () => Promise.reject(new Error('/secret/path')) },
-    });
+    const client = fakeClient(
+      () => Promise.resolve({ items: [item({ kind: 3, contactId: CONTACT })] }),
+      {
+        asks: { state: () => Promise.reject(new Error('/secret/path')) },
+      },
+    );
     (client.contacts as { list: unknown }).list = () => Promise.reject(new Error('/secret/path'));
     const body = await list(client);
     expect(body.items).toEqual([
@@ -301,7 +322,8 @@ describe('GET /api/ui/proofs: detail fields', () => {
 });
 
 describe('POST /api/ui/proofs/:id/verify', () => {
-  const run = (context: LocalUiContext, id = RECORD_ID) => markRoute(VERIFY).handler(context, { id });
+  const run = (context: LocalUiContext, id = RECORD_ID) =>
+    markRoute(VERIFY).handler(context, { id });
   const client = fakeClient(() => Promise.resolve({ items: [] }));
 
   it('builds the pack with core (no content key, no recipient) and runs the verifier on it', async () => {
@@ -329,7 +351,12 @@ describe('POST /api/ui/proofs/:id/verify', () => {
 
   it('a network that does not answer, or a verifier that throws, is unavailable with a fixed answer', async () => {
     for (const verify of [
-      () => Promise.resolve({ valid: false as const, verdict: 'failed' as const, reason: 'chain_unavailable' }),
+      () =>
+        Promise.resolve({
+          valid: false as const,
+          verdict: 'failed' as const,
+          reason: 'chain_unavailable',
+        }),
       () => Promise.reject(new Error('https://rpc.example/secret')),
     ]) {
       const res = await run(ctx(client, packPort({ verify }).port));
@@ -344,21 +371,29 @@ describe('POST /api/ui/proofs/:id/verify', () => {
       expect(res).toEqual({ status: 404, body: { error: 'not_found' } });
     }
     expect(p.exported).toEqual([]);
-    expect(await run(ctx(undefined, p.port))).toEqual({ status: 409, body: { error: 'not_set_up' } });
+    expect(await run(ctx(undefined, p.port))).toEqual({
+      status: 409,
+      body: { error: 'not_set_up' },
+    });
     expect(await run(ctx(client))).toEqual({ status: 409, body: { error: 'not_set_up' } });
   });
 
   it('a record core cannot export (received, not recorded) is a fixed refusal', async () => {
     const p = packPort({
-      exportPack: () => Promise.resolve({ status: 'rejected', code: 'RECORD_UNAVAILABLE' } as never),
+      exportPack: () =>
+        Promise.resolve({ status: 'rejected', code: 'RECORD_UNAVAILABLE' } as never),
     });
-    expect(await run(ctx(client, p.port))).toEqual({ status: 409, body: { error: 'not_available' } });
+    expect(await run(ctx(client, p.port))).toEqual({
+      status: 409,
+      body: { error: 'not_available' },
+    });
     expect(p.verified).toEqual([]);
   });
 });
 
 describe('POST /api/ui/proofs/:id/export', () => {
-  const run = (context: LocalUiContext, id = RECORD_ID) => markRoute(EXPORT).handler(context, { id });
+  const run = (context: LocalUiContext, id = RECORD_ID) =>
+    markRoute(EXPORT).handler(context, { id });
   const client = fakeClient(() => Promise.resolve({ items: [] }));
 
   it('saves core pack JSON through the platform; answers saved, never the path or the pack', async () => {
@@ -378,22 +413,34 @@ describe('POST /api/ui/proofs/:id/export', () => {
     const p = packPort({
       exportPack: () => Promise.resolve({ status: 'pending_approval', approvalId: 'x' } as never),
     });
-    expect(await run(ctx(client, p.port))).toEqual({ status: 409, body: { error: 'not_available' } });
+    expect(await run(ctx(client, p.port))).toEqual({
+      status: 409,
+      body: { error: 'not_available' },
+    });
     expect(p.saved).toEqual([]);
   });
 
   it('a folder or rules failure is a fixed answer', async () => {
     for (const reason of ['folder', 'rules'] as const) {
       const p = packPort({ savePack: () => Promise.resolve({ ok: false, reason }) });
-      expect(await run(ctx(client, p.port))).toEqual({ status: 503, body: { error: 'unavailable' } });
+      expect(await run(ctx(client, p.port))).toEqual({
+        status: 503,
+        body: { error: 'unavailable' },
+      });
     }
     const thrown = packPort({ exportPack: () => Promise.reject(new Error('/secret/path')) });
-    expect(await run(ctx(client, thrown.port))).toEqual({ status: 503, body: { error: 'unavailable' } });
+    expect(await run(ctx(client, thrown.port))).toEqual({
+      status: 503,
+      body: { error: 'unavailable' },
+    });
   });
 
   it('refuses a malformed id before core', async () => {
     const p = packPort();
-    expect(await run(ctx(client, p.port), 'nope')).toEqual({ status: 404, body: { error: 'not_found' } });
+    expect(await run(ctx(client, p.port), 'nope')).toEqual({
+      status: 404,
+      body: { error: 'not_found' },
+    });
     expect(p.exported).toEqual([]);
   });
 });
@@ -410,7 +457,10 @@ describe('the port asks core for the default pack only', () => {
         },
         ownerActions: {
           loadPolicy: () =>
-            Promise.resolve({ mode: 'verified', policy: { proofs: { exportFolder: '~/AgentLink/Proofs' } } }),
+            Promise.resolve({
+              mode: 'verified',
+              policy: { proofs: { exportFolder: '~/AgentLink/Proofs' } },
+            }),
         },
       } as never,
       {
@@ -421,7 +471,10 @@ describe('the port asks core for the default pack only', () => {
     );
     await port.exportPack(RECORD);
     expect(seen).toEqual([{ recordId: RECORD, includeRecipient: false }]);
-    expect(await port.savePack(RECORD, '{}')).toEqual({ ok: true, savedTo: `~/AgentLink/Proofs/${RECORD}` });
+    expect(await port.savePack(RECORD, '{}')).toEqual({
+      ok: true,
+      savedTo: `~/AgentLink/Proofs/${RECORD}`,
+    });
   });
 
   it('under fail-closed rules nothing is saved', async () => {
