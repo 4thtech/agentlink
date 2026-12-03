@@ -8,6 +8,7 @@ import type { ApiResult } from '../../api/client.js';
 import { parseHealth, readHealth } from '../../layout/health.js';
 import { parseRelays, type Relays } from './relays.js';
 import { NetworkView } from './network/view.js';
+import { ProofNetwork } from './proof-network/view.js';
 import { ADVANCED_STRINGS as S } from './strings.js';
 import './advanced.css';
 
@@ -120,6 +121,8 @@ export function AdvancedPage({ read = readHealth }: AdvancedPageProps): ReactEle
       )}
       {/* NET-UI-A: the live view of the servers, Under the hood only; nothing changes without it. */}
       {hood ? <NetworkView /> : null}
+      {/* NET-PICK (D-160 (12)): the one place a proof network can be chosen; Under the hood only. */}
+      {hood ? <ProofNetwork /> : null}
     </div>
   );
 }

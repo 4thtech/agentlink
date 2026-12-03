@@ -68,6 +68,8 @@ const EDITABLE: Readonly<Record<string, ReadonlySet<string>>> = Object.freeze({
     // D-156: the hard ceilings, changed only here, with presence (and the paid-action sheet).
     'hardMaxPerActionUSD',
     'hardDailyUSD',
+    // NET-PICK (D-160 (12)): the proof network, chosen only under "Under the hood" (Advanced).
+    'defaultChain',
   ]),
   // D-156: the outgoing caps.
   outgoing: new Set([
@@ -84,6 +86,17 @@ const EDITABLE: Readonly<Record<string, ReadonlySet<string>>> = Object.freeze({
   files: new Set(['maxSendSizeMB', 'maxReceiveSizeMB']),
   commitments: new Set(['accept', 'autoAcceptDirection', 'autoAcceptMaxUSD', 'autoAcceptMinUSD']),
 });
+
+/**
+ * NET-PICK: the networks the picker may save. The shipped default `base` is "Automatic"; the other
+ * two are the supported test networks by exact key. A test release: never a mainnet, whatever the
+ * page sends. Anything else is invalid_edit.
+ */
+export const PROOF_NETWORKS: readonly string[] = Object.freeze([
+  'base',
+  'base-sepolia',
+  'gnosis-chiado',
+]);
 
 /** Longest `edit` parameter: base64url of a small JSON object. */
 const MAX_EDIT_CHARS = 4096;
@@ -190,6 +203,8 @@ function view(policy: Doc): JsonObject {
       allowKeyDisclosure: p.proofs.allowKeyDisclosure as string,
       hardMaxPerActionUSD: ceilings.hardMaxPerActionUSD,
       hardDailyUSD: ceilings.hardDailyUSD,
+      // NET-PICK: which network proofs prefer; the page shows it only under "Under the hood".
+      defaultChain: p.proofs.defaultChain as string,
     },
     outgoing: {
       messagesPerContactPerDay: outgoing.messagesPerContactPerDay,
@@ -296,6 +311,10 @@ function checkEdit(value: unknown): Edit | undefined {
     if (allowed === undefined || !isObject(part)) return undefined;
     for (const field of Object.keys(part)) {
       if (!allowed.has(field)) return undefined;
+      if (section === 'proofs' && field === 'defaultChain') {
+        const chain = part[field];
+        if (typeof chain !== 'string' || !PROOF_NETWORKS.includes(chain)) return undefined;
+      }
       fields += 1;
     }
   }

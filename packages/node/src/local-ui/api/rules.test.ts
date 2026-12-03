@@ -42,7 +42,7 @@ import type {
   LocalUiReadRoute,
   LocalUiResult,
 } from '../route-types.js';
-import { acknowledgedExactly, rulesRoutes } from './rules.js';
+import { PROOF_NETWORKS, acknowledgedExactly, rulesRoutes } from './rules.js';
 
 // --- a real core client, as the Node runtime wires it (test doubles only for storage) -------------
 
@@ -330,6 +330,7 @@ describe('GET /api/ui/rules', () => {
           allowKeyDisclosure: 'approval',
           hardMaxPerActionUSD: '0.5',
           hardDailyUSD: '10',
+          defaultChain: 'base',
         },
         outgoing: {
           messagesPerContactPerDay: 300,
@@ -361,7 +362,8 @@ describe('GET /api/ui/rules', () => {
     const text = JSON.stringify(result.body);
     expect(text).not.toMatch(/0x[0-9a-f]{8}/i);
     expect(text).not.toContain('~/');
-    expect(text).not.toMatch(/base|gnosis|chain/i);
+    // NET-PICK: the one network word is the `defaultChain` value, read only by Under the hood's picker.
+    expect(text.replace(/"defaultChain":"base"/, '')).not.toMatch(/base|gnosis|chain/i);
   });
 
   it('rules that fail closed: 200 not_valid (the page shows the recover step, LS-1)', async () => {
@@ -425,7 +427,9 @@ describe('GET /api/ui/rules/review: prepare an edit (core preparePolicyEdit)', (
     ['a folder (Files page)', { base: 0, patch: { files: { inboxFolder: '/tmp/x' } } }],
     ['allowed folders (Files page)', { base: 0, patch: { files: { allowedFolders: ['/tmp'] } } }],
     ['the export folder', { base: 0, patch: { proofs: { exportFolder: '/tmp' } } }],
-    ['the proof network (Advanced)', { base: 0, patch: { proofs: { defaultChain: 'gnosis' } } }],
+    ['a network that is not offered', { base: 0, patch: { proofs: { defaultChain: 'gnosis' } } }],
+    ['a mainnet', { base: 0, patch: { proofs: { defaultChain: 'base-mainnet' } } }],
+    ['a network that is not a word', { base: 0, patch: { proofs: { defaultChain: 7 } } }],
     ['file storage', { base: 0, patch: { files: { storage: 'drop' } } }],
     ['the contact list', { base: 0, patch: { contacts: { allowed: 'paired' } } }],
     [
@@ -645,6 +649,29 @@ const LOOSER = {
 };
 
 describe('POST /api/ui/rules: sign only an acknowledged prepared body (D-119; I-4)', () => {
+  it('NET-PICK: the proof network is reviewed with its warning, signed with presence and read back', async () => {
+    const { context, owner } = await setup();
+    const r = await reviewOk(context, {
+      base: 0,
+      patch: { proofs: { defaultChain: 'gnosis-chiado' } },
+    });
+    expect(codes(r)).toEqual(['proofs_chain_changed']);
+    const { op, calls } = ownerOp(owner);
+    expect(await save(context, op, { review: r.review, acknowledged: codes(r) })).toEqual({
+      status: 200,
+      body: { status: 'saved', version: 1 },
+    });
+    expect(calls).toHaveLength(1);
+    expect(await getRules(context)).toMatchObject({
+      body: { version: 1, rules: { proofs: { defaultChain: 'gnosis-chiado' } } },
+    });
+  });
+
+  it('NET-PICK: nothing is saved without presence, and the shipped test networks are all that is offered', () => {
+    expect([...PROOF_NETWORKS]).toEqual(['base', 'base-sepolia', 'gnosis-chiado']);
+    expect(PROOF_NETWORKS.some((k) => /main|^eth|^op$|arbitrum|polygon/.test(k))).toBe(false);
+  });
+
   it('every warning acknowledged: signs that exact body once, core applies it', async () => {
     const { context, owner } = await setup();
     const r = await reviewOk(context, LOOSER);
