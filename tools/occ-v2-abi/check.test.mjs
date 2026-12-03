@@ -169,7 +169,11 @@ describe('occ-v2-abi bundle check', () => {
     expect(refused.status).not.toBe(0);
     expect(refused.stderr).toMatch(/requires --allow-unreleased/);
     // With the flag it gets past the guard (and then fails on the bogus bundle, not on the flag).
-    expect(run(['--allow-unreleased']).stderr).not.toMatch(/requires --allow-unreleased/);
+    const bogus = run(['--allow-unreleased']);
+    expect(bogus.stderr).not.toMatch(/requires --allow-unreleased/);
+    // The bundle failure exits cleanly and non-zero (the temp directory is cleaned in `finally`).
+    expect(bogus.status).not.toBe(0);
+    expect(bogus.status).toBe(1);
   });
 
   it('a copy passes before it is tampered with', () => {

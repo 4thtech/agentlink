@@ -167,22 +167,22 @@ function main() {
 
   let dir = values.from;
   let temp;
-  if (values.bundle) {
-    temp = mkdtempSync(join(tmpdir(), 'occ-v2-abi-import-'));
-    dir = join(temp, 'assets');
-    mkdirSync(dir);
-    flattenBundle(values.bundle, dir);
-  } else if (!dir) {
-    temp = mkdtempSync(join(tmpdir(), 'occ-v2-abi-import-'));
-    dir = join(temp, 'assets');
-    mkdirSync(dir);
-    execFileSync(
-      'gh',
-      ['release', 'download', pin.tag, '-R', pin.repository, '-D', dir, '-p', '*'],
-      { stdio: ['ignore', 'inherit', 'inherit'] },
-    );
-  }
   try {
+    if (values.bundle) {
+      temp = mkdtempSync(join(tmpdir(), 'occ-v2-abi-import-'));
+      dir = join(temp, 'assets');
+      mkdirSync(dir);
+      flattenBundle(values.bundle, dir);
+    } else if (!dir) {
+      temp = mkdtempSync(join(tmpdir(), 'occ-v2-abi-import-'));
+      dir = join(temp, 'assets');
+      mkdirSync(dir);
+      execFileSync(
+        'gh',
+        ['release', 'download', pin.tag, '-R', pin.repository, '-D', dir, '-p', '*'],
+        { stdio: ['ignore', 'inherit', 'inherit'] },
+      );
+    }
     const { manifestBytes, manifest, files } = verifyAssets(dir, pin);
     pin.sourceCommit = manifest.sourceCommit;
     if (!values.from && !values.bundle) {
@@ -241,6 +241,8 @@ function main() {
       renderAddresses({ repository, tag, sourceCommit }, records),
     );
   } catch (error) {
+    // process.exit skips `finally`: clean the temp directory before failing.
+    if (temp) rmSync(temp, { recursive: true, force: true });
     fail(error.message);
   } finally {
     if (temp) rmSync(temp, { recursive: true, force: true });

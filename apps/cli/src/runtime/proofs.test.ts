@@ -151,18 +151,19 @@ describe('savePack', () => {
 });
 
 describe('nodeProofs: the default chain set (M1-3j-b)', () => {
-  it('routes automatic selection to exactly the chains the testnet faucet serves', () => {
-    // Gnosis Chiado (10200) joined when the faucet allowlist named it (M1-3j-c).
+  it('routes automatic selection to the faucet chains minus the held-back ones', () => {
+    // Gnosis Chiado (10200) is held back from automatic selection in 0.5.20
+    // (AUTO_SELECT_HELD_BACK in the chain registry); Base Sepolia is the only automatically selected proof network.
     const proofs = nodeProofs();
     const ids = proofs?.platform.chains.map((c) => c.config.chainId) ?? [];
     expect(ids).toEqual(
       chain
         .chainRegistry()
-        .filter((c) => chain.isFaucetChain(c.chainId))
+        .filter((c) => chain.isFaucetChain(c.chainId) && c.chainId !== 10200)
         .map((c) => c.chainId),
     );
-    expect(ids).toContain(84532);
-    expect(ids).toContain(10200);
+    expect(ids).toEqual([84532]);
+    expect(ids).not.toContain(10200);
   });
 });
 

@@ -65,7 +65,7 @@ The rules for credits are written into the public record's code, not promised by
 
 ## Adding credits
 
-Adding real credits is not available yet. The [Proofs and credits](../local-app/proofs-and-credits.md) page of the local app (Settings, Proofs & credits) has **Add credits**, a QR code for test coins on the test network, and **Withdraw credits** under **Advanced**. Your AI gives no link for adding credits. When it launches, your AI app will tell you how much to add in dollars and give you one link. It will never ask for your master code, a recovery code or card details, and it will never move your money.
+Adding real credits is not available yet. In 0.5.20 adding credits by QR code and withdrawing credits return with Gnosis Chiado in a later update; free test credits still cover proofs. The [Proofs and credits](../local-app/proofs-and-credits.md) page of the local app (Settings, Proofs & credits) has **Add credits**, a QR code for test coins on the test network, and **Withdraw credits** under **Advanced**. Your AI gives no link for adding credits. When it launches, your AI app will tell you how much to add in dollars and give you one link. It will never ask for your master code, a recovery code or card details, and it will never move your money.
 
 ## If you run out of test credits
 
