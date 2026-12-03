@@ -104,7 +104,7 @@ export const PROOF_TEXT = Object.freeze({
   notFound:
     "That message wasn't found among the messages this AgentLink ID sent, so nothing was recorded.",
   notFoundNextStep:
-    "Check the envelopeId in agentlink_inbox with includeSent true, then call again. A proof can only be added to a message this AgentLink ID sent. For a message a contact sent, ask them to send it with proof, or send a short reply restating what was agreed and add proof to it.",
+    'Check the envelopeId in agentlink_inbox with includeSent true, then call again. A proof can only be added to a message this AgentLink ID sent. For a message a contact sent, ask them to send it with proof, or send a short reply restating what was agreed and add proof to it.',
   notNotarizable: "This kind of message can't get a proof, so nothing was recorded.",
   notNotarizableNextStep: 'Add proof only to a text, note, request, delivery or file message.',
   useTermsTools:
