@@ -3,7 +3,7 @@
 <!-- ai-knowledge: summary
 summary: Lists the test networks and contract addresses, and how to check on a public block explorer that they are in use; no mainnet yet. -->
 
-> **Status: testnet only, pre-audit.** Two test networks have contracts today: Base Sepolia and Gnosis Chiado. AgentLink chooses automatically only among networks the test-credits faucet serves (M1-3j-b) that are not held back; the faucet serves both, but release 0.5.20 holds Chiado back from automatic selection (its campaign-2 smoke test passed on 3 Dec 2026), so proofs on test networks use Base Sepolia (Chiado stays in the registry and its proofs still verify; it returns in a later update). There are no mainnet deployments. Nothing here holds real value, and testnet deployments may be redeployed. Released AgentLink versions record proofs on these test networks, with free test credits; proof on main networks is not built yet.
+> **Status: testnet only, pre-audit.** Two test networks have contracts today: Base Sepolia and Gnosis Chiado. AgentLink chooses automatically among networks the test-credits faucet serves (M1-3j-b); the faucet serves both. Release 0.5.20 held Chiado back from automatic selection; its campaign-2 smoke test passed on 3 Dec 2026, and from 0.5.21 it is back in automatic selection (CHIADO-ON). New users start on Base Sepolia: with no credits anywhere, the free test credits claim and the manual top-up go to Base Sepolia; once a network holds credits, the usual order applies ([07 §6.3](https://github.com/4thtech/agentlink/blob/main/specs/07-sdk-transport-storage.md)). An owner can pin a network under Settings › Advanced › Proof network, where "Automatic (recommended)" is the default. There are no mainnet deployments. Nothing here holds real value, and testnet deployments may be redeployed. Released AgentLink versions record proofs on these test networks, with free test credits; proof on main networks is not built yet.
 
 This page lists every network the OCC v2 contracts are deployed on, or planned for, with the contract addresses and a way to check on a public block explorer that they are in use. For what the contracts do, see [Contracts](contracts.md).
 
@@ -14,7 +14,7 @@ This page lists every network the OCC v2 contracts are deployed on, or planned f
 | Network | Chain ID | Status | Deployed | Explorer |
 |---|---|---|---|---|
 | Base Sepolia (testnet) | 84532 | Live (pre-audit) | 2026-12-03, block 66802847, campaign-2 | [sepolia.basescan.org](https://sepolia.basescan.org) |
-| Gnosis Chiado (testnet) | 10200 | Live (pre-audit; campaign-2 smoke test passed 2026-12-03; held back from automatic selection in 0.5.20, so not chosen automatically), at the same addresses as Base Sepolia | 2026-12-03, block 24289673, campaign-2 | [gnosis-chiado.blockscout.com](https://gnosis-chiado.blockscout.com) |
+| Gnosis Chiado (testnet) | 10200 | Live (pre-audit; campaign-2 smoke test passed 2026-12-03; held back in 0.5.20, back in automatic selection from 0.5.21), at the same addresses as Base Sepolia | 2026-12-03, block 24289673, campaign-2 | [gnosis-chiado.blockscout.com](https://gnosis-chiado.blockscout.com) |
 | Base (mainnet) | 8453 | Not deployed (planned for v1.0.0, M3, after the external audit) | Not yet | Not applicable |
 | Gnosis (mainnet) | 100 | Not deployed (planned for v1.0.0, M3, after the external audit) | Not yet | Not applicable |
 
@@ -50,7 +50,7 @@ Deployed on 2026-12-03 (campaign-2, block 24289673; it replaces the campaign-1 d
 | 24289672 | [0xe793278891df0fe7f4e941f44fd89fe1d74523625b18e521a032d6176c284ac2](https://gnosis-chiado.blockscout.com/tx/0xe793278891df0fe7f4e941f44fd89fe1d74523625b18e521a032d6176c284ac2) |
 | 24289673 | [0x69c168209c1381a5d02836760d44bce733e15360abdea9b071a2ecbd2e563ab9](https://gnosis-chiado.blockscout.com/tx/0x69c168209c1381a5d02836760d44bce733e15360abdea9b071a2ecbd2e563ab9) |
 
-**Smoke test.** The live smoke test (deposit, notarize, acknowledge) of the campaign-2 contracts passed on Base Sepolia and on Chiado on 2026-12-03. The earlier campaign-1 Chiado deployment passed it on 2026-10-21, in the contracts repository's `Deploy testnet` run [39587157618](https://github.com/4thtech/occ-v2-contracts/actions/runs/39587157618) (job "live smoke (gnosis-chiado)"; recorded in contracts#24). The test-credits faucet grants Chiado's fee token, the native xDAI, with one `depositFor` that carries the amount (D-46). Chiado is still held back from automatic selection in 0.5.20 and returns in a later update (see the status above).
+**Smoke test.** The live smoke test (deposit, notarize, acknowledge) of the campaign-2 contracts passed on Base Sepolia and on Chiado on 2026-12-03. The earlier campaign-1 Chiado deployment passed it on 2026-10-21, in the contracts repository's `Deploy testnet` run [39587157618](https://github.com/4thtech/occ-v2-contracts/actions/runs/39587157618) (job "live smoke (gnosis-chiado)"; recorded in contracts#24). The test-credits faucet grants Chiado's fee token, the native xDAI, with one `depositFor` that carries the amount (D-46). Chiado was held back from automatic selection in 0.5.20 and is back in it from 0.5.21 (see the status above). Proof prices come from each network's on-chain `NOTARIZE` quote (0.001 xDAI on Chiado, $0.10 on Base Sepolia), and adding test credits by QR code and withdrawing them work on Chiado.
 
 ## Mainnets
 

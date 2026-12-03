@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // DOCS-COMPACT-A: the guide names only buttons and labels that exist. Run by `pnpm lint` (tools
 // `check`). Every `**Label**` in the user guide must appear inside a string literal of the shipped
-// UI strings: the local app (apps/local-ui/src/**/strings.ts), the desktop app (apps/desktop/src,
+// UI strings: the local app (apps/local-ui/src/**/strings.ts and *-strings.ts), the desktop app (apps/desktop/src,
 // menus and tray), the invite page (apps/invite/src) and the MCP tool strings
 // (packages/mcp-tools/src/strings). Bold text that is not a UI label (emphasis, terms, OS labels)
 // and today's misses sit in tools/docs/ui-labels-allow.json, a ratchet: new misses fail, fixed ones
@@ -22,7 +22,7 @@ const NOTE =
 
 /** Where UI strings live: [dir, file filter]. Test files never count. */
 export const UI_SOURCES = [
-  ['apps/local-ui/src', (f) => /(^|\/)strings\.ts$/.test(f)],
+  ['apps/local-ui/src', (f) => /(^|\/)([\w-]+-)?strings\.ts$/.test(f)],
   ['apps/desktop/src', (f) => /\.(ts|mts|js|mjs)$/.test(f)],
   ['apps/invite/src', (f) => /\.(ts|mts|js|mjs)$/.test(f)],
   ['packages/mcp-tools/src/strings', (f) => /\.(ts|mts|js|mjs)$/.test(f)],

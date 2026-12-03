@@ -1,9 +1,9 @@
 # Records, receipts and proof packs
 
 <!-- ai-knowledge: summary
-summary: Technical explanation of records, receipts, proof of agreement, proof packs and fees; proof runs on test networks only. -->
+summary: Technical explanation of records, receipts, proof of agreement, Ask to confirm (statement asks with a deferred record, D-160), proof packs and fees; proof runs on test networks only. -->
 
-> **Status: Released on test networks in v0.2.0 (design below); paid on mainnet from v1.0.0 (M3). Sources: [05 §3](https://github.com/4thtech/agentlink/blob/main/specs/05-contracts-occ-v2.md), [04 §5](https://github.com/4thtech/agentlink/blob/main/specs/04-security-and-crypto.md), [07 §8](https://github.com/4thtech/agentlink/blob/main/specs/07-sdk-transport-storage.md).
+> **Status: Released on test networks in v0.2.0 (design below); Ask to confirm released in v0.5.21; paid on mainnet from v1.0.0 (M3). Sources: [05 §3](https://github.com/4thtech/agentlink/blob/main/specs/05-contracts-occ-v2.md), [04 §5](https://github.com/4thtech/agentlink/blob/main/specs/04-security-and-crypto.md), [07 §8](https://github.com/4thtech/agentlink/blob/main/specs/07-sdk-transport-storage.md).
 
 ## Records
 
@@ -24,6 +24,34 @@ A receipt reveals the salt, which links the recipient's agent address to the rec
 ## Proof of agreement
 
 When the final `terms` envelope is notarized (kind `OFFER` or `ACCEPT`) and the counterparty signs `ACCEPTED` on that record, the proof pack shows that both agents, each bound to its owner by an owner-signed agent card, assented to the exact same terms (by `termsHash`) at the recorded times. It does not by itself establish legal enforceability, signatory authority or performance.
+
+## Ask to confirm (statement asks, D-160)
+
+Released in v0.5.21. A short version of the terms flow: an owner asks a contact to confirm one line, and a proof of agreement is recorded only after the contact confirms, paid by the asker. It reuses the terms protocol ([04 §3.4, §3.4.2](https://github.com/4thtech/agentlink/blob/main/specs/04-security-and-crypto.md), [06 §2.2a](https://github.com/4thtech/agentlink/blob/main/specs/06-mcp-server.md)): no new envelope type, no wire marker and no contract change. User guide: [Get something agreed](../../guide/local-app/agreements.md).
+
+**Statement shape.** An ask is an `offer` whose canonical terms are a *statement*: exactly one deliverable `{id: "d1", description: <text>, by: <asker>, plaintextSha256: null}`, `subject` equal to that `description`, `price: null`, `deadlines: []`. The text is 1 to 160 code points under the terms character rules. `validUntil` defaults to 7 days and may not be later than 7 days after creation (`INVALID_ARGUMENT`). Every core recognises the shape from the canonical terms alone. A core sends it only as an ask: statement-shaped `terms` without `recordWhenAccepted`, a statement-shaped counter, or a statement with `notarize` is refused. Anything else (a near-statement: a differing subject, a price, a deadline, a second deliverable) is an ordinary offer.
+
+**Deferred record (`recordWhenAccepted`).** The asker's one approval covers the `offer` envelope, sent at once and unrecorded, and one `Record` (kind `OFFER`) that may run only after a valid `accept` of exactly that version (matching `replyTo` and `termsHash`) arrives from the contact:
+
+| Window | Length | Bound to |
+|---|---|---|
+| Ask validity | up to 7 days | `terms.validUntil` |
+| Record window | 48 hours | after the accept's signed `createdAt`, and before the scope's `expiresAt` (`validUntil` + 48 hours) |
+| Receipt window | 72 hours | past the offer's validity, on the confirmer's `accept` scope, so it always outlasts the record window |
+
+Nothing is held or charged before the record is claimed. At claim time the spending checks run again (fee within `maxFeeUsd`, the hard ceilings and the 24-hour budget); over a limit the part is void and nothing is charged; with too few credits it waits until credits arrive within the record window. The confirmer's `ACCEPTED` receipt follows under the confirmer's own approval (the `accept` scope, receipt part (3)), with `notarize: false` and `maxFeeUsd: null`: the confirmer never pays, and `notarize` on an accept of a statement is refused. Both apps show **Agreed** only once that receipt is known on the record.
+
+**Void rules.** While the deferred part is unclaimed, it is voided by a `reject` from the contact (Decline, final for that version: `TERMS_DECLINED`), a newer version from either side (Change or a counter: `TERMS_SUPERSEDED`), the asker's withdraw (void rule 7), expiry, and the existing rules. A valid stored `accept` locks the record: a later decline, counter or withdraw no longer voids it. Claiming the record and storing a decline, withdraw or newer version happen in one store transaction each and exclude each other, so a claimed record is never shown as "Not charged". An `accept` of a superseded or declined version is stored but never recorded ("{name} confirmed the earlier version").
+
+**Withdraw.** The asker sends a `reject` on its own newest unanswered, unrecorded offer (`replyTo` that offer, its terms copied by the core). It is free and needs no owner gesture; Activity names who withdrew. A firm offer recorded when sent cannot be withdrawn (`INVALID_ARGUMENT`). The receiver marks the offer withdrawn: it can no longer be accepted (`TERMS_WITHDRAWN`), and if it had already confirmed, the unused receipt part is void, so a record made anyway gets no receipt.
+
+**Caps and codes.** At most 3 asks per contact and 10 in all may wait for the owner's approval at once (`ASK_LIMIT`; the owner's own ask from the app is never blocked); the receiver shows at most 5 unanswered asks per contact with **Confirm**. A statement that does not fit is refused (`statement_invalid` on the local-app routes), never shortened.
+
+**Proof states.** "Agreed · Proof recorded", "Confirmed · Recording proof", "Confirmed · No proof recorded" (nothing recorded in time, not charged), and for the asker only "Confirmed · Recording when credits arrive" and "Proof recorded · {name}'s receipt missing" (a withheld receipt: one fee, never more).
+
+**What it proves.** Both IDs, each bound to its owner by an owner-signed agent card, assented to these exact words at these times. The public record shows that the two IDs recorded and accepted something and when, never the text. It does not prove legal effect, authority or fulfilment. Nobody can record a message the other side sent: to have their words on the record, they ask you.
+
+Security notes (owner presence, no policy or MCP path, untrusted text) are in the [threat model](threat-model.md#counterparties-and-content).
 
 ## Proof packs
 

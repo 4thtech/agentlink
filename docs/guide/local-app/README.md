@@ -53,6 +53,7 @@ Old links from earlier versions still work (`/contacts` and `/agents` open Peopl
 - [Activity](activity.md): what was decided or changed in your name, in plain sentences.
 - [Appearance and Under the hood](appearance.md) and [Under the hood](under-the-hood.md): theme, motion, and the detail tables.
 - [Proofs and credits](proofs-and-credits.md): your proofs and your credits.
+- [Get something agreed: Ask to confirm](agreements.md): ask a contact to confirm one short line, with a proof once they do (0.5.21).
 - [Confirming paid actions](confirm-paid-actions.md): the sheet that asks for Touch ID before something costs credits or you change a spending limit.
 - [Files](files.md): files you receive and send, including [automatic saving](files.md).
 - [First run and your master code](first-run.md): what the first Touch ID protects, and the master code.

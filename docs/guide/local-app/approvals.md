@@ -13,6 +13,8 @@ Each card is short: what your AI wants in one line, how long is left (the small 
 2. **Use your master code instead** sits under the buttons; its step names who and the cost, such as "Approve for Ana · $0.10". If Touch ID is not set up here, the buttons read **Approve** and **Deny** and open the master code field. Your AI can't do this for you.
 3. A short "done" note tells you it went through. If your computer was asked but AgentLink did not accept it, the card says so and nothing changes. After you approve something marked **Free**, the page explains that your messages travel at no cost and only proofs cost a small fee.
 
+*New in 0.5.21.* An [Ask to confirm](agreements.md) your AI prepared waits here too. Confirm it in the paid-action sheet, or choose **Dismiss**: no Touch ID is needed, nothing is sent and nothing is charged ("Ask dismissed. Nothing was sent."). Activity notes it. A contact's ask to you is not here: it is a card in your conversation with that person.
+
 With [Under the hood](under-the-hood.md) on, several free requests can be picked and approved together with one press of **Approve 2 with Touch ID**. If one of them changed or is no longer waiting, nothing is sent and the card says so, so you only confirm what is still there. A request that costs credits is always approved on its own card, then confirmed as described in [Confirming paid actions](confirm-paid-actions.md).
 
 Back to [The local app](README.md).

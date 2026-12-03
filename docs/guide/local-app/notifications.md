@@ -31,7 +31,7 @@ The list never holds what a message says, a file's name or a link. A person is n
 
 ## Notifications from the desktop app
 
-When you use the AgentLink desktop app, it shows real notifications from AgentLink (its own name and icon). Each one says only one of four things:
+When you use the AgentLink desktop app, it shows real notifications from AgentLink (its own name and icon). Each one says only one of these things:
 
 | Notification | When | A click opens |
 |---|---|---|
@@ -39,6 +39,10 @@ When you use the AgentLink desktop app, it shows real notifications from AgentLi
 | **New message** | A contact sends you a message | That conversation |
 | **File received** | A contact sends you a file | That conversation |
 | **Update ready** | A new version of AgentLink has finished downloading and is ready to install (also once at launch, if one is already waiting) | Settings › Updates |
+| **Ask to confirm** | A contact asks you to confirm something (0.5.21) | That conversation, at the ask |
+| **Agreed** | A contact confirmed your ask and the proof is recorded | That conversation, at the ask |
+| **Ask declined** | A contact declined your ask | That conversation, at the ask |
+| **Ask withdrawn** | A contact withdrew an ask they sent you | That conversation, at the ask |
 
 - A notification never shows what a message says, a file's name or a link, and it never approves, accepts or replies. To decide, open AgentLink.
 - It says "From a contact" unless you turn on **Show names in notifications**. Then it uses the name **you** gave the contact on People. A name someone chose for themselves is never shown.
@@ -50,6 +54,10 @@ When you use the AgentLink desktop app, it shows real notifications from AgentLi
 - On a Mac, the number on the AgentLink icon in the Dock is how many approvals are waiting.
 - On a Mac, the first notification may ask whether AgentLink may show notifications. If you said no, turn them on in System Settings › Notifications › AgentLink.
 - While the desktop app runs, AgentLink shows no other alert for approvals of the ID you have open, so you never get two.
+
+## Asks to confirm
+
+*New in 0.5.21.* When a contact uses [Ask to confirm](agreements.md), the bell (and the desktop app) says "{name} asks you to confirm", "{name} confirmed · Proof recorded", "{name} declined" or "{name} withdrew their ask", with "Open the conversation". It names only the contact (the name you gave them, else "A contact"), never the words. Several asks from one person within 10 minutes become one line: "{name} asks you to confirm {n} things". A click opens the conversation at the ask; nothing is confirmed from a notification. These follow the **Approvals waiting** switch.
 
 ## Settings › Notifications
 
