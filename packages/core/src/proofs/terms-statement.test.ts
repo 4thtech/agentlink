@@ -261,13 +261,13 @@ describe('statement shape (04 §3.4 "Statement asks")', () => {
     // Near-statements are ordinary terms (04 §3.4 "Where the line is").
     expect(isStatementTerms({ ...base, subject: `${STATEMENT}.` }, me)).toBe(false);
     expect(
-      isStatementTerms(
-        { ...base, price: { amount: '1.00', currency: 'USD', payer: them } },
-        me,
-      ),
+      isStatementTerms({ ...base, price: { amount: '1.00', currency: 'USD', payer: them } }, me),
     ).toBe(false);
     expect(
-      isStatementTerms({ ...base, deadlines: [{ ref: 'd1', due: '2027-01-01T00:00:00Z' }] } as never, me),
+      isStatementTerms(
+        { ...base, deadlines: [{ ref: 'd1', due: '2027-01-01T00:00:00Z' }] } as never,
+        me,
+      ),
     ).toBe(false);
     expect(
       isStatementTerms(
@@ -282,10 +282,7 @@ describe('statement shape (04 §3.4 "Statement asks")', () => {
       ),
     ).toBe(false);
     expect(
-      isStatementTerms(
-        { ...base, deliverables: [{ ...base.deliverables[0]!, id: 'x1' }] },
-        me,
-      ),
+      isStatementTerms({ ...base, deliverables: [{ ...base.deliverables[0]!, id: 'x1' }] }, me),
     ).toBe(false);
   });
 });
@@ -294,7 +291,8 @@ describe('Ask to confirm: recorded only after the confirm (04 §3.4.2 recordWhen
   it('one approval each; the Record runs once, after the accept; the receipt follows; nothing charged before', async () => {
     const { a, b } = await twoAgents();
     const { pending, approvalId, sent, offerId } = await asked(a, b);
-    noStatementText(pending, sent);
+    // The sheet shows the exact stored statement (context.terms, card.terms); nothing else does.
+    noStatementText(field(pending, 'summary'), sent);
     expect(field<Loose>(pending, 'card')).toMatchObject({
       decision: 'offer',
       autoAccept: 'statement',
@@ -322,9 +320,9 @@ describe('Ask to confirm: recorded only after the confirm (04 §3.4.2 recordWhen
       state: 'waiting',
     });
     // A repeat with the same approval sends nothing more and records nothing.
-    expect(await a.client.proposeTerms({ ...(await asArgs(b)), approvalId } as never)).toMatchObject(
-      { status: 'rejected', code: 'APPROVAL_USED' },
-    );
+    expect(
+      await a.client.proposeTerms({ ...(await asArgs(b)), approvalId } as never),
+    ).toMatchObject({ status: 'rejected', code: 'APPROVAL_USED' });
     expect(await outOfType(a, 'offer')).toHaveLength(1);
     // Nothing runs before the accept arrives.
     expect(await a.client.terms.recordConfirmedAsks()).toBe(0);
@@ -336,7 +334,7 @@ describe('Ask to confirm: recorded only after the confirm (04 §3.4.2 recordWhen
       state: 'open',
     });
     const { pending: bPending, approvalId: bApproval } = await confirmed(b, offerId);
-    noStatementText(bPending);
+    noStatementText(field(bPending, 'summary'));
     expect(field<Loose>(bPending, 'card')).toMatchObject({
       decision: 'accept',
       autoAccept: 'statement',
@@ -357,9 +355,7 @@ describe('Ask to confirm: recorded only after the confirm (04 §3.4.2 recordWhen
     expect(records).toHaveLength(1);
     expect(records[0]!.record).toMatchObject({ kind: RECORD_KIND.OFFER, signer: a.id });
     expect(await part(a, approvalId, 'record')).toMatchObject({ state: 'done' });
-    expect(await ledger(a)).toEqual([
-      expect.objectContaining({ approval_id: approvalId }),
-    ]);
+    expect(await ledger(a)).toEqual([expect.objectContaining({ approval_id: approvalId })]);
     expect(await a.client.terms.recordConfirmedAsks()).toBe(0);
     expect(chain.calls.notarize).toBe(1);
     expect(await a.client.terms.askState(offerId)).toMatchObject({ state: 'recorded' });

@@ -76,6 +76,11 @@ export type AutoAcceptMiss =
   | 'reject'
   /** A firm offer: never covered by the limits. */
   | 'firm_offer'
+  /**
+   * A statement ask or its confirm (D-160 (7)): never approved by any rule, not by the limits and
+   * not by `commitments.accept: allow`; the owner approves it with presence.
+   */
+  | 'statement'
   /** A newer own version exists: the owner sees the late-accept warning (IR-M1-20-1 F01). */
   | 'superseded'
   | 'contact_not_listed'

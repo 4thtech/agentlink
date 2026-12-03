@@ -872,8 +872,13 @@ export class ProofService implements RecordLookup, CommitmentRecorder {
    * commitment's single request). Chain chosen automatically (07 §6.3); nothing funded is
    * `needs_credits` with the top-up route, before anything is sent or requested. Signs nothing.
    */
-  async quoteCommitment(input: { readonly counterparty: string }): Promise<CommitmentQuote> {
+  async quoteCommitment(input: {
+    readonly counterparty: string;
+    /** D-160: read the credits again (no cached detection), as a deferred Record's claim does. */
+    readonly fresh?: boolean;
+  }): Promise<CommitmentQuote> {
     if (this.#platform === undefined) return rejected('PROOFS_UNAVAILABLE');
+    if (input.fresh === true) this.#selector?.clear();
     const self = await this.#self();
     const now = nowOf(this.#ctx);
     // The verifier refuses a card that expired before the record's chain time (07 §8).
@@ -1879,6 +1884,13 @@ export class ProofService implements RecordLookup, CommitmentRecorder {
       } catch {
         this.#log.warn('proof envelope not processed', { code: 'proof_inbound_error' });
       }
+    }
+    // D-160 (04 §3.4.2 `recordWhenAccepted`): a confirm stored in this pass runs the deferred
+    // Record of the ask it answers, once, under the asker's one approval.
+    try {
+      await this.#deps.terms().recordConfirmedAsks();
+    } catch {
+      this.#log.warn('deferred record failed', { code: 'deferred_error' });
     }
     if (queued.size > 0) await this.postQueuedReceipts(queued);
     return { signed, reports: flags };
