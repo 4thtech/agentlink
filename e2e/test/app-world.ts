@@ -116,6 +116,8 @@ export const createClientWithoutStub = nodeRuntimeDeps.createClient;
 export async function newComputer(
   relays: Relays = memoryRelays(),
   base?: string,
+  /** AGREE-PREVIEW: `proofs` replaces the no-proofs default (the owner preview's testnet platform). */
+  options: { readonly proofs?: RuntimeDeps['proofs'] } = {},
 ): Promise<Computer> {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'agentlink-u3k-')));
   const home = join(root, 'home');
@@ -128,7 +130,7 @@ export async function newComputer(
     openStore: (backend, agentId, path) => openAgentStoreWith(backend, agentId, path, { keychain }),
     transport: () =>
       nostrTransport({ connector: relays.connector as never, addressCheck: 'platform' }),
-    proofs: () => undefined,
+    proofs: options.proofs ?? (() => undefined),
     // No test reaches the real 4thTech drop: its short-invite route (`/v1/invite`, live since 2 Nov
     // 2026) would turn invites into short links that `runJoin` cannot resolve. A drop that answers
     // 404, as the drop did before that route, keeps invites on the long, deterministic form.
