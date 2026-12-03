@@ -7,7 +7,7 @@ summary: The page listing your proofs (with details, Check proof and Save proof 
 
 This page lists your proofs and shows your credits as the number of proofs you have left. In this pre-alpha release proof runs on test networks, with free test credits.
 
-<!-- screenshot: proofs-list -->
+<figure><img src="../../assets/screens/proofs-list.webp" alt="Proofs & credits: Your proofs, newest first, with an agreement and a message, each Paid and Proof recorded, and the Test credits card with the proofs left."><figcaption><p>Your proofs and your test credits.</p></figcaption></figure>
 
 ## Your proofs
 
@@ -41,7 +41,7 @@ How credits work: [Credits](../everyday-use/credits.md). What a proof makes publ
 
 You rarely need this: free test credits cover your proofs. If you want more test credits than the free ones, open **Under the hood · Add test credits manually** under the credits card. It holds **Add credits** and, when you have credits to take back, **Withdraw credits**. Adding test credits by hand works on one of the test networks; the panel names it.
 
-<!-- screenshot: credits-add-manually -->
+<figure><img src="../../assets/screens/credits-add-manually.webp" alt="Proofs & credits with no proofs yet: the Test credits card with 0 proofs left, "Your first proof adds free test credits automatically.", and Under the hood · Add test credits manually opened, with Add credits."><figcaption><p>Under the hood · Add test credits manually, under the credits card.</p></figcaption></figure>
 
 **Add credits** shows the network and the coin to send (test xDAI), your ID number with a QR code, and **Copy account** next to it. It also tells you how much to send:
 
