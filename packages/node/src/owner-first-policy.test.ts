@@ -308,7 +308,9 @@ describe('owner init signs the first rules with the first card (M1-36b-2; 04 §2
     expect(review).toBeLessThan(code);
     expect(run.written.join('\n')).toContain(`${CLI_COMMAND} policy remove-folder`);
     // No wallet words in the copy (11 §5).
-    expect(run.written.join('\n')).not.toMatch(/wallet|gas|seed phrase|transaction/i);
+    // The master code is random and can spell a banned word (e.g. "GAS"): leave it out, and match whole words.
+    const copy = run.written.filter((t) => !t.startsWith('Your master code: ')).join('\n');
+    expect(copy).not.toMatch(/\b(wallet|gas|seed phrase|transaction)s?\b/i);
   });
 
   it('reports the folder in the result', async () => {
