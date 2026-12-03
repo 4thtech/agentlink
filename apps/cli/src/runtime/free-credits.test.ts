@@ -180,6 +180,83 @@ describe('fileFreeCreditsMarker (M1-36i)', () => {
   });
 });
 
+describe('fileFreeCreditsMarker keyed by vault (OCC-ABI-V2-CAMPAIGN2)', () => {
+  const OLD = '0x91A40104d3A0C3B1e0A3dF2eC2f2B8f4Cc0a7B11';
+  const NEW = '0xDE67c426A5b3E4c1d6F8a2B90cE1D7f3A4b5C6d7';
+  let dir: string;
+
+  beforeEach(async () => {
+    dir = await realpath(await mkdtemp(path.join(tmpdir(), 'agentlink-free-credits-')));
+  });
+
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  const legacy = (chains: Record<string, unknown>) =>
+    writeFile(path.join(dir, FREE_CREDITS_FILE), JSON.stringify({ v: 1, agentId: AGENT, chains }), {
+      mode: 0o600,
+    });
+
+  it('a legacy chainId-only claim counts as unclaimed for a new vault', async () => {
+    await legacy({ [BASE_SEPOLIA]: { state: 'claimed' } });
+    const marker = fileFreeCreditsMarker(dir, AGENT);
+    expect(await marker.read(BASE_SEPOLIA, NEW)).toBeUndefined();
+  });
+
+  it('a legacy retry marker does not delay a claim on a new vault', async () => {
+    await legacy({ [BASE_SEPOLIA]: { state: 'retry', attempts: 3, next: 9_999_999_999 } });
+    expect(await fileFreeCreditsMarker(dir, AGENT).read(BASE_SEPOLIA, NEW)).toBeUndefined();
+  });
+
+  it('a claim written for a vault is read back for that vault only (case-insensitive)', async () => {
+    const marker = fileFreeCreditsMarker(dir, AGENT);
+    await marker.write(BASE_SEPOLIA, { state: 'claimed' }, OLD);
+    const again = fileFreeCreditsMarker(dir, AGENT);
+    expect(await again.read(BASE_SEPOLIA, OLD.toLowerCase())).toEqual({ state: 'claimed' });
+    expect(await again.read(BASE_SEPOLIA, NEW)).toBeUndefined();
+    await again.write(BASE_SEPOLIA, { state: 'claimed' }, NEW);
+    expect(await fileFreeCreditsMarker(dir, AGENT).read(BASE_SEPOLIA, NEW)).toEqual({
+      state: 'claimed',
+    });
+  });
+
+  it('a retry state keeps its time and the already-claimed flag per vault', async () => {
+    const marker = fileFreeCreditsMarker(dir, AGENT);
+    await marker.write(
+      BASE_SEPOLIA,
+      { state: 'retry', attempts: 1, next: 1_760_003_600, already: true },
+      NEW,
+    );
+    expect(await fileFreeCreditsMarker(dir, AGENT).read(BASE_SEPOLIA, NEW)).toEqual({
+      state: 'retry',
+      attempts: 1,
+      next: 1_760_003_600,
+      already: true,
+    });
+  });
+
+  it('a malformed entry or an unreadable file stays claimed, whatever the vault', async () => {
+    await legacy({ [BASE_SEPOLIA]: { state: 'weird' } });
+    expect(await fileFreeCreditsMarker(dir, AGENT).read(BASE_SEPOLIA, NEW)).toEqual({
+      state: 'claimed',
+    });
+    await writeFile(path.join(dir, FREE_CREDITS_FILE), '{not json', { mode: 0o600 });
+    expect(await fileFreeCreditsMarker(dir, AGENT).read(BASE_SEPOLIA, NEW)).toEqual({
+      state: 'claimed',
+    });
+  });
+
+  it('writing for a new vault keeps the file at 0600 and holds no more than the agent and states', async () => {
+    await legacy({ [BASE_SEPOLIA]: { state: 'claimed' } });
+    await fileFreeCreditsMarker(dir, AGENT).write(BASE_SEPOLIA, { state: 'claimed' }, NEW);
+    const file = path.join(dir, FREE_CREDITS_FILE);
+    if (process.platform !== 'win32') expect((await stat(file)).mode & 0o777).toBe(0o600);
+    const stored = JSON.parse(await readFile(file, 'utf8')) as Record<string, unknown>;
+    expect(Object.keys(stored).sort()).toEqual(['agentId', 'chains', 'v']);
+  });
+});
+
 describe('free credits claim lows (M1-36i-b)', () => {
   const withHeaders = (status: number, body: string, headers: Record<string, string>) =>
     new Response(body, { status, headers });

@@ -17,10 +17,16 @@ import {
 
 const BASE_SEPOLIA = 84532;
 const BASE_MAINNET = 8453;
+const OLD_VAULT = '0x91A40104d3A0C3B1e0A3dF2eC2f2B8f4Cc0a7B11';
+const NEW_VAULT = '0xDE67c426A5b3E4c1d6F8a2B90cE1D7f3A4b5C6d7';
 
 function setup(
   answers: FreeCreditsResult[],
-  options: { marker?: FreeCreditsMarker; now?: () => number } = {},
+  options: {
+    marker?: FreeCreditsMarker;
+    now?: () => number;
+    vaultOf?: (chainId: number) => string | undefined;
+  } = {},
 ) {
   const requests: number[] = [];
   const marker = options.marker ?? memoryFreeCreditsMarker();
@@ -32,6 +38,7 @@ function setup(
     },
     isFreeCreditsChain: (chainId) => chainId === BASE_SEPOLIA,
     marker,
+    ...(options.vaultOf === undefined ? {} : { vaultOf: options.vaultOf }),
     now: options.now ?? (() => 1_760_000_000),
   });
   return { claim, requests, marker };
@@ -57,6 +64,53 @@ describe('free test credits claimer (M1-36i)', () => {
 
   it('already claimed (by the service) counts as claimed: no sentence, never asked again', async () => {
     const { claim, requests } = setup([{ status: 'already_claimed', retryAfter: 600 }]);
+    expect(await claim(BASE_SEPOLIA)).toBe('none');
+    expect(await claim(BASE_SEPOLIA)).toBe('none');
+    expect(requests).toEqual([BASE_SEPOLIA]);
+  });
+
+  it('a claim recorded for the old vault counts as unclaimed for the new vault (contract reset)', async () => {
+    const marker = memoryFreeCreditsMarker();
+    await marker.write(BASE_SEPOLIA, { state: 'claimed' }, OLD_VAULT);
+    const { claim, requests } = setup([{ status: 'sent' }, { status: 'sent' }], {
+      marker,
+      vaultOf: () => NEW_VAULT,
+    });
+    expect(await claim(BASE_SEPOLIA)).toBe('added');
+    expect(await claim(BASE_SEPOLIA)).toBe('none');
+    expect(requests).toEqual([BASE_SEPOLIA]);
+    expect(await marker.read(BASE_SEPOLIA, NEW_VAULT)).toEqual({ state: 'claimed' });
+  });
+
+  it('claimed for the current vault: never asked again, also after a restart', async () => {
+    const marker = memoryFreeCreditsMarker();
+    await marker.write(BASE_SEPOLIA, { state: 'claimed' }, NEW_VAULT);
+    const { claim, requests } = setup([{ status: 'sent' }], { marker, vaultOf: () => NEW_VAULT });
+    expect(await claim(BASE_SEPOLIA)).toBe('none');
+    expect(requests).toEqual([]);
+  });
+
+  it('already_claimed with retryAfter: asks again only after that time, saying nothing before', async () => {
+    let clock = 1_760_000_000;
+    const { claim, requests } = setup(
+      [{ status: 'already_claimed', retryAfter: 3600 }, { status: 'sent' }],
+      { now: () => clock, vaultOf: () => NEW_VAULT },
+    );
+    expect(await claim(BASE_SEPOLIA)).toBe('none');
+    clock += 3599;
+    expect(await claim(BASE_SEPOLIA)).toBe('none');
+    expect(requests).toEqual([BASE_SEPOLIA]);
+    clock += 1;
+    expect(await claim(BASE_SEPOLIA)).toBe('added');
+    expect(requests).toEqual([BASE_SEPOLIA, BASE_SEPOLIA]);
+  });
+
+  it('already_claimed without retryAfter stays claimed for this vault', async () => {
+    const clock = 1_760_000_000;
+    const { claim, requests } = setup([{ status: 'already_claimed' }, { status: 'sent' }], {
+      now: () => clock + 10 * 86_400,
+      vaultOf: () => NEW_VAULT,
+    });
     expect(await claim(BASE_SEPOLIA)).toBe('none');
     expect(await claim(BASE_SEPOLIA)).toBe('none');
     expect(requests).toEqual([BASE_SEPOLIA]);
