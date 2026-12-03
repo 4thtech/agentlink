@@ -19,6 +19,8 @@ import { proofsRoutes } from './proofs.js';
 const AGENT = '0x71c4000000000000000000000000000000009a2e';
 const RECORD = '0x' + 'ab'.repeat(32);
 const ENVELOPE = 'env-7f3a19c2-leak-marker';
+/** PROOF-LIST-DETAIL: the row's opaque id, the record ID's 32 bytes as base64url. */
+const RECORD_ID = 'q6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6s';
 
 type ListFn = LocalUiReadClient['proofs']['list'];
 type CreditsFn = LocalUiReadClient['proofs']['creditsBalance'];
@@ -224,9 +226,10 @@ describe('GET /api/ui/proofs: the proof list', () => {
     expect(res.body).toEqual({
       status: 'ok',
       items: [
-        { direction: 'sent', state: 'recorded', createdAt: 30 },
-        { direction: 'received', state: 'recorded', createdAt: 20 },
-        { direction: 'sent', state: 'submitted', createdAt: 10 },
+        // PROOF-LIST-DETAIL: the opaque id (base64url) and the fixed cost word (none when received).
+        { direction: 'sent', state: 'recorded', createdAt: 30, id: RECORD_ID, cost: 'paid' },
+        { direction: 'received', state: 'recorded', createdAt: 20, id: RECORD_ID },
+        { direction: 'sent', state: 'submitted', createdAt: 10, id: RECORD_ID, cost: 'held' },
       ],
       nextCursor: `10~${RECORD}`,
     });
@@ -268,7 +271,7 @@ describe('GET /api/ui/proofs: the proof list', () => {
     const res = await route('/api/ui/proofs').handler(ctx(fakeClient(list)), req());
     expect(res.body).toEqual({
       status: 'ok',
-      items: [{ direction: 'sent', state: 'recorded', createdAt: 5 }],
+      items: [{ direction: 'sent', state: 'recorded', createdAt: 5, id: RECORD_ID, cost: 'paid' }],
     });
     expect(JSON.stringify(res.body)).not.toContain('onerror');
   });
