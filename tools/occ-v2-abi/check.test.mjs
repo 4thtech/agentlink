@@ -29,6 +29,7 @@ import {
   readPin,
   runCheck,
 } from './check.mjs';
+import { renderGenerated } from './render.mjs';
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
@@ -129,6 +130,7 @@ describe('occ-v2-abi bundle check', () => {
       join(dir, 'release.json'),
       `${JSON.stringify({ ...pin, tag: 'unreleased', unreleased: 'test PR', manifestSha256: sha256(text) }, null, 2)}\n`,
     );
+    for (const [p, t] of Object.entries(renderGenerated(dir))) writeFileSync(join(dir, p), t);
     return dir;
   }
 

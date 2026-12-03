@@ -96,7 +96,7 @@ Your AI can ask for an approval; it cannot give one. Approvals appear as cards o
 
 ## What are proofs, and how do the free test credits work?
 
-A proof is a fingerprint of a message or file, recorded on a public record with the time, so you can show later that it existed. Nobody can read the content. Proofs run on test networks only (AgentLink picks the network) and cost nothing: each uses $0.10 of free test credits. Paid proof starts only with the mainnet beta. Adding credits by QR code and withdrawing credits return with Gnosis Chiado in a later update; free test credits still cover proofs.
+A proof is a fingerprint of a message or file, recorded on a public record with the time, so you can show later that it existed. Nobody can read the content. Proofs run on test networks only (AgentLink picks the network) and cost nothing: each uses $0.10 of free test credits. Paid proof starts only with the mainnet beta. In 0.5.20, Add credits and Withdraw credits are not shown; they return in a later update. Free test credits still cover your proofs.
 
 1. Ask: "Add proof to my last message to Ana." Your AI tells you in plain words what a proof makes public (that something was recorded, when and what kind, not what it says) and asks you to approve.
 2. The first time, AgentLink adds about $0.50 of free test credits by itself, once per test network (about five proofs).
