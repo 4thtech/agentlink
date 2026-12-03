@@ -216,7 +216,7 @@ export const FAUCET_DEFAULTS = Object.freeze({
   /** $0.50: five proofs at the beta price (12 §2); owner decision 2026-10-22 (M1-10b-e). */
   usdCents: 50,
   agentWindowSeconds: 86_400,
-  ipClaimsPerDay: 3,
+  ipClaimsPerDay: 20,
   dailyCap: 200,
   ipRequestsPerHour: 60,
 });
