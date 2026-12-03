@@ -20,6 +20,8 @@ import {
   createReadClient,
   getChainConfig,
 } from './index.js';
+import { FEE_TYPE_IDS, OFFICIAL_APP_ID } from '../fees/index.js';
+import { NOTARIZE_FEE_TYPE, OFFICIAL_APP } from './state.js';
 
 const config = getChainConfig(84532) as ChainConfig;
 const ADDRESS_CHECKED = Symbol.for('agentlink.address-checked-rpc-fetch');
@@ -317,5 +319,12 @@ describe('createBroadcaster', () => {
     const err = await broadcast('0x02f0').catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ChainError);
     expect(String((err as Error).message)).not.toMatch(/https|nonce/);
+  });
+});
+
+describe('proofFee constants', () => {
+  it('state.ts repeats the fee type and the official app ID of fees/quote.ts (no import cycle)', () => {
+    expect(NOTARIZE_FEE_TYPE).toBe(FEE_TYPE_IDS.NOTARIZE);
+    expect(OFFICIAL_APP).toBe(OFFICIAL_APP_ID);
   });
 });

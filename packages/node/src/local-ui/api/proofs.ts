@@ -149,10 +149,16 @@ function usdMicros(value: string | null): bigint | undefined {
   return BigInt(m[1] as string) * 1_000_000n + BigInt(frac);
 }
 
-/** `$4.80`: whole dollars and cents, rounded down. */
+/** `$4.80`: whole dollars and cents, rounded down; a sub-cent amount keeps its digits (`$0.004`). */
 function dollars(micros: bigint): string {
+  if (micros > 0n && micros < 10_000n) return subCent(micros);
   const cents = micros / 10_000n;
   return `$${(cents / 100n).toString()}.${(cents % 100n).toString().padStart(2, '0')}`;
+}
+
+/** `$0.004`: below a cent, down to the micro-dollar, so a real amount never shows as `$0.00`. */
+function subCent(micros: bigint): string {
+  return `$0.${micros.toString().padStart(6, '0').replace(/0+$/, '')}`;
 }
 
 /**
@@ -187,6 +193,8 @@ function creditsBody(view: CreditsView): JsonObject | undefined {
   let read = 0;
   /** The price on a network with a proof left; on the starting network; on any network. */
   let funded: bigint | undefined;
+  /** The owner's default network, when it holds a proof's worth: it is charged first (07 §6.3). */
+  let preferred: bigint | undefined;
   let starting: bigint | undefined;
   let any: bigint | undefined;
   const lower = (a: bigint | undefined, b: bigint): bigint => (a === undefined || b < a ? b : a);
@@ -218,13 +226,22 @@ function creditsBody(view: CreditsView): JsonObject | undefined {
       any = lower(any, each.micros);
       if (chain.starting === true) starting = lower(starting, each.micros);
       if (here > 0n) funded = lower(funded, each.micros);
+      if (here > 0n && chain.preferred === true) preferred = lower(preferred, each.micros);
     }
   }
   if (read === 0) return undefined;
-  const shown = funded ?? starting ?? any;
-  // Never a made-up price: without one read from a network there is nothing true to show.
-  if (shown === undefined) return undefined;
+  const shown = preferred ?? funded ?? starting ?? any;
   const max = BigInt(Number.MAX_SAFE_INTEGER);
+  // Never a made-up price: with none read from any network the balance still shows, marked partial.
+  if (shown === undefined) {
+    return {
+      status: 'ok',
+      proofsLeft: Number(left > max ? max : left),
+      balance: dollars(total),
+      test: view.chains.every((c) => c.testnet),
+      partial: true,
+    };
+  }
   return {
     status: 'ok',
     proofsLeft: Number(left > max ? max : left),

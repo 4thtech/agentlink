@@ -23,8 +23,8 @@ export type CreditsAnswer =
       readonly kind: 'ok';
       readonly proofsLeft: number;
       readonly balance: string;
-      /** One proof, `$N.NN` (core's price, from the chain schedule). */
-      readonly price: string;
+      /** One proof, `$N.NN` or `$0.001` (core's price); absent when no network's price could be read. */
+      readonly price?: string;
       readonly test: boolean;
       readonly partial: boolean;
     }
@@ -39,7 +39,7 @@ const STATES: ReadonlySet<string> = new Set([
   'failed',
 ]);
 const CURSOR = /^[\x21-\x7e]{1,220}$/;
-const BALANCE = /^\$[0-9]{1,32}\.[0-9]{2}$/;
+const BALANCE = /^\$[0-9]{1,32}\.[0-9]{2,6}$/;
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -79,14 +79,15 @@ export function parseCredits(data: unknown): CreditsAnswer {
     proofsLeft < 0 ||
     typeof balance !== 'string' ||
     !BALANCE.test(balance) ||
-    typeof price !== 'string' ||
-    !BALANCE.test(price) ||
+    (price !== undefined && (typeof price !== 'string' || !BALANCE.test(price))) ||
     typeof test !== 'boolean' ||
     typeof partial !== 'boolean'
   ) {
     return { kind: 'unavailable' };
   }
-  return { kind: 'ok', proofsLeft, balance, price, test, partial };
+  return price === undefined
+    ? { kind: 'ok', proofsLeft, balance, test, partial }
+    : { kind: 'ok', proofsLeft, balance, price, test, partial };
 }
 
 /** The list path: the first page, or the page after `cursor`. */

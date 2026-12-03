@@ -2842,7 +2842,15 @@ export class ProofService implements RecordLookup, CommitmentRecorder {
    * before init.
    */
   async creditsBalance(): Promise<CreditsView> {
-    return readCredits(this.#platform, await this.#deps.identity.agentAddress());
+    let defaultChain: string | undefined;
+    try {
+      const effective = await this.#deps.ownerActions.loadPolicy();
+      defaultChain =
+        effective.mode === 'fail_closed' ? undefined : effective.policy.proofs.defaultChain;
+    } catch {
+      // The policy cannot be read: the balance still shows, without the default network's price.
+    }
+    return readCredits(this.#platform, await this.#deps.identity.agentAddress(), defaultChain);
   }
 
   /**

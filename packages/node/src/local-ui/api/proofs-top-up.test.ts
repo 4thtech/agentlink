@@ -277,6 +277,13 @@ describe('routes (M1-11c-a4c)', () => {
 });
 
 describe('GET /api/ui/proofs/top-up', () => {
+  it('a sub-cent amount keeps its digits, never $0.00', async () => {
+    const addable = { amount: (4n * 10n ** 15n).toString(), usd: '0.004' };
+    const { context } = ctx(okView([chiado({ addable })]));
+    const res = await readRoute('/api/ui/proofs/top-up').handler(context, req());
+    expect(JSON.stringify(res.body)).toContain('"usd":"$0.004"');
+  });
+
   it('Chiado: the address for the QR code and the amounts; Base Sepolia coming soon', async () => {
     const { context } = ctx(okView());
     const res = await readRoute('/api/ui/proofs/top-up').handler(context, req());

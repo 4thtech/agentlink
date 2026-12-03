@@ -18,8 +18,8 @@ import { ChainError } from './errors.js';
 import type { ReadClient } from './read-client.js';
 
 /** `FEE_TYPE_IDS.NOTARIZE` and `OFFICIAL_APP_ID` (fees/quote.ts), here without the import cycle. */
-const NOTARIZE_FEE_TYPE = 0;
-const OFFICIAL_APP: Hex = `0x${'0'.repeat(64)}`;
+export const NOTARIZE_FEE_TYPE = 0;
+export const OFFICIAL_APP: Hex = `0x${'0'.repeat(64)}`;
 
 const ZERO_ADDRESS = `0x${'0'.repeat(40)}`;
 

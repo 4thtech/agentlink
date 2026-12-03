@@ -371,6 +371,7 @@ describe('ProofService.creditsBalance and requestFaucet (M1-11r-a)', () => {
       'chainId',
       'credits',
       'freeCredits',
+      'preferred',
       'starting',
       'testnet',
     ]);
@@ -412,6 +413,7 @@ describe('ProofService.creditsBalance and requestFaucet (M1-11r-a)', () => {
         chain: BASE_SEPOLIA.key,
         testnet: true,
         freeCredits: true,
+        preferred: true,
         starting: true,
         available: false,
         credits: [],

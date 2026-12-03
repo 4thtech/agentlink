@@ -119,6 +119,7 @@ function chain(
     chain?: string;
     price?: string | null;
     starting?: boolean;
+    preferred?: boolean;
   } = {},
 ): Extract<CreditsView, { status: 'ok' }>['chains'][number] {
   const price = over.price === undefined ? '0.1' : over.price;
@@ -129,6 +130,7 @@ function chain(
     testnet: over.testnet ?? true,
     freeCredits: true,
     starting: over.starting ?? chainId === 84532,
+    ...(over.preferred === undefined ? {} : { preferred: over.preferred }),
     available: over.available ?? true,
     credits: usd.map((u) => ({
       token: 'USDC',
@@ -375,12 +377,49 @@ describe('GET /api/ui/proofs/credits: proofs left', () => {
     });
   });
 
-  it('with no price readable on any network: unavailable, never a made-up price', async () => {
+  it('with no price readable on any network: the balance, partial, and no made-up price', async () => {
     const res = await route('/api/ui/proofs/credits').handler(
       ctx(fakeClient(undefined, okCredits([chain(['1'], { price: null })]))),
       req(),
     );
-    expect(res).toEqual({ status: 503, body: { error: 'unavailable' } });
+    expect(res).toEqual({
+      status: 200,
+      body: { status: 'ok', proofsLeft: 0, balance: '$1.00', test: true, partial: true },
+    });
+  });
+
+  it("the price shown is the default network's when it is funded, even when dearer", async () => {
+    const res = await route('/api/ui/proofs/credits').handler(
+      ctx(
+        fakeClient(
+          undefined,
+          okCredits([chain(['1'], { preferred: true }), chiadoChain(['0.05'], '0.001')]),
+        ),
+      ),
+      req(),
+    );
+    expect(res.body).toMatchObject({ pricePerProof: '$0.10', price: '$0.10' });
+  });
+
+  it("an unfunded default network does not set the price (the cheapest funded one's does)", async () => {
+    const res = await route('/api/ui/proofs/credits').handler(
+      ctx(
+        fakeClient(
+          undefined,
+          okCredits([chain(['0'], { preferred: true }), chiadoChain(['0.05'], '0.001')]),
+        ),
+      ),
+      req(),
+    );
+    expect(res.body).toMatchObject({ pricePerProof: '$0.001' });
+  });
+
+  it('a sub-cent balance never shows as $0.00', async () => {
+    const res = await route('/api/ui/proofs/credits').handler(
+      ctx(fakeClient(undefined, okCredits([chiadoChain(['0.004'])]))),
+      req(),
+    );
+    expect(res.body).toMatchObject({ balance: '$0.004' });
   });
 
   it('shares the fixed answers with the other page routes (route-types.ts)', () => {

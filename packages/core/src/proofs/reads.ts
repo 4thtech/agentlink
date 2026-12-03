@@ -44,6 +44,11 @@ export interface ChainCredits {
   readonly freeCredits: boolean;
   /** New users start on this chain's network (CHIADO-ON, D-160 (12); chain `isStartingChain`). */
   readonly starting: boolean;
+  /**
+   * The owner's `proofs.defaultChain` names this chain (its key or its network family): the proof is
+   * charged here first when it holds credits (07 §6.3). Absent when no default chain is set.
+   */
+  readonly preferred?: boolean;
   /** False when the chain could not be read just now; `credits` is then empty. */
   readonly available: boolean;
   readonly credits: readonly {
@@ -144,10 +149,15 @@ async function proofPriceOf(
   }
 }
 
+/** `proofs.defaultChain` is a chain key or a network family (`base`, `gnosis`; 06 §3). */
+const isDefaultChain = (key: string, defaultChain: string): boolean =>
+  key === defaultChain || key.replace(/-(sepolia|chiado|holesky|amoy)$/, '') === defaultChain;
+
 /** The agent's credits on every chain of the platform, read in parallel (07 §6.3). */
 export async function readCredits(
   platform: ProofsPlatform | undefined,
   agentId: string | undefined,
+  defaultChain?: string,
 ): Promise<CreditsView> {
   if (platform === undefined || agentId === undefined) return UNAVAILABLE;
   const chains = platform.chains;
@@ -183,6 +193,9 @@ export async function readCredits(
           testnet: chain.config.testnet,
           freeCredits: isFreeCreditsChain(platform, chain),
           starting: platform.kit.isStartingChain(chain.config),
+          ...(defaultChain === undefined
+            ? {}
+            : { preferred: isDefaultChain(chain.config.key, defaultChain) }),
           available: credits !== undefined,
           credits: Object.freeze(
             (credits ?? []).map((c) =>
