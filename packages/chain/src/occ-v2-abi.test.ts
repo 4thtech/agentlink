@@ -36,9 +36,10 @@ import {
   occFeeVaultRelayAbi,
   occManagedAbi,
   occNotaryAbi,
+  occNotaryClientAbi,
   openZeppelinInheritedAbi,
 } from '@4thtech-io/occ-v2-abi';
-import { getAddress } from 'viem';
+import { decodeErrorResult, encodeErrorResult, encodeFunctionData, getAddress } from 'viem';
 import { describe, expect, it } from 'vitest';
 import { OCC_V2_ABI_PIN, loadOccV2Contracts } from './index.js';
 
@@ -68,42 +69,18 @@ function surface(abi: readonly Item[]): (readonly [string, string, string])[] {
 }
 
 const ABIS: Record<string, readonly Item[]> = {
+  IFeeVault: occFeeVaultAbi,
+  IManagedUpgradeable: occManagedAbi,
+  INotary: occNotaryAbi,
   IOCCErrors: occErrorsAbi,
-  IOCCFeeVault: occFeeVaultAbi,
-  IOCCManaged: occManagedAbi,
-  IOCCNotary: occNotaryAbi,
   OpenZeppelinInherited: openZeppelinInheritedAbi,
 };
 
 const PINNED_SURFACE: Record<string, readonly (readonly [string, string, string])[]> = {
-  IOCCErrors: [
-    ['error', 'AppExists()', '0x4aed37ce'],
-    ['error', 'AppInactive()', '0x89693c82'],
-    ['error', 'BelowMinDeposit()', '0x96ec8e54'],
-    ['error', 'ConflictingReceipt()', '0x949896d9'],
-    ['error', 'DepositMismatch()', '0xe45a15b0'],
-    ['error', 'EnforcedPause()', '0xd93c0665'],
-    ['error', 'ExpectedPause()', '0x8dfc202b'],
-    ['error', 'Expired()', '0x203d82d8'],
-    ['error', 'FeeAboveCap()', '0x652853ee'],
-    ['error', 'FeeAboveMax(uint256,uint256)', '0x7b7d1b03'],
-    ['error', 'InsufficientCredits(address,address,uint256,uint256)', '0x4c6fea3e'],
-    ['error', 'InvalidCapChange()', '0x8ca8b9f9'],
-    ['error', 'InvalidSignature()', '0x8baa579f'],
-    ['error', 'MultipleAboveMax()', '0x4828b69b'],
-    ['error', 'NotIntegrator()', '0xf0048a50'],
-    ['error', 'NotModule()', '0x9ba0c83a'],
-    ['error', 'NotRecipient()', '0x586d3357'],
-    ['error', 'NotSigner()', '0xa1b035c8'],
-    ['error', 'ReceiptExists()', '0x4b707235'],
-    ['error', 'RecordExists()', '0x8301f393'],
-    ['error', 'RecordNotFound()', '0x3e07f1a1'],
-    ['error', 'TokenNotAllowed(address)', '0x94403b70'],
-    ['error', 'TransferFailed()', '0x90b8ec18'],
-    ['error', 'UpgradesAreFrozen()', '0xb60e7ed8'],
-    ['error', 'ZeroAddress()', '0xd92e233d'],
-  ],
-  IOCCFeeVault: [
+  IFeeVault: [
+    ['function', 'acceptIntegrator(bytes32)', '0x708d645b'],
+    ['function', 'accruedIntegratorFees(bytes32,address)', '0xbbf32bba'],
+    ['function', 'accruedProtocolFees(address)', '0xa641fc85'],
     ['function', 'charge(address,uint8,bytes32,address,uint256)', '0x8e575828'],
     ['function', 'creditsOf(address,address)', '0x9235f837'],
     ['function', 'deposit(address,uint256)', '0x47e7ef24'],
@@ -114,52 +91,54 @@ const PINNED_SURFACE: Record<string, readonly (readonly [string, string, string]
       'depositWithAuthorization(address,address,uint256,uint256,uint256,bytes32,uint8,bytes32,bytes32)',
       '0x8a94d4fc',
     ],
+    [
+      'function',
+      'depositWithAuthorizationSignature(address,address,uint256,uint256,uint256,bytes32,bytes)',
+      '0x1e74cdc2',
+    ],
+    [
+      'function',
+      'depositWithPermit(address,address,uint256,uint256,uint8,bytes32,bytes32)',
+      '0x8ef59739',
+    ],
     ['function', 'feeTokenAllowed(address)', '0xd9ad0218'],
     ['function', 'getApp(bytes32)', '0x42c71f1d'],
-    ['function', 'integratorAccrued(bytes32,address)', '0x4968cf8e'],
     ['function', 'integratorFee(bytes32,uint8,address)', '0xe9b3d23d'],
     ['function', 'integratorFeeCapMultiple()', '0x2cdc95ac'],
     ['function', 'isModule(address)', '0x42f6e389'],
-    ['function', 'lowerMaxProtocolFee(uint8,address,uint256)', '0x5c903c3a'],
-    ['function', 'maxProtocolFee(uint8,address)', '0x066b6c4c'],
-    ['function', 'minDeposit(address)', '0x3c29f839'],
+    ['function', 'lowerProtocolFeeCap(uint8,address,uint256)', '0xf04b32bf'],
+    ['function', 'minGaslessDeposit(address)', '0xefe47dd4'],
     ['function', 'pause()', '0x8456cb59'],
-    ['function', 'paused()', '0x5c975abb'],
-    ['function', 'protocolAccrued(address)', '0x913f5136'],
+    ['function', 'pendingIntegrator(bytes32)', '0x558bd665'],
+    ['function', 'proposeIntegrator(bytes32,address)', '0x9545b264'],
     ['function', 'protocolFee(uint8,address)', '0x6bbc2cce'],
-    ['function', 'quote(uint8,address,bytes32)', '0x01cc9947'],
-    ['function', 'raiseMaxProtocolFee(uint8,address,uint256)', '0xfab275d6'],
+    ['function', 'protocolFeeCap(uint8,address)', '0x0bc2b0a0'],
+    ['function', 'quote(uint8,bytes32,address)', '0xaf8adeb8'],
+    ['function', 'raiseProtocolFeeCap(uint8,address,uint256)', '0xd8c30450'],
     ['function', 'registerApp(string)', '0xb3a55f64'],
     ['function', 'registerModule(address)', '0xad64ae4b'],
     ['function', 'removeModule(address)', '0xa0632461'],
     ['function', 'setAppActive(bytes32,bool)', '0x2225ca1f'],
     ['function', 'setFeeTokenAllowed(address,bool)', '0xa8990a2f'],
-    ['function', 'setIntegrator(bytes32,address)', '0x2de34c56'],
     ['function', 'setIntegratorFee(bytes32,uint8,address,uint256)', '0xd2432cc8'],
     ['function', 'setIntegratorFeeCapMultiple(uint16)', '0x671876ce'],
-    ['function', 'setMinDeposit(address,uint256)', '0x912d1a86'],
+    ['function', 'setMinGaslessDeposit(address,uint256)', '0x015fc154'],
     ['function', 'setProtocolFee(uint8,address,uint256)', '0x294fd4c6'],
     ['function', 'setTreasury(address)', '0xf0f44260'],
     ['function', 'sweep(address)', '0x01681a62'],
     ['function', 'treasury()', '0x61d027b3'],
     ['function', 'unpause()', '0x3f4ba83a'],
-    ['function', 'upgradeToAndCall(address,bytes)', '0x4f1ef286'],
     ['function', 'withdraw(address,uint256,address)', '0x69328dec'],
-    ['function', 'withdrawIntegrator(bytes32,address,address)', '0xbbf5c412'],
+    ['function', 'withdrawIntegratorFees(bytes32,address,address)', '0x2af9210d'],
+    [
+      'event',
+      'AppActiveSet(bytes32,bool)',
+      '0xe37d21d950f7568fb2cd0b7de3c01db681eb1bc4bede4cc6573e70655472a4a9',
+    ],
     [
       'event',
       'AppRegistered(bytes32,address,string)',
       '0xbea7ac15a48772a17a8be62b60631c94946c80a265e7f5b9a0c71e0736da71f1',
-    ],
-    [
-      'event',
-      'AppStatusChanged(bytes32,bool)',
-      '0xefab6648e2d39e15a02c16a8fc710bc66a8cc1a9847e6bfb0fe91131c712b469',
-    ],
-    [
-      'event',
-      'CapSet(uint8,address,uint256)',
-      '0x8dd110f187eef9805f7deb4ef887872c412ba50e3f793165b370b6f9ccfc8858',
     ],
     [
       'event',
@@ -173,43 +152,58 @@ const PINNED_SURFACE: Record<string, readonly (readonly [string, string, string]
     ],
     [
       'event',
-      'FeeSet(uint8,address,uint256)',
-      '0x7b502606b2c44fd974a63ff1d267c7f7160e930edf36f250445813b3f31f5bbc',
+      'FeeTokenAllowedSet(address,bool)',
+      '0xaadbb757c31b2ba4646b4346545576143b41aa8691e5e9e1a15924e287bfaf36',
     ],
     [
       'event',
-      'IntegratorChanged(bytes32,address,address)',
-      '0xecb38c1c01b9e08107595432f72bc3684ec2c27aa99b68ae880411acafd33035',
+      'IntegratorFeeCapMultipleSet(uint16,uint16)',
+      '0x8b596fb360f00185cb52ec2ce17bac7e1b00b13bd39660b6a0c0da0e2cba57af',
     ],
     [
       'event',
-      'IntegratorFeeCapMultipleSet(uint16)',
-      '0x22646512b9d250595c50a228719817a86f86eee1c892e81f2404c37316c007fc',
+      'IntegratorFeeSet(bytes32,uint8,address,uint256,uint256)',
+      '0xc6edf9478eb7d5ca0e7b3fc5994d4a19d5ce2408d77c88d7406b68df78f5dc05',
     ],
     [
       'event',
-      'IntegratorFeeSet(bytes32,uint8,address,uint256)',
-      '0xc3f0aab98f669b80972eb55f33968ea4366c802317150c880586f016d463d976',
+      'IntegratorFeesWithdrawn(bytes32,address,address,uint256)',
+      '0xafd5a791097db7443e0869df6ca1d49e46dd18c5211371805ae4a44aeffa2085',
     ],
     [
       'event',
-      'IntegratorWithdrawn(bytes32,address,address,uint256)',
-      '0xcac356a908751f5b49b3ed4189913b3cf47d2c50623119a772130c6aa6432c9c',
+      'IntegratorProposed(bytes32,address,address)',
+      '0xfe3ffac8a8e0e150fb053b753c429722f81fd673183cd76ebf30887f9a4b5199',
     ],
     [
       'event',
-      'MinDepositSet(address,uint256)',
-      '0x10e01ab58d6a5b3e12d9a24cf08225b00864f088f38434a62aa3edc46402d286',
+      'IntegratorTransferred(bytes32,address,address)',
+      '0x5d6c8c0aefc1114ea431518bc4b045df449cbab6172988e99f89a390f72e2b34',
     ],
     [
       'event',
-      'ModuleSet(address,bool)',
-      '0x96bf850214e832f3d463d74cdf933b2aa73175e078496bd11f5e8afaeb2bbb9c',
+      'MinGaslessDepositSet(address,uint256,uint256)',
+      '0x7919ebf746a64ca74e1ef312d7bce7742d13604688584558d6b33cbf5e8d0e28',
     ],
     [
       'event',
-      'Paused(address)',
-      '0x62e78cea01bee320cd4e420270b5ea74000d11b0c9f74754ebdbfc544b05a258',
+      'ModuleRegistered(address)',
+      '0x0961fbae397458c42f3f186eaabee4a989aafde93ac5d8d122cff462423a241e',
+    ],
+    [
+      'event',
+      'ModuleRemoved(address)',
+      '0x0a1ee69f55c33d8467c69ca59ce2007a737a88603d75392972520bf67cb513b8',
+    ],
+    [
+      'event',
+      'ProtocolFeeCapSet(uint8,address,uint256,uint256)',
+      '0x9cbf79a2ac7ac483dd08f063fe3332bd15aa87f9f6cb87a365e4556c6d1fa1b6',
+    ],
+    [
+      'event',
+      'ProtocolFeeSet(uint8,address,uint256,uint256)',
+      '0xb38cf3af2196d267a4b80936157ca8c482e2f35e7e49883604cc2b79094f33e4',
     ],
     [
       'event',
@@ -218,18 +212,8 @@ const PINNED_SURFACE: Record<string, readonly (readonly [string, string, string]
     ],
     [
       'event',
-      'TokenAllowed(address,bool)',
-      '0x9a8e30a8658b96ab3f034ce4bac6806278b4aee5880ccdd1ac35e4ed5bb31d23',
-    ],
-    [
-      'event',
       'TreasuryChanged(address,address)',
       '0x8c3aa5f43a388513435861bf27dfad7829cd248696fed367c62d441f62954496',
-    ],
-    [
-      'event',
-      'Unpaused(address)',
-      '0x5db9ee0a495bf2e6ff9c91a7834c1ba4fdd244a5e8aa4e537bd38aeae4b073aa',
     ],
     [
       'event',
@@ -238,47 +222,42 @@ const PINNED_SURFACE: Record<string, readonly (readonly [string, string, string]
     ],
     ['error', 'AppExists()', '0x4aed37ce'],
     ['error', 'AppInactive()', '0x89693c82'],
-    ['error', 'BelowMinDeposit()', '0x96ec8e54'],
+    ['error', 'AppNotFound()', '0x44b36949'],
+    ['error', 'BelowMinGaslessDeposit()', '0x090481ba'],
     ['error', 'ConflictingReceipt()', '0x949896d9'],
     ['error', 'DepositMismatch()', '0xe45a15b0'],
-    ['error', 'EnforcedPause()', '0xd93c0665'],
-    ['error', 'ExpectedPause()', '0x8dfc202b'],
     ['error', 'Expired()', '0x203d82d8'],
     ['error', 'FeeAboveCap()', '0x652853ee'],
     ['error', 'FeeAboveMax(uint256,uint256)', '0x7b7d1b03'],
+    ['error', 'FeeTokenNotAllowed(address)', '0x6b733c86'],
     ['error', 'InsufficientCredits(address,address,uint256,uint256)', '0x4c6fea3e'],
+    ['error', 'IntegratorFeeCapMultipleTooHigh()', '0x842bc26e'],
     ['error', 'InvalidCapChange()', '0x8ca8b9f9'],
+    ['error', 'InvalidReceiptType()', '0x75e84bdb'],
     ['error', 'InvalidSignature()', '0x8baa579f'],
-    ['error', 'MultipleAboveMax()', '0x4828b69b'],
+    ['error', 'InvalidTreasury()', '0x14bcf5c8'],
+    ['error', 'LengthMismatch()', '0xff633a38'],
+    ['error', 'NativeValueMismatch()', '0xda52ba9e'],
     ['error', 'NotIntegrator()', '0xf0048a50'],
     ['error', 'NotModule()', '0x9ba0c83a'],
+    ['error', 'NotPendingIntegrator()', '0xb2de64bc'],
     ['error', 'NotRecipient()', '0x586d3357'],
     ['error', 'NotSigner()', '0xa1b035c8'],
+    ['error', 'PermitAlreadyUsed()', '0x493efc19'],
+    ['error', 'PermitNotConsumed()', '0x069ec942'],
     ['error', 'ReceiptExists()', '0x4b707235'],
     ['error', 'RecordExists()', '0x8301f393'],
     ['error', 'RecordNotFound()', '0x3e07f1a1'],
-    ['error', 'TokenNotAllowed(address)', '0x94403b70'],
     ['error', 'TransferFailed()', '0x90b8ec18'],
-    ['error', 'UpgradesAreFrozen()', '0xb60e7ed8'],
+    ['error', 'UpgradesAlreadyFrozen()', '0xd3415be3'],
     ['error', 'ZeroAddress()', '0xd92e233d'],
+    ['error', 'ZeroAmount()', '0x1f2a2005'],
   ],
-  IOCCManaged: [
+  IManagedUpgradeable: [
     ['function', 'pause()', '0x8456cb59'],
-    ['function', 'paused()', '0x5c975abb'],
     ['function', 'unpause()', '0x3f4ba83a'],
-    ['function', 'upgradeToAndCall(address,bytes)', '0x4f1ef286'],
-    [
-      'event',
-      'Paused(address)',
-      '0x62e78cea01bee320cd4e420270b5ea74000d11b0c9f74754ebdbfc544b05a258',
-    ],
-    [
-      'event',
-      'Unpaused(address)',
-      '0x5db9ee0a495bf2e6ff9c91a7834c1ba4fdd244a5e8aa4e537bd38aeae4b073aa',
-    ],
   ],
-  IOCCNotary: [
+  INotary: [
     ['function', 'acknowledge((address,bytes32,uint8,bytes32,uint64),bytes)', '0x4b27b9c3'],
     [
       'function',
@@ -286,6 +265,7 @@ const PINNED_SURFACE: Record<string, readonly (readonly [string, string, string]
       '0xb87c66ed',
     ],
     ['function', 'computeRecordId(address,uint256)', '0xcc6ca00d'],
+    ['function', 'feeVault()', '0x478222c2'],
     ['function', 'freezeUpgrades()', '0x152d0731'],
     ['function', 'getRecord(bytes32)', '0x213681cd'],
     [
@@ -295,25 +275,17 @@ const PINNED_SURFACE: Record<string, readonly (readonly [string, string, string]
     ],
     [
       'function',
-      'notarizeBatch((address,bytes32,bytes32,bytes32,bytes32,uint8,address,uint256,uint256,uint64)[],bytes[])',
-      '0x026e3ca5',
+      'notarizeAndPay((address,bytes32,bytes32,bytes32,bytes32,uint8,address,uint256,uint256,uint64))',
+      '0x3f9ca36a',
     ],
     [
       'function',
-      'notarizeDirect((address,bytes32,bytes32,bytes32,bytes32,uint8,address,uint256,uint256,uint64))',
-      '0xc814929f',
+      'notarizeBatch((address,bytes32,bytes32,bytes32,bytes32,uint8,address,uint256,uint256,uint64)[],bytes[])',
+      '0x026e3ca5',
     ],
     ['function', 'pause()', '0x8456cb59'],
-    ['function', 'paused()', '0x5c975abb'],
     ['function', 'unpause()', '0x3f4ba83a'],
-    ['function', 'upgradeToAndCall(address,bytes)', '0x4f1ef286'],
     ['function', 'upgradesFrozen()', '0x6d439372'],
-    ['function', 'vault()', '0xfbfa77cf'],
-    [
-      'event',
-      'Paused(address)',
-      '0x62e78cea01bee320cd4e420270b5ea74000d11b0c9f74754ebdbfc544b05a258',
-    ],
     [
       'event',
       'ReceiptRecorded(bytes32,uint8,address,uint64)',
@@ -336,41 +308,81 @@ const PINNED_SURFACE: Record<string, readonly (readonly [string, string, string]
     ],
     [
       'event',
-      'Unpaused(address)',
-      '0x5db9ee0a495bf2e6ff9c91a7834c1ba4fdd244a5e8aa4e537bd38aeae4b073aa',
-    ],
-    [
-      'event',
       'UpgradesFrozen()',
       '0xbbbfc8f80672f98366c78f334ec935871991b2825f67cbe69bae201705e81a0c',
     ],
     ['error', 'AppExists()', '0x4aed37ce'],
     ['error', 'AppInactive()', '0x89693c82'],
-    ['error', 'BelowMinDeposit()', '0x96ec8e54'],
+    ['error', 'AppNotFound()', '0x44b36949'],
+    ['error', 'BelowMinGaslessDeposit()', '0x090481ba'],
     ['error', 'ConflictingReceipt()', '0x949896d9'],
     ['error', 'DepositMismatch()', '0xe45a15b0'],
-    ['error', 'EnforcedPause()', '0xd93c0665'],
-    ['error', 'ExpectedPause()', '0x8dfc202b'],
     ['error', 'Expired()', '0x203d82d8'],
     ['error', 'FeeAboveCap()', '0x652853ee'],
     ['error', 'FeeAboveMax(uint256,uint256)', '0x7b7d1b03'],
+    ['error', 'FeeTokenNotAllowed(address)', '0x6b733c86'],
     ['error', 'InsufficientCredits(address,address,uint256,uint256)', '0x4c6fea3e'],
+    ['error', 'IntegratorFeeCapMultipleTooHigh()', '0x842bc26e'],
     ['error', 'InvalidCapChange()', '0x8ca8b9f9'],
+    ['error', 'InvalidReceiptType()', '0x75e84bdb'],
     ['error', 'InvalidSignature()', '0x8baa579f'],
-    ['error', 'MultipleAboveMax()', '0x4828b69b'],
+    ['error', 'InvalidTreasury()', '0x14bcf5c8'],
+    ['error', 'LengthMismatch()', '0xff633a38'],
+    ['error', 'NativeValueMismatch()', '0xda52ba9e'],
     ['error', 'NotIntegrator()', '0xf0048a50'],
     ['error', 'NotModule()', '0x9ba0c83a'],
+    ['error', 'NotPendingIntegrator()', '0xb2de64bc'],
     ['error', 'NotRecipient()', '0x586d3357'],
     ['error', 'NotSigner()', '0xa1b035c8'],
+    ['error', 'PermitAlreadyUsed()', '0x493efc19'],
+    ['error', 'PermitNotConsumed()', '0x069ec942'],
     ['error', 'ReceiptExists()', '0x4b707235'],
     ['error', 'RecordExists()', '0x8301f393'],
     ['error', 'RecordNotFound()', '0x3e07f1a1'],
-    ['error', 'TokenNotAllowed(address)', '0x94403b70'],
     ['error', 'TransferFailed()', '0x90b8ec18'],
-    ['error', 'UpgradesAreFrozen()', '0xb60e7ed8'],
+    ['error', 'UpgradesAlreadyFrozen()', '0xd3415be3'],
     ['error', 'ZeroAddress()', '0xd92e233d'],
+    ['error', 'ZeroAmount()', '0x1f2a2005'],
+  ],
+  IOCCErrors: [
+    ['error', 'AppExists()', '0x4aed37ce'],
+    ['error', 'AppInactive()', '0x89693c82'],
+    ['error', 'AppNotFound()', '0x44b36949'],
+    ['error', 'BelowMinGaslessDeposit()', '0x090481ba'],
+    ['error', 'ConflictingReceipt()', '0x949896d9'],
+    ['error', 'DepositMismatch()', '0xe45a15b0'],
+    ['error', 'Expired()', '0x203d82d8'],
+    ['error', 'FeeAboveCap()', '0x652853ee'],
+    ['error', 'FeeAboveMax(uint256,uint256)', '0x7b7d1b03'],
+    ['error', 'FeeTokenNotAllowed(address)', '0x6b733c86'],
+    ['error', 'InsufficientCredits(address,address,uint256,uint256)', '0x4c6fea3e'],
+    ['error', 'IntegratorFeeCapMultipleTooHigh()', '0x842bc26e'],
+    ['error', 'InvalidCapChange()', '0x8ca8b9f9'],
+    ['error', 'InvalidReceiptType()', '0x75e84bdb'],
+    ['error', 'InvalidSignature()', '0x8baa579f'],
+    ['error', 'InvalidTreasury()', '0x14bcf5c8'],
+    ['error', 'LengthMismatch()', '0xff633a38'],
+    ['error', 'NativeValueMismatch()', '0xda52ba9e'],
+    ['error', 'NotIntegrator()', '0xf0048a50'],
+    ['error', 'NotModule()', '0x9ba0c83a'],
+    ['error', 'NotPendingIntegrator()', '0xb2de64bc'],
+    ['error', 'NotRecipient()', '0x586d3357'],
+    ['error', 'NotSigner()', '0xa1b035c8'],
+    ['error', 'PermitAlreadyUsed()', '0x493efc19'],
+    ['error', 'PermitNotConsumed()', '0x069ec942'],
+    ['error', 'ReceiptExists()', '0x4b707235'],
+    ['error', 'RecordExists()', '0x8301f393'],
+    ['error', 'RecordNotFound()', '0x3e07f1a1'],
+    ['error', 'TransferFailed()', '0x90b8ec18'],
+    ['error', 'UpgradesAlreadyFrozen()', '0xd3415be3'],
+    ['error', 'ZeroAddress()', '0xd92e233d'],
+    ['error', 'ZeroAmount()', '0x1f2a2005'],
   ],
   OpenZeppelinInherited: [
+    ['function', 'eip712Domain()', '0x84b0196e'],
+    ['function', 'multicall(bytes[])', '0xac9650d8'],
+    ['function', 'paused()', '0x5c975abb'],
+    ['function', 'upgradeToAndCall(address,bytes)', '0x4f1ef286'],
     [
       'event',
       'AuthorityUpdated(address)',
@@ -378,8 +390,23 @@ const PINNED_SURFACE: Record<string, readonly (readonly [string, string, string]
     ],
     [
       'event',
+      'EIP712DomainChanged()',
+      '0x0a6387c9ea3628b88a633bb4f3b151770f70085117a15f9bf3787cda53f13d31',
+    ],
+    [
+      'event',
       'Initialized(uint64)',
       '0xc7f505b2f371ae2175ee4913f4499e1f2633a7b5936321eed1cdaeb6115181d2',
+    ],
+    [
+      'event',
+      'Paused(address)',
+      '0x62e78cea01bee320cd4e420270b5ea74000d11b0c9f74754ebdbfc544b05a258',
+    ],
+    [
+      'event',
+      'Unpaused(address)',
+      '0x5db9ee0a495bf2e6ff9c91a7834c1ba4fdd244a5e8aa4e537bd38aeae4b073aa',
     ],
     [
       'event',
@@ -392,6 +419,8 @@ const PINNED_SURFACE: Record<string, readonly (readonly [string, string, string]
     ['error', 'AddressEmptyCode(address)', '0x9996b315'],
     ['error', 'ERC1967InvalidImplementation(address)', '0x4c9c8ce3'],
     ['error', 'ERC1967NonPayable()', '0xb398979f'],
+    ['error', 'EnforcedPause()', '0xd93c0665'],
+    ['error', 'ExpectedPause()', '0x8dfc202b'],
     ['error', 'FailedCall()', '0xd6bda275'],
     ['error', 'InvalidInitialization()', '0xf92ee8a9'],
     ['error', 'NotInitializing()', '0xd7e6bcf8'],
@@ -422,8 +451,8 @@ describe('OCC v2 contract surface', () => {
       manifestSha256: OCC_V2_RELEASE.manifestSha256,
     });
     expect(OCC_V2_ABI_PIN).toEqual({
-      tag: 'v0.1.0-testnet.4',
-      manifestSha256: '4d2bfc98e71da1ed3b60fed574c0333ee945a17e701e32bfab10d6cab5bb436e',
+      tag: 'v0.1.0-testnet.5',
+      manifestSha256: '544ce0753c0027e3012e1eb2f70189542a9930e8630a0628d24f93a216ec186d',
     });
   });
 
@@ -440,7 +469,7 @@ describe('OCC v2 contract surface', () => {
 
   it.each([
     ['notarize', 'tuple'],
-    ['notarizeDirect', 'tuple'],
+    ['notarizeAndPay', 'tuple'],
     ['notarizeBatch', 'tuple[]'],
   ])('%s takes the 05 §3.1 Record struct of @4thtech-io/crypto', (fn, type) => {
     const fields = structOf(fn);
@@ -499,8 +528,8 @@ describe('OCC v2 contract surface', () => {
     const deployment = getDeployment(84532);
     expect(loaded).toEqual({
       chainId: 84532,
-      notary: deployment?.contracts.OCCNotary,
-      feeVault: deployment?.contracts.OCCFeeVault,
+      notary: deployment?.contracts.Notary,
+      feeVault: deployment?.contracts.FeeVault,
       accessManager: deployment?.contracts.AccessManager,
       feeTokens: deployment?.feeTokens.map(({ address, decimals, eip3009, native, symbol }) => ({
         address,
@@ -509,7 +538,7 @@ describe('OCC v2 contract surface', () => {
         native,
         symbol,
       })),
-      // v0.1.0-testnet.4 (M3-4b-t-0): the Base Sepolia vault accepts the gasless top-up.
+      // M3-4b-t-0: the Base Sepolia vault accepts the gasless top-up.
       depositWithAuthorization: true,
       testnet: true,
     });
@@ -546,19 +575,100 @@ describe('OCC v2 contract surface', () => {
     expect(clientFns.some((sig) => sig.startsWith('depositWithAuthorization('))).toBe(false);
   });
 
+  it('encodes notarizeAndPay (the pay-now call) with its new selector; the client Notary functions are exactly the campaign-2 set', () => {
+    const record = {
+      signer: `0x${'11'.repeat(20)}` as const,
+      envelopeHash: `0x${'22'.repeat(32)}` as const,
+      recipientCommitment: `0x${'33'.repeat(32)}` as const,
+      parentRecordId: `0x${'00'.repeat(32)}` as const,
+      appId: `0x${'44'.repeat(32)}` as const,
+      kind: 1,
+      feeToken: `0x${'00'.repeat(20)}` as const,
+      maxFee: 5n,
+      nonce: 7n,
+      deadline: 1_900_000_000n,
+    };
+    const data = encodeFunctionData({
+      abi: occNotaryClientAbi,
+      functionName: 'notarizeAndPay',
+      args: [record],
+    });
+    expect(data.slice(0, 10)).toBe('0x3f9ca36a');
+    const names = (occNotaryClientAbi as readonly Item[])
+      .filter((item) => item.type === 'function')
+      .map((item) => item.name)
+      .sort();
+    expect(names).toEqual([
+      'acknowledge',
+      'acknowledgeBatch',
+      'computeRecordId',
+      'eip712Domain',
+      'feeVault',
+      'getRecord',
+      'notarize',
+      'notarizeAndPay',
+      'notarizeBatch',
+      'paused',
+      'upgradesFrozen',
+    ]);
+  });
+
+  it('quote takes (feeType, appId, token) in that order', () => {
+    const quote = (occFeeVaultClientAbi as readonly Item[]).find((item) => item.name === 'quote');
+    expect(quote?.inputs?.map((p) => [p.name, p.type])).toEqual([
+      ['feeType', 'uint8'],
+      ['appId', 'bytes32'],
+      ['token', 'address'],
+    ]);
+  });
+
+  it('decodes the renamed and new contract errors by name (ZeroAmount, FeeTokenNotAllowed, …)', () => {
+    const token = getAddress(`0x${'ab'.repeat(20)}`);
+    const cases = [
+      ['ZeroAmount', []],
+      ['FeeTokenNotAllowed', [token]],
+      ['BelowMinGaslessDeposit', []],
+      ['UpgradesAlreadyFrozen', []],
+      ['IntegratorFeeCapMultipleTooHigh', []],
+      ['NativeValueMismatch', []],
+      ['LengthMismatch', []],
+      ['InvalidReceiptType', []],
+      ['PermitNotConsumed', []],
+      ['PermitAlreadyUsed', []],
+    ] as const;
+    for (const abi of [occNotaryClientAbi, occFeeVaultClientAbi, occFeeVaultRelayAbi]) {
+      for (const [errorName, args] of cases) {
+        const data = encodeErrorResult({ abi: occErrorsAbi, errorName, args } as never);
+        const decoded = decodeErrorResult({ abi: abi as never, data });
+        expect(decoded.errorName).toBe(errorName);
+        expect(decoded.args ?? []).toEqual(args);
+      }
+    }
+    // The earlier names are gone: the IOCCErrors surface above is pinned exactly.
+  });
+
+  it('keeps upgrade and batching functions of the inherited bases out of the client ABIs', () => {
+    for (const abi of [occNotaryClientAbi, occFeeVaultClientAbi, occFeeVaultRelayAbi]) {
+      const fns = (abi as readonly Item[]).filter((i) => i.type === 'function').map((i) => i.name);
+      expect(fns).not.toContain('upgradeToAndCall');
+      expect(fns).not.toContain('multicall');
+    }
+  });
+
   it('loads nothing for a chain without a deployment', () => {
     for (const id of [1, 8453, 100, 31337]) expect(loadOccV2Contracts(id)).toBeUndefined();
   });
 });
 
-/** manifest.json `files` of v0.1.0-testnet.4 (its own SHA-256 is pinned as OCC_V2_ABI_PIN). */
+/** manifest.json `files` of the pinned bundle (its own SHA-256 is pinned as OCC_V2_ABI_PIN). */
 const MANIFEST_FILES = {
-  'abi/IOCCErrors.json': '2b060bf31583d879211f86ee84d5cc1bd299555a63fe69ae5d3000a51532801f',
-  'abi/IOCCFeeVault.json': 'ff1ac3ab40177d81f6b7b29d779b40bbb115d5111e1615dc84936d45271f69c9',
-  'abi/IOCCManaged.json': 'caa6f1a2f84ca525d7bcc9f760963c93e9db10ed19bad952699962508f00c199',
-  'abi/IOCCNotary.json': '7aeb628e7f73bbed6f2ea06c563923e4049bdd0e2b4c6461649f86fc74804fc9',
+  'abi/IFeeVault.json': '227cbbf3dc023ce0701ca1167a6b5608079a67fd794f280048140f470d69e036',
+  'abi/IManagedUpgradeable.json':
+    '9c90cfe3ca1f2ffbf4467de94cf577ac80c8116fcc45dd18ae84ee88b6818894',
+  'abi/INotary.json': '8052552a3c304a7898872e3b50e4d9d637c302dbc5c03bff2007451f41a06bf2',
+  'abi/IOCCErrors.json': '7627d775b1ca089fadaa84dcca4badb341a41b1b82ca9a0dffc9167513c9fa34',
   'abi/OpenZeppelinInherited.json':
-    '22a6c5b849406ce930a66118c7d33ebf3db43f8090eaa82cb28b63e7e7b3fb3b',
-  'addresses/10200.json': '57915ade5f3538d0c4c21a494794ddebffe816a376ef2439e43d4d4dbb406d7a',
-  'addresses/84532.json': 'e1cfb528daa5c53570e31cfba6510ec695e9c4d501246ab9ca5f6e0f5e879177',
+    'f1ffa44ff0d0230ee062f03dc83be6b001cd2a0e82f4691caa690333775bf654',
+  'addresses/10200.json': '9b719db5396833d002bae9f5043ddd5662a103b068c70bf5eb1bd3f8d26976fe',
+  'addresses/84532.json': 'ad086cb95cc1489cbc88d311ed9bef4d8f2ef32001c203c40c0bf8c0190c7e48',
 };

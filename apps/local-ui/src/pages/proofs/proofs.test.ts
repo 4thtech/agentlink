@@ -170,6 +170,18 @@ describe('ProofsPage', () => {
     expect(host.querySelector('img, canvas, svg[aria-label*="QR" i]')).toBeNull();
   });
 
+  it('an empty network list (no chain takes funds by QR): the not-available line, no dead button', async () => {
+    await mount({
+      [LIST]: { status: 'ok', items: [] },
+      [CREDITS]: OK_CREDITS,
+      [TOP_UP]: { status: 'ok', networks: [] },
+    });
+    const card = host.querySelector('section[aria-label="Credits"]');
+    expect(card?.textContent).toContain(PROOFS_STRINGS.addCreditsNotAvailable);
+    const buttons = [...host.querySelectorAll('button')].map((b) => b.textContent ?? '');
+    expect(buttons.some((b) => /add credits|withdraw|advanced/i.test(b))).toBe(false);
+  });
+
   it('keeps every web3 word out of the default view', async () => {
     await mount({
       [LIST]: {

@@ -29,13 +29,13 @@
             "type": "uint64"
           }
         ],
-        "internalType": "struct IOCCNotaryTypes.Receipt",
-        "name": "rc",
+        "internalType": "struct INotaryTypes.Receipt",
+        "name": "receipt",
         "type": "tuple"
       },
       {
         "internalType": "bytes",
-        "name": "sig",
+        "name": "signature",
         "type": "bytes"
       }
     ],
@@ -74,13 +74,13 @@
             "type": "uint64"
           }
         ],
-        "internalType": "struct IOCCNotaryTypes.Receipt[]",
-        "name": "rcs",
+        "internalType": "struct INotaryTypes.Receipt[]",
+        "name": "receipts",
         "type": "tuple[]"
       },
       {
         "internalType": "bytes[]",
-        "name": "sigs",
+        "name": "signatures",
         "type": "bytes[]"
       }
     ],
@@ -108,6 +108,19 @@
         "internalType": "bytes32",
         "name": "",
         "type": "bytes32"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "feeVault",
+    "outputs": [
+      {
+        "internalType": "address",
+        "name": "",
+        "type": "address"
       }
     ],
     "stateMutability": "view",
@@ -149,7 +162,7 @@
           },
           {
             "internalType": "uint8",
-            "name": "receiptFlags",
+            "name": "receiptBitmap",
             "type": "uint8"
           },
           {
@@ -169,11 +182,11 @@
           },
           {
             "internalType": "uint64[4]",
-            "name": "receiptAt",
+            "name": "receiptTimestamps",
             "type": "uint64[4]"
           }
         ],
-        "internalType": "struct IOCCNotaryTypes.RecordState",
+        "internalType": "struct INotaryTypes.StoredRecord",
         "name": "",
         "type": "tuple"
       }
@@ -236,13 +249,13 @@
             "type": "uint64"
           }
         ],
-        "internalType": "struct IOCCNotaryTypes.Record",
-        "name": "r",
+        "internalType": "struct INotaryTypes.Record",
+        "name": "record",
         "type": "tuple"
       },
       {
         "internalType": "bytes",
-        "name": "sig",
+        "name": "signature",
         "type": "bytes"
       }
     ],
@@ -312,25 +325,20 @@
             "type": "uint64"
           }
         ],
-        "internalType": "struct IOCCNotaryTypes.Record[]",
-        "name": "rs",
-        "type": "tuple[]"
-      },
-      {
-        "internalType": "bytes[]",
-        "name": "sigs",
-        "type": "bytes[]"
+        "internalType": "struct INotaryTypes.Record",
+        "name": "record",
+        "type": "tuple"
       }
     ],
-    "name": "notarizeBatch",
+    "name": "notarizeAndPay",
     "outputs": [
       {
-        "internalType": "bytes32[]",
-        "name": "",
-        "type": "bytes32[]"
+        "internalType": "bytes32",
+        "name": "recordId",
+        "type": "bytes32"
       }
     ],
-    "stateMutability": "nonpayable",
+    "stateMutability": "payable",
     "type": "function"
   },
   {
@@ -388,20 +396,25 @@
             "type": "uint64"
           }
         ],
-        "internalType": "struct IOCCNotaryTypes.Record",
-        "name": "r",
-        "type": "tuple"
+        "internalType": "struct INotaryTypes.Record[]",
+        "name": "records",
+        "type": "tuple[]"
+      },
+      {
+        "internalType": "bytes[]",
+        "name": "signatures",
+        "type": "bytes[]"
       }
     ],
-    "name": "notarizeDirect",
+    "name": "notarizeBatch",
     "outputs": [
       {
-        "internalType": "bytes32",
-        "name": "recordId",
-        "type": "bytes32"
+        "internalType": "bytes32[]",
+        "name": "recordIds",
+        "type": "bytes32[]"
       }
     ],
-    "stateMutability": "payable",
+    "stateMutability": "nonpayable",
     "type": "function"
   },
   {
@@ -413,40 +426,9 @@
   },
   {
     "inputs": [],
-    "name": "paused",
-    "outputs": [
-      {
-        "internalType": "bool",
-        "name": "",
-        "type": "bool"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
     "name": "unpause",
     "outputs": [],
     "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "address",
-        "name": "newImplementation",
-        "type": "address"
-      },
-      {
-        "internalType": "bytes",
-        "name": "data",
-        "type": "bytes"
-      }
-    ],
-    "name": "upgradeToAndCall",
-    "outputs": [],
-    "stateMutability": "payable",
     "type": "function"
   },
   {
@@ -461,32 +443,6 @@
     ],
     "stateMutability": "view",
     "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "vault",
-    "outputs": [
-      {
-        "internalType": "address",
-        "name": "",
-        "type": "address"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": false,
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      }
-    ],
-    "name": "Paused",
-    "type": "event"
   },
   {
     "anonymous": false,
@@ -608,19 +564,6 @@
   },
   {
     "anonymous": false,
-    "inputs": [
-      {
-        "indexed": false,
-        "internalType": "address",
-        "name": "account",
-        "type": "address"
-      }
-    ],
-    "name": "Unpaused",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
     "inputs": [],
     "name": "UpgradesFrozen",
     "type": "event"
@@ -637,7 +580,12 @@
   },
   {
     "inputs": [],
-    "name": "BelowMinDeposit",
+    "name": "AppNotFound",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "BelowMinGaslessDeposit",
     "type": "error"
   },
   {
@@ -648,16 +596,6 @@
   {
     "inputs": [],
     "name": "DepositMismatch",
-    "type": "error"
-  },
-  {
-    "inputs": [],
-    "name": "EnforcedPause",
-    "type": "error"
-  },
-  {
-    "inputs": [],
-    "name": "ExpectedPause",
     "type": "error"
   },
   {
@@ -690,6 +628,17 @@
     "inputs": [
       {
         "internalType": "address",
+        "name": "token",
+        "type": "address"
+      }
+    ],
+    "name": "FeeTokenNotAllowed",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "address",
         "name": "payer",
         "type": "address"
       },
@@ -714,7 +663,17 @@
   },
   {
     "inputs": [],
+    "name": "IntegratorFeeCapMultipleTooHigh",
+    "type": "error"
+  },
+  {
+    "inputs": [],
     "name": "InvalidCapChange",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "InvalidReceiptType",
     "type": "error"
   },
   {
@@ -724,7 +683,17 @@
   },
   {
     "inputs": [],
-    "name": "MultipleAboveMax",
+    "name": "InvalidTreasury",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "LengthMismatch",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "NativeValueMismatch",
     "type": "error"
   },
   {
@@ -739,12 +708,27 @@
   },
   {
     "inputs": [],
+    "name": "NotPendingIntegrator",
+    "type": "error"
+  },
+  {
+    "inputs": [],
     "name": "NotRecipient",
     "type": "error"
   },
   {
     "inputs": [],
     "name": "NotSigner",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "PermitAlreadyUsed",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "PermitNotConsumed",
     "type": "error"
   },
   {
@@ -763,29 +747,23 @@
     "type": "error"
   },
   {
-    "inputs": [
-      {
-        "internalType": "address",
-        "name": "token",
-        "type": "address"
-      }
-    ],
-    "name": "TokenNotAllowed",
-    "type": "error"
-  },
-  {
     "inputs": [],
     "name": "TransferFailed",
     "type": "error"
   },
   {
     "inputs": [],
-    "name": "UpgradesAreFrozen",
+    "name": "UpgradesAlreadyFrozen",
     "type": "error"
   },
   {
     "inputs": [],
     "name": "ZeroAddress",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "ZeroAmount",
     "type": "error"
   }
 ]

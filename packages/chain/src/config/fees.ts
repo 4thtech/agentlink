@@ -3,7 +3,7 @@
 // Every launch fee token is a USD stablecoin valued at $1, so a fee in token units is exactly
 // USD × 10^decimals: the same USD value on every chain and for every token. The on-chain values are
 // set by the deploy configuration (occ-v2-contracts script/config, M1-14) and read back with
-// `OCCFeeVault.quote` (M1-4b); this schedule is the published reference the config is checked against.
+// `FeeVault.quote` (M1-4b); this schedule is the published reference the config is checked against.
 
 /** Micro-dollars per dollar (USD amounts carry 6 decimals, see @4thtech-io/types `usd`). */
 export const USD_MICROS = 1_000_000n;

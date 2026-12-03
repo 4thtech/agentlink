@@ -42,7 +42,7 @@ Files are encrypted on your computer in authenticated chunks (format ALF1). Larg
 
 ## Proof
 
-A proof records the hash of an envelope (never its content) in a notary contract, with a signed record and optional signed receipts from the other side (delivered, opened, accepted, rejected). The submitter pays the network fee and charges the sender's prepaid credits; AgentLink picks the network. Today the contracts run on Base Sepolia and Gnosis Chiado test networks, pre-audit; mainnet (Base and Gnosis) is planned after an external audit (M3). Anyone can check a proof, or an exported proof pack, without trusting 4thTech (`agentlink verify`).
+A proof records the hash of an envelope (never its content) in a notary contract, with a signed record and optional signed receipts from the other side (delivered, opened, accepted, rejected). The submitter pays the network fee and charges the sender's prepaid credits; AgentLink picks the network. Today the contracts run on Base Sepolia and Gnosis Chiado test networks, pre-audit; in release 0.5.20 proofs on test networks use Base Sepolia, and Gnosis Chiado returns in a later update; mainnet (Base and Gnosis) is planned after an external audit (M3). Anyone can check a proof, or an exported proof pack, without trusting 4thTech (`agentlink verify`).
 
 ## Pairing
 

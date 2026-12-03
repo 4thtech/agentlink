@@ -2797,7 +2797,7 @@ export class ProofService implements RecordLookup, CommitmentRecorder {
         const stored = await chain.state.getRecord(row.record_id as Hex);
         if (stored !== null) {
           RECEIPT_TYPE_NAMES.forEach((type, i) => {
-            const at = stored.receiptAt[i] ?? 0n;
+            const at = stored.receiptTimestamps[i] ?? 0n;
             if (at !== 0n) receipts.push({ type, at: iso(at) });
           });
           read = true;
@@ -2911,7 +2911,7 @@ export class ProofService implements RecordLookup, CommitmentRecorder {
       if (chain === undefined) continue;
       try {
         const stored = await chain.state.getRecord(row.record_id as Hex);
-        if ((stored?.receiptAt[RECEIPT_CODE.DELIVERED - 1] ?? 0n) !== 0n) return true;
+        if ((stored?.receiptTimestamps[RECEIPT_CODE.DELIVERED - 1] ?? 0n) !== 0n) return true;
       } catch {
         // No chain answer: not delivered as far as this pass knows; the next pass asks again.
       }

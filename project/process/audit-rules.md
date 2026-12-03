@@ -303,22 +303,22 @@ Reviewers apply every checklist the diff touches. Item IDs are stable; new items
 - CT-1 05 §8 suite: unit per function and revert path; fuzz for signatures, fees, credits; the four invariant tests; ERC-1271 signers (Safe-style and passkey-style).
 - CT-2 Checks-effects-interactions and `nonReentrant` on every value transfer; `call`, never `transfer`; native `msg.value` matches amount (zero on ERC-20 paths).
 - CT-3 `SafeERC20`; credits equal the measured balance delta; fee-on-transfer tokens never allowlisted.
-- CT-4 `depositWithAuthorization` calls `receiveWithAuthorization` with payee = vault (never `transferWithAuthorization`); `value ≥ minDeposit`; EIP-3009 flag required.
+- CT-4 `depositWithAuthorization` calls `receiveWithAuthorization` with payee = vault (never `transferWithAuthorization`); `value ≥ minGaslessDeposit`; EIP-3009 flag required.
 - CT-5 AccessManager: every restricted selector mapped to its intended role; nothing left reachable through the admin role by accident. OZ AccessManager execution delays attach to (role, account) grants, so **each delay tier is its own role** (05 §5.1, e.g. `CONFIG_ADMIN` 48 h vs `UPGRADER` 7 d; `pause` vs `unpause`). Grant delays, target-admin delays and guardians set as configured.
-- CT-6 No admin path can move, freeze or reduce a payer's credits; pause blocks charges, deposits, notarization, receipts (`acknowledge`, `acknowledgeBatch`; D-61) and registration and **never** `withdraw`, `withdrawIntegrator`, `sweep` or Registry `revoke` (05 §5.1); clients approve exact amounts only (05 §2.4).
+- CT-6 No admin path can move, freeze or reduce a payer's credits; pause blocks charges, deposits, notarization, receipts (`acknowledge`, `acknowledgeBatch`; D-61) and registration and **never** `withdraw`, `withdrawIntegratorFees`, `sweep` or Registry `revoke` (05 §5.1); clients approve exact amounts only (05 §2.4).
 - CT-7 `freezeUpgrades` is one-way: afterwards `_authorizeUpgrade` always reverts regardless of roles.
 - CT-8 UUPS: implementations call `_disableInitializers()`; proxies initialised in the deploying transaction; initializers not re-runnable.
 - CT-9 ERC-7201 namespaced storage; a storage-layout diff against the last deployed version accompanies every upgrade (no reorder, removal or type change).
 - CT-10 EIP-712 parity: domain `{name:"OCC", version:"2", chainId, verifyingContract}`; AgentCard domain `{name:"OCC AgentCard", version:"1"}`; typehash strings exact; shared vectors pass both sides.
 - CT-11 Replay: `recordId = keccak256(abi.encode(chainid, this, signer, nonce))` single use; deadlines enforced; one receipt per type; ACCEPTED/REJECTED exclusive; Registry `regOwnerSig` and `revoke` nonces; EIP-3009 nonces.
 - CT-12 Signatures via `SignatureChecker.isValidSignatureNow`; malleable EOA signatures rejected.
-- CT-13 Fees: `protocolFee ≤ maxProtocolFee`; integrator cap applied at charge time; `integratorFeeCapMultiple ≤ 10`; `total ≤ maxTotal`; inactive app reverts.
+- CT-13 Fees: `protocolFee ≤ protocolFeeCap`; integrator cap applied at charge time; `integratorFeeCapMultiple ≤ 10`; `total ≤ maxTotal`; inactive app reverts.
 - CT-14 Gas targets met with snapshots: `notarize` ≤ 170k, `acknowledge` ≤ 75k, `notarizeBatch` ≤ 120k per item (n=20).
 - CT-15 Slither and Aderyn clean, or each justification reviewed and recorded.
 - CT-16 Deploy script: CreateX CREATE3 with a deployer-guarded salt (no cross-chain front-running); all roles transferred to the Safe in the same script; deployer holds no role; per-chain config verified; Solidity and `evm_version` pinned and supported on every target chain.
 - CT-17 Clean-room: no OCC v1 code copied.
 
-Pause behaviour of `withdrawIntegrator` and `sweep`: never blocked (05 §5.1, G-39; proposed, owner confirms at merge).
+Pause behaviour of `withdrawIntegratorFees` and `sweep`: never blocked (05 §5.1, G-39; proposed, owner confirms at merge).
 
 **Web (WEB)**: 08 §2.3, §4
 - WEB-1 CSP: `default-src 'self'`; `script-src 'self'` with SRI; `connect-src 'self' https: wss:`; Trusted Types; `frame-ancestors 'none'` on approval and console pages.
@@ -342,7 +342,7 @@ Pause behaviour of `withdrawIntegrator` and `sweep`: never blocked (05 §5.1, G-
 **Submitter (SUB)**: 07 §7
 - SUB-1 Never sees plaintext; cannot alter records; stateless except rate-limit DO.
 - SUB-2 `eth_call` simulation before submit; reject on insufficient credits; per-signer and per-IP rate limits.
-- SUB-3 Deposit authorization: `value ≥ minDeposit` and EIP-3009 support checked.
+- SUB-3 Deposit authorization: `value ≥ minGaslessDeposit` and EIP-3009 support checked.
 - SUB-4 Gas keys only in Worker secrets set by the owner; low balances; alerts.
 - SUB-5 No request logging beyond aggregates; never signatures linked to IPs.
 - SUB-6 Request size, batch size and chain-ID allowlist enforced; RPC URLs from config only.

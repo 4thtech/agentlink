@@ -63,11 +63,11 @@ const recordState = (signer: Hex) =>
       signer,
       timestamp: 5n,
       kind: 1,
-      receiptFlags: 0,
+      receiptBitmap: 0,
       envelopeHash: hash32('01'),
       recipientCommitment: hash32('02'),
       recordStructHash: hash32('03'),
-      receiptAt: [7n, 0n, 0n, 0n],
+      receiptTimestamps: [7n, 0n, 0n, 0n],
     },
   } as never);
 
@@ -82,7 +82,7 @@ describe('createChainState', () => {
     expect(got).toEqual({
       signer: filled('22'),
       recordStructHash: hash32('03'),
-      receiptAt: [7n, 0n, 0n, 0n],
+      receiptTimestamps: [7n, 0n, 0n, 0n],
     });
     const last = seen.filter((r) => r.method === 'eth_call').at(-1);
     expect(last?.params[1]).toBe('0x42');
@@ -227,7 +227,7 @@ describe('createChainState', () => {
     const { state, seen } = stateWith(() => ({ result: '0x' }));
     for (const [contract, functionName] of [
       ['vault', 'depositFor'],
-      ['vault', 'withdrawIntegrator'],
+      ['vault', 'withdrawIntegratorFees'],
       ['vault', 'depositWithAuthorization'],
       ['notary', 'pause'],
       ['erc20', 'transfer'],

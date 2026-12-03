@@ -149,7 +149,7 @@ function fakeChain(config: ChainConfig = BASE_SEPOLIA): FakeChain {
   };
   const state = {
     config,
-    minDeposit: () => Promise.resolve(0n),
+    minGaslessDeposit: () => Promise.resolve(0n),
     tokenBalance: () => Promise.resolve(fake.balance),
     creditsOf: () => Promise.resolve(fake.credits),
   } as unknown as ChainState;

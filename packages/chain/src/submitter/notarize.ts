@@ -11,7 +11,7 @@
 // - success is `getRecord` showing our record (its struct hash) or our receipt type.
 // After every submitter, direct mode (when configured) sends from the agent's own account,
 // simulated first: the same one-item `notarizeBatch` when its credits cover the fee, otherwise
-// `notarizeDirect`, which pays now (an exact `approve(maxFee)` first for an ERC-20 fee token, reset
+// `notarizeAndPay`, which pays now (an exact `approve(maxFee)` first for an ERC-20 fee token, reset
 // to 0 first when another allowance is set; `maxFee` as the value for the native coin);
 // `acknowledge` for a receipt only when the caller set `directReceipts` (D-114).
 //
@@ -138,7 +138,7 @@ interface Item {
   readonly batch: ContractTx;
   /** The direct-mode call from `from`, or undefined where direct mode cannot send it. */
   direct(from: Hex): Omit<ContractTx, 'from'> | undefined;
-  /** A record the signer can pay for now with `notarizeDirect` (05 §3.2). */
+  /** A record the signer can pay for now with `notarizeAndPay` (05 §3.2). */
   readonly payNow?: {
     readonly signer: Hex;
     readonly feeToken: Hex;
@@ -174,9 +174,9 @@ const conflictingType = (t: number): number => (t === 3 ? 4 : t === 4 ? 3 : 0);
 
 function receiptSeen(stored: StoredRecord | null, receiptType: number): Seen {
   if (stored === null) return 'absent';
-  if ((stored.receiptAt[receiptType - 1] ?? 0n) !== 0n) return 'match';
+  if ((stored.receiptTimestamps[receiptType - 1] ?? 0n) !== 0n) return 'match';
   const other = conflictingType(receiptType);
-  if (other !== 0 && (stored.receiptAt[other - 1] ?? 0n) !== 0n) return 'conflict';
+  if (other !== 0 && (stored.receiptTimestamps[other - 1] ?? 0n) !== 0n) return 'conflict';
   return 'absent';
 }
 
@@ -234,7 +234,7 @@ function recordItem(state: ChainState, value: unknown, sig: unknown): Item {
             args: [[tuple], [signature]],
           }
         : undefined,
-    // Without credits, notarizeDirect pays now: only the signer may send it; it deposits exactly
+    // Without credits, notarizeAndPay pays now: only the signer may send it; it deposits exactly
     // maxFee of an ERC-20 fee token through the signer's allowance to the vault, or the native
     // value sent, then charges the fee (the rest stays as the signer's credits).
     payNow: {
@@ -244,7 +244,7 @@ function recordItem(state: ChainState, value: unknown, sig: unknown): Item {
       call: {
         contract: 'notary',
         to: notary as Hex,
-        functionName: 'notarizeDirect',
+        functionName: 'notarizeAndPay',
         args: [tuple],
       },
     },
@@ -348,7 +348,7 @@ export function createProofSubmitter(options: ProofSubmitterOptions): ProofSubmi
       return { ok: false, error: st === 'reverted' ? 'reverted' : 'not_included' };
     };
 
-    /** notarizeDirect from the signer: approve exactly maxFee first, or attach the native value. */
+    /** notarizeAndPay from the signer: approve exactly maxFee first, or attach the native value. */
     const payNow = async (): Promise<DirectSend> => {
       const p = item.payNow as NonNullable<Item['payNow']>;
       const offered = offeredTokenAt(state.config, p.feeToken);

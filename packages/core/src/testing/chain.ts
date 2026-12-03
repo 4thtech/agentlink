@@ -3,7 +3,7 @@
 // - `ChainState` (getRecord, blocks, simulation, credits) for `createProofSubmitter`;
 // - a `SubmitterClient` that "mines" a simulated item at once;
 // - a `ReadClient` (readContract, getCode) for `verifyProofPack` and the chain selector (quote,
-//   creditsOf, balanceOf, minDeposit).
+//   creditsOf, balanceOf, minGaslessDeposit).
 // The contract checks the fake applies are the 05 §3.2/§3.3 ones a test can observe: the EIP-712
 // signature by the signer, the deadline, credits for the record fee, the recipient commitment for a
 // receipt (`commitment(receipt.signer, salt)`), one-time receipt flags and ACCEPTED/REJECTED
@@ -49,7 +49,7 @@ interface Stored {
   readonly record: OccRecord;
   readonly structHash: Hex;
   readonly timestamp: bigint;
-  readonly receiptAt: bigint[];
+  readonly receiptTimestamps: bigint[];
 }
 
 const lower = (v: unknown): string => String(v).toLowerCase();
@@ -140,7 +140,7 @@ export class FakeNotary implements ChainState {
       record,
       structHash: encodeHex0x(recordStructHash(record)) as Hex,
       timestamp: BigInt(this.#now()),
-      receiptAt: [0n, 0n, 0n, 0n],
+      receiptTimestamps: [0n, 0n, 0n, 0n],
     });
     return recordId;
   }
@@ -156,7 +156,7 @@ export class FakeNotary implements ChainState {
         : {
             signer: s.record.signer as Hex,
             recordStructHash: s.structHash,
-            receiptAt: [...s.receiptAt],
+            receiptTimestamps: [...s.receiptTimestamps],
           },
     );
   }
@@ -194,7 +194,7 @@ export class FakeNotary implements ChainState {
   allowance(): Promise<bigint> {
     return Promise.resolve(0n);
   }
-  minDeposit(): Promise<bigint> {
+  minGaslessDeposit(): Promise<bigint> {
     return Promise.resolve(1_000_000n);
   }
   creditsOf(payer: Hex): Promise<bigint> {
@@ -237,9 +237,9 @@ export class FakeNotary implements ChainState {
     if (s === undefined) return 'RecordNotFound';
     const opened = encodeHex0x(recipientCommitment(receipt.signer, receipt.salt));
     if (opened !== s.record.recipientCommitment) return 'InvalidCommitment';
-    if ((s.receiptAt[receipt.receiptType - 1] ?? 0n) !== 0n) return 'ReceiptExists';
+    if ((s.receiptTimestamps[receipt.receiptType - 1] ?? 0n) !== 0n) return 'ReceiptExists';
     const other = receipt.receiptType === 3 ? 4 : receipt.receiptType === 4 ? 3 : 0;
-    if (other !== 0 && (s.receiptAt[other - 1] ?? 0n) !== 0n) return 'ReceiptExists';
+    if (other !== 0 && (s.receiptTimestamps[other - 1] ?? 0n) !== 0n) return 'ReceiptExists';
     return null;
   }
 
@@ -261,7 +261,7 @@ export class FakeNotary implements ChainState {
       return { id, recordId: receipt.recordId as Hex, status: 'failed' as const, error };
     }
     const s = this.records.get(receipt.recordId) as Stored;
-    s.receiptAt[receipt.receiptType - 1] = BigInt(this.#now());
+    s.receiptTimestamps[receipt.receiptType - 1] = BigInt(this.#now());
     this.head += 1n;
     return {
       id,
@@ -319,26 +319,26 @@ export class FakeNotary implements ChainState {
               signer: `0x${'0'.repeat(40)}`,
               timestamp: 0n,
               kind: 0,
-              receiptFlags: 0,
+              receiptBitmap: 0,
               envelopeHash: zero32,
               recipientCommitment: zero32,
               recordStructHash: zero32,
-              receiptAt: [0n, 0n, 0n, 0n],
+              receiptTimestamps: [0n, 0n, 0n, 0n],
             });
           }
           let flags = 0;
-          s.receiptAt.forEach((at, i) => {
+          s.receiptTimestamps.forEach((at, i) => {
             if (at !== 0n) flags |= 1 << i;
           });
           return Promise.resolve({
             signer: s.record.signer,
             timestamp: s.timestamp,
             kind: s.record.kind,
-            receiptFlags: flags,
+            receiptBitmap: flags,
             envelopeHash: s.record.envelopeHash,
             recipientCommitment: s.record.recipientCommitment,
             recordStructHash: s.structHash,
-            receiptAt: [...s.receiptAt],
+            receiptTimestamps: [...s.receiptTimestamps],
           });
         }
         case 'quote':
@@ -347,7 +347,7 @@ export class FakeNotary implements ChainState {
           return Promise.resolve(this.creditOf(String(args[0])));
         case 'balanceOf':
           return Promise.resolve(0n);
-        case 'minDeposit':
+        case 'minGaslessDeposit':
           return Promise.resolve(1_000_000n);
         default:
           return Promise.reject(new Error('fake chain: unexpected read'));

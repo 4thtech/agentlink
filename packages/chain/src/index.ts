@@ -27,6 +27,6 @@ export {
  * never updates it (the package is in-repo and never published).
  */
 export const OCC_V2_ABI_PIN = Object.freeze({
-  tag: 'v0.1.0-testnet.4',
-  manifestSha256: '4d2bfc98e71da1ed3b60fed574c0333ee945a17e701e32bfab10d6cab5bb436e',
+  tag: 'v0.1.0-testnet.5',
+  manifestSha256: '544ce0753c0027e3012e1eb2f70189542a9930e8630a0628d24f93a216ec186d',
 } as const);

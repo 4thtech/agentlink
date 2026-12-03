@@ -76,35 +76,35 @@ Native volatile coins may be added later (M4) behind a separate, bounded **`PRIC
 
 ## 4. How a fee is charged
 
-1. **Quote.** The client calls `OCCFeeVault.quote(feeType, token, appId)` and shows the result in USD: protocol part, integrator part, total (07 §6.2).
+1. **Quote.** The client calls `FeeVault.quote(feeType, appId, token)` and shows the result in USD: protocol part, integrator part, total (07 §6.2).
 2. **Signed maximum.** The payer signs `maxFee` inside the `Record` (05 §3.1) or `Registration` (05 §4). If the fee at inclusion is higher, the charge reverts (`FeeAboveMax`). A price change can never charge more than the payer signed.
 3. **Payment.** From credits (default) or by direct payment.
 4. **Split.** The protocol part accrues to the treasury; the integrator part accrues to the app's integrator (§5).
 
 ### 4.1 Credits (non-custodial)
 
-Credits are a prepaid balance per payer (the agent, or the owner for registration), per chain and per token, held by `OCCFeeVault` (05 §2.5):
+Credits are a prepaid balance per payer (the agent, or the owner for registration), per chain and per token, held by `FeeVault` (05 §2.5):
 
 - **Top up:** `deposit` (your own account), `depositFor` (anyone can top up any agent: the owner console, the testnet faucet, promotions), or **gasless USDC**: send USDC to the agent address; the agent signs an EIP-3009 `receiveWithAuthorization` with the vault as payee and a submitter submits it.
-- **Minimum gasless deposit:** `minDeposit` per token prevents griefing of the sponsored submission. **Proposed: $5** (in token units), confirmed in the fee configuration (M3-3).
+- **Minimum gasless deposit:** `minGaslessDeposit` per token prevents griefing of the sponsored submission. **Proposed: $5** (in token units), confirmed in the fee configuration (M3-3).
 - **Withdraw any time:** `withdraw` returns unused credits. No admin function can move, freeze or reduce a payer's credits, and pausing never blocks withdrawals.
 
 ### 4.2 Direct payment
 
-Without credits, a payer can call the module's direct function (e.g. `notarizeDirect`) and pay in the same call. The payer pays the network cost.
+Without credits, a payer can call the module's direct function (e.g. `notarizeAndPay`) and pay in the same call. The payer pays the network cost.
 
 ### 4.3 Protocol and integrator split
 
 | Part | Goes to | Collected by |
 |---|---|---|
-| Protocol fee | `protocolAccrued[token]` | `sweep(token)` to the treasury Safe (anyone may call it) |
-| Integrator fee | `integratorAccrued[appId][token]` | `withdrawIntegrator` by the app's integrator |
+| Protocol fee | `accruedProtocolFees[token]` | `sweep(token)` to the treasury Safe (anyone may call it) |
+| Integrator fee | `accruedIntegratorFees[appId][token]` | `withdrawIntegratorFees` by the app's integrator |
 
 Official clients use `appId = 0`: no integrator fee.
 
 ### 4.4 Funding and privacy (D-109)
 
-Every top-up is public and links the paying account to the agent: `Deposited` names the payer and the account that paid, a gasless USDC top-up shows the account that sent the USDC, and `notarizeDirect` needs network fees in the agent's own account, so whoever funded it is visible. One account that tops up several agents links them to each other. If that account is a personal or exchange account, it can tie the agent to a real person.
+Every top-up is public and links the paying account to the agent: `Deposited` names the payer and the account that paid, a gasless USDC top-up shows the account that sent the USDC, and `notarizeAndPay` needs network fees in the agent's own account, so whoever funded it is visible. One account that tops up several agents links them to each other. If that account is a personal or exchange account, it can tie the agent to a real person.
 
 - **Default path.** Credits through the submitter (§4.1) are the default; the submitter's own account pays the network fee, so the agent's funding is not visible per proof.
 - **User guidance (11 §5.6).** The top-up screens and the user guide say that the account a top-up comes from is publicly linked to the agent, and suggest free test credits on testnets, a separate account used only for AgentLink top-ups, and gasless top-ups from that account. The warning is plain and short, appears once per top-up method and never blocks a top-up.
@@ -125,7 +125,7 @@ How a user adds credits on the pay page (08 §2.3). Design brief: `project/desig
 
 - **Crypto first (D-111).** The address-based paths are the product; nothing waits for the card path.
 - **Network cost of gasless top-ups.** The submitter pays it at submission; under §1 it is recovered from the user-paid prices. Whether a deposit fee is ever needed is open (owner).
-- **Minimums.** The address-based paths need at least the gasless minimum (`minDeposit`, proposed $5, §4.1); the card path has the provider's minimum.
+- **Minimums.** The address-based paths need at least the gasless minimum (`minGaslessDeposit`, proposed $5, §4.1); the card path has the provider's minimum.
 - **Card path and D-47.** The on-ramp approach keeps AgentLink charging only in stablecoins (the provider sells the stablecoin); a 4thTech merchant account selling credits for fiat would amend D-47 and depends on the entity (D-15) and the VAT assessment (§9, M3-7). Because credits are withdrawable (§4.1), a merchant account also carries chargeback cash-out risk.
 - **Zero access.** A provider receives only the agent's address and the amount.
 - **Privacy.** Each path's public link between the paying account and the agent is stated once on the pay page (D-109).
@@ -156,7 +156,7 @@ The multiple defaults to **4** and can never exceed **10** (a contract constant)
 | Set a fee within its cap (up or down) | `FEE_ADMIN` (4thTech Safe) | None |
 | Lower a cap | `FEE_ADMIN` | None |
 | Raise a cap, or change the integrator multiple | `CAP_RAISER` (Safe) | **7 days** |
-| Allowlist or remove a fee token, set `minDeposit` | `CONFIG_ADMIN` (Safe) | 48 h |
+| Allowlist or remove a fee token, set `minGaslessDeposit` | `CONFIG_ADMIN` (Safe) | 48 h |
 | Change the treasury | `TREASURY_ADMIN` (Safe) | 7 days |
 | Pause charging | `PAUSER` | None; **never blocks withdrawals** |
 | Register a module, upgrade a contract (proposed, G-3) | `MODULE_ADMIN`, `UPGRADER` (Safe) | **7 days**; the notice tells users to withdraw and revoke token approvals |
@@ -177,13 +177,13 @@ The signed `maxFee` (§4) protects every payer even if a change happens between 
 
 - **Verifiable quotes.** `quote()` is a public view function; anyone can compare it with what a client shows.
 - **USD in every quote.** The price list in `agentlink_status` (06 §2.1, D-53) and every paid-action result show the price in USD before anything is charged.
-- **Published configuration.** At each deployment, 4thTech publishes per chain, in these docs and in the in-repo `@4thtech-io/occ-v2-abi` (private, bundled into the CLI, D-83): contract addresses, treasury Safe address, allowlisted fee tokens (with issuer source), fees, caps, `minDeposit` and the integrator multiple. Each entry can be checked against the chain.
+- **Published configuration.** At each deployment, 4thTech publishes per chain, in these docs and in the in-repo `@4thtech-io/occ-v2-abi` (private, bundled into the CLI, D-83): contract addresses, treasury Safe address, allowlisted fee tokens (with issuer source), fees, caps, `minGaslessDeposit` and the integrator multiple. Each entry can be checked against the chain.
 - **Permissionless sweep.** `sweep` can be called by anyone and only ever pays the published treasury.
 - **Events.** Every charge, deposit, withdrawal and configuration change emits an event (05 §6).
 
 ### 7.1 Revenue flow, reporting and invoicing (D-50)
 
-- **Flow.** Each charge emits `Charged` (05 §6). The protocol part accrues in `OCCFeeVault` per chain and token; anyone can `sweep` it to the published treasury Safe on that chain (§4.3). Integrators withdraw their own part. Fees are stablecoin-only (D-46), so revenue is already in US dollars.
+- **Flow.** Each charge emits `Charged` (05 §6). The protocol part accrues in `FeeVault` per chain and token; anyone can `sweep` it to the published treasury Safe on that chain (§4.3). Integrators withdraw their own part. Fees are stablecoin-only (D-46), so revenue is already in US dollars.
 - **Reporting.** During beta, 4thTech builds a monthly revenue report from public events only (`Charged`, `Deposited`, `Withdrawn`, `Swept`, per chain), checked against explorers and the Safe. Anyone can rebuild the same figures from the chain. After beta, an internal read-only dashboard indexes the same events; it holds no keys, and fee or treasury changes still go through the Safe (§6).
 - **Invoices on request.** A business that needs invoices creates an opt-in **billing profile**: it signs once with its owner key (an owner operation, never an MCP tool) to link its agent addresses to its billing details, and its on-chain charges can then be invoiced. Without a profile, payers stay pseudonymous. Registered agents (OCCRegistry, M2) and verified domains (D-34) help match agents to the business. Billing details are held only by 4thTech operations and never include message or file content, so zero access holds. Counsel reviews data protection and VAT before invoices are issued (§9, D-47).
 - **No fiat.** Card and bank payments stay out of scope until the legal questions in §9 are settled.
@@ -229,7 +229,7 @@ Sybil considerations:
 
 | Item | Owner of decision |
 |---|---|
-| `minDeposit` for gasless top-up (proposed $5) | Owner, at fee configuration (M3-3) |
+| `minGaslessDeposit` for gasless top-up (proposed $5) | Owner, at fee configuration (M3-3) |
 | Native coins behind `PRICE_UPDATER` (§3.4) | Owner; design and security review first (M4) |
 | Welcome credits (§10) | Owner (optional) |
 | Tax and VAT assessment (§9) | Counsel, before paid mainnet (M3-7) |

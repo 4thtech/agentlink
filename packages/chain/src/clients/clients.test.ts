@@ -104,8 +104,8 @@ describe('chain registry: network entry + pinned OCC v2 contracts', () => {
     expect(c.key).toBe('base-sepolia');
     expect(c.rpcUrls).toEqual(BASE_SEPOLIA.rpcUrls);
     expect(c.contracts).toEqual({
-      notary: BASE.contracts.OCCNotary.toLowerCase(),
-      vault: BASE.contracts.OCCFeeVault.toLowerCase(),
+      notary: BASE.contracts.Notary.toLowerCase(),
+      vault: BASE.contracts.FeeVault.toLowerCase(),
     });
     expect(c.feeTokens.map((t) => [t.symbol, t.address])).toEqual([
       ['USDC', '0x036cbd53842c5426634e7929541ec2318f3dcf7e'],
@@ -127,12 +127,13 @@ describe('chain registry: network entry + pinned OCC v2 contracts', () => {
     // (auto-select.test.ts plays the release where the allowlist names Chiado).
     expect(autoSelectableChains().map((c) => c.chainId)).toEqual(
       chainRegistry()
-        .filter((c) => isFaucetChain(c.chainId))
+        .filter((c) => isFaucetChain(c.chainId) && c.chainId !== 10200)
         .map((c) => c.chainId),
     );
-    // Shipped (M1-3j-c): the faucet serves Base Sepolia and Gnosis Chiado, so both are routed to.
+    // The faucet still serves Base Sepolia and Gnosis Chiado, but release 0.5.20 holds Chiado back
+    // from automatic selection until its campaign-2 live smoke has passed (OCC-ABI-V2-CAMPAIGN2).
     expect(FAUCET_CHAIN_IDS).toEqual([84532, 10200]);
-    expect(autoSelectableChains().map((c) => c.chainId)).toEqual([84532, 10200]);
+    expect(autoSelectableChains().map((c) => c.chainId)).toEqual([84532]);
     // With no funding information the first registry entry stays the plain default.
     expect(selectChain().chainId).toBe(84532);
     expect(getChainConfig(10200)).toBeDefined();
@@ -677,17 +678,32 @@ describe('createReadClient: no URL through extend, the client object or a plain 
 
 // --- client-safe calls only (FA L-1; 05 §5) -----------------------------------------------------
 
-const ADMIN_NOTARY = Object.entries(FUNCTION_TAGS.OCCNotary)
+// Both contracts also carry the inherited OpenZeppelin functions (campaign-2 bundle): tagged apart.
+const NOTARY_TAGS: Record<string, string> = {
+  ...FUNCTION_TAGS.Notary,
+  ...FUNCTION_TAGS.OpenZeppelinInherited,
+};
+const VAULT_TAGS: Record<string, string> = {
+  ...FUNCTION_TAGS.FeeVault,
+  ...FUNCTION_TAGS.OpenZeppelinInherited,
+};
+const ADMIN_NOTARY = Object.entries(NOTARY_TAGS)
   .filter(([, tag]) => tag !== 'client')
   .map(([name]) => name);
-const NON_CLIENT_VAULT = Object.entries(FUNCTION_TAGS.OCCFeeVault)
+const NON_CLIENT_VAULT = Object.entries(VAULT_TAGS)
   .filter(([, tag]) => tag !== 'client')
   .map(([name]) => name);
 
 describe('calls: the client cannot encode admin, upgrade, module or pending functions', () => {
   it('the tag tables name the functions this test must refuse', () => {
     expect(ADMIN_NOTARY).toEqual(
-      expect.arrayContaining(['pause', 'unpause', 'freezeUpgrades', 'upgradeToAndCall']),
+      expect.arrayContaining([
+        'pause',
+        'unpause',
+        'freezeUpgrades',
+        'upgradeToAndCall',
+        'multicall',
+      ]),
     );
     expect(NON_CLIENT_VAULT).toEqual(
       expect.arrayContaining([
@@ -700,6 +716,9 @@ describe('calls: the client cannot encode admin, upgrade, module or pending func
         'setTreasury',
         'sweep',
         'registerApp',
+        'proposeIntegrator',
+        'depositWithPermit',
+        'multicall',
       ]),
     );
   });
@@ -708,12 +727,10 @@ describe('calls: the client cannot encode admin, upgrade, module or pending func
     const fns = (abi: readonly { type: string; name?: string }[]) =>
       abi.filter((e) => e.type === 'function').map((e) => e.name as string);
     for (const name of fns(NOTARY_CLIENT_ABI)) {
-      expect(FUNCTION_TAGS.OCCNotary[name as keyof typeof FUNCTION_TAGS.OCCNotary]).toBe('client');
+      expect(NOTARY_TAGS[name]).toBe('client');
     }
     for (const name of fns(FEE_VAULT_CLIENT_ABI)) {
-      expect(FUNCTION_TAGS.OCCFeeVault[name as keyof typeof FUNCTION_TAGS.OCCFeeVault]).toBe(
-        'client',
-      );
+      expect(VAULT_TAGS[name]).toBe('client');
     }
   });
 

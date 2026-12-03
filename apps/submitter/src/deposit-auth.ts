@@ -17,7 +17,7 @@
 //   then one Durable Object per chain (`deposit:<chainId>`), one request at a time: a repeat of a
 //   stored authorization answers from storage; otherwise every relay check of
 //   @4thtech-io/chain `DepositRelayChain.check` (gasless token, $5 to $50, window, signature of an
-//   EOA `from`, unused nonce, vault minDeposit, simulation and gas cap), then the per-agent limit
+//   EOA `from`, unused nonce, vault minGaslessDeposit, simulation and gas cap), then the per-agent limit
 //   (only an authorization that passed the checks counts, so nobody can use up an agent's quota
 //   with a forged `from`; a send that fails gives it back), then one send at the relay wallet's
 //   next nonce. Before the relay checks, the Worker takes the route's global hourly cap, and the

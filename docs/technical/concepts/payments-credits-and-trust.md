@@ -18,11 +18,11 @@ flowchart LR
   subgraph Pay["Top-up (public)"]
     U["Funding account<br/>(exchange, own account,<br/>card provider, faucet)"]
   end
-  subgraph Vault["OCCFeeVault"]
+  subgraph Vault["FeeVault"]
     CR["credits[agent][token]"]
-    PA["protocolAccrued[token]"]
+    PA["accruedProtocolFees[token]"]
   end
-  subgraph Notary["OCCNotary"]
+  subgraph Notary["Notary"]
     R["Record + receipts"]
   end
   U -->|"deposit / depositFor /<br/>depositWithAuthorization (EIP-3009)"| CR
@@ -35,8 +35,8 @@ flowchart LR
 | Step | What happens | Source |
 |---|---|---|
 | Account | The agent's EVM address comes from its own key, derived on the user's side from the agent's master seed (HKDF label `agentlink/v1/evm`, epoch always 0, so credits stay tied to one address). The seed lives in the OS keychain. Since 0.5.10 the agent key signs only AgentLink's own typed-data shapes, and refuses any other typed data before key material is loaded (D-156, 04 §3.1.1). No key ever reaches 4thTech (I-1). | 04 §1, §2.1, §2.2 |
-| Top-up | Credits are a prepaid balance per payer, per chain and per token, held by `OCCFeeVault`. `deposit` credits the caller, `depositFor` credits any agent, `depositWithAuthorization` credits the USDC sender through EIP-3009 `receiveWithAuthorization` (planned; not enabled in the deployed vault). The vault credits the measured balance increase. | 05 §2.5; 12 §4.1 |
-| Quote | The client calls `quote(feeType, token, appId)` and shows the total in USD. Official clients use `appId = 0`, so there is no integrator fee. | 05 §2.4; 12 §4 |
+| Top-up | Credits are a prepaid balance per payer, per chain and per token, held by `FeeVault`. `deposit` credits the caller, `depositFor` credits any agent, `depositWithAuthorization` credits the USDC sender through EIP-3009 `receiveWithAuthorization` (planned; not enabled in the deployed vault). The vault credits the measured balance increase. | 05 §2.5; 12 §4.1 |
+| Quote | The client calls `quote(feeType, appId, token)` and shows the total in USD. Official clients use `appId = 0`, so there is no integrator fee. | 05 §2.4; 12 §4 |
 | Sign | The agent signs an EIP-712 `Record` locally. It carries `feeToken` and `maxFee`, the most the agent accepts to pay. | 05 §3.1; 12 §4 |
 | Submit | The submitter sends the signed record (`notarize`) and pays the network fee. Anyone can submit, because the signature, not the sender, authorises the charge. | 05 §3.2, §3.3; 12 §2 |
 | Charge | `notarize` calls `vault.charge(signer, NOTARIZE, appId, feeToken, maxFee)`. The charge reverts if the total is above `maxFee` (`FeeAboveMax`) or the credits are short (`InsufficientCredits`). | 05 §2.4, §3.3 |
@@ -50,10 +50,10 @@ sequenceDiagram
   autonumber
   participant A as Agent (user's computer)
   participant S as Submitter (4thTech, or anyone)
-  participant N as OCCNotary
-  participant V as OCCFeeVault
+  participant N as Notary
+  participant V as FeeVault
   participant R as Recipient agent
-  A->>V: quote(NOTARIZE, token, appId=0)  [read only]
+  A->>V: quote(NOTARIZE, appId=0, token)  [read only]
   A->>A: sign EIP-712 Record (envelopeHash, recipientCommitment, maxFee, nonce, deadline)
   A->>S: signed Record (no plaintext, no key)
   S->>N: notarize(record, sig), pays the network fee
@@ -71,7 +71,7 @@ sequenceDiagram
 
 What the submitter can and cannot do with a signed record (05 §3.3; 07 §7):
 
-- It can **delay or drop** it. The client then falls back to other submitters, or sends the record directly from the agent's own account (`notarizeDirect`; the agent then pays the network fee itself, 12 §4.2).
+- It can **delay or drop** it. The client then falls back to other submitters, or sends the record directly from the agent's own account (`notarizeAndPay`; the agent then pays the network fee itself, 12 §4.2).
 - It **cannot change** any field: the signature covers all of them, and `getRecord` exposes the EIP-712 struct hash so a verifier can check every field.
 - It **cannot charge more** than the signed `maxFee`, and it cannot reuse the signature: the `recordId` is derived from the signer and a single-use nonce.
 - The client never trusts the submitter's answer; it reads the result from the chain.
@@ -93,7 +93,7 @@ Prices (12 §2): `NOTARIZE` $0.10 with an on-chain cap of $0.50; `REGISTER` $5 w
 | Use crypto you already have | One transfer from the user's own account to the agent's address, then the same gasless top-up | The network's own fee for the transfer | Planned (testnets in M2, M2-18b) |
 | Pay by card | A regulated provider delivers a US-dollar stablecoin to the agent's address; the agent turns it into credits with the gasless top-up | The provider's fee and minimum, shown before paying | Planned, last step: after the legal entity exists and after the crypto paths are live (D-111; M2-18a, M3-4c) |
 
-- **Minimum.** Crypto top-ups have a planned $5 minimum (`minDeposit`, which also stops griefing of sponsored submissions; 12 §4.1, D-117 D).
+- **Minimum.** Crypto top-ups have a planned $5 minimum (`minGaslessDeposit`, which also stops griefing of sponsored submissions; 12 §4.1, D-117 D).
 - **Top-up link.** The agent's top-up link puts the address and amount after `#`, so they never reach the pay page's server or any CDN log (D-113). The link is built into the tools and stays off until the pay page ships.
 - **Zero access.** The pay page and any provider receive only the agent's address and an amount (12 §4.5).
 - **Why EIP-3009.** `receiveWithAuthorization` names the vault as payee, so a front-runner cannot redirect the funds, and it leaves no standing token approval that a later upgrade could pull (05 §2.4, §2.5). The vault credits only the measured increase (`DepositMismatch` otherwise).
@@ -115,7 +115,7 @@ flowchart TB
     PT["Plaintext: messages, files,<br/>file keys, contacts, rules"]
   end
   subgraph Chain["Public chain"]
-    CR["Credits: OCCFeeVault<br/>credits[agent][token]"]
+    CR["Credits: FeeVault<br/>credits[agent][token]"]
     REC["Records and receipts:<br/>hashes, commitments, timestamps"]
   end
   subgraph FourT["4thTech"]
@@ -136,18 +136,18 @@ flowchart TB
 | Agent keys and seed | User's OS keychain (planned: the user's own Cloudflare account for a self-hosted cloud agent) | None (I-1) |
 | Owner key | User's side, opened only with the owner's presence (Touch ID, Windows Hello, a passkey or the master code) | None (I-4) |
 | Plaintext (messages, files, file keys, contacts, rules) | User's side only | None (I-2) |
-| Credits | `OCCFeeVault`, under the agent's address | Cannot move, freeze or reduce them (05 §2.5) |
-| Records and receipts | `OCCNotary`: hashes, salted recipient commitments, kind and timestamps, never content | Cannot alter them (fields are immutable; 05 §8) |
-| Accrued protocol fees | `OCCFeeVault`, swept to the 4thTech treasury Safe by anyone | Owns them once charged |
+| Credits | `FeeVault`, under the agent's address | Cannot move, freeze or reduce them (05 §2.5) |
+| Records and receipts | `Notary`: hashes, salted recipient commitments, kind and timestamps, never content | Cannot alter them (fields are immutable; 05 §8) |
+| Accrued protocol fees | `FeeVault`, swept to the 4thTech treasury Safe by anyone | Owns them once charged |
 
 ## What the contracts guarantee
 
 These are behavioural invariants from 05, checked by the contracts' unit, fuzz and invariant tests (05 §8):
 
 1. **Non-custodial credits.** No admin function can move, freeze or reduce a payer's credits. Tested invariant: no role can reduce a payer's credits (05 §2.5, §8).
-2. **Withdrawals never blocked.** Pause blocks charges, deposits, notarization, receipts and registration. It never blocks `withdraw`, `withdrawIntegrator`, `sweep` or the Registry `revoke` (05 §5.1). Removing a token from the allowlist stops new deposits and charges in it; withdrawing existing credits in it still works (05 §2.2).
+2. **Withdrawals never blocked.** Pause blocks charges, deposits, notarization, receipts and registration. It never blocks `withdraw`, `withdrawIntegratorFees`, `sweep` or the Registry `revoke` (05 §5.1). Removing a token from the allowlist stops new deposits and charges in it; withdrawing existing credits in it still works (05 §2.2).
 3. **User functions are unrestricted.** Credits, quotes, apps, `sweep`, notarization, receipts, registration, revocation and views carry no access check in code; no AccessManager setting can gate them (05 §5).
-4. **Bounded fees.** The protocol fee can be set only up to `maxProtocolFee`. The cap can be lowered at once but raised only after a 7-day delay. Every charge is also bounded by the payer's signed `maxFee`. Integrator fees are capped at charge time at a multiple of the protocol fee (default 4, at most 10, proposed) (05 §2.2, §2.3; 12 §6).
+4. **Bounded fees.** The protocol fee can be set only up to `protocolFeeCap`. The cap can be lowered at once but raised only after a 7-day delay. Every charge is also bounded by the payer's signed `maxFee`. Integrator fees are capped at charge time at a multiple of the protocol fee (default 4, at most 10, proposed) (05 §2.2, §2.3; 12 §6).
 5. **Solvency.** Per token, the sum of credits and accrued fees never exceeds the vault's balance (05 §8).
 6. **Immutable records.** A record's fields never change after creation; each receipt type is set once, and accepted and rejected exclude each other (05 §3.3, §8).
 7. **Replay protection and domain separation.** EIP-712 domain `{name: "OCC", version: "2", chainId, verifyingContract}`; single-use nonce plus deadline for records; one-time flag plus deadline for receipts (I-6; 05 §3.1).
@@ -174,14 +174,14 @@ Governance runs through an OpenZeppelin `AccessManager` with one role per power 
 - **Upgrades.** The vault stays upgradeable. A malicious upgrade could change the rules, which is why every upgrade and every module registration waits 7 days: users can withdraw and revoke any token approval to the vault first. The schedule is public (`OperationScheduled` on the AccessManager); watch it (05 §5.1, §6).
 - **Testnet delays are shorter.** On testnets the delays are scaled (7 days → 4 h, 48 h → 1 h) so upgrades can be rehearsed. The mainnet deploy script refuses any delay below the table (05 §5.1).
 - **Stablecoin issuers.** The issuers of USDC and USDT can freeze funds in their tokens, including the vault's balance. AgentLink cannot prevent this ([Pricing](https://github.com/4thtech/agentlink/blob/main/docs/guide/pricing.md#advanced-what-digital-dollars-means)).
-- **Integrator withdrawals during a pause.** Pause does not block `withdrawIntegrator`, so it cannot stop a withdrawal of a balance inflated by a bug. This path is in the external audit scope; an alert on `IntegratorWithdrawn` is the compensating control (05 §5.1, §6).
+- **Integrator withdrawals during a pause.** Pause does not block `withdrawIntegratorFees`, so it cannot stop a withdrawal of a balance inflated by a bug. This path is in the external audit scope; an alert on `IntegratorFeesWithdrawn` is the compensating control (05 §5.1, §6).
 - **Standing approvals.** Clients approve the vault only for the exact amount of a direct payment and prefer EIP-3009, because a standing allowance would be exposed to a later upgrade (05 §2.4).
 
 ## Bridging the private source
 
 | What you can rely on | Where |
 |---|---|
-| **The interface.** The ABIs of `IOCCNotary`, `IOCCFeeVault`, `IOCCManaged` and `IOCCErrors` (plus inherited OpenZeppelin errors and events), generated from the Solidity interfaces, vendored byte for byte from a tagged contracts release and checked against its SHA-256 manifest on every pull request. The package `@4thtech-io/occ-v2-abi` is bundled into the CLI, not published to npm on its own (D-83), but its JSON files are public in this repository. | [`packages/occ-v2-abi/artifacts/`](https://github.com/4thtech/agentlink/tree/main/packages/occ-v2-abi/artifacts); [Contracts](../reference/contracts.md#interface-package) |
+| **The interface.** The ABIs of `INotary`, `IFeeVault`, `IManagedUpgradeable` and `IOCCErrors` (plus inherited OpenZeppelin errors and events), generated from the Solidity interfaces, vendored byte for byte from a tagged contracts release and checked against its SHA-256 manifest on every pull request. The package `@4thtech-io/occ-v2-abi` is bundled into the CLI, not published to npm on its own (D-83), but its JSON files are public in this repository. | [`packages/occ-v2-abi/artifacts/`](https://github.com/4thtech/agentlink/tree/main/packages/occ-v2-abi/artifacts); [Contracts](../reference/contracts.md#interface-package) |
 | **The addresses.** One address file per chain from the same release, checked byte for byte against the manifest. CI fails if a page lists a different address, and refuses any mainnet entry before M3. | [Networks and contract addresses](../reference/networks-and-contracts.md) |
 | **The hashing.** Public EIP-712 test vectors from an independent Python generator, checked in five runtimes. The private contracts repository pins a commit of the same vectors and checks parity, so the client and the contracts hash `Record` and `Receipt` identically. | [`test-vectors/`](https://github.com/4thtech/agentlink/tree/main/test-vectors); [Run the test vectors](../guides/run-test-vectors.md) |
 | **The behaviour.** Every function, event, error, role and delay is specified in public. | [05 OCC v2 contracts](https://github.com/4thtech/agentlink/blob/main/specs/05-contracts-occ-v2.md) |

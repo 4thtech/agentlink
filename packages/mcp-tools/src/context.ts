@@ -427,6 +427,8 @@ export interface ProofPlatformTools {
    * testnet (the second check beside the core's own). Absent: no free test credits.
    */
   isFreeCreditsChain?(chainId: number): boolean;
+  /** The chain's fee vault address (a free-credits claim is remembered per vault). */
+  vaultOf?(chainId: number): string | undefined;
 }
 
 /**
@@ -730,6 +732,7 @@ function coreProofTools(
 ): ProofTools {
   // M1-36i: only with both the runtime's testnet check and a marker; the core checks again.
   const isFreeCreditsChain = platform.isFreeCreditsChain?.bind(platform);
+  const vaultOf = platform.vaultOf?.bind(platform);
   const freeCredits =
     isFreeCreditsChain === undefined || marker === undefined
       ? undefined
@@ -737,6 +740,7 @@ function coreProofTools(
           request: (chainId) => client.proofs.requestFaucet(chainId),
           isFreeCreditsChain,
           marker,
+          ...(vaultOf === undefined ? {} : { vaultOf }),
         });
   /** The verified policy's folders, or undefined while it fails closed (06 §3). */
   const folders = async (): Promise<PackFolders | undefined> => {

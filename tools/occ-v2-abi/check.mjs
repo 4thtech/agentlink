@@ -3,6 +3,11 @@
 //
 // packages/occ-v2-abi/release.json pins { repository, tag, sourceCommit, manifestSha256 }; the
 // manifest hash is the one printed in the release notes, copied by the person who ran the import.
+// Unreleased bundle (campaign-2 lane, 0.5.20): `tag` may be the literal `unreleased` for a dry-run
+// export of a contracts PR (manifest tag null), with a required `unreleased` note naming the PR and
+// the release that replaces it. The check FAILS on such a pin unless `--allow-unreleased` is passed
+// (local dry-runs only; never in .github workflows or a release): it must be replaced by the real
+// tag (`import.mjs --tag …`) before it ships. With the flag it passes and prints a WARNING.
 // This check fails when:
 //   - artifacts/ holds anything but the pinned tag's directory;
 //   - manifest.json's SHA-256 differs from the pin, or the manifest names another tag, commit,
@@ -43,6 +48,9 @@ const SHA256 = /^[0-9a-f]{64}$/;
 const FILE_PATH = /^(abi|addresses)\/[A-Za-z0-9]+\.json$/;
 const PIN_KEYS = ['manifestSha256', 'repository', 'sourceCommit', 'tag'];
 
+/** The pin `tag` of a dry-run export of a contracts PR (its manifest has `tag: null`). */
+export const UNRELEASED_TAG = 'unreleased';
+
 export const sha256Hex = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 /** The parsed release.json of a package directory. */
@@ -53,13 +61,23 @@ export function readPin(packageDir) {
 /** Problems with the pin itself (shape only). */
 export function checkPin(pin) {
   const problems = [];
+  const unreleased = pin?.tag === UNRELEASED_TAG;
+  const expectedKeys = unreleased ? [...PIN_KEYS, 'unreleased'].sort() : PIN_KEYS;
   const keys = Object.keys(pin ?? {}).sort();
-  if (JSON.stringify(keys) !== JSON.stringify(PIN_KEYS)) {
-    problems.push(`release.json: expected exactly the keys ${PIN_KEYS.join(', ')}`);
+  if (JSON.stringify(keys) !== JSON.stringify(expectedKeys)) {
+    problems.push(
+      unreleased
+        ? `release.json: an unreleased pin needs exactly the keys ${expectedKeys.join(', ')}`
+        : `release.json: expected exactly the keys ${PIN_KEYS.join(', ')} for tag ${pin?.tag} (an \`unreleased\` note only with tag ${UNRELEASED_TAG})`,
+    );
+  }
+  if (unreleased && (typeof pin.unreleased !== 'string' || pin.unreleased.trim() === '')) {
+    problems.push('release.json: an unreleased pin needs its `unreleased` note');
   }
   if (pin?.repository !== REPOSITORY)
     problems.push(`release.json: repository must be ${REPOSITORY}`);
-  if (!TAG.test(String(pin?.tag))) problems.push('release.json: tag is not a release tag');
+  if (!unreleased && !TAG.test(String(pin?.tag)))
+    problems.push('release.json: tag is not a release tag');
   if (!COMMIT.test(String(pin?.sourceCommit))) {
     problems.push('release.json: sourceCommit is not a 40-hex commit');
   }
@@ -126,7 +144,8 @@ export function checkPackage(packageDir) {
     );
   }
   const manifest = JSON.parse(manifestBytes.toString('utf8'));
-  if (manifest.tag !== pin.tag)
+  const manifestTag = manifest.tag === null ? UNRELEASED_TAG : manifest.tag;
+  if (manifestTag !== pin.tag)
     problems.push(`manifest.json: tag ${manifest.tag} is not ${pin.tag}`);
   if (manifest.sourceCommit !== pin.sourceCommit) {
     problems.push(
@@ -215,16 +234,44 @@ export function checkPackage(packageDir) {
   return problems;
 }
 
-function main() {
-  const problems = checkPackage(PACKAGE_DIR);
+/** The pin in one line; an unreleased bundle is flagged with its note. */
+export function describePin(pin) {
+  return pin.tag === UNRELEASED_TAG
+    ? `WARNING: unreleased contracts bundle (${pin.unreleased}); re-import the release tag before shipping`
+    : pin.tag;
+}
+
+/** Runs the check; returns { exitCode, stdout, stderr } (kept pure so tests can drive it). */
+export function runCheck(argv, packageDir = PACKAGE_DIR) {
+  const allowUnreleased = argv.includes('--allow-unreleased');
+  const problems = checkPackage(packageDir);
+  const stdout = [];
+  const stderr = [];
   if (problems.length) {
-    for (const problem of problems) console.error(`occ-v2-abi: ${problem}`);
-    process.exit(1);
+    for (const problem of problems) stderr.push(`occ-v2-abi: ${problem}`);
+    return { exitCode: 1, stdout: '', stderr: stderr.join('\n') };
   }
-  const { tag } = readPin(PACKAGE_DIR);
-  console.log(
-    `occ-v2-abi: ${tag} matches its pinned manifest; Base Sepolia (84532) and Gnosis Chiado (10200) only. OK.`,
+  const pin = readPin(packageDir);
+  if (pin.tag === UNRELEASED_TAG) {
+    if (!allowUnreleased) {
+      stderr.push(
+        `occ-v2-abi: ${describePin(pin)}\nocc-v2-abi: an unreleased pin fails the check; import the release tag, or pass --allow-unreleased for a local dry-run only`,
+      );
+      return { exitCode: 1, stdout: '', stderr: stderr.join('\n') };
+    }
+    stderr.push(`occ-v2-abi: ${describePin(pin)}`);
+  }
+  stdout.push(
+    `occ-v2-abi: ${pin.tag} matches its pinned manifest; Base Sepolia (84532) and Gnosis Chiado (10200) only. OK.`,
   );
+  return { exitCode: 0, stdout: stdout.join('\n'), stderr: stderr.join('\n') };
+}
+
+function main() {
+  const { exitCode, stdout, stderr } = runCheck(process.argv.slice(2));
+  if (stderr) console.error(stderr);
+  if (stdout) console.log(stdout);
+  process.exit(exitCode);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

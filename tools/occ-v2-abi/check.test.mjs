@@ -16,10 +16,20 @@ import {
   writeFileSync,
   mkdirSync,
 } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { MAINNET_CHAIN_IDS, PACKAGE_DIR, checkPackage, readPin } from './check.mjs';
+import {
+  MAINNET_CHAIN_IDS,
+  PACKAGE_DIR,
+  checkPackage,
+  checkPin,
+  describePin,
+  readPin,
+  runCheck,
+} from './check.mjs';
+import { renderGenerated } from './render.mjs';
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
@@ -64,13 +74,108 @@ describe('occ-v2-abi bundle check', () => {
     expect(checkPackage(PACKAGE_DIR)).toEqual([]);
   });
 
-  it('pins v0.1.0-testnet.4 of 4thtech/occ-v2-contracts at its published manifest hash', () => {
+  it('pins v0.1.0-testnet.5 of 4thtech/occ-v2-contracts at its manifest hash', () => {
     expect(readPin(PACKAGE_DIR)).toEqual({
       repository: '4thtech/occ-v2-contracts',
-      tag: 'v0.1.0-testnet.4',
-      sourceCommit: 'd4f4c79d783d87cca90409e5084b8c466bb67cfd',
-      manifestSha256: '4d2bfc98e71da1ed3b60fed574c0333ee945a17e701e32bfab10d6cab5bb436e',
+      tag: 'v0.1.0-testnet.5',
+      sourceCommit: 'c366fa456024f0cbda1b8389ddb5d8b116fd0d23',
+      manifestSha256: '544ce0753c0027e3012e1eb2f70189542a9930e8630a0628d24f93a216ec186d',
     });
+  });
+
+  it('accepts an unreleased pin only with its note and a manifest without a tag', () => {
+    const bare = { ...readPin(PACKAGE_DIR), tag: 'unreleased' };
+    const pin = { ...bare, unreleased: 'contracts PR dry-run (test)' };
+    expect(checkPin(bare).join('\n')).toMatch(/unreleased/);
+    expect(checkPin({ ...pin, tag: 'v0.1.0-testnet.5' }).join('\n')).toMatch(/unreleased/);
+    expect(checkPin({ ...pin, unreleased: '' }).join('\n')).toMatch(/unreleased/);
+    expect(checkPin(pin)).toEqual([]);
+  });
+
+  it('fails when an unreleased pin points at a tagged manifest', () => {
+    const dir = copyPackage();
+    const pin = readPin(dir);
+    cpSync(join(dir, 'artifacts', pin.tag), join(dir, 'artifacts', 'unreleased'), {
+      recursive: true,
+    });
+    rmSync(join(dir, 'artifacts', pin.tag), { recursive: true });
+    const text = readFileSync(join(dir, 'artifacts', 'unreleased', 'manifest.json'), 'utf8');
+    writeFileSync(
+      join(dir, 'release.json'),
+      `${JSON.stringify({ ...pin, tag: 'unreleased', unreleased: 'test', manifestSha256: sha256(text) }, null, 2)}\n`,
+    );
+    expect(checkPackage(dir).join('\n')).toMatch(
+      /manifest\.json: tag v0\.1\.0-testnet\.5 is not unreleased/,
+    );
+  });
+
+  it('describes the pin, flagging an unreleased bundle', () => {
+    expect(describePin(readPin(PACKAGE_DIR))).toBe('v0.1.0-testnet.5');
+    expect(
+      describePin({ ...readPin(PACKAGE_DIR), tag: 'unreleased', unreleased: 'contracts PR' }),
+    ).toMatch(/^WARNING: unreleased/);
+  });
+
+  /** A copy pinned as a valid unreleased bundle (manifest tag null, `unreleased` note). */
+  function unreleasedCopy() {
+    const dir = copyPackage();
+    const pin = readPin(dir);
+    const target = join(dir, 'artifacts', 'unreleased');
+    cpSync(join(dir, 'artifacts', pin.tag), target, { recursive: true });
+    rmSync(join(dir, 'artifacts', pin.tag), { recursive: true, force: true });
+    const manifestPath = join(target, 'manifest.json');
+    const text = `${JSON.stringify({ ...JSON.parse(readFileSync(manifestPath, 'utf8')), tag: null }, null, 2)}\n`;
+    writeFileSync(manifestPath, text);
+    writeFileSync(
+      join(dir, 'release.json'),
+      `${JSON.stringify({ ...pin, tag: 'unreleased', unreleased: 'test PR', manifestSha256: sha256(text) }, null, 2)}\n`,
+    );
+    for (const [p, t] of Object.entries(renderGenerated(dir))) writeFileSync(join(dir, p), t);
+    return dir;
+  }
+
+  it('an unreleased pin fails the check without --allow-unreleased', () => {
+    const dir = unreleasedCopy();
+    expect(checkPackage(dir)).toEqual([]);
+    const result = runCheck([], dir);
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toMatch(/unreleased.*--allow-unreleased/);
+  });
+
+  it('an unreleased pin only warns with --allow-unreleased', () => {
+    const result = runCheck(['--allow-unreleased'], unreleasedCopy());
+    expect(result.exitCode).toBe(0);
+    expect(result.stderr).toMatch(/WARNING: unreleased/);
+  });
+
+  it('a released pin passes without the flag', () => {
+    expect(runCheck([], PACKAGE_DIR).exitCode).toBe(0);
+  });
+
+  it('import --tag unreleased refuses without --allow-unreleased', () => {
+    const args = [
+      '--tag',
+      'unreleased',
+      '--manifest-sha256',
+      '0'.repeat(64),
+      '--bundle',
+      '.',
+      '--note',
+      'x',
+    ];
+    const run = (extra) =>
+      spawnSync(process.execPath, [join(import.meta.dirname, 'import.mjs'), ...args, ...extra], {
+        encoding: 'utf8',
+      });
+    const refused = run([]);
+    expect(refused.status).not.toBe(0);
+    expect(refused.stderr).toMatch(/requires --allow-unreleased/);
+    // With the flag it gets past the guard (and then fails on the bogus bundle, not on the flag).
+    const bogus = run(['--allow-unreleased']);
+    expect(bogus.stderr).not.toMatch(/requires --allow-unreleased/);
+    // The bundle failure exits cleanly and non-zero (the temp directory is cleaned in `finally`).
+    expect(bogus.status).not.toBe(0);
+    expect(bogus.status).toBe(1);
   });
 
   it('a copy passes before it is tampered with', () => {
@@ -79,9 +184,9 @@ describe('occ-v2-abi bundle check', () => {
 
   it('fails when a vendored file differs from the manifest', () => {
     const dir = copyPackage();
-    const path = join(artifactsOf(dir), 'abi', 'IOCCNotary.json');
+    const path = join(artifactsOf(dir), 'abi', 'INotary.json');
     writeFileSync(path, readFileSync(path, 'utf8').replace('"notarize"', '"notarise"'));
-    expect(checkPackage(dir).join('\n')).toMatch(/abi\/IOCCNotary\.json.*SHA-256/);
+    expect(checkPackage(dir).join('\n')).toMatch(/abi\/INotary\.json.*SHA-256/);
   });
 
   it('fails when manifest.json differs from the pinned SHA-256', () => {
@@ -93,8 +198,8 @@ describe('occ-v2-abi bundle check', () => {
 
   it('fails when a listed file is missing', () => {
     const dir = copyPackage();
-    rmSync(join(artifactsOf(dir), 'abi', 'IOCCManaged.json'));
-    expect(checkPackage(dir).join('\n')).toMatch(/abi\/IOCCManaged\.json.*missing/);
+    rmSync(join(artifactsOf(dir), 'abi', 'IManagedUpgradeable.json'));
+    expect(checkPackage(dir).join('\n')).toMatch(/abi\/IManagedUpgradeable\.json.*missing/);
   });
 
   it('fails on a file the manifest does not list', () => {

@@ -1,7 +1,7 @@
 // Receipt checks for proof-pack verification (05 §3.3, §6; 07 §8; M1-4d-c, D-97).
 //
-// - `receiptFlagsConsistent`: the D-97 layout. Receipt type `t` (1 DELIVERED, 2 OPENED, 3 ACCEPTED,
-//   4 REJECTED) sets bit `t − 1` of `receiptFlags` and stores its time in `receiptAt[t − 1]`. A bit
+// - `receiptBitmapConsistent`: the D-97 layout. Receipt type `t` (1 DELIVERED, 2 OPENED, 3 ACCEPTED,
+//   4 REJECTED) sets bit `t − 1` of `receiptBitmap` and stores its time in `receiptTimestamps[t − 1]`. A bit
 //   is set exactly when its time is non-zero, bits 4–7 are 0, and ACCEPTED and REJECTED are never
 //   both set. Anything else is a record the verifier cannot read (`malformed_record`).
 // - `checkReceiptTx`: the `txHash` a pack names for a receipt, checked with one transaction-receipt
@@ -21,16 +21,19 @@ const RECEIPT_BITS = 0b1111;
 /** ACCEPTED (type 3, bit 2) and REJECTED (type 4, bit 3). */
 const ACCEPTED_AND_REJECTED = 0b1100;
 
-/** The D-97 cross-check of `receiptFlags` against `receiptAt`. */
-export function receiptFlagsConsistent(flags: unknown, receiptAt: readonly unknown[]): boolean {
+/** The D-97 cross-check of `receiptBitmap` against `receiptTimestamps`. */
+export function receiptBitmapConsistent(
+  flags: unknown,
+  receiptTimestamps: readonly unknown[],
+): boolean {
   if (typeof flags !== 'number' || !Number.isInteger(flags) || flags < 0 || flags > 0xff) {
     return false;
   }
   if ((flags & ~RECEIPT_BITS) !== 0) return false;
   if ((flags & ACCEPTED_AND_REJECTED) === ACCEPTED_AND_REJECTED) return false;
-  if (receiptAt.length !== 4) return false;
+  if (receiptTimestamps.length !== 4) return false;
   for (let bit = 0; bit < 4; bit += 1) {
-    const at = receiptAt[bit];
+    const at = receiptTimestamps[bit];
     if (typeof at !== 'bigint') return false;
     if ((((flags >> bit) & 1) === 1) !== at > 0n) return false;
   }
@@ -93,7 +96,7 @@ function recordsReceipt(
 }
 
 /**
- * Checks the `txHash` a pack names for one receipt the chain holds (`at`: its `receiptAt`, in
+ * Checks the `txHash` a pack names for one receipt the chain holds (`at`: its `receiptTimestamps`, in
  * seconds). One `eth_getTransactionReceipt` through the caller's address-checked read client.
  * Never throws; the pack's hash is returned only when the transaction confirms the receipt.
  */
