@@ -329,7 +329,7 @@ describe('GET /api/ui/proofs: the proof list', () => {
 });
 
 describe('GET /api/ui/proofs/credits: proofs left', () => {
-  it('proofs left and the price come from each network\'s on-chain quote (CHIADO-ON)', async () => {
+  it("proofs left and the price come from each network's on-chain quote (CHIADO-ON)", async () => {
     // $1 on Base Sepolia at $0.10 = 10 proofs; $0.05 on Chiado at $0.001 = 50 proofs.
     const res = await route('/api/ui/proofs/credits').handler(
       ctx(fakeClient(undefined, okCredits([chain(['1']), chiadoChain(['0.05'])]))),
@@ -351,7 +351,7 @@ describe('GET /api/ui/proofs/credits: proofs left', () => {
     expectNoLeak(res.body);
   });
 
-  it('with no proof left anywhere, the price shown is the starting network\'s (Base)', async () => {
+  it("with no proof left anywhere, the price shown is the starting network's (Base)", async () => {
     const res = await route('/api/ui/proofs/credits').handler(
       ctx(fakeClient(undefined, okCredits([chiadoChain(['0']), chain(['0'])]))),
       req(),

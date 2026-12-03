@@ -597,7 +597,7 @@ export {
 export {
   TOP_UP_CHAIN_IDS,
   TOP_UP_GAS_RESERVE_WEI,
-  TOP_UP_MIN_WEI,
+  topUpMinimum,
   type CreditsMoveRefusal,
   type CreditsMoveResult,
   type TopUpAmount,

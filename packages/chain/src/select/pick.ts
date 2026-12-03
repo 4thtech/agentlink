@@ -1,6 +1,7 @@
 // Which chain pays for one action (07 §6.3 step 2, D-40, 02 F-51): the default chain if funded,
 // otherwise the cheapest funded chain, otherwise `needs_credits` with a top-up routed to the
-// cheapest supported chain. Pure: it works on a detection (detect.ts) and makes no request.
+// starting network (Base, D-160 (12): new users start there) when one of its chains answered, else
+// to the cheapest supported chain. Pure: it works on a detection (detect.ts) and makes no request.
 //
 // Results carry codes and numbers only, never text: the tool layer turns them into 11 §5 copy
 // (no chain, network fee or account words in the default UI) and builds the top-up link.
@@ -53,6 +54,11 @@ export interface PickOptions {
   readonly defaultChain?: string;
   /** The Advanced or tool `chain?` override (06 §2.4); never asked of the user. */
   readonly chainId?: number;
+  /**
+   * The network family a payer with nothing funded is routed to (default `STARTING_NETWORK`).
+   * For tests and a later release; never asked of the user.
+   */
+  readonly startNetwork?: string;
 }
 
 /** Where to add credits (06 §2.1 `topUpUrl`, 02 F-46): the tool layer builds the link from it. */
@@ -128,6 +134,19 @@ const TESTNET_SUFFIX = /-(sepolia|chiado|holesky|amoy)$/;
 /** The network family of a chain key: `base-sepolia` → `base`, `gnosis-chiado` → `gnosis`. */
 export function chainFamily(key: string): string {
   return key.replace(TESTNET_SUFFIX, '');
+}
+
+/**
+ * Where new users start (owner, 3 Dec 2026; D-160 (12)): the Base network family, Base Sepolia in
+ * this testnet release. With nothing funded anywhere, the top-up (and so the free test credits
+ * claim) goes there, even when another chain quotes less; Gnosis is the fallback when no Base chain
+ * answered. Once a chain holds credits the usual order applies (cheapest funded first).
+ */
+export const STARTING_NETWORK = 'base';
+
+/** True when `config` belongs to the starting network family (`STARTING_NETWORK`). */
+export function isStartingChain(config: Pick<ChainConfig, 'key'>): boolean {
+  return chainFamily(config.key) === STARTING_NETWORK;
 }
 
 function gasless(config: ChainConfig, option: FundingOption): boolean {
@@ -248,6 +267,12 @@ export function pickChain(detection: FundingDetection, options: PickOptions = {}
   }
   const funded = best(all, true);
   if (funded) return ok(funded, 'cheapest');
-  const cheapest = best(all, false);
-  return cheapest ? needsCredits(cheapest) : none;
+  // Nothing funded: the starting network when one of its chains answered, else the cheapest.
+  const start = options.startNetwork ?? STARTING_NETWORK;
+  const target =
+    best(
+      all.filter((r) => chainFamily(r.config.key) === start),
+      false,
+    ) ?? best(all, false);
+  return target ? needsCredits(target) : none;
 }

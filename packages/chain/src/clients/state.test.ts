@@ -79,7 +79,10 @@ describe('createChainState', () => {
       if (req.method === 'eth_chainId') return { result: `0x${config.chainId.toString(16)}` };
       if (req.method !== 'eth_call') throw new Error(`unexpected ${req.method}`);
       const tx = req.params[0] as { to: string; data: ViemHex };
-      const { functionName, args } = decodeFunctionData({ abi: FEE_VAULT_CLIENT_ABI, data: tx.data });
+      const { functionName, args } = decodeFunctionData({
+        abi: FEE_VAULT_CLIENT_ABI,
+        data: tx.data,
+      });
       expect(functionName).toBe('quote');
       expect(tx.to.toLowerCase()).toBe(config.contracts.vault.toLowerCase());
       // quote(feeType NOTARIZE = 0, the official app ID, token)

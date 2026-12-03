@@ -197,6 +197,9 @@ export class FakeNotary implements ChainState {
   minGaslessDeposit(): Promise<bigint> {
     return Promise.resolve(1_000_000n);
   }
+  proofFee(): Promise<bigint> {
+    return Promise.resolve(FEE_UNITS);
+  }
   creditsOf(payer: Hex): Promise<bigint> {
     return Promise.resolve(this.creditOf(payer));
   }

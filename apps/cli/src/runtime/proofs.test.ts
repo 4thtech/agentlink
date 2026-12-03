@@ -346,7 +346,9 @@ describe('nodeProofs: paid calls and status follow the automatic selection (M1-2
     expect(account?.credits[0]).toMatchObject({ chain: THIRD.key, usd: '5' });
   });
 
-  it('nothing funded: the paid call gets needs_credits routed to the cheapest chain, and status prices it there', async () => {
+  it('nothing funded: the paid call gets needs_credits routed to the starting network (Base), and status prices it there', async () => {
+    // CHIADO-ON (D-160 (12)): new users start on the Base test network, even when another chain
+    // quotes less; the cheapest chain is the fallback when no Base chain answered.
     const fakes = new Map<number, Fake>([
       [BASE.chainId, { fee: 100_000n }],
       [THIRD.chainId, { fee: 50_000n }],
@@ -356,12 +358,18 @@ describe('nodeProofs: paid calls and status follow the automatic selection (M1-2
     const selection = await coreSelect(proofs);
     expect(selection).toMatchObject({
       status: 'needs_credits',
-      topUp: { chainId: THIRD.chainId, feeUsd: '0.05' },
+      topUp: { chainId: BASE.chainId, feeUsd: '0.1' },
     });
     const account = await proofs.tools.account(PAYER);
     expect(account?.prices).toEqual([
-      { action: 'notarize', usd: '0.05', protocolUsd: '0.05', integratorUsd: '0' },
+      { action: 'notarize', usd: '0.1', protocolUsd: '0.1', integratorUsd: '0' },
     ]);
+    // Without a Base chain, the cheapest supported chain.
+    const noBase = nodeProofs({ fetchFn, submitterUrls: [], configs: [THIRD] })!;
+    expect(await coreSelect(noBase)).toMatchObject({
+      status: 'needs_credits',
+      topUp: { chainId: THIRD.chainId, feeUsd: '0.05' },
+    });
   });
 
   it('status follows the policy default chain, as the paid call does', async () => {
