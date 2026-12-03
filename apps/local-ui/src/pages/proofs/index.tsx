@@ -37,7 +37,16 @@ import {
   type ProofRow,
   type TopUpAnswer,
 } from './data.js';
-import { NETWORK_NAMES, PROOFS_STRINGS as S, inCredits, priceLine, proofsLeft } from './strings.js';
+import {
+  COST_WORDS,
+  NETWORK_NAMES,
+  PROOFS_STRINGS as S,
+  inCredits,
+  priceLine,
+  proofsLeft,
+  whatLabel,
+} from './strings.js';
+import { ProofDetail, receiptsLine } from './detail.js';
 import './proofs.css';
 
 type ListState =
@@ -121,12 +130,50 @@ function mergeNewest(fresh: readonly ProofRow[], old: readonly ProofRow[]): read
 }
 const inFlight = (state: string): boolean => state === 'recording' || state === 'submitted';
 
+function WhatCell({
+  item,
+  onOpen,
+}: {
+  item: ProofRow;
+  onOpen: (item: ProofRow) => void;
+}): ReactElement {
+  const label =
+    item.kind === undefined
+      ? item.direction === 'sent'
+        ? S.sent
+        : S.received
+      : whatLabel(item.kind, item.direction, item.contact?.name, item.version);
+  const inner = (
+    <span className="pf-dir">
+      <Icon
+        name={
+          item.kind === 'agreement'
+            ? 'proof-seal'
+            : item.direction === 'sent'
+              ? 'arrow-right'
+              : 'inbox'
+        }
+        size={16}
+      />
+      {label}
+    </span>
+  );
+  if (item.id === undefined) return inner;
+  return (
+    <button type="button" className="pf-open" onClick={() => onOpen(item)}>
+      {inner}
+    </button>
+  );
+}
+
 function ProofTable({
   items,
   moments,
+  onOpen,
 }: {
   items: readonly ProofRow[];
   moments: ReadonlySet<string>;
+  onOpen: (item: ProofRow) => void;
 }): ReactElement {
   const keys = keysOf(items).map((k) => k.key);
   return (
@@ -135,8 +182,11 @@ function ProofTable({
         <caption className="al-sr-only">{S.listCaption}</caption>
         <thead>
           <tr className="al-text-label">
-            <th scope="col">{S.colProof}</th>
+            <th scope="col">{S.colWhat}</th>
+            <th scope="col">{S.colContact}</th>
             <th scope="col">{S.colWhen}</th>
+            <th scope="col">{S.colReceipts}</th>
+            <th scope="col">{S.colCost}</th>
             <th scope="col">{S.colStatus}</th>
           </tr>
         </thead>
@@ -144,14 +194,14 @@ function ProofTable({
           {items.map((item, i) => (
             <tr key={keys[i]}>
               <td>
-                <span className="pf-dir">
-                  <Icon name={item.direction === 'sent' ? 'arrow-right' : 'inbox'} size={16} />
-                  {item.direction === 'sent' ? S.sent : S.received}
-                </span>
+                <WhatCell item={item} onOpen={onOpen} />
               </td>
+              <td>{item.contact?.name ?? ''}</td>
               <td>
                 <When seconds={item.createdAt} />
               </td>
+              <td>{receiptsLine(item)}</td>
+              <td>{item.cost === undefined ? '' : COST_WORDS[item.cost]}</td>
               <td>
                 <ProofBadge state={item.state} />
                 {moments.has(keys[i] ?? '') ? <SuccessMoment kind="proof" /> : null}
@@ -277,6 +327,7 @@ export function ProofsPage({ api: given }: ProofsPageProps = {}): ReactElement {
   const [panel, setPanel] = useState<'none' | 'add'>('none');
   const [move, setMove] = useState<Move | undefined>(undefined);
   const [notice, setNotice] = useState<string | undefined>(undefined);
+  const [openRow, setOpenRow] = useState<ProofRow | undefined>(undefined);
   // IR-M1-11c-a4c-1 L-1 (owner, 11 §14 Q7): Withdraw credits lives under Advanced.
   const [advanced, setAdvanced] = useState(false);
   // UI-REFRESH-l: proofs that just finished (success moment).
@@ -525,6 +576,15 @@ export function ProofsPage({ api: given }: ProofsPageProps = {}): ReactElement {
     );
   }
 
+  if (openRow !== undefined) {
+    return (
+      <>
+        {title}
+        <ProofDetail row={openRow} api={api} onBack={() => setOpenRow(undefined)} />
+      </>
+    );
+  }
+
   return (
     <>
       {title}
@@ -537,7 +597,7 @@ export function ProofsPage({ api: given }: ProofsPageProps = {}): ReactElement {
               <EmptyState icon="proof-seal" title={S.emptyTitle} prompt={S.emptyPrompt} />
             ) : list.phase === 'ok' ? (
               <>
-                <ProofTable items={list.items} moments={moments} />
+                <ProofTable items={list.items} moments={moments} onOpen={setOpenRow} />
                 {list.more === 'error' ? (
                   <p className="al-text-body-sm al-muted" role="status">
                     {S.listUnavailable}
