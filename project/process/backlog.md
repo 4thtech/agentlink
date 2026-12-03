@@ -11735,3 +11735,158 @@ Owner (Tali, 17 Nov 2026): "Approve, start 0.5.10", the recommended option of ev
   - **L4** wiring (`core`, `apps/cli`): mcp and desktop host use the connector behind `AGENTLINK_SHARED_RELAYS`, re-race after 0–500 ms, desktop host hand-over, machine-wide check lane for the availability check and the server test, `sharedLink` in the network routes, the `doctor` line. Tests 7, 11, 14.
   - **L5** cross-OS tests (macOS, Linux, Windows CI), docs (`docs/technical` threat model and transport pages, user guide), `knowledge/`, changelog, README Status.
 - **Done when:** the 14 acceptance tests of D-159 pass, each first committed `RED (expected):`; the flag is off by default in the first release (on by default in the next unless the owner decides otherwise); doctor and Under the hood show "Shared server connection" with the program count; a log scan finds no frame, sub id, event id, URL or token; the cloud agent is unchanged.
+
+### Ask to confirm agreements and proof polish (D-160; owner decisions 3 Dec 2026; release 0.5.21)
+
+Plan: one integration branch `rel0521/agree`, a worktree per card, at most 4 writers at once on paths that do not overlap. Every S2 card: `RED (expected):` commit first, Opus build at medium effort, an independent reviewer that gets only the spec and the diff (Decision 54), and a Fable 5.2 audit where marked. Order: AGREE-SPEC with PROOF-AI-COPY, CREDITS-UX and CHIADO-ON → AGREE-CORE → AGREE-POLICY, AGREE-NODE, AGREE-MCP, AGREE-NOTIFY → AGREE-UI-ASK → AGREE-UI-CARD → PROOF-BADGES, beside PROOF-LIST-DETAIL (after CREDITS-UX) and NET-PICK → AGREE-E2E and AGREE-PREVIEW → owner preview loop → docs cards → AGREE-IR → one PR, CI once, release. Audit item P7 is folded into AGREE-UI-CARD; P8 (recording the other side's message) is dropped by the owner; P11 (Base Sepolia USDC Add credits) links the existing cards M3-4b-t-T4-c, M3-4b-t-T4-d and M3-4b-t-T4-e, no new card; the owner sets the relay key and turns it on.
+
+#### AGREE-SPEC · Decision and spec edits for Ask to confirm
+- **Status:** backlog · **Size:** M · **Tier:** Opus; Fable 5.2 spec audit · **Security:** S2 (independent review; owner says "merge")
+- **Repo/path:** agentlink · `specs/decisions/D-160.md`, `specs/02`, `04`, `06`, `08`, `11`; `tools/security-docs.json` (allowlist until release)
+- **Spec:** D-160
+- **Invariants:** I-4, I-5 (unchanged)
+- **Scope:** statement shape and its 160 code-point limit; `recordWhenAccepted` (deferred Record); withdraw and void rules 7 and 8; statement asks never approved by policy; local-UI routes and notification kinds; strings 11 §5.16; J8 short path.
+- **Acceptance:** decision index row; `check-security-docs`, `check-spec-refs` and the vocabulary tests green; no invariant changed; changelog fragment.
+
+#### AGREE-CORE · Statement asks, deferred record and withdraw in core
+- **Status:** backlog · **Size:** L · **Tier:** Opus; Fable 5.2 audit (presence binding, money) · **Security:** S2
+- **Repo/path:** agentlink · `packages/core/src/terms/**`, `test-vectors/terms/**`
+- **Depends on:** AGREE-SPEC
+- **Spec:** D-160; 04 §3.4 "Statement asks", "Withdraw"; 04 §3.4.2; 06 §2.2a
+- **Invariants:** I-4, I-5, I-6
+- **Scope:** statement mapping and recognition; scope `recordWhenAccepted`; the deferred Record part claimed only after a valid accept of that version; withdraw send and receive; void rules 7 and 8; `TERMS_WITHDRAWN`; `notarize` refused on an accept of a statement; vectors statement → `termsHash`.
+- **Scope (round 1 of the spec review):** statement-shaped offers sent only with `recordWhenAccepted`; final decline (`TERMS_DECLINED`); withdraw only on unrecorded offers; lock after a valid accept; rules 7 and 8 void only `unclaimed` parts; claim vs withdraw, reject or newer-version storage in one store transaction; record window (accept `createdAt` + 48 h) and receipt window (+72 h); spending checks at claim time; withdraw or newer version voids the confirmer's unused receipt part (3); ask caps (`ASK_LIMIT`, 5 shown per contact).
+- **Acceptance:** `RED (expected):` commit; tests: no Record and no charge on decline, expiry, withdraw, change and a crossing accept; Record once after the accept; a superseded accept stored, never recorded; existing scopes' digests unchanged; vectors shared with the independent generator. Also one test each for: statement-shaped `terms` without `recordWhenAccepted`, a statement-shaped counter and a statement with `notarize` refused; the confirmer's state moves to "No proof recorded" at the scope's `expiresAt` when no record appears; a claim after the record window refused and the receipt window outlasting it; a counter, reject or withdraw stored after a valid accept does not void the Record; a decline is final and a later accept of that version refused (`TERMS_DECLINED`); a claimed Record is not voided by rules 7 or 8, and a concurrent claim and withdraw or reject leave exactly one outcome; withdraw of a recorded firm offer refused; a withdraw or newer version after a sent accept voids the receipt part; over a hard ceiling or `maxFeeUsd` at claim time the part is void with no new approval request; the caps.
+
+#### PROOF-AI-COPY · What the AI is told about proofs (audit P1)
+- **Status:** backlog · **Size:** S · **Tier:** Sonnet; Opus review · **Security:** S1
+- **Repo/path:** agentlink · `packages/mcp-tools/src/registry.ts` (descriptions only), `skills/**`
+- **Spec:** 06 §2.2a, §2.4, §5; 11 §5.1
+- **Scope:** `includeSent` hint, "only messages this ID sent" on notarize, the terms hint, a fixed `ENVELOPE_NOT_FOUND` `nextStep`; SKILL.md "Get something agreed".
+- **Acceptance:** description snapshots updated; no inbound text in any description (I-5); vocabulary lint green.
+
+#### CREDITS-UX · Credits panel and testnet copy (audit P3, P10)
+- **Status:** backlog · **Size:** M · **Tier:** Sonnet · **Security:** S1
+- **Repo/path:** agentlink · `apps/local-ui/src/pages/proofs/{strings.ts,top-up.tsx,qr.tsx}`
+- **Spec:** 11 §5.1, §6.7; `project/design/topup-ux.md`; b11 §23
+- **Scope:** testnet credits copy; QR top-up and withdraw in a collapsed "Under the hood · Add test credits manually"; "Copy account" next to the QR; amount chips from the live quote; minimum and reserve before sending; live "Received … ≈ N proofs".
+- **Acceptance:** browser journeys and budgets green; no network words in the default view; strings in the 11 §5 vocabulary.
+
+#### CHIADO-ON · Gnosis test network back in automatic selection
+- **Status:** backlog · **Size:** S · **Tier:** Opus; Fable 5.2 audit · **Security:** S2 (routing and money)
+- **Repo/path:** agentlink · `packages/chain/src/clients/registry.ts`, `packages/chain/src/select/**`, `packages/core/src/proofs/credits-move.ts`, `apps/cli/src/runtime/{proofs,free-credits}.ts`
+- **Spec:** D-160 (12); D-40; 12 §3
+- **Scope:** remove 10200 from `AUTO_SELECT_HELD_BACK`; new users start on the Base test network, Gnosis as fallback (owner, 3 Dec 2026); proofs-left and `TOP_UP_MIN_WEI` from the chain quote; the free-credits marker across the contract reset.
+- **Acceptance:** `RED (expected):` commit; selection tests for both orders; free-credits marker test; no picker outside Advanced.
+
+#### AGREE-POLICY · Statement asks never approved by policy
+- **Status:** backlog · **Size:** S · **Tier:** Opus; Fable 5.2 audit · **Security:** S2
+- **Repo/path:** agentlink · `packages/core/src/policy/**`
+- **Depends on:** AGREE-CORE
+- **Spec:** D-160 (7); 04 §3.4.2 auto-accept; 06 §3
+- **Invariants:** I-4
+- **Acceptance:** `RED (expected):` commit; `evaluate` returns `approval` for a statement ask and its accept under `allow` and under every auto-accept setting, `rejected` under `deny`; no grant row is created; a forged grant row authorises nothing; a near-statement is evaluated as ordinary terms. The asking side follows the owner's answer to D-160 point (b) (pending at the spec merge; build it as specified unless the owner decides otherwise).
+
+#### AGREE-NODE · Local-UI routes for asking and answering
+- **Status:** backlog · **Size:** M · **Tier:** Opus; Fable 5.2 audit · **Security:** S2
+- **Repo/path:** agentlink · `packages/node/src/local-ui/api/{terms.ts (new),messages.ts}`
+- **Depends on:** AGREE-CORE, AGREE-POLICY
+- **Spec:** 08 §1 "Ask to confirm"; 04 §2.5.3
+- **Invariants:** I-4, I-5, I-7
+- **Scope:** ask, change and confirm with the presence sheet bound to `actionDigest`; decline and withdraw as the `terms-answer` kind; per-message ask and proof state; inbound text only in the untrusted field.
+- **Acceptance:** `RED (expected):` commit; presence required on ask, change and confirm; the ask and confirm sheets render the stored `context.terms` bound to `actionDigest`, and a text that does not fit is refused (`statement_invalid`), never truncated; decline refused on a recorded offer (`recorded`) and after a confirm; Activity names who withdrew; per-message states include `confirmed_waiting_credits` and `recorded_receipt_missing` for the asker only, and `agreed` only after the receipt; no route reachable from MCP or a URL; fixed error codes; log scan clean.
+
+#### AGREE-MCP · Statement input and AI-facing lines
+- **Status:** backlog · **Size:** S · **Tier:** Opus · **Security:** S1 (S2 parts reviewed by Opus)
+- **Repo/path:** agentlink · `packages/mcp-tools/src/{registry.ts,terms*.ts}`, `apps/cli` server instructions
+- **Depends on:** AGREE-CORE
+- **Spec:** 06 §2.2a, §5, §6.1
+- **Invariants:** I-4, I-5
+- **Acceptance:** `statement`, `validUntil` and `recordWhenAccepted` inputs; statement-shaped `terms` or counter refused; withdraw path (c) on unrecorded offers only; `TERMS_WITHDRAWN`, `TERMS_DECLINED` and `ASK_LIMIT` with its fixed sentence; summaries and status lines without the statement text (canary test); instructions text, snapshot, SKILL.md and install prompts changed together.
+
+#### AGREE-NOTIFY · Notifications for asks and answers
+- **Status:** backlog · **Size:** S · **Tier:** Opus; Opus review · **Security:** S2
+- **Repo/path:** agentlink · `packages/types/src/ui-contract/notifications.ts`, `packages/node/src/notifications.ts`, `apps/desktop/src/main/notify.ts`, `apps/local-ui/src/layout/notification-*`
+- **Depends on:** AGREE-CORE
+- **Spec:** 08 §1 "Ask to confirm"; 11 §5.16
+- **Invariants:** I-5, I-7
+- **Scope:** kinds `confirm` and `agreed`; desktop notification; notification-centre strings; tapping opens the conversation card, never confirms.
+- **Acceptance:** `RED (expected):` commit first; canary test: no message text in any notification; coalescing test (one `confirm` notification per contact per 10 minutes, count updated; none for asks beyond the 5 shown). **FYI Denis:** notifications are his area (code owner); Tali tells him before the build starts.
+
+#### AGREE-UI-ASK · Ask to confirm on your own messages
+- **Status:** backlog · **Size:** M · **Tier:** Sonnet · **Security:** S1
+- **Repo/path:** agentlink · `apps/local-ui/src/pages/home/{agree-ask.tsx (new),conversation.tsx}`
+- **Depends on:** AGREE-NODE
+- **Spec:** 08 §1; 11 §5.16; D-116
+- **Acceptance:** message action and composer entry; ask sheet; Waiting, Change and Withdraw; strings exactly 11 §5.16; browser journeys, accessibility and budgets green.
+
+#### AGREE-UI-CARD · The "asks you to confirm" card (audit P7 for asks)
+- **Status:** backlog · **Size:** M · **Tier:** Sonnet · **Security:** S1
+- **Repo/path:** agentlink · `apps/local-ui/src/pages/home/agree-card.tsx (new)`, `terms-trail.ts`
+- **Depends on:** AGREE-UI-ASK
+- **Spec:** 08 §1; 11 §5.16; D-116 (CommitmentCard, UntrustedContent)
+- **Acceptance:** Confirm, Decline, Declined, Expired, Withdrawn ("You" / "Your AI"), Recording, No proof recorded, receipt missing (asker only), credits (asker only) and earlier-version states; "Agreed" only after the receipt; asks beyond 5 per contact listed without Confirm; strings use {sensor}; text only in the untrusted container; the owner reviews the card in the preview.
+
+#### PROOF-BADGES · Proof shown on messages and the terms trail (audit P2, P9)
+- **Status:** backlog · **Size:** S · **Tier:** Sonnet · **Security:** S1
+- **Repo/path:** agentlink · `apps/local-ui/src/pages/home/delivery-word.ts`, `packages/ui` ProofBadge
+- **Depends on:** AGREE-UI-CARD
+- **Spec:** 11 §5.16; b11 §17.2
+- **Acceptance:** ProofBadge and StatusChip on proved messages, files and the terms trail ("Agreed · Proof recorded"); visual tests.
+
+#### PROOF-LIST-DETAIL · Proofs list and detail per design (audit P4, P5)
+- **Status:** backlog · **Size:** L · **Tier:** Opus (node) + Sonnet (UI); Fable 5.2 audit of the export path · **Security:** S2 (export path)
+- **Repo/path:** agentlink · `apps/local-ui/src/pages/proofs/{index.tsx,detail.tsx}`, `packages/node/src/local-ui/api/proofs.ts`
+- **Depends on:** CREDITS-UX
+- **Spec:** 11 §6.12; 04 §3.4 "Proof of agreement"; 07 §8
+- **Acceptance:** columns What · Contact · Recorded · Receipts · Cost with fixed words ("Agreement with {name}", never inbound text); detail sheet; "Check proof" verifies locally; "Save proof file" with the content key only after owner approval; `RED (expected):` commit for the node part.
+
+#### NET-PICK · Proof network picker under Advanced
+- **Status:** backlog · **Size:** S · **Tier:** Sonnet; Opus review · **Security:** S1
+- **Repo/path:** agentlink · `apps/local-ui/src/pages/advanced/**`, the signed-rules route
+- **Spec:** D-160 (12); 11 §5.1; design adjustment AD-2
+- **Acceptance:** "Automatic (recommended)" first, then the available networks; saved as `proofs.defaultChain` through the signed-rules route with presence; nowhere else offers a network.
+
+#### PROOF-ADD-OWN · Add proof to your own sent message or file (audit P6)
+- **Status:** backlog (later in the programme) · **Size:** M · **Tier:** Opus · **Security:** S2
+- **Repo/path:** agentlink · `apps/local-ui/src/pages/home/**`, `packages/node/src/local-ui/api/**`
+- **Spec:** 04 §2.5.3; 11 §5.6; b11 §19
+- **Acceptance:** `RED (expected):` commit; only items this ID sent; the §19 sheet with the §5.6 lines; presence bound to `actionDigest`.
+
+#### AGREE-E2E · Journey test for Ask to confirm
+- **Status:** backlog · **Size:** M · **Tier:** Sonnet; Haiku verifier per wave · **Security:** S1
+- **Repo/path:** agentlink · `e2e/test/journey/**`
+- **Depends on:** AGREE-NODE, AGREE-UI-CARD
+- **Acceptance:** two owners (`pairedOwners`): ask → confirm → both Agreed, one charge on the asker; decline; expiry; withdraw race; change, then a confirm of the earlier version.
+
+#### AGREE-PREVIEW · Owner preview with two IDs and real test proofs
+- **Status:** backlog · **Size:** S · **Tier:** Sonnet · **Security:** S1
+- **Repo/path:** agentlink · `e2e/test/app-world.ts`, the owner launcher (RB-21)
+- **Depends on:** AGREE-E2E
+- **Acceptance:** a double-click launcher on a temp HOME (never the owner's keychain): two IDs that are already contacts, two windows, proofs on the test networks through staging; the plan's preview script runs end to end.
+
+#### AGREE-IR · Integrated review of the agreement batch
+- **Status:** backlog · **Size:** S · **Tier:** Opus review; Fable 5.2 security audit · **Security:** S2
+- **Repo/path:** agentlink · the `rel0521/agree` diff
+- **Acceptance:** one independent review of the whole batch; a Fable 5.2 audit of AGREE-CORE, AGREE-POLICY, AGREE-NODE, CHIADO-ON and the export path; findings closed or carded. **Gate:** the D-160 entry is removed from `tools/security-docs.json` (DOCS-AGREE-TECH) and `check-security-docs` is green before the release PR.
+
+#### DOCS-AGREE-GUIDE · User guide for agreements
+- **Status:** backlog · **Size:** M · **Tier:** Sonnet · **Security:** S1
+- **Repo/path:** agentlink · `docs/guide/local-app/` (new `agreements.md`; `messages.md`, `proofs-and-credits.md`, `under-the-hood.md`, `approvals.md`, `notifications.md`, `confirm-paid-actions.md`), `docs-site/guide/`
+- **Acceptance:** labels match the app strings exactly; 11 §5 vocabulary; no unreleased claims; screenshots from the real build (`tools/docs-screenshots/capture.mjs`).
+
+#### DOCS-AGREE-TECH · Technical docs for agreements
+- **Status:** backlog · **Size:** S · **Tier:** Sonnet; Opus check of the threat notes · **Security:** S1
+- **Repo/path:** agentlink · `docs/technical/concepts/{proof.md,threat-model.md}`, `docs/technical/reference/proof-pack-format.md` if the shape shows, the networks page
+- **Acceptance:** D-160 explained on a security page and its `tools/security-docs.json` allowlist entry removed; `check-security-docs` green.
+
+#### DOCS-AGREE-REPO · README, changelog, status and knowledge
+- **Status:** backlog · **Size:** S · **Tier:** Sonnet · **Security:** S0/S1
+- **Repo/path:** agentlink · `README.md`, `changelog.d/`, `.changeset/`, `docs/status.yaml`, `llms.txt`, `knowledge/`
+- **Acceptance:** README "New in", Status and Roadmap; knowledge files updated for Lumina; drift checks green.
+
+#### DOCS-AGREE-WIKI · Wiki sync after the release
+- **Status:** backlog · **Size:** S · **Tier:** Sonnet · **Security:** S0
+- **Repo/path:** 4thtech/wiki.4thtech.io
+- **Depends on:** the release tag
+- **Acceptance:** `node tools/docs/wiki-sync.mjs --wiki <checkout> --ref main --version <v>` → a PR; `home/deployments.md` only if addresses change.
