@@ -102,6 +102,29 @@ export interface ApprovalsClient {
   one(approvalId: string): Promise<OneAnswer>;
   decide(item: ApprovalItem, decision: Decision, presence: Presence): Promise<DecideAnswer>;
   review(picks: readonly ReviewPick[], presence: Presence): Promise<DecideAnswer>;
+  /**
+   * D-160 (Wave B audit F1; 08 §1 Cancel): Dismiss on an ask the AI prepared, `POST
+   * /api/ui/terms/cancel {approvalId}`. No presence: it takes authority away and commits nothing.
+   * Optional so a page or test without it simply offers no Dismiss.
+   */
+  dismissAsk?(approvalId: string): Promise<DismissAnswer>;
+}
+
+/** The answer to Dismiss: `cancelled`, `not_pending` (already gone), `failed` or `offline`. */
+export type DismissAnswer = 'cancelled' | 'not_pending' | 'failed' | 'offline';
+
+/**
+ * D-160: a pending ask to confirm (an `agentlink_propose_terms` call with a one-line statement that
+ * is recorded when the contact confirms). Read from the argument names and the fixed boolean only,
+ * never from the statement's text (I-5); the server checks again (`not_an_ask`).
+ */
+export function isAsk(item: ApprovalItem): boolean {
+  const args = item.details?.fromAi ?? [];
+  return (
+    item.commitment &&
+    args.some((a) => a.name === 'statement') &&
+    args.some((a) => a.name === 'recordWhenAccepted' && a.value === 'true')
+  );
 }
 
 export interface ApprovalsClientOptions {
@@ -361,6 +384,33 @@ export function createApprovalsClient(options: ApprovalsClientOptions = {}): App
         )
         .join(',');
       return post('/api/approvals/review', { 'X-AgentLink-Items': items }, presence);
+    },
+
+    async dismissAsk(approvalId) {
+      if (!APPROVAL_ID.test(approvalId)) return 'failed';
+      let res: Response;
+      try {
+        res = await doFetch('/api/ui/terms/cancel', {
+          method: 'POST',
+          headers: new Headers({
+            [CSRF_HEADER]: token(),
+            'Content-Type': 'application/octet-stream',
+          }),
+          body: new TextEncoder().encode(JSON.stringify({ approvalId })),
+          credentials: 'same-origin',
+          cache: 'no-store',
+        });
+      } catch {
+        return 'offline';
+      }
+      let json: unknown;
+      try {
+        json = await res.json();
+      } catch {
+        json = undefined;
+      }
+      if (res.ok) return isObject(json) && json['status'] === 'cancelled' ? 'cancelled' : 'failed';
+      return isObject(json) && json['error'] === 'not_pending' ? 'not_pending' : 'failed';
     },
   };
 }

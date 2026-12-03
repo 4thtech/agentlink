@@ -170,6 +170,13 @@ export const APPROVAL_STRINGS = Object.freeze({
   approvedLine: 'Approved: {summary}',
   // UI-REFRESH-o-c: the line left after a denied card collapses out.
   deniedLine: 'Denied: {summary}',
+  // D-160 (Wave B audit F1; 11 §5.16): Dismiss on an ask to confirm your AI prepared. Free; nothing
+  // is sent and nothing is charged.
+  dismiss: 'Dismiss',
+  dismissed: 'Ask dismissed. Nothing was sent.',
+  dismissGone: 'This ask is no longer waiting.',
+  dismissFailed: "That didn't work. Nothing was sent. Try again.",
+  dismissedLine: 'Dismissed: {summary}',
 });
 
 /** The keys whose wording differs from the old page in the name of the code only (11 §5.5). */

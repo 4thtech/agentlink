@@ -30,7 +30,7 @@ export const PROOFS_STRINGS = {
   saved: 'Saved to AgentLink/Proofs.',
   saveFailed: "Couldn't save the proof file. Try again in a minute.",
   exportLine:
-    'The file shows the proof, your agent profile and the message details. It does not include the content.',
+    'The file shows the proof, your ID card and the message details. It does not include the content.',
   openConversation: 'Open in conversation',
   sent: 'Sent',
   received: 'Received',
@@ -213,7 +213,7 @@ export function aboutProofs(n: number): string {
 
 const WHAT = { message: 'Message', file: 'File', agreement: 'Agreement' } as const;
 
-/** The "What" words: fixed, never inbound text or file names (11 §17.4). */
+/** The "What" words: fixed, never inbound text or file names (11 §6.12). */
 export function whatLabel(
   kind: 'message' | 'file' | 'agreement' | undefined,
   direction: 'sent' | 'received',

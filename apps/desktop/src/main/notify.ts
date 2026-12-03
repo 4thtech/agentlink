@@ -57,10 +57,11 @@ export const NOTIFY_ROUTES: Readonly<Record<NotifyKind, ShowRoute>> = Object.fre
   messages: 'inbox',
   files: 'files',
   update: 'updates',
-  confirm: 'inbox',
-  agreed: 'inbox',
-  declined: 'inbox',
-  withdrawn: 'inbox',
+  // AGREE-UI-CARD (D-160): the asks open the person's conversation at the ask card.
+  confirm: 'ask',
+  agreed: 'ask',
+  declined: 'ask',
+  withdrawn: 'ask',
 });
 
 /** Shown notifications held for their click handler. */

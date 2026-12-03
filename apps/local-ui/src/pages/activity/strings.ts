@@ -169,6 +169,21 @@ export const ACTIVITY_COPY = {
   pillConnected: 'Connected',
   pillRemoved: 'Removed',
   pillRenamed: 'Renamed',
+  // D-160 Ask to confirm (11 §5.16): who withdrew or dismissed an ask. The contact only, never the
+  // statement (I-5).
+  askWithdrawnByYou: ['You withdrew your ask to {who}', 'You withdrew this ask'] as Pair,
+  askWithdrawnByAi: ['Your AI withdrew its ask to {who}', 'Your AI withdrew this ask'] as Pair,
+  askWithdrawnLine: 'Ask to confirm · Not charged',
+  askDismissedAi: [
+    'You dismissed an ask your AI prepared for {who}',
+    'You dismissed an ask your AI prepared',
+  ] as Pair,
+  askDismissedYours: ['You discarded your ask to {who}', 'You discarded an ask'] as Pair,
+  askDismissedLine: 'Ask to confirm · Nothing was sent',
+  askReplacedLine: 'Ask to confirm · Replaced by your newer ask · Nothing was sent',
+  pillWithdrawn: 'Withdrawn',
+  pillDismissed: 'Dismissed',
+  linkConversation: 'Open the conversation',
   // Rules, IDs, apps, backup
   rulesChanged: 'You changed your rules',
   rulesChangedLine: 'The new rules apply from now on. Open Rules to see them',

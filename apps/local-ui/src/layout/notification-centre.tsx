@@ -48,11 +48,13 @@ export function targetOf(item: NotificationItem): string {
     case 'confirm':
     case 'agreed':
     case 'declined':
-    case 'withdrawn':
-      // The person's conversation opens on Home (Home checks the ID against its own people).
-      return item.ref !== undefined && /^0x[0-9a-f]{40}$/.test(item.ref)
-        ? `${HOME_PATH}#person=${item.ref}`
-        : HOME_PATH;
+    case 'withdrawn': {
+      // The person's conversation opens on Home (Home checks the ID against its own people); an ask
+      // kind (D-160) adds `&ask` so Home scrolls to the ask card.
+      if (item.ref === undefined || !/^0x[0-9a-f]{40}$/.test(item.ref)) return HOME_PATH;
+      const ask = item.kind !== 'messages' && item.kind !== 'files';
+      return `${HOME_PATH}#person=${item.ref}${ask ? '&ask' : ''}`;
+    }
     default:
       return HOME_PATH;
   }

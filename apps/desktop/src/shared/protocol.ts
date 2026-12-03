@@ -183,7 +183,16 @@ export function isStartFailure(reason: StopReason): reason is StartFailureReason
 
 /** The pages the shell may ask the core to open; the core maps each to a fixed path. */
 // N7: `inbox` (a new message or file: Home, where the people are) and `updates` (Settings › Updates).
-export const SHOW_ROUTES = ['home', 'approvals', 'join', 'inbox', 'files', 'updates'] as const;
+// AGREE-UI-CARD (D-160): `ask` (an ask notification: that person's conversation at the ask card).
+export const SHOW_ROUTES = [
+  'home',
+  'approvals',
+  'join',
+  'inbox',
+  'files',
+  'updates',
+  'ask',
+] as const;
 export type ShowRoute = (typeof SHOW_ROUTES)[number];
 
 /** N7: the kinds a native notification can be about (the notification store's kinds that alert). */
@@ -347,7 +356,7 @@ const PORT = '([1-9][0-9]{0,4})';
 const PATH =
   '(?:/|/first-run|/settings/home|/settings/join|/settings/updates|/approve/apr_[A-Za-z0-9_-]{22})';
 const SESSION_URL = new RegExp(
-  `^http://localhost:${PORT}${PATH}\\?t=${TOKEN}(?:#person=0x[0-9a-f]{40}(?:&files)?)?$`,
+  `^http://localhost:${PORT}${PATH}\\?t=${TOKEN}(?:#person=0x[0-9a-f]{40}(?:&files|&ask)?)?$`,
 );
 
 /** NOTIFY-DEEPLINK: the opaque targets (a request's or a person's local ID). Mirrors the core. */
@@ -358,7 +367,13 @@ export function isNotifyTarget(kind: NotifyKind | ShowRoute, value: unknown): va
   if (kind === 'approvals') return APPROVAL_TARGET.test(value);
   if (kind === 'messages' || kind === 'files' || kind === 'inbox') return PERSON_TARGET.test(value);
   // AGREE-NOTIFY: an ask opens that person's conversation (the card); never confirms.
-  if (kind === 'confirm' || kind === 'agreed' || kind === 'declined' || kind === 'withdrawn') {
+  if (
+    kind === 'confirm' ||
+    kind === 'agreed' ||
+    kind === 'declined' ||
+    kind === 'withdrawn' ||
+    kind === 'ask'
+  ) {
     return PERSON_TARGET.test(value);
   }
   return false;

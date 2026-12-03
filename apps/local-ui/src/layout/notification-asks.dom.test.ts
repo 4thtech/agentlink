@@ -88,14 +88,14 @@ describe('AGREE-NOTIFY: ask rows in the centre', () => {
     expect((await axe.run(host, AXE)).violations).toEqual([]);
   });
 
-  it('a click opens the person on Home (the conversation card), never a confirm route', async () => {
-    for (const item of ITEMS) expect(targetOf(item)).toBe(`/#person=${item.ref ?? ''}`);
+  it('a click opens the person on Home at the ask card (&ask), never a confirm route', async () => {
+    for (const item of ITEMS) expect(targetOf(item)).toBe(`/#person=${item.ref ?? ''}&ask`);
     const menu = await openCentre();
     await act(async () => {
       menu.querySelector<HTMLElement>('[data-kind="confirm"]')?.click();
     });
     expect(location.pathname).toBe('/');
-    expect(location.hash).toBe(`#person=${A}`);
+    expect(location.hash).toBe(`#person=${A}&ask`);
   });
 
   it('plain words (11 §5): no contract, sign, notarize, wallet, gas or transaction', () => {

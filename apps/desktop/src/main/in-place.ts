@@ -26,7 +26,11 @@ export function inPlaceReply(
   } catch {
     return 'other';
   }
-  if (hash !== `#person=${asked.target}` && hash !== `#person=${asked.target}&files`) {
+  if (
+    hash !== `#person=${asked.target}` &&
+    hash !== `#person=${asked.target}&files` &&
+    hash !== `#person=${asked.target}&ask`
+  ) {
     return 'other';
   }
   return canOpenInPlace ? 'answered' : 'reask';

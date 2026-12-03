@@ -152,8 +152,16 @@ describe('the pipe: notify is fixed codes only (strict)', () => {
 
 describe('deep links: only allowlisted routes', () => {
   it('show routes are a fixed enum: home, approvals, join, inbox, updates', () => {
-    expect([...SHOW_ROUTES]).toEqual(['home', 'approvals', 'join', 'inbox', 'files', 'updates']);
-    for (const route of ['inbox', 'updates'] as const) {
+    expect([...SHOW_ROUTES]).toEqual([
+      'home',
+      'approvals',
+      'join',
+      'inbox',
+      'files',
+      'updates',
+      'ask',
+    ]);
+    for (const route of ['inbox', 'updates', 'ask'] as const) {
       expect(parseShellMessage(encodeShellMessage({ v: 1, type: 'show', route }).trim())).toEqual({
         v: 1,
         type: 'show',
@@ -171,11 +179,11 @@ describe('deep links: only allowlisted routes', () => {
       messages: 'inbox',
       files: 'files',
       update: 'updates',
-      // AGREE-NOTIFY: an ask opens the person's conversation (the card); nothing confirms from it.
-      confirm: 'inbox',
-      agreed: 'inbox',
-      declined: 'inbox',
-      withdrawn: 'inbox',
+      // AGREE-NOTIFY: an ask opens the person's conversation at the ask card; nothing confirms from it.
+      confirm: 'ask',
+      agreed: 'ask',
+      declined: 'ask',
+      withdrawn: 'ask',
     });
   });
 
@@ -359,16 +367,7 @@ describe('NativeNotifier: throttle, coalesce and click', () => {
     const { notifier, msg, clicks } = make();
     for (const kind of NOTIFY_KINDS) notifier.handle(msg(kind, 1));
     for (const shown of FakeNotification.shown) shown.click();
-    expect(clicks).toEqual([
-      'approvals',
-      'inbox',
-      'files',
-      'updates',
-      'inbox',
-      'inbox',
-      'inbox',
-      'inbox',
-    ]);
+    expect(clicks).toEqual(['approvals', 'inbox', 'files', 'updates', 'ask', 'ask', 'ask', 'ask']);
   });
 
   it('shows nothing where the OS has no notifications', () => {

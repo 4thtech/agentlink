@@ -55,7 +55,7 @@ import type {
   Presence,
 } from './client.js';
 import { usePresenceMode, type PresenceMode } from '../contacts/presence-button.js';
-import { APPROVAL_ID } from './client.js';
+import { APPROVAL_ID, isAsk } from './client.js';
 import { EARLIER_OWNER_CODE_HINT } from '../../strings.js';
 import { ForgotCodeLink } from '../start-over/forgot-link.js';
 import { normaliseBackupCode, UseCodeInstead } from '../first-run/backup-code.js';
@@ -605,7 +605,9 @@ export function SingleApproval({
   const [actions, setActions] = useState(true);
   const [lines, setLines] = useState<readonly string[]>([]);
   const [paying, setPaying] = useState(false);
-  const [outcome, setOutcome] = useState<'approved' | 'denied' | undefined>(undefined);
+  const [outcome, setOutcome] = useState<'approved' | 'denied' | 'dismissed' | undefined>(
+    undefined,
+  );
   const [reviewing, setReviewing] = useState(false);
   // SEC-CARD-FULLTEXT: a long content is shown once before Approve; content that could not be
   // shown is never approved (no Approve at all).
@@ -627,7 +629,14 @@ export function SingleApproval({
   const row = useRowPresence<HTMLDivElement>(present, {
     onGone: () =>
       onLeft?.(
-        fmt(outcome === 'denied' ? S.deniedLine : S.approvedLine, { summary: item.summary }),
+        fmt(
+          outcome === 'denied'
+            ? S.deniedLine
+            : outcome === 'dismissed'
+              ? S.dismissedLine
+              : S.approvedLine,
+          { summary: item.summary },
+        ),
       ),
   });
 
@@ -700,6 +709,28 @@ export function SingleApproval({
     setStep(decision);
   };
 
+  // D-160 (Wave B audit F1): an ask to confirm the AI prepared can be dismissed without presence:
+  // it only takes authority away (`/api/ui/terms/cancel`); nothing is sent or charged.
+  const dismissable = client.dismissAsk !== undefined && isAsk(item);
+  const dismiss = async (): Promise<void> => {
+    if (flight.current || client.dismissAsk === undefined) return;
+    flight.current = true;
+    setActions(false);
+    try {
+      const a = await client.dismissAsk(item.approvalId);
+      if (a === 'cancelled' || a === 'not_pending') {
+        setOutcome('dismissed');
+        onDecided?.();
+        say(a === 'cancelled' ? S.dismissed : S.dismissGone);
+      } else {
+        say(S.dismissFailed);
+        setActions(true);
+      }
+    } finally {
+      flight.current = false;
+    }
+  };
+
   const full = (
     <>
       <ApprovalFacts item={item} expanded={contentShown} onExpand={() => setContentShown(true)} />
@@ -748,6 +779,11 @@ export function SingleApproval({
                   onClick={() => setReviewing((r) => !r)}
                 >
                   {reviewing ? S.hideReview : S.review}
+                </Button>
+              ) : null}
+              {dismissable ? (
+                <Button variant="ghost" size="lg" onClick={() => void dismiss()}>
+                  {S.dismiss}
                 </Button>
               ) : null}
               {proof !== undefined ? <UseCodeInstead onClick={() => setCodeMode(true)} /> : null}

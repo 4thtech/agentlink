@@ -2,7 +2,7 @@
 // place a network is chosen. "Automatic (recommended)" first, then the supported test networks. The
 // choice is `proofs.defaultChain`, saved through the signed-rules route: a review, then one owner
 // step with the owner's presence (the same gate as every other rules change). The page never signs.
-import { Banner, Segmented, Sheet, Skeleton } from '@4thtech-io/ui';
+import { Banner, InlineError, Segmented, Sheet, Skeleton } from '@4thtech-io/ui';
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { createApiClient, type ApiClient, type OwnerPresence } from '../../../api/client.js';
 import { OwnerButton, gateMessage } from '../../agents/owner-gate.js';
@@ -18,6 +18,7 @@ import {
   type NetworkChoice,
   type ProofNetworkRead,
 } from './data.js';
+import { notify } from '../../../notices/index.js';
 import { PROOF_NETWORK_STRINGS as S } from './strings.js';
 
 export interface ProofNetworkProps {
@@ -105,6 +106,7 @@ export function ProofNetwork({
           setPending(undefined);
           setReview(undefined);
           setDone(true);
+          notify({ text: S.saved, tone: 'success' });
           await load();
           return;
         }
@@ -148,9 +150,8 @@ export function ProofNetwork({
         <p className="al-text-body-sm al-muted">{S.autoHint}</p>
       ) : null}
       {done ? (
-        <p className="al-text-body-sm" role="status">
-          {S.saved}
-        </p>
+        // N1 notice lint: the shared toast announces it; the line stays as the page's own record.
+        <p className="al-text-body-sm">{S.saved}</p>
       ) : null}
       {pending !== undefined ? (
         <Sheet open title={S.sheetTitle} onClose={close} closeLabel={S.close}>
@@ -165,9 +166,7 @@ export function ProofNetwork({
               error === undefined ? (
                 <p className="al-text-body-sm al-muted">{S.loading}</p>
               ) : (
-                <p className="al-text-body-sm" role="alert">
-                  {error}
-                </p>
+                <InlineError>{error}</InlineError>
               )
             ) : (
               <OwnerButton
