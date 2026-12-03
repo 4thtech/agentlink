@@ -14,11 +14,11 @@
 //      code: EOAs only (`invalid_signature`; a domain that does not match is `gasless_unavailable`);
 //   7. `authorizationState(from, nonce)` is false (`already_used`), so a replay is refused before
 //      any simulation or send;
-//   8. value ≥ the vault's `minDeposit(token)` (`below_min_deposit`);
+//   8. value ≥ the vault's `minGaslessDeposit(token)` (`below_min_deposit`);
 //   9. `eth_estimateGas` of `depositWithAuthorization` from the gas wallet succeeds
 //      (`simulation_failed`) and simulated gas + 20 % stays within DEPOSIT_AUTH_MAX_GAS
 //      (`gas_too_high`, refused, never clamped). The vault itself also refuses an unflagged token,
-//      a value below minDeposit and a balance change other than `value` (D-89).
+//      a value below minGaslessDeposit and a balance change other than `value` (D-89).
 //   A chain or RPC failure throws a fixed-text ChainError (infrastructure, not the request's fault).
 // - The relay ABI is a parameter: exactly the vault's `depositWithAuthorization` as 05 §2.5 gives
 //   it, plus events and errors (`checkRelayAbi`). M3-4b-t-0 exports it from @4thtech-io/occ-v2-abi
@@ -248,17 +248,17 @@ export function createDepositRelayChain(
     return out as Hex;
   };
 
-  const minDeposit = async (token: Hex): Promise<bigint> => {
+  const minGaslessDeposit = async (token: Hex): Promise<bigint> => {
     const data = encodeFunctionData({
       abi: FEE_VAULT_CLIENT_ABI,
-      functionName: 'minDeposit',
+      functionName: 'minGaslessDeposit',
       args: [token],
     } as never) as Hex;
     const out = await ethCall(vault, data);
     try {
       const value = decodeFunctionResult({
         abi: FEE_VAULT_CLIENT_ABI,
-        functionName: 'minDeposit',
+        functionName: 'minGaslessDeposit',
         data: out,
       } as never) as unknown;
       if (typeof value !== 'bigint') throw new Error('type');
@@ -359,7 +359,7 @@ export function createDepositRelayChain(
       if (await readAuthorizationUsed(ethCall, deployment.token, auth.from, auth.nonce)) {
         return refuse('already_used');
       }
-      if (value < (await minDeposit(deployment.token))) return refuse('below_min_deposit');
+      if (value < (await minGaslessDeposit(deployment.token))) return refuse('below_min_deposit');
 
       const gas = await estimate(depositAuthorizationCalldata(relayAbi, request));
       if (gas === null) return refuse('simulation_failed');

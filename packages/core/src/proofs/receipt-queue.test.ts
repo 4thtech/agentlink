@@ -146,7 +146,7 @@ describe('a receipt the submitter could not take is queued and posted later (D-1
     expect(await queued(b)).toHaveLength(1);
     const first = chain.receiptSignatures.at(-1);
     // Meanwhile the proof stands with fewer receipts.
-    expect(chain.records.get(recordId)?.receiptAt[1]).toBe(0n);
+    expect(chain.records.get(recordId)?.receiptTimestamps[1]).toBe(0n);
     expect(await a.client.getProof({ envelopeId })).toMatchObject({ recordId });
 
     // A pass while it is still unreachable keeps the receipt queued.
@@ -156,7 +156,7 @@ describe('a receipt the submitter could not take is queued and posted later (D-1
     // The submitter is back: a sync pass with nothing new posts the queued receipt, unchanged.
     chain.censor = false;
     await b.client.proofs.processInbound([]);
-    expect(chain.records.get(recordId)?.receiptAt[1]).not.toBe(0n);
+    expect(chain.records.get(recordId)?.receiptTimestamps[1]).not.toBe(0n);
     expect(chain.receiptSignatures.at(-1)).toBe(first);
     expect(await queued(b)).toEqual([]);
     // Posted once: a later pass sends nothing more.
@@ -175,7 +175,7 @@ describe('a receipt the submitter could not take is queued and posted later (D-1
     expect(opened).not.toHaveProperty('topUp');
     chain.censor = false;
     await b.client.proofs.processInbound([]);
-    expect(chain.records.get(recordId)?.receiptAt[1]).not.toBe(0n);
+    expect(chain.records.get(recordId)?.receiptTimestamps[1]).not.toBe(0n);
     expect(chain.creditOf(b.id)).toBe(0n);
     // The receipt is covered by the sender's proof fee, charged once at notarize (12 §2).
     expect(chain.creditOf(a.id)).toBe(senderCredits);
@@ -226,7 +226,7 @@ describe('queued posts stay short and come after new envelopes (IR-M1-34-b-1 M-1
     expect(inbound).toBeGreaterThanOrEqual(0);
     expect(posted).toBeGreaterThan(inbound);
     expect(QUEUED_RECEIPT_WAIT_MS).toBeLessThanOrEqual(5_000);
-    expect(chain.records.get(first.recordId)?.receiptAt[1]).not.toBe(0n);
+    expect(chain.records.get(first.recordId)?.receiptTimestamps[1]).not.toBe(0n);
   });
 
   it('a receipt the chain refuses for good leaves the queue and is not retried', async () => {
@@ -302,7 +302,7 @@ describe('a lagging client RPC that reports RecordNotFound retries the receipt o
       onChain: true,
     });
     expect(sleeps).toEqual([RECEIPT_NOT_FOUND_RETRY_MS]);
-    expect(chain.records.get(recordId)?.receiptAt[1]).not.toBe(0n);
+    expect(chain.records.get(recordId)?.receiptTimestamps[1]).not.toBe(0n);
     expect(await recordedRows(b)).toHaveLength(1);
     expect(await failedRows(b)).toEqual([]);
     // Only the retried post reached the submitter: the client's own simulation refused the first.
@@ -344,7 +344,7 @@ describe('a lagging client RPC that reports RecordNotFound retries the receipt o
     chain.censor = false;
     await b.client.proofs.processInbound([]);
     expect(sleeps).toEqual([RECEIPT_NOT_FOUND_RETRY_MS]);
-    expect(chain.records.get(recordId)?.receiptAt[1]).not.toBe(0n);
+    expect(chain.records.get(recordId)?.receiptTimestamps[1]).not.toBe(0n);
     expect(await queued(b)).toEqual([]);
     const rows = await recordedRows(b);
     expect(rows).toHaveLength(1);

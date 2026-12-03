@@ -19,12 +19,12 @@
 //   signed (D-40 testnet allowlist);
 // - `to` is required (no contract creation) and is one of that chain's AgentLink contracts (Notary,
 //   fee vault) or an offered fee token;
-// - the call is one of the direct-mode functions for that contract, by selector: `notarizeDirect`,
+// - the call is one of the direct-mode functions for that contract, by selector: `notarizeAndPay`,
 //   `notarizeBatch`, `acknowledge`, `acknowledgeBatch` on the Notary; `deposit` and `withdraw` on
 //   the vault; `approve` on a fee token. `approve` names only the vault as spender; `withdraw` names
 //   only the agent's own address as recipient (an owner action that names another recipient is a
 //   later card); `deposit` carries value only for the native coin, and then exactly the amount;
-// - value only on a payable call (`notarizeDirect`, a native `deposit`), at most MAX_TX_VALUE_WEI;
+// - value only on a payable call (`notarizeAndPay`, a native `deposit`), at most MAX_TX_VALUE_WEI;
 //   calldata at most MAX_TX_DATA_BYTES; gas and fee caps (below).
 // Anything else is CryptoInputError `transaction_refused` with one fixed message per rule
 // (TRANSACTION_REFUSED), which never names an input (I-7).
@@ -61,6 +61,8 @@ export interface DirectTxChain {
 // The OCC v2 contracts are at the same address on every chain (CREATE3, 05 §9); these are the
 // pinned release's (@4thtech-io/occ-v2-abi v0.1.0-testnet.3). The chain package's tests check this
 // table against that release and the shipped chain configs, so the two cannot drift apart.
+// TODO(campaign-2): set both to the campaign-2 Notary and FeeVault proxies when v0.1.0-testnet.5 is
+// imported (packages/chain direct-keystore.test.ts fails until they match the bundle).
 const OCC_NOTARY = '0xb29dedee26d480105dad5b90f549a09d376d855f';
 const OCC_VAULT = '0x91a40104553bd1731c3fbe05209a908b40e50f8d';
 
@@ -94,8 +96,8 @@ export const MAX_TX_VALUE_WEI = 100_000_000_000_000_000_000n;
 
 /** The function selectors direct mode sends (checked against the ABIs in the chain package). */
 export const DIRECT_TX_SELECTORS = Object.freeze({
-  /** notarizeDirect((address,bytes32,bytes32,bytes32,bytes32,uint8,address,uint256,uint256,uint64)) */
-  notarizeDirect: '0xc814929f',
+  /** notarizeAndPay((address,bytes32,bytes32,bytes32,bytes32,uint8,address,uint256,uint256,uint64)) */
+  notarizeAndPay: '0x3f9ca36a',
   /** notarizeBatch((…)[],bytes[]) */
   notarizeBatch: '0x026e3ca5',
   /** acknowledge((address,bytes32,uint8,bytes32,uint64),bytes) */
@@ -194,15 +196,15 @@ function checkCall(chain: DirectTxChain, to: string, data: string, value: bigint
   const S = DIRECT_TX_SELECTORS;
   if (to === chain.notary) {
     if (
-      selector !== S.notarizeDirect &&
+      selector !== S.notarizeAndPay &&
       selector !== S.notarizeBatch &&
       selector !== S.acknowledge &&
       selector !== S.acknowledgeBatch
     ) {
       throw refused('call_not_allowed');
     }
-    // notarizeDirect pays now (05 §3.2): the native fee rides along as value. Nothing else is payable.
-    if (value !== 0n && selector !== S.notarizeDirect) throw refused('value_not_allowed');
+    // notarizeAndPay pays now (05 §3.2): the native fee rides along as value. Nothing else is payable.
+    if (value !== 0n && selector !== S.notarizeAndPay) throw refused('value_not_allowed');
     return;
   }
   if (to === chain.vault) {

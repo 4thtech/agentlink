@@ -17,7 +17,7 @@
 // - The token's EIP-712 domain is read from chain (EIP-5267 `eip712Domain()`, else `name()`,
 //   `version()` and `DOMAIN_SEPARATOR()`) and checked by @4thtech-io/crypto `verifyTokenDomain`
 //   against the configured chain ID and token address. It is never hard-coded.
-// - The value is at least $5 and at least the vault's `minDeposit(token)`, at most $50 (testnet cap,
+// - The value is at least $5 and at least the vault's `minGaslessDeposit(token)`, at most $50 (testnet cap,
 //   owner decision 2026-10-23) and at most the agent's token balance.
 // - `validAfter` is 0 and `validBefore` is now + 15 minutes (60 s to 1 h as an option). A positive
 //   `validAfter` would only add clock-skew failures: the payee is fixed and the nonce single use.
@@ -51,7 +51,7 @@ import { offeredTokens } from './tokens.js';
 
 /** The chains with a gasless top-up: Base Sepolia only in this testnet slice (D-123). */
 export const GASLESS_CHAIN_IDS: readonly number[] = Object.freeze([84532]);
-/** The least one gasless top-up may be, in US cents ($5; also never below the vault minDeposit). */
+/** The least one gasless top-up may be, in US cents ($5; also never below the vault minGaslessDeposit). */
 export const GASLESS_MIN_USD_CENTS = 500;
 /** The most one gasless top-up may be on testnet, in US cents ($50). */
 export const GASLESS_MAX_USD_CENTS = 5_000;
@@ -350,9 +350,10 @@ export async function buildReceiveWithAuthorization(
   const from = typeof agentId === 'string' ? agentId.toLowerCase() : '';
   if (!EVM_ADDRESS.test(from)) throw new ChainError('invalid_call');
 
-  const minDeposit = await state.minDeposit(deployment.token);
-  if (typeof minDeposit !== 'bigint' || minDeposit < 0n) throw new ChainError('bad_answer');
-  if (value < minDeposit) {
+  const minGaslessDeposit = await state.minGaslessDeposit(deployment.token);
+  if (typeof minGaslessDeposit !== 'bigint' || minGaslessDeposit < 0n)
+    throw new ChainError('bad_answer');
+  if (value < minGaslessDeposit) {
     throw new ChainInputError('below_min_deposit', 'value: below the vault minimum deposit');
   }
   const balance = await state.tokenBalance(deployment.token, from as Hex);

@@ -272,7 +272,7 @@ describe('J8 shape 1: a firm offer (scope offer), accepted with one approval eac
       approvalId: acceptApproval,
     });
     expect(accepted).toMatchObject({ status: 'ok', decision: 'accept' });
-    expect(onChain(offerRecord)!.receiptAt[2]).not.toBe(0n);
+    expect(onChain(offerRecord)!.receiptTimestamps[2]).not.toBe(0n);
     expect(chain.calls.notarize).toBe(1);
     expect(await ledger(b)).toEqual([]);
 
@@ -336,7 +336,7 @@ describe('J8 shape 1: a firm offer (scope offer), accepted with one approval eac
     expect(field<unknown>(accepted, 'proof')).toBeUndefined();
     expect(chain.calls.notarize).toBe(1);
     expect(await ledger(b)).toEqual([]);
-    expect(onChain(offerRecord)!.receiptAt[2]).not.toBe(0n);
+    expect(onChain(offerRecord)!.receiptTimestamps[2]).not.toBe(0n);
   });
 });
 
@@ -397,7 +397,7 @@ describe('J8 shape 2: a recorded accept (kind ACCEPT), confirmed with one approv
         approvalId: confirmApproval,
       }),
     ).toMatchObject({ status: 'ok' });
-    expect(onChain(acceptRecord)!.receiptAt[2]).not.toBe(0n);
+    expect(onChain(acceptRecord)!.receiptTimestamps[2]).not.toBe(0n);
     expect(await approvals(a)).toHaveLength(1);
     expect(await approvals(b)).toHaveLength(1);
 
@@ -734,7 +734,7 @@ describe('J4: a recorded counter-offer (counter with notarize) is a firm offer u
       approvalId: acceptApproval,
     });
     expect(accepted).toMatchObject({ status: 'ok', decision: 'accept', version: 2 });
-    expect(onChain(recordId)!.receiptAt[2]).not.toBe(0n);
+    expect(onChain(recordId)!.receiptTimestamps[2]).not.toBe(0n);
     expect(chain.calls.notarize).toBe(1);
 
     // One approval per owner (04 §3.4.2 "Each J8 shape asks each owner once").

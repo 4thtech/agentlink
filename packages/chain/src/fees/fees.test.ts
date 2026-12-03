@@ -221,7 +221,7 @@ describe('quoteFee: the contract quote, shown in USD, parts separate (07 §6.2, 
     expect(q.tokenAddress).toBeNull();
     expect(q.total).toBe(10n ** 17n);
     expect(q.usd).toBe('0.1');
-    expect(calls[0]?.args?.[1]).toBe(ZERO);
+    expect(calls[0]?.args?.[2]).toBe(ZERO);
   });
 
   it('never prices a token outside the configured stablecoin allowlist (D-46)', async () => {
@@ -486,7 +486,7 @@ describe('filterCreditEvents: zero amounts and foreign addresses are ignored', (
     const drop = [
       deposited(0n), // zero-amount deposit (anyone can emit one)
       logOf('Swept', { token: USDC, amount: 0n, treasury: TREASURY }),
-      logOf('IntegratorWithdrawn', { appId: APP, token: USDC, to: OTHER, amount: 0n }),
+      logOf('IntegratorFeesWithdrawn', { appId: APP, token: USDC, to: OTHER, amount: 0n }),
       deposited(5_000_000n, { address: OTHER }), // not the canonical vault
       deposited(5_000_000n, { removed: true }), // reorged out
       deposited(5_000_000n, { blockNumber: null }), // pending

@@ -1,4 +1,4 @@
-// Credits (12 §4.1; 06 §2.1 `credits`; 07 §6.3 step 1): `OCCFeeVault.creditsOf(payer, token)` for
+// Credits (12 §4.1; 06 §2.1 `credits`; 07 §6.3 step 1): `FeeVault.creditsOf(payer, token)` for
 // every offered fee token on every supported chain, shown in USD at 1:1 and rounded down. Which
 // chain pays (auto-detection and selection, D-40) is M1-26; this only reads.
 import type { ChainConfig, FeeTokenSymbol } from '../config/index.js';

@@ -574,7 +574,7 @@ describe('OCC v2 contract surface', () => {
     expect(clientFns.some((sig) => sig.startsWith('depositWithAuthorization('))).toBe(false);
   });
 
-  it('encodes notarizeAndPay (the pay-now call) with its new selector; notarizeDirect is gone', () => {
+  it('encodes notarizeAndPay (the pay-now call) with its new selector; the client Notary functions are exactly the campaign-2 set', () => {
     const record = {
       signer: `0x${'11'.repeat(20)}` as const,
       envelopeHash: `0x${'22'.repeat(32)}` as const,
@@ -593,10 +593,23 @@ describe('OCC v2 contract surface', () => {
       args: [record],
     });
     expect(data.slice(0, 10)).toBe('0x3f9ca36a');
-    const names = (occNotaryClientAbi as readonly Item[]).map((item) => item.name);
-    expect(names).not.toContain('notarizeDirect');
-    expect(names).not.toContain('vault');
-    expect(names).toContain('feeVault');
+    const names = (occNotaryClientAbi as readonly Item[])
+      .filter((item) => item.type === 'function')
+      .map((item) => item.name)
+      .sort();
+    expect(names).toEqual([
+      'acknowledge',
+      'acknowledgeBatch',
+      'computeRecordId',
+      'eip712Domain',
+      'feeVault',
+      'getRecord',
+      'notarize',
+      'notarizeAndPay',
+      'notarizeBatch',
+      'paused',
+      'upgradesFrozen',
+    ]);
   });
 
   it('quote takes (feeType, appId, token) in that order', () => {
@@ -629,15 +642,7 @@ describe('OCC v2 contract surface', () => {
         expect(decoded.args ?? []).toEqual(args);
       }
     }
-    const errors = (occErrorsAbi as readonly Item[]).map((item) => item.name);
-    for (const old of [
-      'TokenNotAllowed',
-      'BelowMinDeposit',
-      'UpgradesAreFrozen',
-      'MultipleAboveMax',
-    ]) {
-      expect(errors).not.toContain(old);
-    }
+    // The earlier names are gone: the IOCCErrors surface above is pinned exactly.
   });
 
   it('keeps upgrade and batching functions of the inherited bases out of the client ABIs', () => {

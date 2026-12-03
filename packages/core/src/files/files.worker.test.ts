@@ -326,7 +326,7 @@ describe('delete on receipt after a key rotation (M1-1g-h)', () => {
     expect(proof).toMatchObject({ status: 'ok' });
     await deliver(a, b);
     const recordId = (proof as { recordId: string }).recordId;
-    expect(chain.records.get(recordId)?.receiptAt[0]).not.toBe(0n);
+    expect(chain.records.get(recordId)?.receiptTimestamps[0]).not.toBe(0n);
     expect((await SELF.fetch(url)).status).toBe(200);
 
     // The sender's key epoch moves on before its core sees the receipt.

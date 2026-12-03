@@ -13,7 +13,7 @@
 //   M1-4d-b); with the card's proof of possession, checks that the agent's EVM key (`cardAgentSig`)
 //   and message key (`cardPop`) both signed this exact card (04 §2.9, 07 §8; M1-4d-d, D-102);
 // - opens the recipient commitment with a disclosed salt, and takes receipts from `RecordState`,
-//   whose `receiptFlags` must agree with `receiptAt` (D-97); checks each listed receipt's `txHash`
+//   whose `receiptBitmap` must agree with `receiptTimestamps` (D-97); checks each listed receipt's `txHash`
 //   with one transaction-receipt read, or reports it as not checked (receipts.ts; M1-4d-c);
 // - reports a contract-account signer that no longer confirms its signature with the non-fatal
 //   code `signer_no_longer_confirms`, the verdict unchanged (D-96);
@@ -61,7 +61,12 @@ import {
   type ProofNoticeCode,
   type ProofPackFailure,
 } from './reasons.js';
-import { NOT_CHECKED, checkReceiptTx, receiptFlagsConsistent, type ReceiptTx } from './receipts.js';
+import {
+  NOT_CHECKED,
+  checkReceiptTx,
+  receiptBitmapConsistent,
+  type ReceiptTx,
+} from './receipts.js';
 
 /** A chain the verifier may read: its shipped config and a read client for it. */
 export interface VerifyChain {
@@ -77,7 +82,7 @@ export interface VerifyProofPackOptions {
   readonly chains: readonly VerifyChain[];
 }
 
-/** A receipt as the chain records it (05 §3.3 `receiptAt`). */
+/** A receipt as the chain records it (05 §3.3 `receiptTimestamps`). */
 export interface VerifiedReceipt {
   readonly type: ReceiptTypeName;
   /** RFC 3339 UTC, from the block timestamp the Notary stored. */
@@ -262,8 +267,8 @@ interface RecordState {
   readonly envelopeHash: string;
   readonly recipientCommitment: string;
   readonly recordStructHash: string;
-  readonly receiptFlags: number;
-  readonly receiptAt: readonly bigint[];
+  readonly receiptBitmap: number;
+  readonly receiptTimestamps: readonly bigint[];
 }
 
 async function readRecordAt(
@@ -310,8 +315,8 @@ const ABSENT_RECORD: RecordState = Object.freeze({
   envelopeHash: `0x${'0'.repeat(64)}`,
   recipientCommitment: `0x${'0'.repeat(64)}`,
   recordStructHash: `0x${'0'.repeat(64)}`,
-  receiptFlags: 0,
-  receiptAt: Object.freeze([]) as readonly bigint[],
+  receiptBitmap: 0,
+  receiptTimestamps: Object.freeze([]) as readonly bigint[],
 });
 
 const exists = (state: RecordState): boolean =>
@@ -411,11 +416,12 @@ function matchState(
   const record = pack.record;
   if (!exists(state)) return 'record_not_found';
   const timestamp = iso(state.timestamp);
-  if (timestamp === null || state.receiptAt.some((at) => at > MAX_TIMESTAMP)) {
+  if (timestamp === null || state.receiptTimestamps.some((at) => at > MAX_TIMESTAMP)) {
     return 'malformed_record';
   }
   // D-97: the flags must agree with the receipt times (05 §3.3 layout).
-  if (!receiptFlagsConsistent(state.receiptFlags, state.receiptAt)) return 'malformed_record';
+  if (!receiptBitmapConsistent(state.receiptBitmap, state.receiptTimestamps))
+    return 'malformed_record';
   if (state.signer.toLowerCase() !== record.signer) return 'signer_mismatch';
   if (state.kind !== record.kind) return 'kind_mismatch';
   if (state.envelopeHash.toLowerCase() !== record.envelopeHash) return 'envelope_hash_mismatch';
@@ -425,7 +431,7 @@ function matchState(
   if (state.recordStructHash.toLowerCase() !== structHash) return 'record_mismatch';
   const receipts: ChainReceipt[] = [];
   RECEIPT_TYPE_NAMES.forEach((type, i) => {
-    const at = state.receiptAt[i] ?? 0n;
+    const at = state.receiptTimestamps[i] ?? 0n;
     if (at > 0n) receipts.push(Object.freeze({ type, at: iso(at) as string, seconds: at }));
   });
   for (const claimed of pack.receipts) {

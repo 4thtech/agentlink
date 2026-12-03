@@ -309,7 +309,7 @@ describe('nodeProofs: paid calls and status follow the automatic selection (M1-2
       let words: bigint[];
       if (functionName === 'quote') words = [fake.fee, 0n, fake.fee];
       else if (functionName === 'creditsOf') words = [fake.credits ?? 0n];
-      else if (functionName === 'minDeposit') words = [0n];
+      else if (functionName === 'minGaslessDeposit') words = [0n];
       else return Promise.reject(new Error('unexpected function'));
       return answer(`0x${words.map((w) => w.toString(16).padStart(64, '0')).join('')}`);
     };

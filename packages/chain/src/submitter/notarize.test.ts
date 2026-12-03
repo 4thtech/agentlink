@@ -85,7 +85,7 @@ interface Rec {
   signer: Hex;
   structHash: Hex;
   block: bigint;
-  receiptAt: bigint[];
+  receiptTimestamps: bigint[];
   receiptBlock: (bigint | null)[];
 }
 
@@ -179,7 +179,7 @@ class Ledger implements ChainState {
     return Promise.resolve({
       signer: r.signer,
       recordStructHash: r.structHash,
-      receiptAt: r.receiptAt.map((t, i) => {
+      receiptTimestamps: r.receiptTimestamps.map((t, i) => {
         const b = r.receiptBlock[i];
         return b !== null && b !== undefined && b <= at ? t : 0n;
       }),
@@ -225,7 +225,7 @@ class Ledger implements ChainState {
     return Promise.resolve(this.allowances.get(`${key2(token, owner)}|${spender}`) ?? 0n);
   }
 
-  minDeposit(): Promise<bigint> {
+  minGaslessDeposit(): Promise<bigint> {
     this.guard();
     return Promise.resolve(5_000_000n);
   }
@@ -317,10 +317,10 @@ class Ledger implements ChainState {
           if (BigInt(raw.deadline as bigint) < this.now()) return fail('Expired');
           const t = Number(raw.receiptType);
           const conflict = t === 3 ? 4 : t === 4 ? 3 : 0;
-          if (conflict !== 0 && (r.receiptAt[conflict - 1] ?? 0n) !== 0n) {
+          if (conflict !== 0 && (r.receiptTimestamps[conflict - 1] ?? 0n) !== 0n) {
             return fail('ConflictingReceipt');
           }
-          if ((r.receiptAt[t - 1] ?? 0n) !== 0n) {
+          if ((r.receiptTimestamps[t - 1] ?? 0n) !== 0n) {
             if (tx.functionName === 'acknowledgeBatch') continue;
             return fail('ReceiptExists');
           }
@@ -328,7 +328,7 @@ class Ledger implements ChainState {
         }
         if (commit) {
           for (const { r, t } of sets) {
-            r.receiptAt[t - 1] = this.now();
+            r.receiptTimestamps[t - 1] = this.now();
             r.receiptBlock[t - 1] = this.head;
           }
         }
@@ -366,7 +366,7 @@ class Ledger implements ChainState {
       signer: rec.signer as Hex,
       structHash: encodeHex0x(recordStructHash(rec)) as Hex,
       block: this.head,
-      receiptAt: [0n, 0n, 0n, 0n],
+      receiptTimestamps: [0n, 0n, 0n, 0n],
       receiptBlock: [null, null, null, null],
     });
   }
@@ -1149,7 +1149,7 @@ describe('acknowledge: receipts confirmed by chain reads, both ways', () => {
     const ledger = new Ledger();
     const recordId = await onChainRecord(ledger);
     const rec = ledger.records.get(recordId) as Rec;
-    rec.receiptAt[2] = ledger.now(); // ACCEPTED
+    rec.receiptTimestamps[2] = ledger.now(); // ACCEPTED
     rec.receiptBlock[2] = ledger.head;
     const sub = fakeSubmitter(ledger, 'honest');
     const same = await submitterFor(ledger, [sub]).acknowledge(
@@ -1217,7 +1217,7 @@ describe('replacementAllowed: only when the earlier item can never land (04 §5)
     ledger.put(built.recordId, built.record);
     const rec = ledger.records.get(built.recordId) as Rec;
     const deadline = Number(ledger.now()) + 10;
-    rec.receiptAt[3] = ledger.now(); // REJECTED
+    rec.receiptTimestamps[3] = ledger.now(); // REJECTED
     rec.receiptBlock[3] = ledger.head;
     ledger.head += 100n;
     const base = { recordId: built.recordId, deadline };
@@ -1229,7 +1229,7 @@ describe('replacementAllowed: only when the earlier item can never land (04 §5)
 
 // --- deposits (IR-M1-4b-1 L-3; 12 §4.1) --------------------------------------------------------
 
-describe('deposits: allowance read first, USDT re-approve, minDeposit, re-select after paying', () => {
+describe('deposits: allowance read first, USDT re-approve, minGaslessDeposit, re-select after paying', () => {
   const steps = (s: { purpose: string }[]) => s.map((x) => x.purpose);
 
   it('buildDeposit: no allowance → approve, deposit; exact allowance → deposit only', () => {
@@ -1394,14 +1394,14 @@ describe('deposits: allowance read first, USDT re-approve, minDeposit, re-select
 
   it('checkGaslessTopUp: refused before any read while the gasless top-up is off (D-89)', async () => {
     const ledger = new Ledger();
-    const reads = vi.spyOn(ledger, 'minDeposit');
+    const reads = vi.spyOn(ledger, 'minGaslessDeposit');
     await expect(
       checkGaslessTopUp(ledger, { token: 'USDC', amount: 10_000_000n }),
     ).rejects.toMatchObject({ code: 'gasless_unavailable' });
     expect(reads).not.toHaveBeenCalled();
   });
 
-  it('checkGaslessTopUp: enforces the vault minDeposit once the token is flagged', async () => {
+  it('checkGaslessTopUp: enforces the vault minGaslessDeposit once the token is flagged', async () => {
     const flagged: ChainConfig = {
       ...config,
       feeTokens: config.feeTokens.map((t) => ({ ...t, eip3009: true })),
@@ -1412,7 +1412,7 @@ describe('deposits: allowance read first, USDT re-approve, minDeposit, re-select
     ).rejects.toMatchObject({ code: 'below_min_deposit' });
     await expect(checkGaslessTopUp(ledger, { token: 'USDC', amount: 5_000_000n })).resolves.toEqual(
       {
-        minDeposit: 5_000_000n,
+        minGaslessDeposit: 5_000_000n,
       },
     );
   });
@@ -1448,11 +1448,11 @@ function realGetRecord(answer: Hex | 'RecordNotFound'): ChainState['getRecord'] 
                 signer: answer,
                 timestamp: 0n,
                 kind: 0,
-                receiptFlags: 0,
+                receiptBitmap: 0,
                 envelopeHash: hash32('00'),
                 recipientCommitment: hash32('00'),
                 recordStructHash: hash32('00'),
-                receiptAt: [0n, 0n, 0n, 0n],
+                receiptTimestamps: [0n, 0n, 0n, 0n],
               },
             } as never),
           };

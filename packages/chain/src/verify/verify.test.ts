@@ -323,11 +323,11 @@ interface RecordState {
   signer: string;
   timestamp: bigint;
   kind: number;
-  receiptFlags: number;
+  receiptBitmap: number;
   envelopeHash: string;
   recipientCommitment: string;
   recordStructHash: string;
-  receiptAt: readonly [bigint, bigint, bigint, bigint];
+  receiptTimestamps: readonly [bigint, bigint, bigint, bigint];
 }
 
 interface FakeChain {
@@ -371,11 +371,11 @@ const EMPTY_STATE: RecordState = {
   signer: `0x${'0'.repeat(40)}`,
   timestamp: 0n,
   kind: 0,
-  receiptFlags: 0,
+  receiptBitmap: 0,
   envelopeHash: ZERO32,
   recipientCommitment: ZERO32,
   recordStructHash: ZERO32,
-  receiptAt: [0n, 0n, 0n, 0n],
+  receiptTimestamps: [0n, 0n, 0n, 0n],
 };
 
 function chainFetch(config: ChainConfig, chain: FakeChain) {
@@ -532,11 +532,12 @@ async function eoaFixture(options: FixtureOptions = {}): Promise<Fixture> {
     signer: SIGNER_EVM,
     timestamp: BigInt(NOTARIZED_AT),
     kind: record.kind,
-    receiptFlags: options.selfNote === true ? 0 : 1,
+    receiptBitmap: options.selfNote === true ? 0 : 1,
     envelopeHash: envHash,
     recipientCommitment: commitment,
     recordStructHash: encodeHex0x(hashes.structHash),
-    receiptAt: options.selfNote === true ? [0n, 0n, 0n, 0n] : [BigInt(DELIVERED_AT), 0n, 0n, 0n],
+    receiptTimestamps:
+      options.selfNote === true ? [0n, 0n, 0n, 0n] : [BigInt(DELIVERED_AT), 0n, 0n, 0n],
   };
   const pack: Record<string, unknown> = {
     type: 'agentlink.proof',
@@ -579,11 +580,11 @@ function erc1271Fixture(signature = `0x${'ab'.repeat(80)}`): Fixture {
     signer: VECTOR_RECORD.signer,
     timestamp: BigInt(NOTARIZED_AT),
     kind: 1,
-    receiptFlags: 0,
+    receiptBitmap: 0,
     envelopeHash: VECTOR_RECORD.envelopeHash,
     recipientCommitment: VECTOR_RECORD.recipientCommitment,
     recordStructHash: VECTOR_STRUCT_HASH,
-    receiptAt: [0n, 0n, 0n, 0n],
+    receiptTimestamps: [0n, 0n, 0n, 0n],
   };
   const pack = {
     type: 'agentlink.proof',
@@ -764,8 +765,8 @@ describe('verifyProofPack: valid packs (07 §8)', () => {
 
   it('reports the receipts the chain holds, not only the ones the pack lists', async () => {
     const f = await eoaFixture();
-    f.state.receiptFlags = 0b0011;
-    f.state.receiptAt = [BigInt(DELIVERED_AT), BigInt(DELIVERED_AT + 60), 0n, 0n];
+    f.state.receiptBitmap = 0b0011;
+    f.state.receiptTimestamps = [BigInt(DELIVERED_AT), BigInt(DELIVERED_AT + 60), 0n, 0n];
     const { reader } = chainWith(f);
     const result = await verify(f.pack, [reader]);
     expect(result.valid).toBe(true);
@@ -1050,7 +1051,11 @@ describe('verifyProofPack: finality (IR-M1-4d-1 M-3)', () => {
 
   it('a receipt newer than the finalized block verifies at latest (IR-M1-4d-2 R2-M-1)', async () => {
     const f = await eoaFixture();
-    const finalState = { ...f.state, receiptFlags: 0, receiptAt: [0n, 0n, 0n, 0n] as const };
+    const finalState = {
+      ...f.state,
+      receiptBitmap: 0,
+      receiptTimestamps: [0n, 0n, 0n, 0n] as const,
+    };
     const { reader, calls } = chainWith(f, {
       finalizedRecords: new Map([[f.recordId, finalState]]),
     });
@@ -1064,7 +1069,7 @@ describe('verifyProofPack: finality (IR-M1-4d-1 M-3)', () => {
 
   it('a receipt missing at both blocks still fails receipt_not_on_chain', async () => {
     const f = await eoaFixture();
-    const bare = { ...f.state, receiptFlags: 0, receiptAt: [0n, 0n, 0n, 0n] as const };
+    const bare = { ...f.state, receiptBitmap: 0, receiptTimestamps: [0n, 0n, 0n, 0n] as const };
     const { reader, calls } = chainFor(base(), {
       records: new Map([[f.recordId, bare]]),
     });
@@ -1807,7 +1812,7 @@ describe('verifyProofPack: strict parsing of untrusted input (I-5)', () => {
 
 // --- M1-4d-c: receipt flags, contract signers, receipt transactions and owner approval -------------
 
-describe('verifyProofPack: receiptFlags cross-check (D-97; 05 §3.3, 07 §8)', () => {
+describe('verifyProofPack: receiptBitmap cross-check (D-97; 05 §3.3, 07 §8)', () => {
   const D = BigInt(DELIVERED_AT);
   type FlagCase = {
     name: string;
@@ -1830,8 +1835,8 @@ describe('verifyProofPack: receiptFlags cross-check (D-97; 05 §3.3, 07 §8)', (
   for (const c of mismatches) {
     it(`${c.name} is malformed_record`, async () => {
       const f = await eoaFixture();
-      f.state.receiptFlags = c.flags;
-      f.state.receiptAt = c.at;
+      f.state.receiptBitmap = c.flags;
+      f.state.receiptTimestamps = c.at;
       const { reader } = chainWith(f);
       const result = await verify(f.pack, [reader]);
       expectFailure(result, 'malformed_record');
@@ -1841,7 +1846,7 @@ describe('verifyProofPack: receiptFlags cross-check (D-97; 05 §3.3, 07 §8)', (
 
   it('the mismatch is checked at every block read: a malformed finalized state is not used', async () => {
     const f = await eoaFixture();
-    const bad = { ...f.state, receiptFlags: 0b0011 };
+    const bad = { ...f.state, receiptBitmap: 0b0011 };
     const { reader } = chainWith(f, { finalizedRecords: new Map([[f.recordId, bad]]) });
     const result = await verify(f.pack, [reader]);
     expect(result.valid && result.finality).toBe('latest');
@@ -1849,8 +1854,8 @@ describe('verifyProofPack: receiptFlags cross-check (D-97; 05 §3.3, 07 §8)', (
 
   it('consistent flags verify: DELIVERED, OPENED and ACCEPTED', async () => {
     const f = await eoaFixture();
-    f.state.receiptFlags = 0b0111;
-    f.state.receiptAt = [D, D + 1n, D + 2n, 0n];
+    f.state.receiptBitmap = 0b0111;
+    f.state.receiptTimestamps = [D, D + 1n, D + 2n, 0n];
     const { reader } = chainWith(f);
     const result = await verify(f.pack, [reader]);
     expect(result.valid).toBe(true);
@@ -1864,11 +1869,11 @@ describe('verifyProofPack: receiptFlags cross-check (D-97; 05 §3.3, 07 §8)', (
   it('consistent flags verify: REJECTED alone, and no receipts at all', async () => {
     const f = await eoaFixture();
     f.pack.receipts = [];
-    f.state.receiptFlags = 0b1000;
-    f.state.receiptAt = [0n, 0n, 0n, D];
+    f.state.receiptBitmap = 0b1000;
+    f.state.receiptTimestamps = [0n, 0n, 0n, D];
     expect((await verify(f.pack, [chainWith(f).reader])).valid).toBe(true);
-    f.state.receiptFlags = 0;
-    f.state.receiptAt = [0n, 0n, 0n, 0n];
+    f.state.receiptBitmap = 0;
+    f.state.receiptTimestamps = [0n, 0n, 0n, 0n];
     expect((await verify(f.pack, [chainWith(f).reader])).valid).toBe(true);
   });
 });
@@ -2027,8 +2032,8 @@ describe('verifyProofPack: receipt txHash check (M1-4d-c; a transaction receipt 
 
   it('a chain receipt the pack does not list is not checked and is not read', async () => {
     const f = await eoaFixture();
-    f.state.receiptFlags = 0b0011;
-    f.state.receiptAt = [BigInt(DELIVERED_AT), BigInt(DELIVERED_AT + 60), 0n, 0n];
+    f.state.receiptBitmap = 0b0011;
+    f.state.receiptTimestamps = [BigInt(DELIVERED_AT), BigInt(DELIVERED_AT + 60), 0n, 0n];
     const { reader, txCalls } = chainWith(f, {
       txReceipts: new Map([[TX_HASH, txReceipt([recordedLog(f.recordId)])]]),
     });
