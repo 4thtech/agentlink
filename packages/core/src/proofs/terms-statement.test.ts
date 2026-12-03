@@ -11,11 +11,12 @@
 // offers; the receiver's TERMS_WITHDRAWN and its voided receipt; a final decline (TERMS_DECLINED);
 // statement-shaped terms, counters and notarize refused; validUntil at most 7 days; ASK_LIMIT;
 // never approved by policy on either side; no statement text in results or log lines (I-5).
-import { parseJson, type JsonObject, type KeyStore } from '@4thtech-io/crypto';
+import { parseJson, termsHash, type JsonObject, type KeyStore } from '@4thtech-io/crypto';
 import { MemoryKeyStore, MemoryOwnerKeyStore } from '@4thtech-io/crypto/testing';
 import { RECORD_KIND } from '@4thtech-io/chain';
 import { createLogger } from '@4thtech-io/log';
 import {
+  approvalActionSchema,
   defaultPolicy,
   isStatementTerms,
   statementTermsInput,
@@ -25,6 +26,7 @@ import {
 import { wrapEnvelope, type PublishOutcome } from '@4thtech-io/transport-nostr';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AgentLinkClient } from '../client.js';
+import { checkCommitmentBinding } from '../commitments.js';
 import { computeActionDigest } from '../owner-action.js';
 import { MemoryStore } from '../store/memory-store.js';
 import { FakeNotary, FEE_UNITS } from '../testing/chain.js';
@@ -203,6 +205,14 @@ function noStatementText(...values: unknown[]): void {
   for (const v of values) expect(JSON.stringify(v)).not.toContain('CANARY');
 }
 
+/** A result without `card.terms`, the one place the sheet shows the exact stored statement. */
+function withoutCardTerms(value: unknown): unknown {
+  const copy = structuredClone(value) as Loose;
+  const card = copy.card as Loose | undefined;
+  if (card !== undefined) delete card.terms;
+  return copy;
+}
+
 /** Alice asks Bob to confirm STATEMENT; her owner approves; the offer goes out unrecorded. */
 async function asked(a: Agent, b: Agent, extra: Loose = {}) {
   const args = { to: b.id, statement: STATEMENT, recordWhenAccepted: true, ...extra };
@@ -292,7 +302,7 @@ describe('Ask to confirm: recorded only after the confirm (04 §3.4.2 recordWhen
     const { a, b } = await twoAgents();
     const { pending, approvalId, sent, offerId } = await asked(a, b);
     // The sheet shows the exact stored statement (context.terms, card.terms); nothing else does.
-    noStatementText(field(pending, 'summary'), sent);
+    noStatementText(withoutCardTerms(pending), sent);
     expect(field<Loose>(pending, 'card')).toMatchObject({
       decision: 'offer',
       autoAccept: 'statement',
@@ -334,7 +344,7 @@ describe('Ask to confirm: recorded only after the confirm (04 §3.4.2 recordWhen
       state: 'open',
     });
     const { pending: bPending, approvalId: bApproval } = await confirmed(b, offerId);
-    noStatementText(field(bPending, 'summary'));
+    noStatementText(withoutCardTerms(bPending));
     expect(field<Loose>(bPending, 'card')).toMatchObject({
       decision: 'accept',
       autoAccept: 'statement',
@@ -798,6 +808,134 @@ describe('caps (ASK_LIMIT)', () => {
     expect(made).toBe(ASK_LIMIT_TOTAL);
     expect(await ask(peers[3]!, 50)).toMatchObject({ status: 'rejected', code: 'ASK_LIMIT' });
     expect(await approvals(a)).toHaveLength(ASK_LIMIT_TOTAL);
+  });
+});
+
+describe('fix round (Fable audit of AGREE-CORE)', () => {
+  it("F1: the asker's AI cannot reject the accept after a confirm (path (b)); the receiver never shows Withdrawn", async () => {
+    const { a, b } = await twoAgents();
+    const { approvalId, offerId } = await asked(a, b);
+    await deliver(a, b);
+    const { approvalId: bApproval } = await confirmed(b, offerId);
+    chain.fund(a.id, 0n);
+    await deliver(b, a);
+    expect(await a.client.terms.askState(offerId)).toMatchObject({
+      state: 'confirmed_waiting_credits',
+    });
+    const acceptId = (await inOfType(a, 'accept'))[0]!.envelope_id;
+    // No approval is needed for a reject, so an AI could try it: refused, nothing sent.
+    const refused = await a.client.respondToTerms({ envelopeId: acceptId, decision: 'reject' });
+    expect(refused).toMatchObject({ status: 'rejected', code: 'TERMS_SUPERSEDED' });
+    noStatementText(refused);
+    expect(await outOfType(a, 'reject')).toHaveLength(0);
+    expect(await a.client.terms.askState(offerId)).toMatchObject({
+      state: 'confirmed_waiting_credits',
+    });
+    await deliver(a, b);
+    expect(await inOfType(b, 'reject')).toHaveLength(0);
+    expect(await b.client.terms.askState(offerId)).toMatchObject({ state: 'confirmed_recording' });
+    expect(await part(b, bApproval, 'receipt')).toMatchObject({ state: 'unclaimed' });
+    // The Record still runs once, charged once; Bob's receipt follows; both show the agreement.
+    chain.fund(a.id, 10n * FEE_UNITS);
+    expect(await a.client.terms.recordConfirmedAsks()).toBe(1);
+    expect(await part(a, approvalId, 'record')).toMatchObject({ state: 'done' });
+    expect(await ledger(a)).toEqual([expect.objectContaining({ approval_id: approvalId })]);
+    expect(await a.client.terms.askState(offerId)).toMatchObject({ state: 'recorded' });
+    // Once recorded, still refused.
+    expect(
+      await a.client.respondToTerms({ envelopeId: acceptId, decision: 'reject' }),
+    ).toMatchObject({ status: 'rejected', code: 'TERMS_SUPERSEDED' });
+    await deliver(a, b);
+    expect(await b.client.terms.askState(offerId)).toMatchObject({ state: 'agreed' });
+    expect(chain.calls.notarize).toBe(1);
+  });
+
+  it('F2: a Record claimed late in the window and landing after the scope expiry settles and shows recorded', async () => {
+    const { a, b } = await twoAgents();
+    const { approvalId, offerId } = await asked(a, b);
+    const scope = field<Loose>(field<Loose>(await storedAction(a, approvalId), 'context'), 'scope');
+    const expiresAt = field<number>(scope, 'expiresAt');
+    await deliver(a, b);
+    // Bob confirms just before the ask's validity ends; the accept arrives near the end of the
+    // record window, and the chain does not take the Record yet.
+    clock.t = expiresAt - RECORD_WINDOW_SECONDS - 60;
+    await confirmed(b, offerId);
+    clock.t = expiresAt - 120;
+    chain.censor = true;
+    await deliver(b, a);
+    expect(chain.calls.notarize).toBe(1);
+    expect(await part(a, approvalId, 'record')).toMatchObject({ state: 'claimed' });
+    clock.t = expiresAt + 1;
+    await a.client.terms.expireDue();
+    // A claimed Record is never voided: it was signed, and it may still land and be charged.
+    expect(await part(a, approvalId, 'record')).toMatchObject({ state: 'claimed' });
+    chain.censor = false;
+    await a.client.proofs.resubmitPending();
+    expect(offerRecords()).toHaveLength(1);
+    expect(await part(a, approvalId, 'record')).toMatchObject({ state: 'done' });
+    expect(await a.client.terms.askState(offerId)).toMatchObject({ state: 'recorded' });
+  });
+
+  it(`F3: parallel asks never exceed ${String(ASK_LIMIT_PER_CONTACT)} waiting per contact`, async () => {
+    const { a, b } = await twoAgents();
+    const results = await Promise.all(
+      Array.from({ length: ASK_LIMIT_PER_CONTACT + 3 }, (_, n) =>
+        a.client.proposeTerms({
+          to: b.id,
+          statement: `${STATEMENT} ${String(n)}`,
+          recordWhenAccepted: true,
+        } as never),
+      ),
+    );
+    expect(results.filter((r) => r.status === 'pending_approval')).toHaveLength(
+      ASK_LIMIT_PER_CONTACT,
+    );
+    expect(results.filter((r) => r.status === 'rejected')).toHaveLength(3);
+    for (const r of results.filter((x) => x.status === 'rejected')) {
+      expect(r).toMatchObject({ code: 'ASK_LIMIT' });
+    }
+    expect(await approvals(a)).toHaveLength(ASK_LIMIT_PER_CONTACT);
+  });
+
+  it('F5: the ask action needs notarize with recordWhenAccepted, and args.statement is the terms text', async () => {
+    const { a, b } = await twoAgents();
+    const { approvalId } = await asked(a, b);
+    const action = await storedAction(a, approvalId);
+    expect(approvalActionSchema.safeParse(action).success).toBe(true);
+    const context = field<Loose>(action, 'context');
+    const scope = field<Loose>(context, 'scope');
+    // recordWhenAccepted without notarize (and no fee): refused by the schema.
+    const unnotarized = {
+      ...action,
+      context: { ...context, fee: null, scope: { ...scope, notarize: false, maxFeeUsd: null } },
+    };
+    expect(approvalActionSchema.safeParse(unnotarized).success).toBe(false);
+    // args.statement must be the approved terms text (context.terms.subject).
+    const other = { ...action, args: { ...field<Loose>(action, 'args'), statement: 'other text' } };
+    expect(approvalActionSchema.safeParse(other).success).toBe(false);
+  });
+
+  it('F5: the longer statement windows bind only the statement shape (checkCommitmentBinding)', async () => {
+    const { a, b } = await twoAgents();
+    // Bob's confirm scope runs the receipt window past the statement's validity: it binds.
+    const { offerId } = await asked(a, b);
+    await deliver(a, b);
+    const { approvalId: bApproval } = await confirmed(b, offerId);
+    const bAction = await storedAction(b, bApproval);
+    const bContext = field<Loose>(bAction, 'context');
+    const bScope = field<Loose>(bContext, 'scope');
+    const bTerms = field<Terms>(bContext, 'terms');
+    expect(checkCommitmentBinding(b.id, bScope, bTerms)).toEqual({ ok: true });
+    expect(field<number>(bScope, 'expiresAt') - field<number>(bScope, 'createdAt')).toBeGreaterThan(
+      7 * DAY,
+    );
+    // The same accept scope over near-statement terms (one character more): not bound.
+    const near = { ...bTerms, subject: `${bTerms.subject}.` };
+    const nearScope = { ...bScope, termsHash: termsHash(near) };
+    expect(checkCommitmentBinding(b.id, nearScope, near)).toEqual({
+      ok: false,
+      reason: 'scope_invalid',
+    });
   });
 });
 
