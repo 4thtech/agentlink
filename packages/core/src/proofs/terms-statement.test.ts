@@ -14,6 +14,7 @@
 import { parseJson, termsHash, type JsonObject, type KeyStore } from '@4thtech-io/crypto';
 import { MemoryKeyStore, MemoryOwnerKeyStore } from '@4thtech-io/crypto/testing';
 import { RECORD_KIND } from '@4thtech-io/chain';
+import { RECORD_DEADLINE_SECONDS } from './service.js';
 import { createLogger } from '@4thtech-io/log';
 import {
   approvalActionSchema,
@@ -899,6 +900,79 @@ describe('fix round (Fable audit of AGREE-CORE)', () => {
       void_reason: 'expired',
     });
     expect(await a.client.terms.askState(offerId)).toMatchObject({ state: 'confirmed_no_proof' });
+  });
+
+  it('N1: a claimed Record the chain refused is void once its reservation is released', async () => {
+    const { a, b } = await twoAgents();
+    const { approvalId, offerId } = await asked(a, b);
+    await deliver(a, b);
+    await confirmed(b, offerId);
+    chain.refuseRecords = 'InvalidSignature';
+    await deliver(b, a);
+    expect(await part(a, approvalId, 'record')).toMatchObject({ state: 'claimed' });
+    const [row] = await a.store.transaction((tx) => tx.select('proofs', { status: 'failed' }));
+    expect(row).toBeDefined();
+    // Past the Record's deadline, the scope still live: the fee is released, nothing is signed.
+    clock.t += RECORD_DEADLINE_SECONDS + 60;
+    await a.client.proofs.resubmitPending();
+    expect(
+      await a.store.transaction((tx) => tx.get('proofs', { record_id: row!.record_id })),
+    ).toMatchObject({ status: 'released' });
+    expect(offerRecords()).toHaveLength(0);
+    expect(await part(a, approvalId, 'record')).toMatchObject({ state: 'void' });
+    expect(await a.client.terms.askState(offerId)).toMatchObject({ state: 'confirmed_no_proof' });
+    expect((await ledger(a)).filter((e) => e.state === 'charged')).toHaveLength(0);
+  });
+
+  it('N1: a claimed Record whose ID holds another record (conflict) is void', async () => {
+    const { a, b } = await twoAgents();
+    const { approvalId, offerId } = await asked(a, b);
+    await deliver(a, b);
+    await confirmed(b, offerId);
+    chain.censor = true;
+    await deliver(b, a);
+    expect(await part(a, approvalId, 'record')).toMatchObject({ state: 'claimed' });
+    const [row] = await a.store.transaction((tx) => tx.select('proofs', { status: 'pending' }));
+    const item = parseJson(row!.record_json) as unknown as { record: Record<string, unknown> };
+    chain.put({ ...item.record, maxFee: '1' } as never);
+    chain.censor = false;
+    await a.client.proofs.resubmitPending();
+    expect(
+      await a.store.transaction((tx) => tx.get('proofs', { record_id: row!.record_id })),
+    ).toMatchObject({ status: 'conflict' });
+    expect(await part(a, approvalId, 'record')).toMatchObject({ state: 'void' });
+    expect(await a.client.terms.askState(offerId)).toMatchObject({ state: 'confirmed_no_proof' });
+  });
+
+  it('N2: a Record part voided as never landing is done again when the item lands late, charged once', async () => {
+    const { a, b } = await twoAgents();
+    const { approvalId, offerId } = await asked(a, b);
+    const scope = field<Loose>(field<Loose>(await storedAction(a, approvalId), 'context'), 'scope');
+    const expiresAt = field<number>(scope, 'expiresAt');
+    await deliver(a, b);
+    clock.t = expiresAt - RECORD_WINDOW_SECONDS - 60;
+    await confirmed(b, offerId);
+    clock.t = expiresAt - 120;
+    chain.censor = true;
+    await deliver(b, a);
+    const [row] = await a.store.transaction((tx) => tx.select('proofs', { status: 'pending' }));
+    clock.t = expiresAt + 2 * DAY;
+    await a.client.proofs.resubmitPending();
+    expect(await part(a, approvalId, 'record')).toMatchObject({
+      state: 'void',
+      void_reason: 'expired',
+    });
+    // A wrong finalized read (or a deep reorg): the very same item is on-chain after all.
+    const item = parseJson(row!.record_json) as unknown as { record: Record<string, unknown> };
+    chain.put(item.record as never);
+    chain.censor = false;
+    await a.client.proofs.resubmitPending();
+    await a.client.proofs.resubmitPending();
+    expect(await part(a, approvalId, 'record')).toMatchObject({ state: 'done' });
+    expect(await a.client.terms.askState(offerId)).toMatchObject({ state: 'recorded' });
+    const charged = (await ledger(a)).filter((e) => e.state === 'charged');
+    expect(charged).toHaveLength(1);
+    expect(charged[0]).toMatchObject({ record_id: row!.record_id });
   });
 
   it(`F3: parallel asks never exceed ${String(ASK_LIMIT_PER_CONTACT)} waiting per contact`, async () => {
