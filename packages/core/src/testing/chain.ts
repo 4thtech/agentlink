@@ -99,6 +99,8 @@ export class FakeNotary implements ChainState {
   readonly receiptSignatures: string[] = [];
   /** Refuse every item at the submitter (it can only censor, 04 §7). */
   censor = false;
+  /** The contract refuses every Record with this error (a final refusal, `failed`). */
+  refuseRecords: string | undefined = undefined;
   /**
    * The read client cannot reach the chain (an RPC outage, M1-7g-b): `getRecord`, `getCode` and
    * `isValidSignature` reads reject. The submitter and the chain-state port are not affected.
@@ -219,6 +221,7 @@ export class FakeNotary implements ChainState {
   }
 
   #checkRecord(record: OccRecord, signature: string): string | null {
+    if (this.refuseRecords !== undefined) return this.refuseRecords;
     const domain = occV2Domain(this.config.chainId, this.config.contracts.notary);
     if (
       !recovers(hashTypedData(recordTypedData(domain, record)).digest, signature, record.signer)

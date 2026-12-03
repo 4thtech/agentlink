@@ -25,8 +25,12 @@
 //   verified policy and requires the same policy hash (recheckCommitmentGrant).
 import { verifyTermsHash } from '@4thtech-io/crypto';
 import {
+  COMMITMENT_SCOPE_MAX_LIFETIME_SECONDS,
+  STATEMENT_RECEIPT_WINDOW_SECONDS,
+  STATEMENT_RECORD_WINDOW_SECONDS,
   compareDecimalWithUsd,
   commitmentScopeSchema,
+  isStatementTerms,
   termsSchema,
   type CommitmentDecision,
   type CommitmentScope,
@@ -76,6 +80,11 @@ export type AutoAcceptMiss =
   | 'reject'
   /** A firm offer: never covered by the limits. */
   | 'firm_offer'
+  /**
+   * A statement ask or its confirm (D-160 (7)): never approved by any rule, not by the limits and
+   * not by `commitments.accept: allow`; the owner approves it with presence.
+   */
+  | 'statement'
   /** A newer own version exists: the owner sees the late-accept warning (IR-M1-20-1 F01). */
   | 'superseded'
   | 'contact_not_listed'
@@ -163,6 +172,23 @@ function bind(
   }
   // The exact terms (04 §3.4): their own hash, recomputed, must be the one the scope binds.
   if (!verifyTermsHash(terms, sc.termsHash)) return { ok: false, reason: 'terms_hash_mismatch' };
+  // D-160: only a statement ask (its deferred Record, + the record window) and the confirm of a
+  // statement (its receipt, + the receipt window) outlast the terms or 7 days; never a
+  // near-statement or any other scope (Fable audit F5; 04 §3.4.2 `offer` and `accept` rows).
+  const asks = sc.recordWhenAccepted === true && sc.notarize && isStatementTerms(tm, self);
+  const confirms = sc.decision === 'accept' && !sc.notarize && isStatementTerms(tm, other);
+  const slack = asks
+    ? STATEMENT_RECORD_WINDOW_SECONDS
+    : confirms
+      ? STATEMENT_RECEIPT_WINDOW_SECONDS
+      : 0;
+  if (sc.recordWhenAccepted === true && !asks) return { ok: false, reason: 'scope_invalid' };
+  if (
+    sc.expiresAt > tm.validUntil + slack ||
+    (slack === 0 && sc.expiresAt - sc.createdAt > COMMITMENT_SCOPE_MAX_LIFETIME_SECONDS)
+  ) {
+    return { ok: false, reason: 'scope_invalid' };
+  }
   return { ok: true, bound: { scope: sc, terms: tm } };
 }
 

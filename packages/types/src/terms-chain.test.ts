@@ -379,31 +379,50 @@ describe('answers: accept and reject (D-74 Q13, Q14)', () => {
     );
   });
 
-  it('a reject is valid, does not lock, and is refused on a locked version (rule 2 first)', () => {
+  it("a reject is valid and does not lock; the offerer's own reject (D-160 withdraw, path (b)) is stored without a state change", () => {
     const r = receive(A, offers, accept({ type: 'reject' }));
     expect(r.outcome).toBe('valid');
     expect(r.state.lockedVersions).toEqual([]);
-    // Path (b): B accepted A's v1; A's reject naming its own offer is refused (locked).
+    // Path (b): B accepted A's v1; A's reject naming its own offer is the offerer's withdraw or
+    // path-(b) reject (D-160, 04 §3.4 "Withdraw"): stored, the version stays locked, nothing else.
     const pathB: Step[] = [
       ['received', { id: 0, from: A, version: 1, hash: 1 }],
       ['sent', { id: 1, from: B, type: 'accept', version: 1, hash: 1, replyTo: 0 }],
     ];
-    expect(
-      receive(B, pathB, { id: 2, from: A, type: 'reject', version: 1, hash: 1, replyTo: 0 })
-        .outcome,
-    ).toBe('refused');
+    const own = receive(B, pathB, {
+      id: 2,
+      from: A,
+      type: 'reject',
+      version: 1,
+      hash: 1,
+      replyTo: 0,
+    });
+    expect(own.outcome).toBe('valid');
+    expect(own.state.lockedVersions).toEqual([1]);
+    // One naming B's accept instead of A's own offer is still refused.
     expect(
       receive(B, pathB, { id: 2, from: A, type: 'reject', version: 1, hash: 1, replyTo: 1 })
         .outcome,
     ).toBe('refused');
-    // A reject naming the sender's own offer that was never accepted is refused.
+    // A withdraw of an offer that was never accepted: stored, no lock (D-160).
+    const withdraw = receive(B, [['received', { id: 0, from: A, version: 1, hash: 1 }]], {
+      id: 1,
+      from: A,
+      type: 'reject',
+      version: 1,
+      hash: 1,
+      replyTo: 0,
+    });
+    expect(withdraw.outcome).toBe('valid');
+    expect(withdraw.state.lockedVersions).toEqual([]);
+    // It must carry that offer's version and termsHash.
     expect(
       receive(B, [['received', { id: 0, from: A, version: 1, hash: 1 }]], {
         id: 1,
         from: A,
         type: 'reject',
         version: 1,
-        hash: 1,
+        hash: 2,
         replyTo: 0,
       }).outcome,
     ).toBe('refused');

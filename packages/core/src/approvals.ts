@@ -70,6 +70,19 @@ export interface ApprovalRequestInput {
     readonly scopeKey: string;
     readonly parts: readonly CommitmentPartRow[];
   };
+  /**
+   * A cap checked in the transaction that writes the row (D-160 ASK_LIMIT): false writes nothing
+   * and `request` throws `ApprovalNotAdmitted`, so parallel calls cannot pass it together.
+   */
+  readonly admitTx?: (tx: StoreTx) => boolean;
+}
+
+/** `request` wrote nothing: the caller's `admitTx` refused it inside the writing transaction. */
+export class ApprovalNotAdmitted extends Error {
+  constructor() {
+    super('The approval request was not admitted.');
+    this.name = 'ApprovalNotAdmitted';
+  }
 }
 
 /** A `commitment_parts.part` value (07 §3.5). */
@@ -377,7 +390,9 @@ export class ApprovalService {
     let prepared: PreparedEffect | undefined;
     if (run !== undefined) prepared = await this.#idempotency.prepareEffect(run, [approvalId]);
 
-    const written = await this.#ctx.store.transaction((tx) => {
+    const written = await this.#ctx.store.transaction((tx): boolean | 'refused' => {
+      // Before anything is written in this transaction (the idempotency effect included).
+      if (input.admitTx !== undefined && !input.admitTx(tx)) return 'refused';
       if (run !== undefined && !this.#idempotency.effectTx(tx, run, prepared!)) return false;
       if (commitment !== undefined) voidPendingScopeTx(tx, commitment.scopeKey, now);
       tx.insert('approvals', {
@@ -402,6 +417,7 @@ export class ApprovalService {
       }
       return true;
     });
+    if (written === 'refused') throw new ApprovalNotAdmitted();
     if (!written) {
       throw new CoreError('idempotency_lost', 'This call is already running elsewhere. Try again.');
     }

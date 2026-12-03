@@ -325,7 +325,12 @@ export class AgentLinkClient {
         countTx: countRateTx,
       },
       // M1-32: the negotiation chain runs on receive, from this agent's own store (04 §3.4).
-      terms: new TermsInbound(ctx, async () => (await this.identity.get())?.agentId),
+      terms: new TermsInbound(
+        ctx,
+        async () => (await this.identity.get())?.agentId,
+        // D-160 void rule 7: whether an offer had a record (late-bound, as for the terms service).
+        () => records ?? this.proofs,
+      ),
     });
     this.approvals = approvals;
     this.idempotency = new IdempotencyService(ctx);
