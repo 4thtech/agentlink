@@ -4,10 +4,12 @@
 // Usage (needs `gh` signed in with read access to the private contracts repository):
 //   node tools/occ-v2-abi/import.mjs --tag v0.1.0-testnet.2 --manifest-sha256 <hex from the release notes>
 //   node tools/occ-v2-abi/import.mjs --tag … --manifest-sha256 … --from <dir with the downloaded assets>
-//   node tools/occ-v2-abi/import.mjs --tag unreleased --manifest-sha256 … --bundle <dir> --note "…"
+//   node tools/occ-v2-abi/import.mjs --tag unreleased --manifest-sha256 … --bundle <dir> --note "…" --allow-unreleased
 //     (an UNRELEASED dry-run bundle of a contracts PR, as export.py writes it: abi/, addresses/,
 //     manifest.json with tag null; e.g. the PR's "Release ABI" run artifact. The pin gets the
-//     `unreleased` note and check.mjs warns until the real tag is imported. Campaign-2 lane, 0.5.20.)
+//     `unreleased` note and check.mjs FAILS until the real tag is imported (or --allow-unreleased is
+//     passed to it). Importing a bundle requires --allow-unreleased here too; local dry-runs only.
+//     Campaign-2 lane, 0.5.20.)
 //
 // 1. Downloads the release's JSON assets with `gh release download` into a fresh temp directory
 //    (or reads them from --from), and refuses any asset that is not JSON.
@@ -140,11 +142,17 @@ function main() {
       from: { type: 'string' },
       bundle: { type: 'string' },
       note: { type: 'string' },
+      'allow-unreleased': { type: 'boolean', default: false },
     },
   });
   const unreleased = values.tag === UNRELEASED_TAG;
   if (unreleased !== Boolean(values.bundle) || (unreleased && !values.note)) {
     fail(`--tag ${UNRELEASED_TAG} goes with --bundle <dir> and --note "…", and only with them`);
+  }
+  if (unreleased && !values['allow-unreleased']) {
+    fail(
+      `importing an unreleased bundle requires --allow-unreleased (local dry-runs only; it skips the tag-to-commit check)`,
+    );
   }
   const pin = {
     manifestSha256: String(values['manifest-sha256'] ?? '').toLowerCase(),

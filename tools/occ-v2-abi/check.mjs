@@ -5,8 +5,9 @@
 // manifest hash is the one printed in the release notes, copied by the person who ran the import.
 // Unreleased bundle (campaign-2 lane, 0.5.20): `tag` may be the literal `unreleased` for a dry-run
 // export of a contracts PR (manifest tag null), with a required `unreleased` note naming the PR and
-// the release that replaces it. The check passes but prints a WARNING: such a pin must be replaced
-// by the real tag (`import.mjs --tag …`) before it ships.
+// the release that replaces it. The check FAILS on such a pin unless `--allow-unreleased` is passed
+// (local dry-runs only; never in .github workflows or a release): it must be replaced by the real
+// tag (`import.mjs --tag …`) before it ships. With the flag it passes and prints a WARNING.
 // This check fails when:
 //   - artifacts/ holds anything but the pinned tag's directory;
 //   - manifest.json's SHA-256 differs from the pin, or the manifest names another tag, commit,
@@ -240,17 +241,37 @@ export function describePin(pin) {
     : pin.tag;
 }
 
-function main() {
-  const problems = checkPackage(PACKAGE_DIR);
+/** Runs the check; returns { exitCode, stdout, stderr } (kept pure so tests can drive it). */
+export function runCheck(argv, packageDir = PACKAGE_DIR) {
+  const allowUnreleased = argv.includes('--allow-unreleased');
+  const problems = checkPackage(packageDir);
+  const stdout = [];
+  const stderr = [];
   if (problems.length) {
-    for (const problem of problems) console.error(`occ-v2-abi: ${problem}`);
-    process.exit(1);
+    for (const problem of problems) stderr.push(`occ-v2-abi: ${problem}`);
+    return { exitCode: 1, stdout: '', stderr: stderr.join('\n') };
   }
-  const pin = readPin(PACKAGE_DIR);
-  if (pin.tag === UNRELEASED_TAG) console.warn(`occ-v2-abi: ${describePin(pin)}`);
-  console.log(
+  const pin = readPin(packageDir);
+  if (pin.tag === UNRELEASED_TAG) {
+    if (!allowUnreleased) {
+      stderr.push(
+        `occ-v2-abi: ${describePin(pin)}\nocc-v2-abi: an unreleased pin fails the check; import the release tag, or pass --allow-unreleased for a local dry-run only`,
+      );
+      return { exitCode: 1, stdout: '', stderr: stderr.join('\n') };
+    }
+    stderr.push(`occ-v2-abi: ${describePin(pin)}`);
+  }
+  stdout.push(
     `occ-v2-abi: ${pin.tag} matches its pinned manifest; Base Sepolia (84532) and Gnosis Chiado (10200) only. OK.`,
   );
+  return { exitCode: 0, stdout: stdout.join('\n'), stderr: stderr.join('\n') };
+}
+
+function main() {
+  const { exitCode, stdout, stderr } = runCheck(process.argv.slice(2));
+  if (stderr) console.error(stderr);
+  if (stdout) console.log(stdout);
+  process.exit(exitCode);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
