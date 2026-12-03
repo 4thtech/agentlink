@@ -110,15 +110,22 @@ export function chainRegistry(): readonly ChainConfig[] {
 }
 
 /**
+ * Chains kept out of automatic selection until their live smoke test has passed (owner decision,
+ * release 0.5.20): Gnosis Chiado (10200), whose campaign-2 deployment has not run it yet. Data, so
+ * re-enabling is removing the ID. The chain stays in the registry, the faucet allowlist, the
+ * KeyStore allowlist and verification; an explicit override (`selectChain({ chainId })`) still works.
+ */
+export const AUTO_SELECT_HELD_BACK: readonly number[] = Object.freeze([10200]);
+
+/**
  * The registry chains that automatic selection and the default proof platform may use: in this
  * testnet release, exactly the testnets the testnet faucet serves (`isFaucetChain`, the hard-coded
  * allowlist in fees/faucet.ts). An unfunded payer is routed to the cheapest chain (07 §6.3; at an
  * equal fee, the lower chain ID), so a chain the faucet does not serve would leave them with no way
  * to get credits. Every registry chain stays available to an explicit override and to verification.
  *
- * Gnosis Chiado (10200) is in the registry; the owner accepted its routing change (M1-3j-b,
- * 2026-10-21). It joins automatic selection when it joins the faucet allowlist, a reviewed change
- * made only once its submitter gas and faucet keys exist and its smoke test has passed. Mainnets
+ * Gnosis Chiado (10200) is in the registry and on the faucet allowlist but held back by
+ * `AUTO_SELECT_HELD_BACK` until its campaign-2 smoke test has passed (0.5.20). Mainnets
  * (M3-2a) need their own rule here: no faucet serves them.
  */
 export function autoSelectableChains(): readonly ChainConfig[] {
@@ -130,7 +137,9 @@ export function autoSelectableChains(): readonly ChainConfig[] {
  * entry even if its ID were ever on the faucet allowlist. Internal (not re-exported); tested directly.
  */
 export function autoSelectableFrom(chains: readonly ChainConfig[]): readonly ChainConfig[] {
-  return chains.filter((c) => c.testnet && isFaucetChain(c.chainId));
+  return chains.filter(
+    (c) => c.testnet && isFaucetChain(c.chainId) && !AUTO_SELECT_HELD_BACK.includes(c.chainId),
+  );
 }
 
 /** The config for `chainId`, or undefined when this release does not support it. */

@@ -3,7 +3,7 @@
 <!-- ai-knowledge: summary
 summary: Lists the test networks and contract addresses, and how to check on a public block explorer that they are in use; no mainnet yet. -->
 
-> **Status: testnet only, pre-audit.** Two test networks have contracts today: Base Sepolia and Gnosis Chiado. AgentLink chooses automatically only among networks the test-credits faucet serves (M1-3j-b), and the faucet now serves both (M1-3j-c), so Chiado is used automatically once deployed: the submitter and the faucet serve it after their next deploy, and the CLI and tools choose it from the next npm release. There are no mainnet deployments. Nothing here holds real value, and testnet deployments may be redeployed. No released AgentLink version records proof yet (planned for v0.2.0, M1).
+> **Status: testnet only, pre-audit.** Two test networks have contracts today: Base Sepolia and Gnosis Chiado. AgentLink chooses automatically only among networks the test-credits faucet serves (M1-3j-b) that are not held back; the faucet serves both, but release 0.5.20 holds Chiado back from automatic selection until its campaign-2 smoke test has passed, so proofs on test networks use Base Sepolia (Chiado stays in the registry and its proofs still verify; it returns in a later update). There are no mainnet deployments. Nothing here holds real value, and testnet deployments may be redeployed. No released AgentLink version records proof yet (planned for v0.2.0, M1).
 
 This page lists every network the OCC v2 contracts are deployed on, or planned for, with the contract addresses and a way to check on a public block explorer that they are in use. For what the contracts do, see [Contracts](contracts.md).
 
@@ -14,7 +14,7 @@ This page lists every network the OCC v2 contracts are deployed on, or planned f
 | Network | Chain ID | Status | Deployed | Explorer |
 |---|---|---|---|---|
 | Base Sepolia (testnet) | 84532 | Live (pre-audit) | 2026-12-03, block 66802847, campaign-2 | [sepolia.basescan.org](https://sepolia.basescan.org) |
-| Gnosis Chiado (testnet) | 10200 | Live (pre-audit; campaign-1 smoke test passed 2026-10-21, campaign-2 smoke test not run yet; used automatically, M1-3j-c), at the same addresses as Base Sepolia | 2026-12-03, block 24289673, campaign-2 | [gnosis-chiado.blockscout.com](https://gnosis-chiado.blockscout.com) |
+| Gnosis Chiado (testnet) | 10200 | Live (pre-audit; campaign-1 smoke test passed 2026-10-21, campaign-2 smoke test not run yet; held back from automatic selection in 0.5.20, so not chosen automatically), at the same addresses as Base Sepolia | 2026-12-03, block 24289673, campaign-2 | [gnosis-chiado.blockscout.com](https://gnosis-chiado.blockscout.com) |
 | Base (mainnet) | 8453 | Not deployed (planned for v1.0.0, M3, after the external audit) | Not yet | Not applicable |
 | Gnosis (mainnet) | 100 | Not deployed (planned for v1.0.0, M3, after the external audit) | Not yet | Not applicable |
 
