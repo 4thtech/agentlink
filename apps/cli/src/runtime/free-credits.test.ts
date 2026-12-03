@@ -247,6 +247,22 @@ describe('fileFreeCreditsMarker keyed by vault (OCC-ABI-V2-CAMPAIGN2)', () => {
     });
   });
 
+  it('a malformed entry for another chain stays claimed after a write for this chain', async () => {
+    await legacy({ '10200': { state: 'weird' } });
+    await fileFreeCreditsMarker(dir, AGENT).write(BASE_SEPOLIA, { state: 'claimed' }, NEW);
+    const again = fileFreeCreditsMarker(dir, AGENT);
+    expect(await again.read(10200, NEW)).toEqual({ state: 'claimed' });
+    expect(await again.read(10200, OLD)).toEqual({ state: 'claimed' });
+    expect(await again.read(BASE_SEPOLIA, NEW)).toEqual({ state: 'claimed' });
+  });
+
+  it('a vault that is not an address saves nothing that could read back as unclaimed', async () => {
+    const marker = fileFreeCreditsMarker(dir, AGENT);
+    await marker.write(BASE_SEPOLIA, { state: 'claimed' }, 'not-an-address');
+    expect(await marker.read(BASE_SEPOLIA, NEW)).toBeUndefined();
+    expect(await marker.read(BASE_SEPOLIA, 'not-an-address')).toBeUndefined();
+  });
+
   it('writing for a new vault keeps the file at 0600 and holds no more than the agent and states', async () => {
     await legacy({ [BASE_SEPOLIA]: { state: 'claimed' } });
     await fileFreeCreditsMarker(dir, AGENT).write(BASE_SEPOLIA, { state: 'claimed' }, NEW);
@@ -323,7 +339,7 @@ describe('free credits claim lows (M1-36i-b)', () => {
     },
   );
 
-  it('L-4: a 404 is retried after the window; a real already_claimed stays permanent', async () => {
+  it('L-4: a 404 is retried after the window; a real already_claimed waits out its window, never earlier', async () => {
     let status = 404;
     let t = 1_000_000;
     let calls = 0;
@@ -361,9 +377,12 @@ describe('free credits claim lows (M1-36i-b)', () => {
       now: () => t,
     });
     expect(await claim2(BASE_SEPOLIA)).toBe('none');
-    t += 10 * 86_400;
+    t += 1_800; // inside the wait (default one hour): nothing sent
     expect(await claim2(BASE_SEPOLIA)).toBe('none');
     expect(n).toBe(1);
+    t += 10 * 86_400; // past it: asked again (the server's 24 h window may have passed)
+    expect(await claim2(BASE_SEPOLIA)).toBe('none');
+    expect(n).toBe(2);
   });
 
   it.each([408, 500, 502, 503])('L-4: a transient %i stays unavailable', async (status) => {

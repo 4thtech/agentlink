@@ -107,7 +107,9 @@ describe('free test credits claimer (M1-36i)', () => {
 
   it('already_claimed without retryAfter stays claimed for this vault', async () => {
     const clock = 1_760_000_000;
-    const { claim, requests } = setup([{ status: 'already_claimed' }, { status: 'sent' }], {
+    // An older server answer carries no `retryAfter`, though the type requires it.
+    const withoutWait = { status: 'already_claimed' } as unknown as FreeCreditsResult;
+    const { claim, requests } = setup([withoutWait, { status: 'sent' }], {
       now: () => clock + 10 * 86_400,
       vaultOf: () => NEW_VAULT,
     });

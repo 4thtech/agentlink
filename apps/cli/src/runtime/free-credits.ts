@@ -214,6 +214,7 @@ const MALFORMED: StoredEntry = Object.freeze({ state: CLAIMED, malformed: true }
 function chainEntry(value: unknown): StoredEntry {
   if (typeof value !== 'object' || value === null) return MALFORMED;
   const v = value as Record<string, unknown>;
+  if (v.malformed === true) return MALFORMED; // written back as unreadable: stays claimed for all
   const vault =
     typeof v.vault === 'string' && VAULT.test(v.vault) ? { vault: v.vault.toLowerCase() } : {};
   if (v.vault !== undefined && !('vault' in vault)) return MALFORMED;
@@ -244,7 +245,10 @@ function chainEntry(value: unknown): StoredEntry {
 function serialise(chains: Record<string, StoredEntry>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [key, entry] of Object.entries(chains)) {
-    out[key] = { ...entry.state, ...(entry.vault === undefined ? {} : { vault: entry.vault }) };
+    out[key] =
+      entry.malformed === true
+        ? { state: 'claimed', malformed: true } // stays unreadable, so it stays claimed for every vault
+        : { ...entry.state, ...(entry.vault === undefined ? {} : { vault: entry.vault }) };
   }
   return out;
 }
@@ -289,7 +293,11 @@ export function fileFreeCreditsMarker(dir: string, agentId: string): FreeCredits
     }
   }
 
-  async function save(contents: MarkerFile): Promise<void> {
+  async function save(contents: {
+    readonly v: 1;
+    readonly agentId: string;
+    readonly chains: Record<string, unknown>;
+  }): Promise<void> {
     const tmp = `${file}.${encodeHex(randomBytes(6))}.tmp`;
     const handle = await open(tmp, 'wx', 0o600);
     try {
@@ -321,6 +329,9 @@ export function fileFreeCreditsMarker(dir: string, agentId: string): FreeCredits
       const run = writing.then(async () => {
         const loaded = await load();
         if (loaded.kind === 'broken') return; // keep the fail-safe file as it is
+        // A vault that is not an address would be stored without one and later read as unclaimed:
+        // nothing is saved for it (the caller never claims for such a vault either).
+        if (vault !== undefined && !VAULT.test(vault)) return;
         const chains = loaded.kind === 'ok' ? { ...loaded.file.chains } : {};
         const stored: FreeCreditsChainState =
           state.state === 'claimed'
@@ -333,7 +344,7 @@ export function fileFreeCreditsMarker(dir: string, agentId: string): FreeCredits
               };
         chains[String(chainId)] = {
           state: stored,
-          ...(vault !== undefined && VAULT.test(vault) ? { vault: vault.toLowerCase() } : {}),
+          ...(vault === undefined ? {} : { vault: vault.toLowerCase() }),
         };
         await save({ v: 1, agentId: owner, chains: serialise(chains) });
       });
