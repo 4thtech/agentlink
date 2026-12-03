@@ -1381,9 +1381,16 @@ export class ProofService implements RecordLookup, CommitmentRecorder {
   }
 
   async #setStatus(row: Row<'proofs'>, status: OwnStatus): Promise<CommitmentRecordResult> {
-    await this.#ctx.store.transaction((tx) =>
-      tx.update('proofs', { record_id: row.record_id, status: { in: [...LIVE] } }, { status }),
-    );
+    const now = nowOf(this.#ctx);
+    await this.#ctx.store.transaction((tx) => {
+      const set = tx.update(
+        'proofs',
+        { record_id: row.record_id, status: { in: [...LIVE] } },
+        { status },
+      );
+      // The Record's ID holds another record: this item can never land (AGREE-CORE N1).
+      if (status === 'conflict' && set > 0) voidClaimedRecordPart(tx, row.record_id, now);
+    });
     return this.#resultOf({ ...row, status }, false);
   }
 
@@ -1404,6 +1411,13 @@ export class ProofService implements RecordLookup, CommitmentRecorder {
         'commitment_parts',
         { part: 'record', item_ref: row.record_id, state: 'claimed' },
         { state: 'done', done_at: now, updated_at: now },
+      );
+      // Voided as never landing, yet the same item landed (a wrong finalized read or a deep
+      // reorg, AGREE-CORE N2): it is charged above, so it shows as recorded too.
+      tx.update(
+        'commitment_parts',
+        { part: 'record', item_ref: row.record_id, state: 'void', void_reason: 'expired' },
+        { state: 'done', void_reason: null, done_at: now, updated_at: now },
       );
     });
     this.#selector?.clear();
@@ -1586,16 +1600,25 @@ export class ProofService implements RecordLookup, CommitmentRecorder {
       } catch {
         allowed = false;
       }
-      if (!allowed) continue;
+      if (!allowed) {
+        // A refused Record the chain shows after all (a wrong read at its refusal, a reorg;
+        // AGREE-CORE N2): recorded and charged once, its Record part done (#settle).
+        if (row.status === 'failed' && (await this.#landed(chain, row.record_id))) {
+          const r = await this.#submit(row);
+          if (r.status === 'ok') recorded += 1;
+        }
+        continue;
+      }
       if (row.status === 'failed') {
         // The contract refused it: release the reservation, sign nothing new.
         await this.#ctx.store.transaction((tx) => {
           releaseProofReservation(tx, { recordId: row.record_id, now, chainHasRecord: false });
-          tx.update(
+          const set = tx.update(
             'proofs',
             { record_id: row.record_id, status: 'failed' },
             { status: 'released' },
           );
+          if (set > 0) voidClaimedRecordPart(tx, row.record_id, now);
         });
         continue;
       }
@@ -1608,6 +1631,15 @@ export class ProofService implements RecordLookup, CommitmentRecorder {
       }
     }
     return { resent, replaced, recorded };
+  }
+
+  /** Whether the chain holds a record under this ID; a failed read counts as not landed. */
+  async #landed(chain: ProofChain, recordId: string): Promise<boolean> {
+    try {
+      return (await chain.state.getRecord(recordId as Hex)) !== null;
+    } catch {
+      return false;
+    }
   }
 
   /**
@@ -1673,11 +1705,12 @@ export class ProofService implements RecordLookup, CommitmentRecorder {
         chainHasRecord: false,
       });
       if (released !== 'released' && released !== 'not_reserved') return;
-      tx.update(
+      const set = tx.update(
         'proofs',
         { record_id: row.record_id, status: RECORD_SIGNING },
         { status: 'released' },
       );
+      if (set > 0) voidClaimedRecordPart(tx, row.record_id, now);
     });
     return none;
   }
@@ -3425,4 +3458,19 @@ export class ProofService implements RecordLookup, CommitmentRecorder {
         .filter((r) => isRecordRow(r) && r.status !== 'received'),
     );
   }
+}
+
+/**
+ * AGREE-CORE N1 (04 §3.4.2 "A signed item that did not land"): a commitment's claimed Record part
+ * whose item can never land (the contract refused it and its reservation is released, or its
+ * Record ID holds another record) is void in the same transaction, so it never stays `claimed`
+ * (shown as recorded) with nothing on-chain. `expired` is the never-landed reason: #settle restores
+ * it to `done` should the very same item land after all (N2).
+ */
+function voidClaimedRecordPart(tx: StoreTx, recordId: string, now: number): void {
+  tx.update(
+    'commitment_parts',
+    { part: 'record', item_ref: recordId, state: 'claimed' },
+    { state: 'void', void_reason: 'expired', updated_at: now },
+  );
 }
