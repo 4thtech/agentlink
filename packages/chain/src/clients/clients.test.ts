@@ -124,16 +124,16 @@ describe('chain registry: network entry + pinned OCC v2 contracts', () => {
 
   it('selects automatically only the registry chains the testnet faucet serves (M1-3j-b)', () => {
     // The gate: a chain joins automatic selection when, and only when, it is on the faucet allowlist
-    // (auto-select.test.ts plays the release where the allowlist names Chiado).
+    // (auto-select.test.ts covers the selection order between them).
     expect(autoSelectableChains().map((c) => c.chainId)).toEqual(
       chainRegistry()
-        .filter((c) => isFaucetChain(c.chainId) && c.chainId !== 10200)
+        .filter((c) => isFaucetChain(c.chainId))
         .map((c) => c.chainId),
     );
-    // The faucet still serves Base Sepolia and Gnosis Chiado, but release 0.5.20 holds Chiado back
-    // from automatic selection until its campaign-2 live smoke has passed (OCC-ABI-V2-CAMPAIGN2).
+    // The faucet serves Base Sepolia and Gnosis Chiado, and both are selected automatically again:
+    // Chiado's campaign-2 live smoke passed on 3 Dec 2026 (CHIADO-ON; 0.5.20 held it back).
     expect(FAUCET_CHAIN_IDS).toEqual([84532, 10200]);
-    expect(autoSelectableChains().map((c) => c.chainId)).toEqual([84532]);
+    expect(autoSelectableChains().map((c) => c.chainId)).toEqual([84532, 10200]);
     // With no funding information the first registry entry stays the plain default.
     expect(selectChain().chainId).toBe(84532);
     expect(getChainConfig(10200)).toBeDefined();

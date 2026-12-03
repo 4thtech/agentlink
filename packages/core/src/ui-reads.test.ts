@@ -22,7 +22,7 @@ import type { Sealed } from './store/schema.js';
 import type { StoreTx } from './store/store.js';
 import { voidPendingScopeTx } from './approvals.js';
 import { voidPendingScopesTx } from './terms-store.js';
-import { BASE_SEPOLIA, FakeNotary } from './testing/chain.js';
+import { BASE_SEPOLIA, FEE_UNITS, FakeNotary } from './testing/chain.js';
 import { makeAgent, pairWith, type TestAgent, type TestOwner } from './testing/envelopes.js';
 import {
   FakeClock,
@@ -371,6 +371,7 @@ describe('ProofService.creditsBalance and requestFaucet (M1-11r-a)', () => {
       'chainId',
       'credits',
       'freeCredits',
+      'starting',
       'testnet',
     ]);
     expect(chain).toMatchObject({
@@ -378,10 +379,16 @@ describe('ProofService.creditsBalance and requestFaucet (M1-11r-a)', () => {
       chain: BASE_SEPOLIA.key,
       testnet: true,
       freeCredits: true,
+      // CHIADO-ON: new users start on the Base test network.
+      starting: true,
       available: true,
     });
-    for (const c of chain?.credits ?? []) expect(keysOf(c)).toEqual(['amount', 'token', 'usd']);
+    for (const c of chain?.credits ?? []) {
+      expect(keysOf(c)).toEqual(['amount', 'proofPrice', 'token', 'usd']);
+    }
     expect(chain?.credits.some((c) => c.amount === '2500000' && c.usd === '2.5')).toBe(true);
+    // CHIADO-ON: the price of one proof per token is the chain's own quote, never a constant.
+    expect(chain?.credits[0]?.proofPrice).toEqual({ amount: FEE_UNITS.toString(), usd: '0.1' });
     assertNoSecretFields(got);
   });
 
@@ -405,9 +412,29 @@ describe('ProofService.creditsBalance and requestFaucet (M1-11r-a)', () => {
         chain: BASE_SEPOLIA.key,
         testnet: true,
         freeCredits: true,
+        starting: true,
         available: false,
         credits: [],
       },
+    ]);
+    expect(JSON.stringify(got)).not.toContain('KEY-IN-PATH');
+  });
+
+  it('a proof price that cannot be read is null, and the credits still show (CHIADO-ON)', async () => {
+    const notary = new FakeNotary(clock.now);
+    const base = notary.platform();
+    const first = base.chains[0];
+    if (first === undefined) throw new Error('no chain');
+    const state = Object.create(first.state) as typeof first.state;
+    (state as { proofFee: unknown }).proofFee = () =>
+      Promise.reject(new Error('https://rpc.example/KEY-IN-PATH'));
+    const a = await openAgent(clock, 154, {
+      proofs: { ...base, chains: [{ ...first, state }] },
+    });
+    notary.fund(a.id, 2_500_000n);
+    const got = await a.client.proofs.creditsBalance();
+    expect(got.status === 'ok' && got.chains[0]?.credits).toEqual([
+      { token: 'USDC', amount: '2500000', usd: '2.5', proofPrice: null },
     ]);
     expect(JSON.stringify(got)).not.toContain('KEY-IN-PATH');
   });

@@ -228,14 +228,33 @@ describe('pickChain: the 07 §6.3 order, no user choice (D-40)', () => {
       want: { status: 'needs_credits', chainId: 84532 },
     },
     {
-      name: 'nothing funded: needs_credits routed to the cheapest supported chain',
+      // CHIADO-ON (D-160 (12)): new users start on the Base test network, so with nothing funded
+      // the top-up goes to the starting network (Base) when it answered, even when it is dearer.
+      name: 'nothing funded: needs_credits routed to the starting network (Base), not the cheapest',
       rows: () => [
         { config: base(), fee: 10n * CENT },
         { config: chiado(), fee: 2n * CENT },
         { config: third(), fee: 5n * CENT },
       ],
-      defaultChain: 'base-sepolia',
+      want: { status: 'needs_credits', chainId: 84532 },
+    },
+    {
+      name: 'nothing funded, no starting-network chain answered: the cheapest supported chain',
+      rows: () => [
+        { config: chiado(), fee: 2n * CENT },
+        { config: third(), fee: 5n * CENT },
+      ],
+      unavailable: [84532],
       want: { status: 'needs_credits', chainId: 10200 },
+    },
+    {
+      name: 'nothing funded, a policy default chain does not steer the top-up (07 §6.3: only when funded)',
+      rows: () => [
+        { config: base(), fee: 10n * CENT },
+        { config: chiado(), fee: 2n * CENT },
+      ],
+      defaultChain: 'gnosis',
+      want: { status: 'needs_credits', chainId: 84532 },
     },
     {
       name: 'single supported chain (Base Sepolia today), funded',
@@ -616,10 +635,28 @@ describe('detectFunding: credits, quotes and top-up balances on every chain, in 
     expect(got).toMatchObject({ status: 'needs_credits', topUp: { chainId: 84532 } });
   });
 
-  it('nothing funded across chains: needs_credits to the cheapest chain, with the agent address', async () => {
+  it('nothing funded across chains: needs_credits to the starting network (Base), with the agent address', async () => {
     const b = reader(base(), { fee: USDC_FEE });
     const c = reader(chiado(), { fee: XDAI_FEE });
     const got = await selectPayingChain([b.reader, c.reader], PAYER, { feeType: 'NOTARIZE' });
+    expect(got).toEqual({
+      status: 'needs_credits',
+      topUp: {
+        chainId: 84532,
+        chain: 'base-sepolia',
+        token: 'USDC',
+        usd: '0.1',
+        feeUsd: '0.1',
+        agentAddress: PAYER,
+      },
+      unavailable: [],
+    });
+  });
+
+  it('nothing funded and no starting-network chain given: needs_credits to the cheapest chain', async () => {
+    const t = reader(third(), { fee: USDC_FEE });
+    const c = reader(chiado(), { fee: XDAI_FEE });
+    const got = await selectPayingChain([t.reader, c.reader], PAYER, { feeType: 'NOTARIZE' });
     expect(got).toEqual({
       status: 'needs_credits',
       topUp: {
