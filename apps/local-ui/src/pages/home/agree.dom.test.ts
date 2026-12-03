@@ -20,6 +20,8 @@ import { AgreeCard } from './agree-card.js';
 import { AskBadge } from './ask-badge.js';
 import { AGREE_STRINGS as A } from './agree-strings.js';
 import type { AskInfo } from './agree-state.js';
+import { Conversation } from './conversation.js';
+import type { MessageItem } from '../messages/api.js';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -54,7 +56,12 @@ const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const method = init?.method ?? 'GET';
   const headers = new Headers(init?.headers);
   let body: unknown;
-  if (init?.body instanceof Uint8Array && url.startsWith('/api/ui/terms/') && url !== TERMS_CONFIRM_PATH) {
+  if (
+    init?.body !== undefined &&
+    ArrayBuffer.isView(init.body) &&
+    url.startsWith('/api/ui/terms/') &&
+    url !== TERMS_CONFIRM_PATH
+  ) {
     body = JSON.parse(new TextDecoder().decode(init.body));
   }
   calls.push({ url, method, body, input: decodeInput(headers.get('X-AgentLink-Input')) });
@@ -141,7 +148,10 @@ async function click(el: Element | undefined): Promise<void> {
   await act(async () => (el as HTMLElement).click());
   await settle();
 }
-async function type(el: HTMLInputElement | HTMLTextAreaElement | null, value: string): Promise<void> {
+async function type(
+  el: HTMLInputElement | HTMLTextAreaElement | null,
+  value: string,
+): Promise<void> {
   expect(el).not.toBeNull();
   const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement : HTMLInputElement;
   await act(async () => {
@@ -181,7 +191,10 @@ const ask = (over: Partial<AskInfo>): AskInfo => ({
 
 describe('Ask to confirm (your own message)', () => {
   it('prepares, shows the stored statement in the untrusted frame, pays, then sends', async () => {
-    answers['POST /api/ui/terms/ask'] = { status: 200, body: review('ask', 'Delivery 15 Dec, €500') };
+    answers['POST /api/ui/terms/ask'] = {
+      status: 200,
+      body: review('ask', 'Delivery 15 Dec, €500'),
+    };
     answers['POST /api/ui/terms/send'] = { status: 200, body: { status: 'sent', envelopeId: ENV } };
     await mount(createElement(AskButton, { messageId: MSG, name: 'Bob', agree: context() }));
     await click(button(A.askAction));
@@ -241,7 +254,13 @@ describe('Waiting, Change and Withdraw (asker)', () => {
   it('shows "Waiting for {name}"; Withdraw posts once without presence', async () => {
     answers['POST /api/ui/terms/withdraw'] = { status: 200, body: { status: 'withdrawn' } };
     await mount(
-      createElement(AskStatus, { envelopeId: ENV, ask: ask({}), name: 'Bob', text: 'Deal', agree: context() }),
+      createElement(AskStatus, {
+        envelopeId: ENV,
+        ask: ask({}),
+        name: 'Bob',
+        text: 'Deal',
+        agree: context(),
+      }),
     );
     expect(host.textContent).toContain(A.waitingFor('Bob'));
     expect(button(A.change)).toBeTruthy();
@@ -255,7 +274,13 @@ describe('Waiting, Change and Withdraw (asker)', () => {
   it('Change prepares a new version of the same ask', async () => {
     answers['POST /api/ui/terms/change'] = { status: 200, body: review('ask', 'Deal v2') };
     await mount(
-      createElement(AskStatus, { envelopeId: ENV, ask: ask({}), name: 'Bob', text: 'Deal', agree: context() }),
+      createElement(AskStatus, {
+        envelopeId: ENV,
+        ask: ask({}),
+        name: 'Bob',
+        text: 'Deal',
+        agree: context(),
+      }),
     );
     await click(button(A.change));
     await type(host.querySelector('textarea'), 'Deal v2');
@@ -283,7 +308,9 @@ describe('"{name} asks you to confirm" (confirmer)', () => {
   const theirs = ask({ side: 'confirmer', untrusted: { statement: CANARY } });
 
   it('renders the statement only inside the untrusted container', async () => {
-    await mount(createElement(AgreeCard, { envelopeId: ENV, ask: theirs, name: 'Bob', agree: context() }));
+    await mount(
+      createElement(AgreeCard, { envelopeId: ENV, ask: theirs, name: 'Bob', agree: context() }),
+    );
     expect(host.textContent).toContain(A.asksYou('Bob'));
     onlyInUntrusted(CANARY);
     expect(button(A.confirm)).toBeTruthy();
@@ -292,7 +319,9 @@ describe('"{name} asks you to confirm" (confirmer)', () => {
 
   it('Decline is free: one post, no presence', async () => {
     answers['POST /api/ui/terms/decline'] = { status: 200, body: { status: 'declined' } };
-    await mount(createElement(AgreeCard, { envelopeId: ENV, ask: theirs, name: 'Bob', agree: context() }));
+    await mount(
+      createElement(AgreeCard, { envelopeId: ENV, ask: theirs, name: 'Bob', agree: context() }),
+    );
     await click(button(A.decline));
     expect(posts('decline')).toHaveLength(1);
     expect(posts('decline')[0]?.body).toEqual({ envelopeId: ENV });
@@ -301,8 +330,13 @@ describe('"{name} asks you to confirm" (confirmer)', () => {
 
   it('Confirm: review first, then the owner presence; nothing confirmed before the gesture', async () => {
     answers['POST /api/ui/terms/review'] = { status: 200, body: review('confirm', CANARY) };
-    answers[`POST ${TERMS_CONFIRM_PATH}`] = { status: 200, body: { status: 'confirmed', envelopeId: ENV } };
-    await mount(createElement(AgreeCard, { envelopeId: ENV, ask: theirs, name: 'Bob', agree: context() }));
+    answers[`POST ${TERMS_CONFIRM_PATH}`] = {
+      status: 200,
+      body: { status: 'confirmed', envelopeId: ENV },
+    };
+    await mount(
+      createElement(AgreeCard, { envelopeId: ENV, ask: theirs, name: 'Bob', agree: context() }),
+    );
     await click(button(A.confirm));
     expect(posts('review')[0]?.body).toMatchObject({ envelopeId: ENV });
     expect(host.textContent).toContain(A.commits);
@@ -322,13 +356,91 @@ describe('"{name} asks you to confirm" (confirmer)', () => {
 
   it('beyond the 5 shown: listed without Confirm', async () => {
     await mount(
-      createElement(AgreeCard, { envelopeId: ENV, ask: theirs, name: 'Bob', agree: context(), capped: true }),
+      createElement(AgreeCard, {
+        envelopeId: ENV,
+        ask: theirs,
+        name: 'Bob',
+        agree: context(),
+        capped: true,
+      }),
     );
     expect(button(A.confirm)).toBeUndefined();
   });
 
   it('no Confirm without the app context (a removed connection)', async () => {
     await mount(createElement(AgreeCard, { envelopeId: ENV, ask: theirs, name: 'Bob' }));
+    expect(button(A.confirm)).toBeUndefined();
+    onlyInUntrusted(CANARY);
+  });
+});
+
+describe('In the conversation', () => {
+  const msg = (over: Partial<MessageItem>): MessageItem => ({
+    id: MSG,
+    at: 1_800_000_000,
+    text: '',
+    files: [],
+    receipt: false,
+    proof: false,
+    size: 10,
+    ...over,
+  });
+  const theirAsks = Array.from({ length: 6 }, (_, i) =>
+    msg({
+      id: `env_ASK${String(i)}AAAAAAAAAAAAAAAAA`,
+      at: 1_800_000_100 + i,
+      ask: ask({ side: 'confirmer', untrusted: { statement: `${CANARY} ${String(i)}` } }),
+    }),
+  );
+  const mine = msg({ id: MSG, text: 'Deliver Friday', status: 'sent' });
+  const thread = (sent: MessageItem[]) => ({
+    state: 'ready' as const,
+    inbox: { items: [...theirAsks].reverse(), paged: false },
+    sent: { items: sent, paged: false },
+  });
+  const render = (sent: MessageItem[], removed = false) =>
+    mount(
+      createElement(Conversation, {
+        name: 'Bob',
+        agent: 'Work',
+        pro: false,
+        thread: thread(sent),
+        loadEarlier: () => Promise.resolve(),
+        removed,
+        agree: context(),
+      }),
+    );
+
+  it('Ask to confirm on your own sent message; 5 asks with Confirm, the rest listed; anchors', async () => {
+    await render([mine]);
+    expect(button(A.askAction)).toBeTruthy();
+    expect(button(A.askComposer)).toBeTruthy();
+    expect(
+      [...host.querySelectorAll('button')].filter((b) => b.textContent?.trim() === A.confirm),
+    ).toHaveLength(5);
+    expect(host.textContent).toContain(A.more(1, 'Bob'));
+    expect(host.querySelector(`#msg-${MSG}`)).not.toBeNull();
+    expect(host.querySelectorAll('[data-ask-open]')).toHaveLength(5);
+    onlyInUntrusted(CANARY);
+  });
+
+  it('no second ask from words that already wait', async () => {
+    const waiting = msg({
+      id: ENV,
+      at: 1_800_000_050,
+      text: 'Deliver Friday',
+      status: 'sent',
+      ask: ask({ untrusted: { statement: 'Deliver Friday' } }),
+    });
+    await render([waiting, mine]);
+    expect(button(A.askAction)).toBeUndefined();
+    expect(host.textContent).toContain(A.waitingFor('Bob'));
+  });
+
+  it('a removed connection: states only, no actions', async () => {
+    await render([mine], true);
+    expect(button(A.askAction)).toBeUndefined();
+    expect(button(A.askComposer)).toBeUndefined();
     expect(button(A.confirm)).toBeUndefined();
     onlyInUntrusted(CANARY);
   });
@@ -351,7 +463,8 @@ describe('PROOF-BADGES: one line per state (11 §5.16)', () => {
   it.each(cases)('%o', async (over, words) => {
     await mount(createElement(AskBadge, { ask: ask(over), name: 'Bob' }));
     expect(host.textContent).toContain(words);
-    expect(host.textContent).not.toContain(A.proofRecorded);
+    expect(host.textContent).not.toContain(A.agreed);
+    expect(host.querySelector('.al-proof')).toBeNull();
   });
 
   it('"Agreed · Proof recorded" with the proof seal, only for agreed', async () => {

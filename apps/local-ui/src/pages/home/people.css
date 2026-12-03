@@ -530,3 +530,34 @@
   margin-left: auto;
   color: var(--al-color-fg-subtle);
 }
+
+/* AGREE-UI-ASK / AGREE-UI-CARD / PROOF-BADGES (D-160): designed parts only (al-card, the untrusted
+   quote, StatusChip, ProofBadge); spacing from the tokens. The owner refines it in the preview. */
+.hm-ask-card {
+  display: grid;
+  gap: var(--al-space-2);
+  padding: var(--al-space-3);
+  max-width: 560px;
+}
+.hm-ask-head {
+  align-items: center;
+  gap: var(--al-space-2);
+}
+.hm-ask-title {
+  margin: 0;
+  font-weight: 600;
+}
+.hm-ask-state {
+  align-items: center;
+  gap: var(--al-space-2);
+  flex-wrap: wrap;
+}
+.hm-ask-line,
+.hm-ask-composer {
+  display: grid;
+  gap: var(--al-space-2);
+}
+.hm-ask-sheet,
+.hm-ask-confirm {
+  max-width: 560px;
+}

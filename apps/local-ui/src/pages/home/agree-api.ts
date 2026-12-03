@@ -45,7 +45,11 @@ export type AskSource =
 
 export interface AgreeApi {
   ask(source: AskSource, requestId: string): Promise<AgreeAnswer<AgreeReview>>;
-  change(envelopeId: string, statement: string, requestId: string): Promise<AgreeAnswer<AgreeReview>>;
+  change(
+    envelopeId: string,
+    statement: string,
+    requestId: string,
+  ): Promise<AgreeAnswer<AgreeReview>>;
   /** Prepares a confirm of the contact's ask (no presence; nothing is approved). */
   review(envelopeId: string, requestId: string): Promise<AgreeAnswer<AgreeReview>>;
   /** Runs an ask the owner approved in the confirmation sheet. */
@@ -66,7 +70,11 @@ export interface AgreeApiOptions {
   readonly fetch?: typeof fetch;
   readonly token?: string;
   /** The owner call (api/client.ts `owner`), for confirm. */
-  readonly owner: (path: string, input: unknown, presence: OwnerPresence) => Promise<OwnerApiResult>;
+  readonly owner: (
+    path: string,
+    input: unknown,
+    presence: OwnerPresence,
+  ) => Promise<OwnerApiResult>;
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>

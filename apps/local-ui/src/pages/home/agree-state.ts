@@ -51,7 +51,7 @@ const ASKER_ONLY: ReadonlySet<string> = new Set([
 
 /** C0 and C1 controls and the line and paragraph separators: one line of text only. */
 // eslint-disable-next-line no-control-regex
-const NOT_ONE_LINE = /[\u0000-\u001f\u007f-\u009f  ]/u;
+const NOT_ONE_LINE = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/u;
 export const STATEMENT_MAX = 160;
 
 /** One line of 1 to 160 code points with no control character (04 §3.4 statement rules). */

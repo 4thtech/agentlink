@@ -1,0 +1,7 @@
+---
+section: Added
+---
+
+- Ask to confirm (D-160): **Ask to confirm** on your own sent message and **Ask to confirm…** under the conversation open a sheet with the exact words (in the untrusted frame), the price and what becomes public; you approve it in the paid-action confirmation sheet, then it is sent. Discard (or closing the sheet) drops a prepared ask, so it never counts against the asks waiting for a contact. While it waits: "Waiting for {name}" with **Change** and **Withdraw** (no Touch ID needed to withdraw); after a decline, no answer or a withdraw: **Ask again** (AGREE-UI-ASK, S1).
+- The other side sees "{name} asks you to confirm" with the words only in the untrusted frame, **Confirm** (a review sheet: "Confirming commits you to these words.", "Your AI can't confirm this for you.", then Touch ID or the master code) and **Decline** (free). Asks beyond 5 per contact are listed without Confirm. A notification link `#person=<id>&ask` scrolls to the open ask; nothing confirms from a link (AGREE-UI-CARD, S1).
+- Messages show each ask's state as designed chips: "Waiting for {name}", "Agreed · Proof recorded" (only once the confirm receipt is known), "Confirmed · Recording proof", "Confirmed · No proof recorded", "Declined · Not charged", "No answer · Not charged", "You withdrew this ask" / "Your AI withdrew this ask", and, for the asker only, "Confirmed · Recording when credits arrive" and the receipt-missing line. Messages with a recorded proof show the proof seal (PROOF-BADGES, S1).

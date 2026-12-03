@@ -5,6 +5,7 @@
 // I-5: every field is checked and copied into a fresh object (an allowlist), so a field the server
 // should not send (a URL, a key) can never reach the page; an entry that fails the check is skipped.
 import type { ApiClient, ApiResult } from '../../api/client.js';
+import { parseAsk, type AskInfo } from '../home/agree-state.js';
 
 export const PAGE_SIZE = 20;
 const ID_RE = /^[A-Za-z0-9._:~-]{1,128}$/;
@@ -50,6 +51,8 @@ export interface MessageItem {
   readonly size: number;
   /** MSG-ORDER-1: the local order of one second, both boxes on one scale (core `seq`). */
   readonly seq?: number;
+  /** AGREE-UI-CARD (D-160): a statement ask's state beside its offer (allowlisted; I-5). */
+  readonly ask?: AskInfo;
 }
 
 /** MSG-ORDER-1: oldest first by time, then by the local order (stable where it is absent). */
@@ -104,6 +107,8 @@ function parseItem(raw: unknown): MessageItem | undefined {
     proof,
     size,
     seq,
+    type,
+    ask,
   } = raw;
   if (typeof id !== 'string' || !ID_RE.test(id)) return undefined;
   if (!isTime(at) || !isTime(size)) return undefined;
@@ -134,6 +139,7 @@ function parseItem(raw: unknown): MessageItem | undefined {
     proof: proof === true,
     size,
     ...(seq === undefined ? {} : { seq }),
+    ...(type === 'offer' && parseAsk(ask) !== undefined ? { ask: parseAsk(ask) as AskInfo } : {}),
   };
   return status === undefined ? base : { ...base, status: status as SentStatus };
 }
