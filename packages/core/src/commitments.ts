@@ -229,6 +229,31 @@ function autoAccept(policy: PolicyDocument, { scope, terms }: Bound): AutoAccept
   return compareDecimalWithUsd(price.amount, c.autoAcceptMinUSD) >= 0 ? undefined : 'under_minimum';
 }
 
+/**
+ * Whether bound terms are a statement (D-160 (2)) offered by the side that made the offer: this
+ * agent for its own firm offer (`offer`) and its `confirm` of an accept; the counterparty for an
+ * `accept` or `reject` of their offer. Decided from the canonical terms alone (04 §3.4).
+ */
+function statementBound({ scope, terms }: Bound): boolean {
+  const offerer =
+    scope.decision === 'offer' || scope.decision === 'confirm'
+      ? scope.agentId
+      : scope.counterparty.agentId;
+  return isStatementTerms(terms, offerer);
+}
+
+/**
+ * Whether commitment facts are an Ask to confirm or an answer to one (D-160 (7)): facts that bind
+ * (04 §3.4.2) and whose terms are a statement. No rule ever approves these (evaluateCommitment).
+ * Pure; never throws.
+ */
+export function isStatementCommitment(facts: CommitmentFacts): boolean {
+  const f = facts as Partial<Record<string, unknown>> | null | undefined;
+  if (typeof f !== 'object' || f === null || f.kind !== 'terms') return false;
+  const r = bind(f.self, f.scope, f.terms);
+  return r.ok && statementBound(r.bound);
+}
+
 const voided = (reason: CommitmentVoidReason): CommitmentEvaluation => ({
   decision: 'void',
   code: 'APPROVAL_VOID',
@@ -269,6 +294,13 @@ export function evaluateCommitment(
   const policy = effective.policy;
   const rule = policy.commitments.accept;
   if (rule === 'deny') return { decision: 'deny' };
+  // AGREE-POLICY (D-160 (7), owner decision 2026-12-03; I-4): no rule approves an Ask to confirm.
+  // A statement ask, its confirm or any other answer to it always asks the owner, who approves it
+  // with presence: not `commitments.accept: allow`, not the auto-accept limits, not a contact rule
+  // (none reaches commitments), and no grant is ever returned, so no grant row can authorise one
+  // (recheckCommitmentGrant re-runs this). Only `deny` above still refuses. A near-statement is
+  // ordinary terms and goes on below.
+  if (bound !== undefined && statementBound(bound)) return ask('statement');
   // A late accept of a version we already replaced: the owner sees the warning, even under allow.
   if (superseded) return ask('superseded');
   if (rule === 'allow') {

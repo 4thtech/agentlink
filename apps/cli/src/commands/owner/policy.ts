@@ -155,6 +155,9 @@ export const POLICY_TEXT = Object.freeze({
     `Largest file: ${String(send)} MB to send, ${String(receive)} MB to receive`,
   invites: (auto: boolean): string =>
     auto ? 'New contacts: accepted automatically' : 'New contacts: wait for your approval',
+  // D-160 (owner decision 2026-12-03; 11 §5.16 "Policy screens"): no rule approves an Ask to
+  // confirm, on either side; the owner always confirms it with presence.
+  statementAsks: "Rules don't apply to Ask to confirm: you always confirm in the app.",
 
   // recover (D-100)
   get nothingToRecover(): string {
@@ -435,6 +438,7 @@ function reviewLines(policy: Policy): readonly string[] | undefined {
     }
     lines.push(`  ${row.label}: ${text}`);
   }
+  lines.push('', `  ${POLICY_TEXT.statementAsks}`);
   return lines;
 }
 
@@ -596,6 +600,7 @@ async function show(agent: OwnerAgent, output: Output): Promise<number> {
     POLICY_TEXT.inbox(terminalOneLine(policy.files.inboxFolder)),
     POLICY_TEXT.sizes(policy.files.maxSendSizeMB, policy.files.maxReceiveSizeMB),
     POLICY_TEXT.invites(policy.contacts.acceptInvites === 'auto'),
+    POLICY_TEXT.statementAsks,
   );
   output.print(lines.join('\n'));
   return EXIT_OK;

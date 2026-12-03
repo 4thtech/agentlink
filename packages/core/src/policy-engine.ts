@@ -28,7 +28,7 @@ import {
   type Policy,
   type ProofCeilings,
 } from '@4thtech-io/types';
-import { evaluateCommitment, type CommitmentFacts } from './commitments.js';
+import { evaluateCommitment, isStatementCommitment, type CommitmentFacts } from './commitments.js';
 import { isInsideFolder } from './path-guard.js';
 import { CoreError } from './errors.js';
 
@@ -655,7 +655,12 @@ export function evaluate(
       // to record, and recheckCommitmentGrant before each part (M1-32; IR-M1-20-1 F02). A void
       // (APPROVAL_VOID) reads as deny here: nothing is sent or signed.
       const d = evaluateCommitment(effective, action.facts).decision;
-      return d === 'void' ? 'deny' : d;
+      if (d === 'void') return 'deny';
+      // AGREE-POLICY (D-160 (7)): an Ask to confirm, or any answer to one, is never allowed by a
+      // rule; the owner approves it with presence. Checked here too, so no path through the engine
+      // can return allow for one.
+      if (d === 'allow' && isStatementCommitment(action.facts)) return 'approval';
+      return d;
     }
 
     case 'proof':
