@@ -36,6 +36,7 @@ import {
   STATEMENT_MAX_CODE_POINTS,
   termsAskRoute,
   termsCancelRoute,
+  termsUnsentRoute,
   termsChangeRoute,
   termsConfirmRoute,
   termsDeclineRoute,
@@ -206,6 +207,7 @@ function world(
       return Promise.resolve('dismissed');
     },
     askState: () => Promise.resolve(undefined),
+    unsent: () => Promise.resolve([]),
     sentText: (contactId, messageId) =>
       Promise.resolve(contactId === CONTACT && messageId === MESSAGE ? MINE : undefined),
     ...over,
@@ -263,6 +265,7 @@ describe('routes (08 §1 "Ask to confirm")', () => {
       decline: '/api/ui/terms/decline',
       withdraw: '/api/ui/terms/withdraw',
       cancel: '/api/ui/terms/cancel',
+      unsent: '/api/ui/terms/unsent',
     });
     for (const [route, step] of [
       [termsAskRoute, 'ask'],
@@ -272,6 +275,7 @@ describe('routes (08 §1 "Ask to confirm")', () => {
       [termsDeclineRoute, 'decline'],
       [termsWithdrawRoute, 'withdraw'],
       [termsCancelRoute, 'cancel'],
+      [termsUnsentRoute, 'unsent'],
     ] as const) {
       expect(route).toMatchObject({
         method: 'POST',
@@ -289,7 +293,7 @@ describe('routes (08 §1 "Ask to confirm")', () => {
       path: TERMS_CONFIRM_PATH,
       presence: true,
     });
-    expect(termsRoutes).toHaveLength(8);
+    expect(termsRoutes).toHaveLength(9);
   });
 });
 
@@ -945,6 +949,24 @@ describe('cancel and the owner label (Wave B audit F1)', () => {
       body: { error: 'not_pending' },
     });
     expect(gone.seen.dismissed).toHaveLength(0);
+  });
+
+  it('Fable 0.5.21 L1: unsent lists approved asks the app could not send (IDs and names only)', async () => {
+    const ask = { approvalId: APPROVAL, contactId: '0x' + 'a'.repeat(40), name: '“Ana”', at: 1 };
+    const w = world({ unsent: () => Promise.resolve([ask]) });
+    expect(await termsUnsentRoute.handler(w.context, {})).toEqual({
+      status: 200,
+      body: { status: 'ok', asks: [ask] },
+    });
+    expect(w.seen.signed).toHaveLength(0);
+    expect(await termsUnsentRoute.handler(world().context, {})).toEqual({
+      status: 200,
+      body: { status: 'ok', asks: [] },
+    });
+    expect(await termsUnsentRoute.handler(w.context, { x: 1 } as JsonObject)).toEqual({
+      status: 400,
+      body: { error: 'invalid' },
+    });
   });
 
   it('cancel refuses any other input shape', async () => {

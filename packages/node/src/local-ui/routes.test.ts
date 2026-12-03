@@ -281,6 +281,7 @@ describe('the default registry: one stub per page (M1-11s-b)', () => {
       '/api/ui/terms/decline',
       '/api/ui/terms/withdraw',
       '/api/ui/terms/cancel',
+      '/api/ui/terms/unsent',
       '/api/ui/terms/confirm',
       // PROOF-LIST-DETAIL: Check proof and Save proof file (api/proofs-detail.test.ts).
       '/api/ui/proofs/:id/verify',

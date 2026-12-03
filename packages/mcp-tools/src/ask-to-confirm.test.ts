@@ -251,10 +251,66 @@ describe('statement ask: results say the owner confirms in the app (I-4, I-5)', 
       summary: TERMS_TEXT.askPrepared(MARKO),
     });
     expect(result.structured.summary).toContain('Nothing is sent yet');
-    expect(result.structured.summary).toContain('only the owner can send it, in the AgentLink app');
-    expect(result.structured.summary).toContain('$0.10');
+    expect(result.structured.summary).toContain(
+      'the owner approves it in the AgentLink app, and the app then sends it',
+    );
+    // IR 0.5.21 L2: no quote in the result, so "about $0.10".
+    expect(result.structured.summary).toContain('costs about $0.10');
     expect(String(result.structured.summary)).not.toMatch(/\b(wallet|gas|sign|contract|notariz)/i);
+    // IR 0.5.21 L3, Fable L2: the next step never says the AI "cannot send"; a call with the
+    // approvalId sends only the already-approved ask when the app could not.
+    expect(String(result.structured.nextStep)).toContain(TERMS_TEXT.askAfterApproval);
+    expect(TERMS_TEXT.askAfterApproval).not.toMatch(/cannot send/);
+    expect(TERMS_TEXT.askAfterApproval).toContain('already-approved ask');
     expectNoCanary(result);
+  });
+
+  it('IR 0.5.21 L2: pending_approval quotes the price the result carries', async () => {
+    const client = fake(() =>
+      Promise.resolve({
+        status: 'pending_approval',
+        approvalId: APPROVAL,
+        actionDigest: HASH,
+        summary: 'core text',
+        expiresAt: VALID_UNTIL,
+        card: {
+          ...statementCard,
+          decision: 'offer',
+          fee: { token: '0x' + '1'.repeat(40), amount: '1000', usd: '0.001' },
+        },
+      } as unknown as ProposeTermsResult),
+    );
+    const result = await propose(ask, client);
+    expect(result.structured.summary).toBe(TERMS_TEXT.askPrepared(MARKO, '$0.001'));
+    expect(result.structured.summary).toContain('costs $0.001,');
+  });
+
+  it('Fable 0.5.21 L3: reported again by its approvalId, an ask says its current state', async () => {
+    const base = {
+      status: 'ok',
+      envelopeId: ENVELOPE,
+      thread: THREAD,
+      termsId: TERMS_ID,
+      version: 1,
+      termsHash: HASH,
+      validUntil: VALID_UNTIL,
+      recordWhenAccepted: true,
+    } as const;
+    for (const state of ['withdrawn', 'declined', 'expired', 'recorded'] as const) {
+      const result = await propose(
+        { ...ask, approvalId: APPROVAL },
+        fake(() => Promise.resolve({ ...base, askState: state } as ProposeTermsResult)),
+      );
+      expect(result.structured.summary).toBe(
+        TERMS_TEXT.askReported(state, 1, MARKO, '19 Oct 2025'),
+      );
+      expect(result.structured.summary).not.toContain('Asked');
+    }
+    const waiting = await propose(
+      { ...ask, approvalId: APPROVAL },
+      fake(() => Promise.resolve({ ...base, askState: 'waiting' } as ProposeTermsResult)),
+    );
+    expect(waiting.structured.summary).toBe(TERMS_TEXT.askSent(1, MARKO, '19 Oct 2025'));
   });
 
   it('an ok result says asked, proof only after the contact confirms, nothing charged otherwise', async () => {
@@ -369,8 +425,9 @@ describe('tool descriptions (06 §2.2a, 11 §5)', () => {
     const p = text('agentlink_propose_terms');
     expect(p).toContain('statement');
     expect(p).toContain('160');
-    expect(p).toContain('owner sends it in the AgentLink app');
-    expect(p).toContain('$0.10');
+    expect(p).toContain('the owner approves it in the AgentLink app and the app then sends it');
+    expect(p).toContain('about $0.10');
+    expect(p).not.toMatch(/cannot send/);
     expect(p).toContain('nothing is charged');
     expect(text('agentlink_respond_to_terms')).toContain('withdraw');
     for (const n of ['agentlink_propose_terms', 'agentlink_respond_to_terms']) {

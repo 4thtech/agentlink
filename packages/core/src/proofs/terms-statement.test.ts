@@ -330,10 +330,11 @@ describe('Ask to confirm: recorded only after the confirm (04 §3.4.2 recordWhen
       side: 'asker',
       state: 'waiting',
     });
-    // A repeat with the same approval sends nothing more and records nothing.
+    // A repeat with the same approval sends nothing more and records nothing: it reports that one
+    // ask in its current state (AGREE-E2E f; Fable 0.5.21 L3).
     expect(
       await a.client.proposeTerms({ ...(await asArgs(b)), approvalId } as never),
-    ).toMatchObject({ status: 'rejected', code: 'APPROVAL_USED' });
+    ).toMatchObject({ status: 'ok', envelopeId: offerId, askState: 'waiting' });
     expect(await outOfType(a, 'offer')).toHaveLength(1);
     // Nothing runs before the accept arrives.
     expect(await a.client.terms.recordConfirmedAsks()).toBe(0);
@@ -586,6 +587,71 @@ describe('Ask to confirm: recorded only after the confirm (04 §3.4.2 recordWhen
     await asked(a, b, { statement: `${STATEMENT} again` });
     expect(await part(a, approvalId, 'record')).toMatchObject({ state: 'done' });
     expect(chain.calls.notarize).toBe(1);
+  });
+});
+
+/**
+ * IR 0.5.21 L1 (D-160 (3), the lock of 04 §3.4.2): Bob's accept reaches Alice after her withdraw or
+ * change read the negotiation and before it is stored. Injected while Alice's envelope is being
+ * prepared (between the snapshot and the storing transaction).
+ */
+async function acceptArrivesDuringPrepare(a: Agent, b: Agent): Promise<() => number> {
+  let injected = 0;
+  const original = a.client.envelopes.prepare.bind(a.client.envelopes);
+  vi.spyOn(a.client.envelopes, 'prepare').mockImplementation(async (input) => {
+    if (injected === 0) {
+      injected += 1;
+      await deliver(b, a);
+    }
+    return original(input);
+  });
+  return () => injected;
+}
+
+describe('the lock is decided in the storing transaction (IR 0.5.21 L1)', () => {
+  it('withdraw/change cannot void a Record after a racing accept: withdraw', async () => {
+    const { a, b } = await twoAgents();
+    const { approvalId, offerId } = await asked(a, b);
+    await deliver(a, b);
+    await confirmed(b, offerId);
+    chain.fund(a.id, 0n);
+    const injected = await acceptArrivesDuringPrepare(a, b);
+    const withdrawn = await a.client.respondToTerms({ envelopeId: offerId, decision: 'reject' });
+    expect(injected()).toBe(1);
+    expect(withdrawn).toMatchObject({ status: 'rejected', code: 'TERMS_SUPERSEDED' });
+    expect(await inOfType(a, 'accept')).toHaveLength(1);
+    expect(await outOfType(a, 'reject')).toHaveLength(0);
+    expect(await part(a, approvalId, 'record')).toMatchObject({ state: 'unclaimed' });
+    chain.fund(a.id, 10n * FEE_UNITS);
+    expect(await a.client.terms.recordConfirmedAsks()).toBe(1);
+    expect(await part(a, approvalId, 'record')).toMatchObject({ state: 'done' });
+  });
+
+  it('withdraw/change cannot void a Record after a racing accept: change', async () => {
+    const { a, b } = await twoAgents();
+    const v1 = await asked(a, b);
+    await deliver(a, b);
+    await confirmed(b, v1.offerId);
+    chain.fund(a.id, 0n);
+    const args = {
+      to: b.id,
+      statement: `${STATEMENT} v2`,
+      recordWhenAccepted: true,
+      revises: v1.offerId,
+    };
+    const pending = await a.client.proposeTerms(args as never);
+    expect(pending.status).toBe('pending_approval');
+    const approvalId = field<string>(pending, 'approvalId');
+    await approve(a, approvalId);
+    const injected = await acceptArrivesDuringPrepare(a, b);
+    await a.client.proposeTerms({ ...args, approvalId } as never);
+    expect(injected()).toBe(1);
+    expect(await inOfType(a, 'accept')).toHaveLength(1);
+    // The accept of version 1 was stored first: its Record is locked and still runs.
+    expect(await part(a, v1.approvalId, 'record')).toMatchObject({ state: 'unclaimed' });
+    chain.fund(a.id, 10n * FEE_UNITS);
+    expect(await a.client.terms.recordConfirmedAsks()).toBe(1);
+    expect(await part(a, v1.approvalId, 'record')).toMatchObject({ state: 'done' });
   });
 });
 
@@ -1368,6 +1434,45 @@ describe('Wave B audit F1: the owner can always ask', () => {
     expect(page.items.filter((e) => e.kind === 'ask_dismissed')).toEqual([
       expect.objectContaining({ preparedBy: 'owner', reason: 'cancelled' }),
     ]);
+  });
+
+  it('Fable 0.5.21 L1: an approved ask never sent is listed (unsentAsks) until sent or discarded', async () => {
+    const { a, b } = await twoAgents();
+    const args = { to: b.id, statement: STATEMENT, recordWhenAccepted: true };
+    const first = field<string>(await a.client.proposeTerms(args as never), 'approvalId');
+    expect(await a.client.terms.unsentAsks()).toEqual([]);
+    await approve(a, first);
+    expect(await a.client.terms.unsentAsks()).toEqual([
+      expect.objectContaining({ approvalId: first, contactId: b.id }),
+    ]);
+    noStatementText(await a.client.terms.unsentAsks());
+    // Try again: the app's send uses the approval once; then nothing is listed.
+    expect(await a.client.proposeTerms({ ...args, approvalId: first } as never)).toMatchObject({
+      status: 'ok',
+    });
+    expect(await a.client.terms.unsentAsks()).toEqual([]);
+    // Discard: a second approved, unsent ask is voided and leaves the list.
+    const second = field<string>(
+      await a.client.proposeTerms({ ...args, statement: `${STATEMENT} 2` } as never),
+      'approvalId',
+    );
+    await approve(a, second);
+    expect((await a.client.terms.unsentAsks()).map((u) => u.approvalId)).toEqual([second]);
+    expect(await a.client.terms.dismissAsk(second)).toBe('dismissed');
+    expect(await a.client.terms.unsentAsks()).toEqual([]);
+  });
+
+  it('Fable 0.5.21 L3: reported again by its approvalId, a sent ask says its current state', async () => {
+    const { a, b } = await twoAgents();
+    const { args, approvalId, offerId } = await asked(a, b);
+    const again = await a.client.proposeTerms({ ...args, approvalId } as never);
+    expect(again).toMatchObject({ status: 'ok', envelopeId: offerId, askState: 'waiting' });
+    expect(
+      await a.client.respondToTerms({ envelopeId: offerId, decision: 'reject' }),
+    ).toMatchObject({ status: 'ok', withdrawn: true });
+    const late = await a.client.proposeTerms({ ...args, approvalId } as never);
+    expect(late).toMatchObject({ status: 'ok', envelopeId: offerId, askState: 'withdrawn' });
+    expect(await outOfType(a, 'offer')).toHaveLength(1);
   });
 
   it('Wave C audit C3: a sent ask is never dismissed', async () => {

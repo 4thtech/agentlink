@@ -33,6 +33,10 @@ const PROBES = {
   // Wave C audit C5: a raw write to fd 1 or 2 is the same route.
   'writeSync(1)': `declare function writeSync(fd: number, x: string): void;\nexport const f = (): void => writeSync(1, 'x');`,
   'fs.writeSync(2)': `declare const fs: { writeSync(fd: number, x: string): void };\nexport const f = (): void => fs.writeSync(2, 'x');`,
+  // IR 0.5.21 (info): by the stream's descriptor, and the streams taken out of process.
+  'writeSync(process.stdout.fd)': `declare function writeSync(fd: number, x: string): void;\ndeclare const process: { stdout: { fd: number } };\nexport const f = (): void => writeSync(process.stdout.fd, 'x');`,
+  'fs.writeSync(stderr.fd)': `import { writeSync } from 'node:fs';\nimport { stderr } from 'node:process';\nexport const f = (): void => writeSync(stderr.fd, 'x');`,
+  'fs.writeSync(stdout.fd) after const { stdout } = process': `declare const process: { stdout: { fd: number } };\nconst { stdout } = process;\ndeclare const fs: { writeSync(fd: number, x: string): void };\nexport const f = (): void => fs.writeSync(stdout.fd, 'x');`,
 };
 
 async function rulesHit(code, filePath) {
