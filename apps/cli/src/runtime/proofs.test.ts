@@ -382,7 +382,7 @@ describe('nodeProofs: paid calls and status follow the automatic selection (M1-2
     expect(cheapest?.credits[0]?.chain).toBe(THIRD.key);
   });
 
-  it('Gnosis Chiado is selected and read by default: for the paid call and for status (M1-3j-c)', async () => {
+  it('Base Sepolia is the only automatically selected network: for the paid call and for status (M1-3j-c)', async () => {
     const shipped = chain.chainRegistry();
     const chiado = shipped.find((c) => c.chainId === 10200) as chain.ChainConfig;
     const base = shipped.find((c) => c.chainId === 84532) as chain.ChainConfig;
@@ -390,17 +390,27 @@ describe('nodeProofs: paid calls and status follow the automatic selection (M1-2
       [base.chainId, { fee: 100_000n }],
       [chiado.chainId, { fee: 1n, credits: 10n ** 24n }],
     ]);
-    const { fetchFn, hosts } = rpc(fakes, [base, chiado]);
+    const { fetchFn } = rpc(fakes, [base, chiado]);
     // The shipped defaults: no `configs`.
     const proofs = nodeProofs({ fetchFn, submitterUrls: [] })!;
-    // Base Sepolia holds no credits; Chiado is funded, so the paid call pays there.
+    // Chiado is funded but held back from automatic selection: the paid call never pays there,
+    // it asks for credits on Base Sepolia.
     const selection = await coreSelect(proofs);
-    expect(selection).toMatchObject({ status: 'ok', chainId: chiado.chainId, payFrom: 'credits' });
+    expect(selection).toMatchObject({ status: 'needs_credits', topUp: { chainId: base.chainId } });
+    expect(selection).not.toMatchObject({ chainId: chiado.chainId });
     const account = await proofs.tools.account(PAYER);
-    expect(account?.credits.map((c) => c.chain)).toContain(chiado.key);
-    expect(proofs.tools.chainIdOf(chiado.key)).toBe(chiado.chainId);
-    const chiadoHosts = chiado.rpcUrls.map((u) => new URL(u).host);
-    expect(hosts.some((host) => chiadoHosts.includes(host))).toBe(true);
+    expect(account?.credits.map((c) => c.chain)).not.toContain(chiado.key);
+    // Once Base Sepolia holds credits, the paid call and status both follow it.
+    fakes.set(base.chainId, { fee: 100_000n, credits: 5_000_000n });
+    const funded = nodeProofs({ fetchFn, submitterUrls: [] })!;
+    expect(await coreSelect(funded)).toMatchObject({
+      status: 'ok',
+      chainId: base.chainId,
+      payFrom: 'credits',
+    });
+    const fundedAccount = await funded.tools.account(PAYER);
+    expect(fundedAccount?.credits[0]).toMatchObject({ chain: base.key });
+    expect(fundedAccount?.credits.map((c) => c.chain)).not.toContain(chiado.key);
   });
 });
 
