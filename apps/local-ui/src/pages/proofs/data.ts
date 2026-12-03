@@ -71,7 +71,9 @@ export function parseList(data: unknown): ListAnswer {
 
 export function parseCredits(data: unknown): CreditsAnswer {
   if (!isObject(data)) return { kind: 'unavailable' };
-  const { status, proofsLeft, balance, price, test, partial } = data;
+  const { status, proofsLeft, balance, test, partial } = data;
+  // `pricePerProof` is the current name; `price` the one the page read before CHIADO-ON.
+  const price = data.pricePerProof ?? data.price;
   if (
     status !== 'ok' ||
     typeof proofsLeft !== 'number' ||
@@ -112,6 +114,10 @@ export interface Money {
   readonly amount: string;
 }
 
+export interface Suggested extends Money {
+  readonly proofs: number;
+}
+
 export type TopUpNetwork =
   | { readonly network: NetworkWord; readonly method: 'coming_soon' }
   | {
@@ -128,10 +134,14 @@ export type TopUpNetwork =
       readonly received: string;
       readonly addable: Money;
       readonly credits: Money;
-      /** CREDITS-UX stub: the least that is turned into credits at once. Not sent by the API yet. */
+      /** One proof on this network (`amount` in base units), when the server read it. */
+      readonly pricePerProof?: Money;
+      /** The least that is turned into credits at once (`amount` in base units). */
       readonly minimum?: Money;
-      /** CREDITS-UX stub: what stays with the ID for network costs. Not sent by the API yet. */
+      /** What stays with the ID for network costs (`amount` in base units). */
       readonly reserve?: Money;
+      /** What to send for 10, 50 and 100 proofs, reserve included (`amount` in base units). */
+      readonly suggestedAmounts?: readonly Suggested[];
     };
 
 export type TopUpAnswer =
@@ -150,6 +160,20 @@ function money(v: unknown): Money | undefined {
   return { usd, amount };
 }
 
+/** The server's suggestions, entries of a known shape only; none left means none (no made-up ones). */
+function suggested(v: unknown): readonly Suggested[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out: Suggested[] = [];
+  for (const e of v as unknown[]) {
+    const m = money(e);
+    const proofs = isObject(e) ? e.proofs : undefined;
+    if (m === undefined || typeof proofs !== 'number' || !Number.isSafeInteger(proofs)) continue;
+    if (proofs < 1) continue;
+    out.push({ proofs, ...m });
+  }
+  return out.length === 0 ? undefined : out;
+}
+
 function network(v: unknown): TopUpNetwork | undefined {
   if (!isObject(v)) return undefined;
   const { network: word, method } = v;
@@ -166,8 +190,10 @@ function network(v: unknown): TopUpNetwork | undefined {
   const credits = money(v.credits);
   if (typeof received !== 'string' || !BALANCE.test(received)) return undefined;
   if (addable === undefined || credits === undefined) return undefined;
+  const pricePerProof = money(v.pricePerProof);
   const minimum = money(v.minimum);
   const reserve = money(v.reserve);
+  const suggestedAmounts = suggested(v.suggestedAmounts);
   return {
     network: word,
     method,
@@ -176,8 +202,10 @@ function network(v: unknown): TopUpNetwork | undefined {
     received,
     addable,
     credits,
+    ...(pricePerProof === undefined ? {} : { pricePerProof }),
     ...(minimum === undefined ? {} : { minimum }),
     ...(reserve === undefined ? {} : { reserve }),
+    ...(suggestedAmounts === undefined ? {} : { suggestedAmounts }),
   };
 }
 

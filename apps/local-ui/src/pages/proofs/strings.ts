@@ -135,10 +135,31 @@ export function inCredits(balance: string): string {
 
 const proofsWord = (n: number): string => (n === 1 ? '1 proof' : `${String(n)} proofs`);
 
-/** `$N.NN` as whole cents (the parsers check the shape). */
-export const centsOf = (usd: string): bigint => BigInt(usd.slice(1).replace('.', ''));
-export const usdOf = (c: bigint): string =>
-  `$${String(c / 100n)}.${String(c % 100n).padStart(2, '0')}`;
+/** `$N.NN` to `$N.NNNNNN` (checked by the parsers) as millionths of a dollar, so sums are exact. */
+export const microsOf = (usd: string): bigint => {
+  const [whole = '0', frac = ''] = usd.slice(1).split('.');
+  return BigInt(whole) * 1_000_000n + BigInt(frac.padEnd(6, '0').slice(0, 6));
+};
+/** Millionths of a dollar as `$N.NN`, keeping sub-cent digits only when there are any (`$0.001`). */
+export function usdOfMicros(m: bigint): string {
+  const frac = String(m % 1_000_000n)
+    .padStart(6, '0')
+    .replace(/0+$/, '')
+    .padEnd(2, '0');
+  return `$${String(m / 1_000_000n)}.${frac}`;
+}
+
+/** The network coin has 18 decimals (the server sends base units, wei). */
+const COIN_DECIMALS = 18;
+/** Base units to coin units for display: `1010000000000000` becomes `0.00101` (no trailing zeros). */
+export function coinOf(amount: string, decimals: number = COIN_DECIMALS): string {
+  const base = 10n ** BigInt(decimals);
+  const v = BigInt(amount);
+  const frac = String(v % base)
+    .padStart(decimals, '0')
+    .replace(/0+$/, '');
+  return frac === '' ? String(v / base) : `${String(v / base)}.${frac}`;
+}
 
 /** "One proof costs $0.10." from the server's price. */
 export function oneProofCosts(price: string): string {
@@ -146,12 +167,12 @@ export function oneProofCosts(price: string): string {
 }
 
 /** A suggested amount: n proofs, the price times n plus what stays with the ID (when known). */
-export function sendForProofs(n: number, usd: string): string {
-  return `For ${proofsWord(n)}, send ${usd}`;
+export function sendForProofs(n: number, coin: string): string {
+  return `For ${proofsWord(n)}, send ${coin} xDAI`;
 }
 
-export function sendAtLeast(usd: string): string {
-  return `Send at least ${usd}.`;
+export function sendAtLeast(coin: string): string {
+  return `Send at least ${coin} xDAI.`;
 }
 
 export function reserveStays(usd: string): string {

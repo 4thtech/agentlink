@@ -65,13 +65,14 @@ import {
   addAmount,
   addedNow,
   arrivedAmount,
-  centsOf,
+  coinOf,
+  microsOf,
   oneProofCosts,
   reserveStays,
   sendAtLeast,
   sendForProofs,
   sendMoreToAdd,
-  usdOf,
+  usdOfMicros,
   comingSoon,
   fundsArrived,
   stepOf,
@@ -550,15 +551,12 @@ function useStepAnnouncement(s: Track): string {
 
 export function AddCreditsTrack({
   s,
-  price,
   hidden,
   onAdd,
   onCheckAgain,
   onShowDetails,
 }: {
   readonly s: Track;
-  /** The server's price of one proof (`$N.NN`), for "about N proofs". */
-  readonly price?: string | undefined;
   readonly hidden: boolean;
   readonly onAdd: (move: Move) => void;
   readonly onCheckAgain: () => void;
@@ -572,18 +570,19 @@ export function AddCreditsTrack({
   const long = waiting && s.lastAt - s.openedAt >= LONG_WAIT_MS;
   const reserve =
     funds !== undefined && cents(funds.addable.usd) < cents(funds.received) ? S.reserveNote : null;
-  const unit = price === undefined ? 0n : centsOf(price);
+  // Exact sums: proofs from base units, the shortfall in millionths of a dollar (a dollar coin).
+  const unit = funds?.pricePerProof === undefined ? 0n : BigInt(funds.pricePerProof.amount);
   const about =
     funds !== undefined && unit > 0n
-      ? aboutProofs(Number(centsOf(funds.addable.usd) / unit))
+      ? aboutProofs(Number(BigInt(funds.addable.amount) / unit))
       : null;
   // Below the least that is added: say how much more, when the server told us the least (CREDITS-UX).
   const need =
     funds?.minimum !== undefined && funds.reserve !== undefined
-      ? centsOf(funds.minimum.usd) + centsOf(funds.reserve.usd) - centsOf(funds.received)
+      ? microsOf(funds.minimum.usd) + microsOf(funds.reserve.usd) - microsOf(funds.received)
       : 0n;
   const short =
-    funds !== undefined && need > 0n ? sendMoreToAdd(usdOf(need), funds.received) : null;
+    funds !== undefined && need > 0n ? sendMoreToAdd(usdOfMicros(need), funds.received) : null;
   return (
     <>
       <ol className="pf-track" aria-label={S.trackLabel}>
@@ -727,7 +726,6 @@ export function AddCreditsPanel({
       {s === undefined ? null : (
         <AddCreditsTrack
           s={s}
-          price={price}
           hidden={hidden}
           onAdd={onTurn}
           onCheckAgain={onCheckAgain}
@@ -751,22 +749,33 @@ function AmountGuide({
   readonly net: AddressNetwork;
   readonly price: string | undefined;
 }): ReactElement {
-  const unit = price === undefined ? 0n : centsOf(price);
   const info = net.available ? net : undefined;
-  const reserve = info?.reserve === undefined ? 0n : centsOf(info.reserve.usd);
-  const least = info?.minimum === undefined ? undefined : centsOf(info.minimum.usd) + reserve;
+  const shown = info?.pricePerProof?.usd ?? price;
+  const reserve = info?.reserve;
+  const least =
+    info?.minimum === undefined || reserve === undefined
+      ? undefined
+      : BigInt(info.minimum.amount) + BigInt(reserve.amount);
+  // The server's own amounts (reserve included); none sent means none shown.
+  const suggestions = (info?.suggestedAmounts ?? []).filter(
+    (e) => e.proofs === 10 || e.proofs === 100,
+  );
   return (
     <div className="pf-guide al-text-body-sm">
-      {price === undefined ? null : <p>{oneProofCosts(price)}</p>}
-      {unit === 0n ? null : (
+      {shown === undefined ? null : <p>{oneProofCosts(shown)}</p>}
+      {suggestions.length === 0 ? null : (
         <ul className="pf-guide-list">
-          {[10, 100].map((n) => (
-            <li key={n}>{sendForProofs(n, usdOf(unit * BigInt(n) + reserve))}</li>
+          {suggestions.map((e) => (
+            <li key={e.proofs}>{sendForProofs(e.proofs, coinOf(e.amount))}</li>
           ))}
         </ul>
       )}
-      {least === undefined ? <p>{S.amountsUnknown}</p> : <p>{sendAtLeast(usdOf(least))}</p>}
-      {info?.reserve === undefined ? null : <p>{reserveStays(info.reserve.usd)}</p>}
+      {least === undefined ? (
+        <p>{S.amountsUnknown}</p>
+      ) : (
+        <p>{sendAtLeast(coinOf(least.toString()))}</p>
+      )}
+      {reserve === undefined ? null : <p>{reserveStays(reserve.usd)}</p>}
       <p>{S.sendMoreIsFine}</p>
       <p>{S.appearAfter}</p>
     </div>

@@ -323,6 +323,28 @@ describe('ProofsPage', () => {
     expect(host.querySelector('.al-empty')?.textContent).toContain(PROOFS_STRINGS.notSetUp);
   });
 
+  it('partial credits without a price: the balance shows, no price line, no made-up price', async () => {
+    const noPrice: Record<string, unknown> = { ...OK_CREDITS };
+    delete noPrice.price;
+    await mount({
+      [LIST]: { status: 'ok', items: [] },
+      [CREDITS]: { ...noPrice, partial: true },
+    });
+    expect(host.querySelector('.al-credits-bal')?.textContent).toBe('48 proofs left');
+    expect(text()).toContain(PROOFS_STRINGS.creditsPartial);
+    expect(text()).not.toContain('One proof costs');
+  });
+
+  it('reads pricePerProof as the price (the name the server sends)', async () => {
+    const noPrice: Record<string, unknown> = { ...OK_CREDITS };
+    delete noPrice.price;
+    await mount({
+      [LIST]: { status: 'ok', items: [] },
+      [CREDITS]: { ...noPrice, pricePerProof: '$0.001' },
+    });
+    expect(text()).toContain(priceLine('$0.001'));
+  });
+
   it('treats a malformed price as credits it cannot check', async () => {
     await mount({
       [LIST]: { status: 'ok', items: [] },
@@ -445,7 +467,8 @@ describe('Add credits and Withdraw credits (M1-11c-a4c)', () => {
     expect(text()).toContain(PROOFS_STRINGS.copied);
   });
 
-  it('CREDITS-UX: the Copy button sits next to the address, and the panel says how much to send', async () => {
+  it('CREDITS-UX: the Copy button sits next to the address, and the panel uses the server amounts', async () => {
+    // As packages/node/src/local-ui/api/proofs.ts sends it (CHIADO-ON): base units (wei) and dollars.
     await mount(
       base({
         [TOP_UP]: {
@@ -453,8 +476,14 @@ describe('Add credits and Withdraw credits (M1-11c-a4c)', () => {
           networks: [
             {
               ...GNOSIS,
-              minimum: { usd: '$0.10', amount: '1' },
-              reserve: { usd: '$0.01', amount: '1' },
+              pricePerProof: { usd: '$0.25', amount: '250000000000000000' },
+              minimum: { usd: '$0.10', amount: '100000000000000000' },
+              reserve: { usd: '$0.01', amount: '10000000000000000' },
+              suggestedAmounts: [
+                { proofs: 10, usd: '$2.51', amount: '2510000000000000000' },
+                { proofs: 50, usd: '$12.51', amount: '12510000000000000000' },
+                { proofs: 100, usd: '$25.01', amount: '25010000000000000000' },
+              ],
             },
           ],
         },
@@ -465,14 +494,41 @@ describe('Add credits and Withdraw credits (M1-11c-a4c)', () => {
     const row = panel?.querySelector('.pf-address-row');
     expect(row?.textContent).toContain(AGENT);
     expect(row?.textContent).toContain('Copy account');
-    // Price from the server ($0.25), reserve and least from the answer; nothing hard-coded.
+    // Everything from the server: the price, the amounts (wei shown as coin units), the least.
     expect(panel?.textContent).toContain('One proof costs $0.25.');
-    expect(panel?.textContent).toContain('For 10 proofs, send $2.51');
-    expect(panel?.textContent).toContain('For 100 proofs, send $25.01');
-    expect(panel?.textContent).toContain('Send at least $0.11.');
+    expect(panel?.textContent).toContain('For 10 proofs, send 2.51 xDAI');
+    expect(panel?.textContent).toContain('For 100 proofs, send 25.01 xDAI');
+    expect(panel?.textContent).not.toContain('For 50 proofs');
+    expect(panel?.textContent).toContain('Send at least 0.11 xDAI.');
+    expect(panel?.textContent).toContain('About $0.01 of that stays with this ID');
     expect(panel?.textContent).toContain('Anything above that becomes credits too.');
-    // The arrived step says what the funds are worth in proofs ($4.99 / $0.25).
+    // The arrived step says what the funds are worth in proofs (4.99 / 0.25 in base units).
     expect(panel?.textContent).toContain('That is about 19 proofs.');
+  });
+
+  it('CREDITS-UX: a sub-cent price (Chiado, $0.001) is exact, not read as cents', async () => {
+    await mount(
+      base({
+        [TOP_UP]: {
+          ...TOP,
+          networks: [
+            {
+              ...GNOSIS,
+              pricePerProof: { usd: '$0.001', amount: '1000000000000000' },
+              minimum: { usd: '$0.001', amount: '1000000000000000' },
+              reserve: { usd: '$0.01', amount: '10000000000000000' },
+              suggestedAmounts: [{ proofs: 10, usd: '$0.02', amount: '20000000000000000' }],
+            },
+          ],
+        },
+      }),
+    );
+    await click(PROOFS_STRINGS.addCredits);
+    const panel = host.querySelector('section[aria-label="Add credits"]');
+    expect(panel?.textContent).toContain('One proof costs $0.001.');
+    expect(panel?.textContent).toContain('For 10 proofs, send 0.02 xDAI');
+    expect(panel?.textContent).toContain('Send at least 0.011 xDAI.');
+    expect(panel?.textContent).toContain('That is about 4990 proofs.');
   });
 
   it('CREDITS-UX: without a minimum from the server no number is invented', async () => {
