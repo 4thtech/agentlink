@@ -33,6 +33,8 @@
     "^apps/desktop/src/main/(updater|presence|native)",
     "^apps/cli/test/fixtures/tool-surface\\.json$"
   ],
-  "decisions": {},
+  "decisions": {
+    "D-160": "Ask to confirm is not released yet; public docs describe only released features. DOCS-AGREE-TECH explains it on proof.md and threat-model.md in the release that ships it and removes this entry."
+  },
   "threats": {}
 }

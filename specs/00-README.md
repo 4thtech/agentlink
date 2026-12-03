@@ -86,7 +86,7 @@ The technical glossary for readers outside this folder (with the user-facing ter
 
 ## Decision log
 
-The decision log (D-1 to D-156) lives in [`decisions/`](decisions/README.md): one file per decision (`decisions/D-NNN.md`, for example [D-156](decisions/D-156.md)) and an index table with ID, title, status, date and the specs each decision touches. Cite decisions by ID ("D-153"); the file name pads the number to three digits.
+The decision log (D-1 to D-160) lives in [`decisions/`](decisions/README.md): one file per decision (`decisions/D-NNN.md`, for example [D-156](decisions/D-156.md)) and an index table with ID, title, status, date and the specs each decision touches. Cite decisions by ID ("D-153"); the file name pads the number to three digits.
 
 ## Revision history
 

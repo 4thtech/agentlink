@@ -261,7 +261,7 @@ Each direction shows: a mood board; mark and wordmark sketches, including the ma
 - **Approvals say which ID is asking** ("{name} · {app}" on this computer). **Wording for counterparties:** "{name}", or "{name} (their AI)" where the AI itself is meant; never "Marko's ID" in AI-facing text (06 §2.1 name rule unchanged).
 - **Where the code differs from a screen** in `project/design/`, the code copy wins (`project/design/adjustments.md`).
 
-**No network picker outside Advanced** (D-40). The client picks the proof network automatically. It never appears in default flows, top-ups or approvals.
+**No network picker outside Advanced** (D-40). The client picks the proof network automatically. It never appears in default flows, top-ups or approvals. The only place a proof network can be chosen is Settings › Advanced › Proof network (Under the hood), with "Automatic (recommended)" first (D-160 (12); NET-PICK; design adjustment AD-2).
 
 **Adding credits (D-111; copy proposals, owner decides).** Method labels: "Use crypto you already have", "Send from an exchange", and later "Pay by card". The connect method's helper says "the app or browser extension where you hold US-dollar stablecoins", not "wallet"; the word appears only inside the third-party connector and under Advanced (decided, D-117 C: never in our labels). The only default text that names a network is the exchange method's "Network: …" line, because the exchange asks for it, and only inside the exchange steps as information (§6.7, §14 Q5 option A, D-117 B). In chat (agent-assisted, 06 §2.4): "Adding proof needs credits. Add at least $5 here: {link}. $5 covers 50 proofs."; for an exchange: "Send USDC to your ID's address below. Your exchange will ask for a network: choose {network}."; after: "Your $10 arrived and is now credits. Shall I record the proof now?" The AI never asks for keys, a recovery code or card details, and never says it will move the user's money.
 
@@ -633,6 +633,35 @@ D-159 (decided by Tali in chat, 21 Nov 2026: one connection per server for all A
 - Say "server" and "connection", never "relay", "Nostr", "socket", "pipe" or "AUTH" (§5.1). The environment variable keeps its name; `--json` keys may say relay.
 - The number counts IDs that use the shared connection (each ID has its own connection to it, so one AI app with 3 IDs counts 3), not programs; never name them, their IDs or paths here. The in-app server test shows no footnote about the shared connection (it only runs inside it; `POST /api/ui/network/test` still answers `sharedLink`, 08 §1).
 - Never claim the shared connection makes messages more private or faster; it only stops servers from turning extra connections away.
+
+### 5.16 Ask to confirm (D-160)
+
+D-160 (decided by Tali in chat, 3 Dec 2026: the flow, withdraw in the first version, about 160 characters); strings proposed, owner confirms at merge and refines them in the owner preview. Cards AGREE-UI-ASK, AGREE-UI-CARD, PROOF-BADGES, AGREE-NOTIFY, AGREE-MCP. The card is built from designed parts (CommitmentCard, UntrustedContent quote, Button, StatusChip, ProofBadge; owner decision, 3 Dec 2026), per D-116.
+
+| Where | String |
+|---|---|
+| Message action (own message); composer | **Ask to confirm** · "Ask to confirm…" |
+| Ask sheet | "{name} will be asked to confirm. When they do, a proof of your agreement is recorded ({price})." · "Not charged if they decline or don't answer." · the two §5.6 lines · "Confirm with Touch ID" (§19 sheet; "For: a proof of your agreement with {name}") |
+| Ask too long | "An ask fits in 160 characters. For longer agreements, ask your AI to propose terms." |
+| Sender, waiting | "Waiting for {name}" · **Change** · **Withdraw** |
+| Recipient card | "{name} asks you to confirm" · the quoted text (untrusted container) · **Confirm** · **Decline** |
+| Confirm sheet | "Confirming commits you to these words." · "Your AI can't confirm this for you." · "Free for you. {name} pays for the proof." · the receipt line of §5.6 · "Confirm with Touch ID" |
+| Both, agreed | "Agreed · Proof recorded" (ProofBadge with time) |
+| After a confirm, before the record | "Confirmed · Recording proof" · "Confirmed · Recording when credits arrive" · "Confirmed · No proof recorded" (the asker's app never recorded it; not charged) |
+| Declined | "Declined · Not charged" |
+| No answer by expiry | "No answer · Not charged" |
+| Withdrawn | "Withdrawn" (sender: "You withdrew this ask"; a crossing confirm: "Withdrawn before {name} confirmed") |
+| Confirm of an older version | "{name} confirmed the earlier version" · **Ask again** |
+| After decline, expiry or withdraw | **Ask again** |
+| Proofs list row | "Agreement with {name}" |
+| Notifications | "{name} asks you to confirm" · "{name} confirmed · Proof recorded" · "{name} declined" |
+| AI-facing (`agentlink_status`, summaries) | "{name} asks you to confirm something. Only the owner can confirm it, in the AgentLink app." |
+
+**Rules.**
+- Say **agreement** and **proof of agreement**; never "contract", "legally binding", "sign" or "notarize" (§5.1). A receipt request ("{contactName} asked you to confirm delivery", §5.6) stays a different action with its own words.
+- The other side's text appears only inside the untrusted-content container (§5.7). Notifications, toasts, Activity rows, page titles, the OS prompt and every AI-facing string name only the contact and the action, never the text.
+- No network, fee token, "transaction" or "gas" in any of these strings; the price is the proof price in $ (§5.1).
+- Nothing confirms from a notification, a link or the AI: tapping opens the conversation card.
 
 ## 6. Surfaces and information architecture
 
