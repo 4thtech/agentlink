@@ -36,7 +36,7 @@ import { receiptWord, receivedAgainWord, relaysWord, sentWord } from './delivery
 import { HOME_STRINGS as S, fmt } from './people-strings.js';
 import { HISTORY_STRINGS as H } from '../history/strings.js';
 import { termsLine, termsStateWord, type TermsEvent } from './terms-trail.js';
-import { AskButton, AskStatus, ComposerAsk, type AgreeContext } from './agree-ask.js';
+import { AskButton, AskStatus, ComposerAsk, OwnAsk, type AgreeContext } from './agree-ask.js';
 import { AgreeCard } from './agree-card.js';
 import { askLive, statementFits } from './agree-state.js';
 import { AGREE_STRINGS as AG } from './agree-strings.js';
@@ -537,12 +537,11 @@ export function Conversation({
                         {item.text}
                       </div>
                     )}
-                    {/* A standalone ask (no message text): its stored statement, in the untrusted
-                        frame like every statement (an AI may have prepared it; I-5). */}
+                    {/* A standalone ask (no message text): its stored statement once, in the
+                        own-words frame "Your ask", like your own messages (plain React text, I-5;
+                        0.5.21 owner preview: your own ask is never "their words"). */}
                     {item.text === '' && myAsk?.untrusted?.statement !== undefined ? (
-                      <UntrustedContent from={ours} kind="offer">
-                        {myAsk.untrusted.statement}
-                      </UntrustedContent>
+                      <OwnAsk statement={myAsk.untrusted.statement} />
                     ) : null}
                   </>
                 ) : (

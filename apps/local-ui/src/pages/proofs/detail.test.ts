@@ -116,7 +116,16 @@ describe('proofs list (P4)', () => {
     expect(rows[1]?.textContent).toContain('Not confirmed');
     expect(rows[1]?.textContent).toContain('Not charged');
     const heads = [...host.querySelectorAll('thead th')].map((t) => t.textContent);
-    expect(heads).toEqual(['What', 'Contact', 'When', 'Receipts', 'Cost', 'Status']);
+    expect(heads).toEqual(['What', 'Contact', 'When', 'Receipts', 'Cost', 'Status', 'Details']);
+  });
+
+  it('0.5.21 owner preview: each row has a visible Details button that opens it', async () => {
+    await mount({ ...BASE, [LIST]: { status: 'ok', items: [AGREEMENT, FILE] } });
+    const details = [...host.querySelectorAll<HTMLButtonElement>('tbody .pf-details button')];
+    expect(details.map((b) => b.textContent)).toEqual(['Details', 'Details']);
+    expect(details[1]?.getAttribute('aria-label')).toBe('Details: File from Marko');
+    await click(details[1]);
+    expect(host.textContent).toContain(S.proves);
   });
 
   it('never shows inbound text or file names, even if the server sends them', async () => {
@@ -176,6 +185,8 @@ describe('proofs list (P4)', () => {
   it('labels agreements and messages', () => {
     expect(whatLabel('message', 'sent', 'Marko', undefined)).toBe('Message to Marko');
     expect(whatLabel('agreement', 'received', 'Ana', 3)).toBe('Agreement with Ana · version 3');
+    // 0.5.21 owner preview: version 1 is not named (only once there is a later one).
+    expect(whatLabel('agreement', 'sent', 'Marko', 1)).toBe('Agreement with Marko');
   });
 });
 
@@ -203,7 +214,7 @@ describe('proof detail (P5)', () => {
 
   it('shows why there are no receipts', async () => {
     await mount(routes);
-    await click(host.querySelectorAll('tbody button')[1]);
+    await click(host.querySelectorAll('tbody .pf-open')[1]);
     expect(host.textContent).toContain('Not confirmed');
     expect(host.textContent).toContain(S.proves);
   });

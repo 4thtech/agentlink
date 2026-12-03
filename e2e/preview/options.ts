@@ -14,6 +14,12 @@ import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 /** The test networks the preview may touch: Base Sepolia and Gnosis Chiado. Nothing else, ever. */
 export const TESTNET_CHAIN_IDS: readonly number[] = Object.freeze([84532, 10200]);
 
+/**
+ * The message the first owner's AI sends the second once they are paired, so "Ask to confirm" on a
+ * sent message works in the preview (one line, well under the 160-character ask limit).
+ */
+export const SEED_MESSAGE = 'Delivery on 15 Dec for €500.';
+
 /** The folder name the launcher gives every preview computer. */
 export const PREVIEW_PREFIX = 'agentlink-preview-';
 

@@ -3984,6 +3984,25 @@ export class TermsService {
   }
 
   /**
+   * 0.5.21 owner preview: the pending statement asks the OWNER prepared in the app (`ask_requests`
+   * `prepared_by: 'owner'`, written only by the app's ask and change routes, never an MCP tool). The
+   * app's ask sheet holds them until the paid-action confirmation, so the Approvals list does not
+   * show them as a request from the AI. IDs only (I-5). An ask without that mark is the AI's.
+   */
+  async ownerPreparedAsks(): Promise<ReadonlySet<string>> {
+    return this.#ctx.store.transaction((tx) => {
+      const out = new Set<string>();
+      for (const mark of tx.select('ask_requests', { prepared_by: 'owner', dismissed: 'no' })) {
+        const row = tx.get('approvals', { approval_id: mark.approval_id });
+        if (row?.status === 'pending' && askContactOf(row.scope_json) !== undefined) {
+          out.add(mark.approval_id);
+        }
+      }
+      return out;
+    });
+  }
+
+  /**
    * Fable 0.5.21 L1: this agent's own statement asks the owner approved that were never sent (the
    * app's send failed): approved, every part still `unclaimed`. The app lists them with Try again
    * (`/api/ui/terms/send`) and Discard (`dismissAsk`), so none lingers silently. IDs only (I-5).

@@ -47,6 +47,11 @@
   gap: var(--al-space-3);
 }
 /* PROOF-LIST-DETAIL: row button, detail sheet (design Proof-detail). */
+/* 0.5.21 owner preview: each row's visible "Details" (the designed ghost button; the row opens too). */
+.pf-details {
+  text-align: right;
+  white-space: nowrap;
+}
 .pf-open {
   background: none;
   border: 0;

@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   FREE_CREDITS_FILE,
   fileFreeCreditsMarker,
+  freeCreditsClaimOf,
   isFreeCreditsChain,
   nodeFreeCreditsPort,
 } from './free-credits.js';
@@ -439,5 +440,30 @@ describe('free credits on Chiado across the contract reset (CHIADO-ON)', () => {
     // The new vault is now claimed.
     const again = fileFreeCreditsMarker(dir, AGENT);
     expect(await again.read(CHIADO, proofs.tools.vaultOf?.(CHIADO))).toEqual({ state: 'claimed' });
+  });
+});
+
+describe('freeCreditsClaimOf: the app ask claims like the AI (AGREE-CREDITS, 0.5.21 owner preview)', () => {
+  it('none without a testnet check or a marker; once per chain with both; never off the testnet list', async () => {
+    const asked: number[] = [];
+    const client = {
+      proofs: {
+        requestFaucet: (chainId: number) => {
+          asked.push(chainId);
+          return Promise.resolve({ status: 'sent' as const });
+        },
+      },
+    } as never;
+    const testnet = { isFreeCreditsChain: (id: number) => id === 84532 };
+    expect(freeCreditsClaimOf(client, undefined, memoryFreeCreditsMarker())).toBeUndefined();
+    expect(freeCreditsClaimOf(client, testnet, undefined)).toBeUndefined();
+    const claim = freeCreditsClaimOf(client, testnet, memoryFreeCreditsMarker());
+    expect(claim).toBeDefined();
+    expect(await claim?.(84532)).toBe('added');
+    // Remembered: a second ask never claims again.
+    expect(await claim?.(84532)).toBe('none');
+    // Not a test network here: nothing is sent.
+    expect(await claim?.(8453)).toBe('none');
+    expect(asked).toEqual([84532]);
   });
 });

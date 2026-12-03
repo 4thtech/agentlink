@@ -133,20 +133,48 @@ export async function openConversation(page: Page, name: string): Promise<void> 
   });
 }
 
+/** How many approvals the app lists (`GET /api/approvals`, as the page reads it). */
+async function listedApprovals(page: Page): Promise<number> {
+  return page.evaluate(async () => {
+    const token =
+      document.querySelector('meta[name="agentlink-csrf"]')?.getAttribute('content') ?? '';
+    const res = await fetch('/api/approvals', {
+      method: 'GET',
+      headers: { 'X-AgentLink-CSRF': token },
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+    const body = (await res.json()) as { approvals?: unknown };
+    if (!res.ok || !Array.isArray(body.approvals)) throw new Error('approvals not readable');
+    return body.approvals.length;
+  });
+}
+
 /**
  * The composer's "Ask to confirm…": the words, Continue (prepare, no presence), Continue (the
  * paid-action sheet), one Touch ID; the ask is sent. Answers the Touch ID prompts the page asked for.
  */
 export async function askInApp(page: Page, statement: string, name: string): Promise<void> {
   await withDiagnostics(page, 'ask to confirm from the composer', async () => {
+    // 0.5.21 owner preview: the owner's own ask never raises an "Approval needed" card (the
+    // approvals the app lists come from `GET /api/approvals`).
+    const before = await listedApprovals(page);
     await page.getByRole('button', { name: 'Ask to confirm…' }).first().click();
     const sheet = page.getByRole('dialog', { name: 'Ask to confirm' });
     await sheet.getByLabel('What they confirm').fill(statement);
     await sheet.getByRole('button', { name: 'Continue', exact: true }).click();
-    // The review shows the stored words inside the untrusted container, then the price lines.
+    // The review shows the stored words once under "Your ask", then the price lines.
     await sheet
       .getByText("Not charged if they decline or don't answer.")
       .waitFor({ timeout: 30_000 });
+    // The prepared (pending) ask is the owner's: no new approval is listed for it.
+    const during = await listedApprovals(page);
+    // At a cap the owner's ask replaces an AI-prepared one, so the count may drop; never grow.
+    if (during > before) {
+      throw new Error(
+        `the owner's own ask was listed as an approval (${String(before)} → ${String(during)})`,
+      );
+    }
     await sheet.getByRole('button', { name: 'Continue', exact: true }).click();
     await page.getByRole('button', { name: CONFIRM_PASSKEY }).last().click();
     await page.getByText(`Asked ${name} to confirm.`).first().waitFor({ timeout: 30_000 });

@@ -145,6 +145,20 @@ describe('the statement the server returned, and nothing else', () => {
     expect(parsePayStatement(null)).toBeUndefined();
   });
 
+  it('0.5.21 owner preview: an Ask to confirm says "A proof of your agreement with {name}"', () => {
+    const agreement = { ...PROOF, purpose: 'agreement', counterparty: 'Marko' };
+    expect(parsePayStatement(agreement)).toEqual(agreement);
+    expect(payConfirmView(parsePayStatement(agreement)!).rows[0]).toEqual({
+      label: 'For',
+      value: 'A proof of your agreement with Marko',
+    });
+    // An agreement always names its contact; a limits purpose never goes with an amount.
+    expect(
+      parsePayStatement({ ...PROOF, purpose: 'agreement', counterparty: null }),
+    ).toBeUndefined();
+    expect(parsePayStatement({ ...PROOF, purpose: 'limits_change' })).toBeUndefined();
+  });
+
   it('formats dollars with at least two decimals and never rounds', () => {
     expect(formatUsd('0.1')).toBe('$0.10');
     expect(formatUsd('5')).toBe('$5');

@@ -89,6 +89,8 @@ export interface LocalUiAgent {
    * Check proof and Save proof file; absent: those answer `not_set_up`.
    */
   readonly proofs?: LocalUiProofPlatform;
+  /** AGREE-CREDITS: the free test credits claim for the app's own ask (owner/deps.ts). */
+  readonly freeCredits?: (chainId: number) => Promise<'added' | 'paused' | 'none'>;
 }
 
 /** True when owner setup may be wired for `first` (see the header). Never throws. */
@@ -139,6 +141,7 @@ export async function localUiOptions(
     assets: deps.assets(),
     client: agent.client,
     ...(agent.proofs === undefined ? {} : { proofs: agent.proofs }),
+    ...(agent.freeCredits === undefined ? {} : { freeCredits: agent.freeCredits }),
     aiApps: deps.aiApps(),
     // REL051-B3b: Under the hood's Version and Data folder (the health read checks and trims both).
     version: cliVersion(),

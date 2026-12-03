@@ -21,6 +21,7 @@ import {
   checkPreview,
   DEFAULT_ROOTS,
   PreviewRefusal,
+  SEED_MESSAGE,
   type PreviewOptions,
 } from './options.js';
 
@@ -67,11 +68,21 @@ describe('agreement preview', () => {
         ...(executablePath === undefined ? {} : { executablePath }),
       });
       const world = journeyWorld(proofs === undefined ? {} : { proofs });
-      await pairedOwners(browser, files, world, closers, options.names);
+      const two = await pairedOwners(browser, files, world, closers, options.names);
+      // One message the first owner's AI sent to the second, so "Ask to confirm" on a sent message
+      // has something to ask about (the composer's "Ask to confirm…" works without it).
+      const seeded = await two.mcpA.call('agentlink_send', {
+        to: options.names[1],
+        text: SEED_MESSAGE,
+      });
+      if (seeded.structured['status'] !== 'ok') {
+        throw new Error('The first message could not be sent. Stop and start the preview again.');
+      }
       // The owner's terminal: the one ready line (no secrets, only names). This file is a listed
       // console channel (eslint.config.mjs CONSOLE_CHANNELS; Wave C audit C5).
       process.stdout.write(
         `\n${options.names[0]} and ${options.names[1]} are ready and paired.\n` +
+          `${options.names[0]} already sent ${options.names[1]} one message: "${SEED_MESSAGE}"\n` +
           `Proofs: ${options.proofs === 'testnet' ? 'test networks (real test faucet and submitter)' : 'off'}.\n` +
           'Press Ctrl+C in this window to stop.\n',
       );

@@ -24,7 +24,7 @@ import {
   type OwnerPublicKeys,
 } from '@4thtech-io/crypto';
 import { describe, expect, it } from 'vitest';
-import type { LocalUiContext, LocalUiTermsPort } from '../context.js';
+import { termsPort, type LocalUiContext, type LocalUiTermsPort } from '../context.js';
 import type { OwnerSignRequest } from '../../owner-operation.js';
 import {
   TERMS_CONFIRM_PATH,
@@ -210,6 +210,7 @@ function world(
     unsent: () => Promise.resolve([]),
     sentText: (contactId, messageId) =>
       Promise.resolve(contactId === CONTACT && messageId === MESSAGE ? MINE : undefined),
+    freeCredits: () => Promise.resolve('none'),
     ...over,
   };
   w.port = port;
@@ -756,6 +757,85 @@ describe('send: only an approval the owner signed and core applied', () => {
     });
     expect(w.seen.proposed).toHaveLength(0);
     expect(w.seen.responded).toHaveLength(0);
+  });
+});
+
+describe("free test credits on the app's own ask (AGREE-CREDITS, 0.5.21 owner preview)", () => {
+  const route = { status: 'needs_credits', topUp: { chainId: 84532, url: 'https://x.test/t' } };
+
+  it('a send that needs credits on a test network claims once and says so (added)', async () => {
+    const claimed: number[] = [];
+    const w = world(
+      {
+        propose: () => Promise.resolve(route as never),
+        freeCredits: (chainId) => {
+          claimed.push(chainId);
+          return Promise.resolve('added');
+        },
+      },
+      { action: askAction(), status: 'approved' },
+    );
+    expect(await termsSendRoute.handler(w.context, { approvalId: APPROVAL })).toEqual({
+      status: 409,
+      body: { error: 'needs_credits', freeCredits: 'added' },
+    });
+    expect(claimed).toEqual([84532]);
+  });
+
+  it('the same on the ask itself; a paused faucet says paused; nothing to claim stays plain', async () => {
+    for (const [outcome, body] of [
+      ['added', { error: 'needs_credits', freeCredits: 'added' }],
+      ['paused', { error: 'needs_credits', freeCredits: 'paused' }],
+      ['none', { error: 'needs_credits' }],
+    ] as const) {
+      const w = world({
+        propose: () => Promise.resolve(route as never),
+        freeCredits: () => Promise.resolve(outcome),
+      });
+      expect(
+        await termsAskRoute.handler(w.context, {
+          contactId: CONTACT,
+          statement: MINE,
+          requestId: REQUEST,
+        }),
+      ).toEqual({ status: 409, body });
+    }
+  });
+
+  it('no route (no chain to claim on) never claims', async () => {
+    let calls = 0;
+    const w = world(
+      {
+        propose: () => Promise.resolve({ status: 'needs_credits' } as never),
+        freeCredits: () => {
+          calls += 1;
+          return Promise.resolve('added');
+        },
+      },
+      { action: askAction(), status: 'approved' },
+    );
+    expect(await termsSendRoute.handler(w.context, { approvalId: APPROVAL })).toEqual({
+      status: 409,
+      body: { error: 'needs_credits' },
+    });
+    expect(calls).toBe(0);
+  });
+});
+
+describe('termsPort freeCredits: the claim seam', () => {
+  it('none without a claim; a throwing claim is none; only added and paused pass', async () => {
+    const client = {} as never;
+    const source = { get: () => Promise.resolve(undefined) };
+    expect(await termsPort(client, source).freeCredits(84532)).toBe('none');
+    expect(
+      await termsPort(client, source, () => Promise.reject(new Error('x'))).freeCredits(84532),
+    ).toBe('none');
+    expect(await termsPort(client, source, () => Promise.resolve('added')).freeCredits(84532)).toBe(
+      'added',
+    );
+    expect(await termsPort(client, source, () => Promise.resolve('added')).freeCredits(1.5)).toBe(
+      'none',
+    );
   });
 });
 

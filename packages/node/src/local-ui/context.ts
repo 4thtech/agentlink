@@ -139,6 +139,13 @@ export interface LocalUiOptions {
    * page's Check proof and Save proof file. Absent: those routes answer `not_set_up`.
    */
   readonly proofs?: LocalUiProofPlatform;
+  /**
+   * AGREE-CREDITS (0.5.21 owner preview): the free test credits claim for the app's own ask, the
+   * same one the AI's first proof makes (mcp-tools free-credits.ts: testnets only, once per agent
+   * and vault, remembered in the agent's folder; the faucet's own limits apply). Only the chain ID
+   * of core's `needs_credits` route is passed. Absent: an ask without credits says so.
+   */
+  readonly freeCredits?: (chainId: number) => Promise<'added' | 'paused' | 'none'>;
 }
 
 /**
@@ -997,6 +1004,11 @@ export interface LocalUiTermsPort {
   unsent(): Promise<readonly LocalUiUnsentAsk[]>;
   /** The text of one message this ID sent to `contactId`, by its ID; undefined otherwise. */
   sentText(contactId: string, messageId: string): Promise<string | undefined>;
+  /**
+   * AGREE-CREDITS: claims free test credits for a `needs_credits` route's chain (LocalUiOptions
+   * `freeCredits`); `none` when there is no claim here. Never throws.
+   */
+  freeCredits(chainId: number): Promise<'added' | 'paused' | 'none'>;
 }
 
 /** Fable 0.5.21 L1: one approved ask the app could not send (`POST /api/ui/terms/unsent`). */
@@ -1016,8 +1028,18 @@ const SENT_TEXT_PAGES = 10;
 export function termsPort(
   client: AgentLinkClient,
   source: { get(approvalId: string): Promise<LocalUiTermsPending | undefined> },
+  claim?: (chainId: number) => Promise<'added' | 'paused' | 'none'>,
 ): LocalUiTermsPort {
   return Object.freeze<LocalUiTermsPort>({
+    async freeCredits(chainId) {
+      if (claim === undefined || !Number.isSafeInteger(chainId)) return 'none';
+      try {
+        const outcome = await claim(chainId);
+        return outcome === 'added' || outcome === 'paused' ? outcome : 'none';
+      } catch {
+        return 'none';
+      }
+    },
     propose: (input, options) => client.proposeTerms(input, options),
     dismiss: (approvalId) => client.terms.dismissAsk(approvalId),
     respond: (input, options) => client.respondToTerms(input, options),

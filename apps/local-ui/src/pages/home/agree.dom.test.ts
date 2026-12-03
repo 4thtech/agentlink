@@ -14,7 +14,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApiClient } from '../../api/client.js';
 import { createOwnerClient } from '../contacts/owner.js';
-import { createAgreeApi, TERMS_CONFIRM_PATH } from './agree-api.js';
+import { createAgreeApi, TERMS_CONFIRM_PATH, withFreeCredits } from './agree-api.js';
 import { AskButton, AskStatus, ComposerAsk, type AgreeContext } from './agree-ask.js';
 import { AgreeCard } from './agree-card.js';
 import { AskBadge } from './ask-badge.js';
@@ -181,6 +181,29 @@ function onlyInUntrusted(text: string): void {
   for (const b of host.querySelectorAll('button')) expect(b.textContent).not.toContain(text);
 }
 
+/**
+ * 0.5.21 owner preview: your own ask's words appear exactly once, in the own-words frame ("Your
+ * ask"), never in the untrusted frame ("their words") and never in a label, title or button.
+ */
+function onlyInOwnAsk(text: string): void {
+  const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
+  let seen = 0;
+  for (let n = walker.nextNode(); n !== null; n = walker.nextNode()) {
+    if ((n.textContent ?? '').includes(text)) {
+      seen += 1;
+      expect(n.parentElement?.closest('.hm-own-ask')).not.toBeNull();
+      expect(n.parentElement?.closest('.al-untrusted')).toBeNull();
+    }
+  }
+  expect(seen).toBe(1);
+  expect(host.querySelector('.hm-own-ask figcaption')?.textContent).toBe(A.yourAsk);
+  for (const el of host.querySelectorAll('[aria-label],[title]')) {
+    expect(el.getAttribute('aria-label') ?? '').not.toContain(text);
+    expect(el.getAttribute('title') ?? '').not.toContain(text);
+  }
+  for (const b of host.querySelectorAll('button')) expect(b.textContent).not.toContain(text);
+}
+
 const ask = (over: Partial<AskInfo>): AskInfo => ({
   side: 'asker',
   state: 'waiting',
@@ -190,7 +213,7 @@ const ask = (over: Partial<AskInfo>): AskInfo => ({
 });
 
 describe('Ask to confirm (your own message)', () => {
-  it('prepares, shows the stored statement in the untrusted frame, pays, then sends', async () => {
+  it('prepares, shows the stored statement once in the own-words frame, pays, then sends', async () => {
     answers['POST /api/ui/terms/ask'] = {
       status: 200,
       body: review('ask', 'Delivery 15 Dec, €500'),
@@ -204,7 +227,8 @@ describe('Ask to confirm (your own message)', () => {
     expect(body['requestId']).toMatch(/^[A-Za-z0-9_-]{16,64}$/);
     expect(host.textContent).toContain(A.sheetLine('Bob', '$0.10'));
     expect(host.textContent).toContain(A.notCharged);
-    onlyInUntrusted('Delivery 15 Dec, €500');
+    onlyInOwnAsk('Delivery 15 Dec, €500');
+    expect(host.textContent).not.toContain('their words');
     // Nothing is sent before the paid-action sheet approved it.
     expect(posts('send')).toHaveLength(0);
     await click(button(A.continue));
@@ -278,6 +302,111 @@ describe('Ask to confirm (your own message)', () => {
     await type(field, 'Ship on Friday');
     await click(button(A.continue));
     expect(posts('ask')[0]?.body).toMatchObject({ contactId: BOB, statement: 'Ship on Friday' });
+  });
+});
+
+describe('AGREE-CREDITS: free test credits on the first ask (0.5.21 owner preview)', () => {
+  it('the price is money: "$0.10" from "0.1", "$0.001" from "0.001"', async () => {
+    answers['POST /api/ui/terms/ask'] = {
+      status: 200,
+      body: { ...review('ask', 'Ship on Friday'), feeUsd: '0.1' },
+    };
+    await mount(createElement(AskButton, { messageId: MSG, name: 'Bob', agree: context() }));
+    await click(button(A.askAction));
+    expect(host.textContent).toContain(A.sheetLine('Bob', '$0.10'));
+    expect(host.textContent).not.toContain('($0.1)');
+  });
+
+  it('send needs credits, free test credits were added: "Getting free test credits…", then sent', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'Date'] });
+    try {
+      answers['POST /api/ui/terms/ask'] = { status: 200, body: review('ask', 'Ship on Friday') };
+      answers['POST /api/ui/terms/send'] = {
+        status: 409,
+        body: { error: 'needs_credits', freeCredits: 'added' },
+      };
+      await mount(createElement(AskButton, { messageId: MSG, name: 'Bob', agree: context() }));
+      await click(button(A.askAction));
+      await click(button(A.continue));
+      await click(button('PAY-STUB-OK'));
+      expect(host.textContent).toContain(A.gettingCredits);
+      expect(posts('send')).toHaveLength(1);
+      // The claim was made once by the server; the next answers only say "not yet".
+      answers['POST /api/ui/terms/send'] = { status: 409, body: { error: 'needs_credits' } };
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3_100);
+      });
+      await settle();
+      expect(posts('send')).toHaveLength(2);
+      expect(host.textContent).toContain(A.gettingCredits);
+      answers['POST /api/ui/terms/send'] = {
+        status: 200,
+        body: { status: 'sent', envelopeId: ENV },
+      };
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3_100);
+      });
+      await settle();
+      expect(posts('send')).toHaveLength(3);
+      // The same approval each time: never a second ask.
+      expect(posts('send').map((c) => c.body)).toEqual([
+        { approvalId: APR },
+        { approvalId: APR },
+        { approvalId: APR },
+      ]);
+      expect(changed).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a paused faucet says so and sends nothing more', async () => {
+    answers['POST /api/ui/terms/ask'] = { status: 200, body: review('ask', 'Ship on Friday') };
+    answers['POST /api/ui/terms/send'] = {
+      status: 409,
+      body: { error: 'needs_credits', freeCredits: 'paused' },
+    };
+    await mount(createElement(AskButton, { messageId: MSG, name: 'Bob', agree: context() }));
+    await click(button(A.askAction));
+    await click(button(A.continue));
+    await click(button('PAY-STUB-OK'));
+    expect(host.textContent).toContain(A.creditsPaused);
+    expect(host.textContent).not.toContain(A.gettingCredits);
+    expect(posts('send')).toHaveLength(1);
+  });
+
+  it('withFreeCredits: stops at the wait limit, and never retries without an added claim', async () => {
+    let calls = 0;
+    const plain = await withFreeCredits(
+      () => {
+        calls += 1;
+        return Promise.resolve({ ok: false as const, error: 'needs_credits' });
+      },
+      () => undefined,
+    );
+    expect(plain).toEqual({ ok: false, error: 'needs_credits' });
+    expect(calls).toBe(1);
+    calls = 0;
+    let waited = 0;
+    const out = await withFreeCredits(
+      () => {
+        calls += 1;
+        return Promise.resolve(
+          calls === 1
+            ? { ok: false as const, error: 'needs_credits', freeCredits: 'added' as const }
+            : { ok: false as const, error: 'needs_credits' },
+        );
+      },
+      () => {
+        waited += 1;
+      },
+      () => true,
+      { intervalMs: 5, maxMs: 30 },
+    );
+    expect(out).toMatchObject({ ok: false, error: 'needs_credits' });
+    expect(waited).toBe(1);
+    expect(calls).toBeGreaterThan(1);
+    expect(calls).toBeLessThan(10);
   });
 });
 
@@ -374,6 +503,8 @@ describe('"{name} asks you to confirm" (confirmer)', () => {
     expect(host.textContent).toContain(A.aiCant);
     expect(host.textContent).toContain(A.freeForYou('Bob'));
     onlyInUntrusted(CANARY);
+    // 0.5.21 owner preview: the words once (the sheet's quote; the card's steps aside).
+    expect(host.querySelectorAll('.al-untrusted')).toHaveLength(1);
     expect(calls.some((c) => c.url === TERMS_CONFIRM_PATH)).toBe(false);
     await click(button(A.confirmWithCode));
     expect(calls.some((c) => c.url === TERMS_CONFIRM_PATH)).toBe(false);
@@ -468,7 +599,7 @@ describe('In the conversation', () => {
     expect(host.textContent).toContain(A.waitingFor('Bob'));
   });
 
-  it('your own standalone ask shows its statement, only in the untrusted frame', async () => {
+  it('your own standalone ask shows its statement once, in the own-words frame', async () => {
     const standalone = msg({
       id: ENV,
       at: 1_800_000_050,
@@ -479,7 +610,7 @@ describe('In the conversation', () => {
     await render([standalone]);
     expect(host.textContent).toContain(`${CANARY} mine`);
     expect(host.textContent).toContain(A.waitingFor('Bob'));
-    onlyInUntrusted(`${CANARY} mine`);
+    onlyInOwnAsk(`${CANARY} mine`);
   });
 
   it('a removed connection: states only, no actions', async () => {

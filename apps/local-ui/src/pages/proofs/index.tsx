@@ -130,6 +130,15 @@ function mergeNewest(fresh: readonly ProofRow[], old: readonly ProofRow[]): read
 }
 const inFlight = (state: string): boolean => state === 'recording' || state === 'submitted';
 
+/** The row's "What" words (fixed, never inbound text). */
+function rowLabel(item: ProofRow): string {
+  return item.kind === undefined
+    ? item.direction === 'sent'
+      ? S.sent
+      : S.received
+    : whatLabel(item.kind, item.direction, item.contact?.name, item.version);
+}
+
 function WhatCell({
   item,
   onOpen,
@@ -137,12 +146,7 @@ function WhatCell({
   item: ProofRow;
   onOpen: (item: ProofRow) => void;
 }): ReactElement {
-  const label =
-    item.kind === undefined
-      ? item.direction === 'sent'
-        ? S.sent
-        : S.received
-      : whatLabel(item.kind, item.direction, item.contact?.name, item.version);
+  const label = rowLabel(item);
   const inner = (
     <span className="pf-dir">
       <Icon
@@ -188,6 +192,9 @@ function ProofTable({
             <th scope="col">{S.colReceipts}</th>
             <th scope="col">{S.colCost}</th>
             <th scope="col">{S.colStatus}</th>
+            <th scope="col">
+              <span className="al-sr-only">{S.open}</span>
+            </th>
           </tr>
         </thead>
         <tbody className="al-text-body">
@@ -205,6 +212,18 @@ function ProofTable({
               <td>
                 <ProofBadge state={item.state} />
                 {moments.has(keys[i] ?? '') ? <SuccessMoment kind="proof" /> : null}
+              </td>
+              <td className="pf-details">
+                {item.id === undefined ? null : (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={S.openLabel(rowLabel(item))}
+                    onClick={() => onOpen(item)}
+                  >
+                    {S.open}
+                  </Button>
+                )}
               </td>
             </tr>
           ))}

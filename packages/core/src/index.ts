@@ -819,6 +819,7 @@ export {
   PAY_CONFIRM_TTL_MS,
   PayConfirmError,
   buildPayConfirmFlow,
+  hasPayCounterparty,
   isPaidPendingAction,
   payConfirmChallenge,
   payConfirmDigests,

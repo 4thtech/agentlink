@@ -176,8 +176,18 @@ export function createUiApprovalSource(
     context: () => ownerContext(agent),
     list: async (): Promise<readonly PendingApprovalView[]> => {
       const views: PendingApprovalView[] = [];
+      // 0.5.21 owner preview: the owner's own ask, prepared in the app's ask sheet, waits there for
+      // the paid-action confirmation; it is never listed as an approval "from your AI". Only asks
+      // the AI prepared are (`get` still reads every request, for the confirmation sheet).
+      let ownAsks: ReadonlySet<string> = new Set();
+      try {
+        ownAsks = await agent.client.terms.ownerPreparedAsks();
+      } catch {
+        // Unreadable: list everything (fail visible, never hide a request from the AI).
+      }
       for (const entry of await loadPending(agent, options.now())) {
         if (entry.kind !== 'ok') continue;
+        if (ownAsks.has(entry.approvalId)) continue;
         const full = await viewOf(agent, entry);
         if (full === undefined) continue;
         // The list never carries the action itself, only the view fields.

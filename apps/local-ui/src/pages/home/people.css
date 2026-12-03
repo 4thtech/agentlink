@@ -557,6 +557,12 @@
   display: grid;
   gap: var(--al-space-2);
 }
+/* 0.5.21 owner preview: your own ask, framed like your own messages (the label and the bubble). */
+.hm-own-ask {
+  display: grid;
+  gap: var(--al-space-1);
+  margin: 0;
+}
 .hm-ask-sheet,
 .hm-ask-confirm {
   max-width: 560px;

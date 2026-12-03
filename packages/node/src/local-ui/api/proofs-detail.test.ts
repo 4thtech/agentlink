@@ -244,13 +244,20 @@ describe('GET /api/ui/proofs: detail fields', () => {
         contacts: [
           contactView(odd, 'Ana'),
           contactView(CONTACT, ''),
-          // I-5: a contact's own (self-declared) name never leaves, only the owner's alias.
-          contactView('0x' + '22'.repeat(20), 'Self Declared', 'counterparty'),
+          // 0.5.21 owner preview: the name the conversations show (core's display name, the name
+          // rule's output for a contact's own name), never the raw name (RAW-COUNTERPARTY-NAME).
+          contactView('0x' + '22'.repeat(20), 'Marko', 'counterparty'),
         ],
       },
     );
     const rows = (await list(client)).items;
-    expect(rows.map((r) => r.contact)).toEqual([undefined, { name: 'Ana' }, undefined, undefined]);
+    expect(rows.map((r) => r.contact)).toEqual([
+      undefined,
+      { name: 'Ana' },
+      undefined,
+      { id: '0x' + '22'.repeat(20), name: 'Marko' },
+    ]);
+    expect(JSON.stringify(rows)).not.toContain('RAW-COUNTERPARTY-NAME');
   });
 
   it('agreements: the version and a fixed receipt note from the ask state, only without receipts', async () => {

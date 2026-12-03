@@ -175,6 +175,7 @@ import { resolveInboxFolder } from './allowed-path.js';
 import {
   PayConfirmError,
   buildPayConfirmFlow,
+  hasPayCounterparty,
   isPaidPendingAction,
   policySetSpendingChanges,
   rememberContactRules,
@@ -2371,7 +2372,9 @@ export async function startApprovalServerWith(
       // caps); an approval runs only after the owner signed it with presence and core applied it.
       ...(agentUi?.client === undefined
         ? {}
-        : { terms: termsPort(agentUi.client, { get: (id) => bound.get(id) }) }),
+        : {
+            terms: termsPort(agentUi.client, { get: (id) => bound.get(id) }, agentUi.freeCredits),
+          }),
       ownerContext: () => bound.context(),
       applyOwnerAction: (signed) => bound.apply(signed),
       now: () => now(),
@@ -4668,12 +4671,9 @@ export async function startApprovalServerWith(
     if (!isPaidPendingAction(entry.action)) return 'not_paid';
     // SEC-CARD-FULLTEXT (08 §1): a request whose content cannot be shown is never approved.
     if (contentBlocked(entry.details)) return 'refused';
-    const facts = (entry.action as Record<string, unknown> | null)?.['context'];
-    const counterparty =
-      typeof facts === 'object' && facts !== null
-        ? (facts as Record<string, unknown>)['counterparty']
-        : undefined;
-    const hasCounterparty = typeof counterparty === 'object' && counterparty !== null;
+    // 0.5.21 owner preview: a terms request names its contact in `context.scope.counterparty` (an
+    // Ask to confirm: "For: a proof of your agreement with {name}"), never "your own note".
+    const hasCounterparty = hasPayCounterparty(entry.action);
     // The 11 §5.2 name the core built from the stored contact (never inbound text).
     const who = entry.details?.who;
     if (hasCounterparty && (who === undefined || who.length === 0)) return 'refused';

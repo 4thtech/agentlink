@@ -7,6 +7,8 @@ export const PROOFS_STRINGS = {
   colStatus: 'Status',
   colWhat: 'What',
   colContact: 'Contact',
+  // 0.5.21 owner preview: each row's visible Details button (the row opens it too).
+  openLabel: (what: string): string => `Details: ${what}`,
   colReceipts: 'Receipts',
   colCost: 'Cost',
   open: 'Details',
@@ -226,7 +228,8 @@ export function whatLabel(
 ): string {
   if (kind === 'agreement') {
     const base = name === undefined ? 'Agreement' : `Agreement with ${name}`;
-    return version === undefined ? base : `${base} · version ${String(version)}`;
+    // 0.5.21 owner preview: the version only once there is a later one (version 1 says nothing).
+    return version === undefined || version < 2 ? base : `${base} · version ${String(version)}`;
   }
   if (kind === undefined) return direction === 'sent' ? 'Proof sent' : 'Proof received';
   if (name === undefined) return WHAT[kind];

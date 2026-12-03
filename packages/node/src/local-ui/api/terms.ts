@@ -17,6 +17,10 @@
 // - `POST /api/ui/terms/send` `{approvalId}`: runs an ask (or a confirm) whose request the owner
 //   already approved with presence and core applied (the paid-action confirmation, 04 §2.5.3): core
 //   uses that approval once; nothing here can approve one (I-4).
+// - AGREE-CREDITS (0.5.21 owner preview): an ask, change or send that core answers `needs_credits`
+//   with a route to a test network first makes the free test credits claim the AI's first proof
+//   makes (LocalUiOptions `freeCredits`; never a bypass of the faucet's limits) and answers
+//   `{error: 'needs_credits', freeCredits: 'added' | 'paused'}`; the sheet waits and sends again.
 // - `POST /api/ui/terms/decline` `{envelopeId}` (the contact's open ask) and `POST
 //   /api/ui/terms/withdraw` `{envelopeId}` (my own waiting ask): one free `reject` each, no gesture.
 //   Decline is refused after a confirm (`confirmed`) and on a recorded offer (`recorded`: a REJECTED
@@ -355,13 +359,43 @@ function otherOutcome(result: Record<string, unknown>): LocalUiResult {
   }
 }
 
+/**
+ * AGREE-CREDITS (0.5.21 owner preview): core's `needs_credits` (nothing sent, nothing asked) on the
+ * app's own ask. With a route to a test network, the free test credits claim the AI's first proof
+ * makes (the same claimer: testnets only, once per agent and vault, the faucet's own limits; never
+ * a bypass). `freeCredits: 'added'` tells the sheet to wait for them and send the same request
+ * again; `paused` that the faucet can't add any now. Only the route's chain ID is passed.
+ */
+async function creditsOutcome(
+  port: LocalUiTermsPort,
+  result: Record<string, unknown>,
+): Promise<LocalUiResult> {
+  const topUp = result['topUp'];
+  const chainId = isObject(topUp) ? topUp['chainId'] : undefined;
+  if (typeof chainId !== 'number' || !Number.isSafeInteger(chainId)) {
+    return fixed(409, 'needs_credits');
+  }
+  const outcome = await port.freeCredits(chainId);
+  return outcome === 'none'
+    ? fixed(409, 'needs_credits')
+    : answer(409, { error: 'needs_credits', freeCredits: outcome });
+}
+
+/** A core result that is not a plain answer, with the free test credits claim on `needs_credits`. */
+async function outcomeOf(
+  port: LocalUiTermsPort,
+  result: Record<string, unknown>,
+): Promise<LocalUiResult> {
+  return result['status'] === 'needs_credits' ? creditsOutcome(port, result) : otherOutcome(result);
+}
+
 /** The pending request a prepare call made, as the review; any other outcome as its fixed code. */
 async function reviewOf(port: LocalUiTermsPort, result: unknown): Promise<LocalUiResult> {
   if (!isObject(result)) return FAILED;
   if (result['status'] === 'pending_approval' && typeof result['approvalId'] === 'string') {
     return review(port, result['approvalId']);
   }
-  return otherOutcome(result);
+  return outcomeOf(port, result);
 }
 
 /** Why an ask in this state cannot take this action (fixed codes). */
@@ -524,7 +558,7 @@ const send = withPort(async (port, body) => {
         ...(wholeNumber(validUntil) ? { validUntil } : {}),
       });
     }
-    return isObject(result) ? otherOutcome(result) : FAILED;
+    return isObject(result) ? outcomeOf(port, result) : FAILED;
   }
   return runConfirm(port, stored.envelopeId, approvalId);
 });

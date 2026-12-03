@@ -21,6 +21,8 @@ export const AGREE_STRINGS = Object.freeze({
   publicSecond: (name: string): string =>
     `If ${name} confirms, it also becomes public that they agreed.`,
   statementLabel: 'What they confirm',
+  // 0.5.21 owner preview: your own ask, in your own words' frame (never "their words").
+  yourAsk: 'Your ask',
   composeHint: 'One line, up to 160 characters.',
   continue: 'Continue',
   discard: 'Discard',
@@ -38,6 +40,9 @@ export const AGREE_STRINGS = Object.freeze({
   limitOwner: 'Too many asks are waiting for this person. Withdraw or discard one first.',
   openApprovals: 'Open Approvals',
   needsCredits: 'Add credits to ask. Nothing was sent.',
+  // AGREE-CREDITS (0.5.21 owner preview): the first ask on a test network claims free test credits.
+  gettingCredits: 'Getting free test credits…',
+  creditsPaused: 'Free test credits are paused right now. Try again later. Nothing was sent.',
   failed: "That didn't work. Nothing was sent. Try again.",
   // Sender, waiting.
   waitingFor: (name: string): string => `Waiting for ${name}`,

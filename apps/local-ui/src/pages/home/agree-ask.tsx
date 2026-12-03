@@ -3,21 +3,25 @@
 // Withdraw / Ask again line.
 //
 // One gesture per side: the sheet prepares the ask (`/api/ui/terms/ask` or `/change`, no presence,
-// nothing approved), shows the exact stored statement (only from `untrusted.statement`, inside the
-// untrusted container: the words were written by your AI, I-5), the price and the §5.6 lines; then
+// nothing approved), shows the exact stored statement (only from `untrusted.statement`) once, in the
+// own-words frame "Your ask" (0.5.21 owner preview: the owner's own ask is never framed as "their
+// words"; the text stays plain React text, I-5; an ask your AI prepared keeps the untrusted frame on
+// its Approvals card), the price (formatUsd: "$0.10") and the §5.6 lines; then
 // the paid-action confirmation sheet (`{flow: "proof", approvalId}`, pay-confirm) is the only place
 // it is approved, with presence; then `send {approvalId}` runs it. Discard, or leaving the sheet
 // without sending, cancels the prepared ask (`/api/ui/terms/cancel`), so an abandoned ask never
 // counts against the per-contact cap. That includes an ask approved in the confirmation sheet whose
 // send failed (Wave C audit C3): no approved request is left for an identical AI call to use. Withdraw needs no presence (D-160). Built from the designed
-// parts (Button, UntrustedContent, StatusChip); the sheet follows the delete sheet's layout.
-import { Button, InlineError, UntrustedContent } from '@4thtech-io/ui';
+// parts (Button, the own message bubble, StatusChip); the sheet follows the delete sheet's layout.
+// AGREE-CREDITS: an ask that needs credits on a test network waits while the server's free test
+// credits claim lands ("Getting free test credits…"), then goes on (agree-api withFreeCredits).
+import { Button, InlineError, formatUsd } from '@4thtech-io/ui';
 import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
 import { notify } from '../../notices/index.js';
 import { PayConfirm } from '../../pay-confirm/index.js';
 import type { SheetOptions } from '../approvals/card.js';
 import type { OwnerClient } from '../contacts/owner.js';
-import type { AgreeApi, AgreeReview } from './agree-api.js';
+import { withFreeCredits, type AgreeApi, type AgreeReview } from './agree-api.js';
 import { AGREE_STRINGS as A } from './agree-strings.js';
 import { canAskAgain, newRequestId, statementFits, type AskInfo } from './agree-state.js';
 import { AskBadge } from './ask-badge.js';
@@ -50,20 +54,22 @@ export type AskMode =
 type Phase =
   | { readonly kind: 'compose' }
   | { readonly kind: 'preparing' }
+  /** AGREE-CREDITS: free test credits were just claimed; waiting for them (then prepare or send). */
+  | { readonly kind: 'credits'; readonly review?: AgreeReview }
   | { readonly kind: 'review'; readonly review: AgreeReview }
   | { readonly kind: 'paying'; readonly review: AgreeReview }
   | { readonly kind: 'sending'; readonly review: AgreeReview }
   | { readonly kind: 'unsent'; readonly review: AgreeReview; readonly error: string }
   | { readonly kind: 'failed'; readonly error: string };
 
-function errorWords(error: string, waiting?: number): string {
+function errorWords(error: string, waiting?: number, freeCredits?: 'added' | 'paused'): string {
   switch (error) {
     case 'statement_invalid':
       return A.tooLong;
     case 'ask_limit':
       return waiting === undefined ? A.limitOwner : A.limit(waiting);
     case 'needs_credits':
-      return A.needsCredits;
+      return freeCredits === 'paused' ? A.creditsPaused : A.needsCredits;
     default:
       return A.failed;
   }
@@ -79,6 +85,16 @@ function defaultPay(sheet: SheetOptions | undefined) {
       onDone={onDone}
       onClose={onClose}
     />
+  );
+}
+
+/** The owner's own ask, in the own-words frame (the own message bubble; plain React text). */
+export function OwnAsk({ statement }: { readonly statement: string }): ReactElement {
+  return (
+    <figure className="hm-own-ask" aria-label={A.yourAsk}>
+      <figcaption className="hm-msg-who">{A.yourAsk}</figcaption>
+      <div className="hm-bubble">{statement}</div>
+    </figure>
   );
 }
 
@@ -116,19 +132,28 @@ export function AskSheet({
 
   const prepare = (statement?: string): void => {
     setPhase({ kind: 'preparing' });
-    const call =
+    const call = () =>
       mode.kind === 'message'
         ? agree.api.ask({ contactId: agree.contactId, messageId: mode.messageId }, requestId)
         : mode.kind === 'change'
           ? agree.api.change(mode.envelopeId, statement ?? '', requestId)
           : agree.api.ask({ contactId: agree.contactId, statement: statement ?? '' }, requestId);
-    void call.then((answer) => {
+    void withFreeCredits(
+      call,
+      () => {
+        if (live.current) setPhase({ kind: 'credits' });
+      },
+      () => live.current,
+    ).then((answer) => {
       if (!live.current) {
         if (answer.ok) void agree.api.cancel(answer.value.approvalId);
         return;
       }
       if (!answer.ok) {
-        setPhase({ kind: 'failed', error: errorWords(answer.error, answer.waiting) });
+        setPhase({
+          kind: 'failed',
+          error: errorWords(answer.error, answer.waiting, answer.freeCredits),
+        });
         return;
       }
       prepared.current = answer.value.approvalId;
@@ -143,10 +168,20 @@ export function AskSheet({
 
   const send = (review: AgreeReview): void => {
     setPhase({ kind: 'sending', review });
-    void agree.api.send(review.approvalId).then((answer) => {
+    void withFreeCredits(
+      () => agree.api.send(review.approvalId),
+      () => {
+        if (live.current) setPhase({ kind: 'credits', review });
+      },
+      () => live.current,
+    ).then((answer) => {
       if (!live.current) return;
       if (!answer.ok) {
-        setPhase({ kind: 'unsent', review, error: errorWords(answer.error) });
+        setPhase({
+          kind: 'unsent',
+          review,
+          error: errorWords(answer.error, undefined, answer.freeCredits),
+        });
         return;
       }
       prepared.current = undefined;
@@ -175,9 +210,12 @@ export function AskSheet({
     phase.kind === 'review' ||
     phase.kind === 'paying' ||
     phase.kind === 'sending' ||
-    phase.kind === 'unsent'
+    phase.kind === 'unsent' ||
+    phase.kind === 'credits'
       ? phase.review
       : undefined;
+  const waitingWords =
+    phase.kind === 'credits' ? A.gettingCredits : phase.kind === 'sending' ? A.sending : undefined;
 
   return (
     <div role="dialog" aria-labelledby={titleId} className="hs-sheet hm-ask-sheet al-reveal">
@@ -211,9 +249,9 @@ export function AskSheet({
           </div>
         </>
       ) : null}
-      {phase.kind === 'preparing' ? (
-        <p className="al-text-body-sm al-muted" aria-busy="true">
-          {A.preparing}
+      {phase.kind === 'preparing' || (phase.kind === 'credits' && review === undefined) ? (
+        <p className="al-text-body-sm al-muted" aria-busy="true" aria-live="polite">
+          {phase.kind === 'credits' ? A.gettingCredits : A.preparing}
         </p>
       ) : null}
       {phase.kind === 'failed' ? (
@@ -233,19 +271,17 @@ export function AskSheet({
       ) : null}
       {review === undefined ? null : (
         <>
-          <UntrustedContent from={agree.ours} kind="offer">
-            {review.untrusted.statement}
-          </UntrustedContent>
+          <OwnAsk statement={review.untrusted.statement} />
           <p className="al-text-body">
-            {A.sheetLine(name, review.feeUsd === undefined ? undefined : `$${review.feeUsd}`)}
+            {A.sheetLine(name, review.feeUsd === undefined ? undefined : formatUsd(review.feeUsd))}
           </p>
           <p className="al-text-body-sm">{A.notCharged}</p>
           <p className="al-text-caption al-muted">{A.publicLine}</p>
           <p className="al-text-caption al-muted">{A.publicSecond(name)}</p>
           {phase.kind === 'unsent' ? <InlineError>{phase.error}</InlineError> : null}
-          {phase.kind === 'sending' ? (
-            <p className="al-text-body-sm al-muted" aria-busy="true">
-              {A.sending}
+          {waitingWords !== undefined ? (
+            <p className="al-text-body-sm al-muted" aria-busy="true" aria-live="polite">
+              {waitingWords}
             </p>
           ) : (
             <div className="hs-actions">

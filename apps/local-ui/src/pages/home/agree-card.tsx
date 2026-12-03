@@ -111,7 +111,7 @@ function ConfirmSheet({
         </div>
       </header>
       <div className="al-commit-body">
-        <UntrustedContent from={name} kind="terms">
+        <UntrustedContent from={name} kind="offer">
           {review.untrusted.statement}
         </UntrustedContent>
         <p className="al-text-body">{A.commits}</p>
@@ -208,7 +208,9 @@ export function AgreeCard({
           {A.asksYou(name)}
         </h4>
       </header>
-      {statement === undefined ? null : (
+      {/* 0.5.21 owner preview: the words once. While the confirm sheet is open it shows them, so
+          the card's quote steps aside (never the card's and the sheet's together). */}
+      {statement === undefined || review !== undefined ? null : (
         <UntrustedContent from={name} kind="offer">
           {statement}
         </UntrustedContent>

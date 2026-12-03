@@ -11,7 +11,7 @@ This page lists your proofs and shows your credits as the number of proofs you h
 
 ## Your proofs
 
-The list is headed "Your proofs, newest first". Each row says what the proof is ("Message to Ana", "File from Marko", "Agreement with Ana" for an [Ask to confirm](agreements.md)), the contact by the name you gave them, when, its receipts (such as Delivered or Accepted, or "No receipts yet") and its cost: Held while it is being recorded, Paid once it is, or Not charged. If you have no proofs yet, the page suggests what to ask your AI.
+The list is headed "Your proofs, newest first". Each row says what the proof is ("Message to Ana", "File from Marko", "Agreement with Ana" for an [Ask to confirm](agreements.md); "· version 2" and up only after a change), the contact by the name the conversation shows, when, its receipts (such as Delivered or Accepted, or "No receipts yet") and its cost: Held while it is being recorded, Paid once it is, or Not charged. If you have no proofs yet, the page suggests what to ask your AI.
 
 **Details** opens one proof:
 

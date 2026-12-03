@@ -223,9 +223,9 @@ async function contactNames(
   try {
     const names = new Map<string, string>();
     for (const view of await client.contacts.list()) {
-      // I-5: only a name the owner gave; a contact's own (self-declared) name never.
-      if (view.display?.nameSource !== 'owner') continue;
-      const name = cleanName(view.display.name);
+      // 0.5.21 owner preview: the name the conversations show (core's display name: the owner's
+      // alias, else the contact's own name through the name rule, restrictName; I-5), never raw.
+      const name = cleanName(view.display?.name);
       if (typeof view.id === 'string' && name !== undefined) names.set(view.id, name);
     }
     return names;

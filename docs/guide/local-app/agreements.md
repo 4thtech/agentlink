@@ -24,11 +24,11 @@ For longer agreements (a price with several parts, deadlines, more than one line
 <figure><img src="../../assets/screens/agree-ask-action.webp" alt="Home, the conversation with Marko: your message "Delivery of the 40 chairs on 15 Dec, total €500." with Proof recorded, Copy and Ask to confirm under it, and Ask to confirm… under the conversation."><figcaption><p>Ask to confirm on a message you sent, or Ask to confirm… under the conversation.</p></figcaption></figure>
 
 1. Open the person on [Home](home.md). On a message you sent, choose **Ask to confirm**. Or, under the conversation, choose **Ask to confirm…** and write one line (up to 160 characters).
-2. A sheet shows the exact words that will be sent, and the cost line: "{name} will be asked to confirm. When they do, a proof of your agreement is recorded ($0.10)." and "Not charged if they decline or don't answer." It also says what becomes public (see below).
-3. Choose **Continue**. Confirm with Touch ID, Windows Hello or your passkey, or with your master code, in the [paid-action sheet](confirm-paid-actions.md). It says "For: a proof of your agreement with {name}".
+2. A sheet shows the exact words that will be sent, once, under "Your ask", and the cost line: "{name} will be asked to confirm. When they do, a proof of your agreement is recorded ($0.10)." and "Not charged if they decline or don't answer." It also says what becomes public (see below).
+3. Choose **Continue**. Confirm with Touch ID, Windows Hello or your passkey, or with your master code, in the [paid-action sheet](confirm-paid-actions.md). It says "For: A proof of your agreement with {name}". Your first ask on a test network gets free test credits by itself: the sheet says "Getting free test credits…" for a few seconds, then sends. If none can be added right now it says "Free test credits are paused right now. Try again later. Nothing was sent."
 4. The ask is sent. Under your message you see "Waiting for {name}".
 
-<figure><img src="../../assets/screens/agree-ask-sheet.webp" alt="The Ask to confirm sheet under the message: the exact words in a frame, "Marko will be asked to confirm. When they do, a proof of your agreement is recorded", "Not charged if they decline or don't answer.", what becomes public, and Continue and Discard."><figcaption><p>The ask sheet: the exact words, the cost and what becomes public.</p></figcaption></figure>
+<figure><img src="../../assets/screens/agree-ask-sheet.webp" alt="The Ask to confirm sheet under the message: the exact words under Your ask, "Marko will be asked to confirm. When they do, a proof of your agreement is recorded", "Not charged if they decline or don't answer.", what becomes public, and Continue and Discard."><figcaption><p>The ask sheet: the exact words, the cost and what becomes public.</p></figcaption></figure>
 
 **Discard** (or closing the sheet) drops the ask: nothing is sent. If your words are longer than 160 characters, the sheet says: "An ask fits in 160 characters. For longer agreements, ask your AI to propose terms."
 
@@ -45,13 +45,13 @@ While it waits, your ask shows **Change** and **Withdraw**.
 
 <figure><img src="../../assets/screens/agree-notification.webp" alt="Marko's notifications: "A contact asks you to confirm" with Open the conversation, and "2 new messages from a contact"."><figcaption><p>The notification never shows the words.</p></figcaption></figure>
 
-1. You get a notification: "{name} asks you to confirm". It never shows the words. Click it to open the conversation at the ask. Nothing is confirmed from a notification or a link.
+1. You get a notification: "{name} asks you to confirm", with the name you gave them (else "A contact"). It never shows the words. Click it to open the conversation at the ask. Nothing is confirmed from a notification or a link.
 2. The card says "{name} asks you to confirm", with their words in a frame, and **Confirm** and **Decline**.
-3. **Confirm** opens a sheet with the words again: "Confirming commits you to these words.", "Your AI can't confirm this for you." and "Free for you. {name} pays for the proof." Confirm with Touch ID, Windows Hello or your passkey, or with your master code.
+3. **Confirm** opens a sheet with the words (shown once, in the sheet): "Confirming commits you to these words.", "Your AI can't confirm this for you." and "Free for you. {name} pays for the proof." Confirm with Touch ID, Windows Hello or your passkey, or with your master code.
 4. **Decline** is free and needs no Touch ID. A decline is final for that version: if they ask again, it is a new ask.
 
 <figure><img src="../../assets/screens/agree-recipient-card.webp" alt="Marko's conversation with Tali: the card "Tali asks you to confirm" with Tali's words in a frame, and Confirm and Decline."><figcaption><p>The card your contact sees.</p></figcaption></figure>
-<figure><img src="../../assets/screens/agree-confirm-sheet.webp" alt="The confirm sheet: "Tali asks you to confirm", the words again, "Confirming commits you to these words.", "Your AI can't confirm this for you.", Cost "Free for you. Tali pays for the proof.", and Confirm with Touch ID, Use your master code instead and Cancel."><figcaption><p>Confirming takes Touch ID or the master code; your AI can't do it.</p></figcaption></figure>
+<figure><img src="../../assets/screens/agree-confirm-sheet.webp" alt="The confirm sheet: "Tali asks you to confirm", the words in a frame, "Confirming commits you to these words.", "Your AI can't confirm this for you.", Cost "Free for you. Tali pays for the proof.", and Confirm with Touch ID, Use your master code instead and Cancel."><figcaption><p>Confirming takes Touch ID or the master code; your AI can't do it.</p></figcaption></figure>
 
 If the ask changes while the sheet is open, it says "This ask changed. Read it again." If one person sends you many asks, only 5 show **Confirm** at a time; the rest wait under "{n} more asks from {name}" until you answer earlier ones.
 
@@ -81,7 +81,7 @@ The person who asks pays one proof: about $0.10 of credits (less on some test ne
 
 As with every proof: "A proof is public. Anyone can see that your AgentLink ID recorded something, when, and what kind it was (a message, a file, an offer). They can't see what it says." And: "If {name} confirms, it also becomes public that they agreed." The words themselves never go on the record.
 
-The proof shows that both IDs, each bound to its owner, agreed to these exact words at these times. It does not prove that the agreement has legal effect, that the person was allowed to agree, or that it was carried out. Your proofs list shows it as "Agreement with {name}": see [Proofs and credits](proofs-and-credits.md).
+The proof shows that both IDs, each bound to its owner, agreed to these exact words at these times. It does not prove that the agreement has legal effect, that the person was allowed to agree, or that it was carried out. Your proofs list shows it as "Agreement with {name}" ("· version 2" and up only after a change), with **Details** on each row: see [Proofs and credits](proofs-and-credits.md).
 
 ## Limits
 
@@ -93,7 +93,7 @@ The proof shows that both IDs, each bound to its owner, agreed to these exact wo
 
 ## Asking through your AI
 
-Say: "Ask Marko to confirm: delivery 15 Dec, €500." Your AI prepares the ask and tells you: "Ready to ask Marko to confirm. Nothing is sent yet: the owner approves it in the AgentLink app, and the app then sends it." It waits for you on [Approvals](approvals.md) on Home. Review it there and confirm it with Touch ID or your master code (the app then sends it), or choose **Dismiss** (nothing is sent or charged).
+Say: "Ask Marko to confirm: delivery 15 Dec, €500." Your AI prepares the ask and tells you: "Ready to ask Marko to confirm. Nothing is sent yet: the owner approves it in the AgentLink app, and the app then sends it." It waits for you on [Approvals](approvals.md) on Home (only asks your AI prepared wait there, its words marked "From your AI"; an ask you start in the app stays in its sheet). Review it there and confirm it with Touch ID or your master code (the app then sends it), or choose **Dismiss** (nothing is sent or charged).
 
 If the app could not send an ask you approved (for example, you were offline), its card stays with **Try again** and **Discard**, and the [Approvals](approvals.md) page lists it under "Approved, not sent yet" until you choose. Nothing is charged until the contact confirms. If you ask your AI about it, it reports the ask's current state (for example withdrawn, declined or expired).
 

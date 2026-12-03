@@ -224,6 +224,7 @@ describe('ProofsPage', () => {
       'col',
       'col',
       'col',
+      'col',
     ]);
   });
 

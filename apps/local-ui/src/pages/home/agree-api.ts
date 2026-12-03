@@ -7,6 +7,8 @@
 //   pay-confirm), then `send {approvalId}` runs it.
 // - Confirm is an ordinary owner route behind the presence gate: `{approvalId, actionDigest}` as the
 //   operation input and the owner's presence (the master code, the passkey or Touch ID).
+// - AGREE-CREDITS: `needs_credits` may carry the server's free test credits claim (`freeCredits:
+//   'added' | 'paused'`); `withFreeCredits` waits for added credits and sends the same request again.
 // Every answer is read with an allowlist; the statement is kept only as `untrusted.statement` (I-5).
 // Errors are the server's fixed words, never text. Nothing here logs.
 import type { OwnerApiResult, OwnerPresence } from '../../api/client.js';
@@ -37,7 +39,16 @@ export interface AgreeReview {
 
 export type AgreeAnswer<T> =
   | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly error: string; readonly waiting?: number };
+  | {
+      readonly ok: false;
+      readonly error: string;
+      readonly waiting?: number;
+      /**
+       * AGREE-CREDITS: on `needs_credits`, the free test credits claim the server just made:
+       * `added` (wait and send again) or `paused` (the faucet can't add any now).
+       */
+      readonly freeCredits?: 'added' | 'paused';
+    };
 
 export type AskSource =
   | { readonly contactId: string; readonly messageId: string }
@@ -145,11 +156,15 @@ export function createAgreeApi(options: AgreeApiOptions): AgreeApi {
     if (res.ok) return { ok: true, value: data };
     const error = isRecord(data) ? data['error'] : undefined;
     const waiting = isRecord(data) ? data['waiting'] : undefined;
+    const credits = isRecord(data) ? data['freeCredits'] : undefined;
     return {
       ok: false,
       error: typeof error === 'string' && ERROR_WORD.test(error) ? error : 'failed',
       ...(typeof waiting === 'number' && Number.isSafeInteger(waiting) && waiting > 0
         ? { waiting }
+        : {}),
+      ...(error === 'needs_credits' && (credits === 'added' || credits === 'paused')
+        ? { freeCredits: credits }
         : {}),
     };
   }
@@ -218,4 +233,41 @@ export function createAgreeApi(options: AgreeApiOptions): AgreeApi {
       return options.owner(TERMS_CONFIRM_PATH, { approvalId, actionDigest }, presence);
     },
   };
+}
+
+/** AGREE-CREDITS: how long the sheet waits for free test credits to arrive, and how often it asks. */
+export const FREE_CREDITS_WAIT = Object.freeze({ intervalMs: 3_000, maxMs: 90_000 });
+
+const pause = (ms: number): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+
+/**
+ * AGREE-CREDITS: one call; when the server answers `needs_credits` with free test credits just
+ * `added`, `onWaiting` runs and the same call (the same request ID or approval, so never a second
+ * ask) is made again every few seconds until it answers anything else or the wait is over. The
+ * server's claim is made once (its marker); a later answer without `freeCredits` keeps waiting.
+ */
+export async function withFreeCredits<T>(
+  call: () => Promise<AgreeAnswer<T>>,
+  onWaiting: () => void,
+  live: () => boolean = () => true,
+  wait: { readonly intervalMs: number; readonly maxMs: number } = FREE_CREDITS_WAIT,
+): Promise<AgreeAnswer<T>> {
+  let answer = await call();
+  if (answer.ok || answer.error !== 'needs_credits' || answer.freeCredits !== 'added') {
+    return answer;
+  }
+  onWaiting();
+  const started = Date.now();
+  while (Date.now() - started < wait.maxMs) {
+    await pause(wait.intervalMs);
+    if (!live()) return answer;
+    answer = await call();
+    if (answer.ok || answer.error !== 'needs_credits' || answer.freeCredits === 'paused') {
+      return answer;
+    }
+  }
+  return answer;
 }

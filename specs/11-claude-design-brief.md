@@ -641,11 +641,12 @@ D-160 (decided by Tali in chat, 3 Dec 2026: the flow, withdraw in the first vers
 | Where | String |
 |---|---|
 | Message action (own message); composer | **Ask to confirm** · "Ask to confirm…" |
-| Ask sheet | the exact statement as it will be sent (the stored request's text, 08 §1; never truncated) · "{name} will be asked to confirm. When they do, a proof of your agreement is recorded ({price})." · "Not charged if they decline or don't answer." · the two §5.6 lines · "Confirm with {sensor}" (§19 sheet; "For: a proof of your agreement with {name}") |
+| Ask sheet | the exact statement as it will be sent (the stored request's text, 08 §1; never truncated), once, in the own-words frame **"Your ask"** (the owner's own message bubble; never "their words", 0.5.21 owner preview) · "{name} will be asked to confirm. When they do, a proof of your agreement is recorded ({price})." ({price} as money: "$0.10", "$0.001") · "Not charged if they decline or don't answer." · the two §5.6 lines · "Confirm with {sensor}" (§19 sheet; "For: A proof of your agreement with {name}") |
+| Ask sheet, first ask on a test network (AGREE-CREDITS, 0.5.21 owner preview) | "Getting free test credits…" (the same free test credits claim as the AI's first proof; then the ask goes on) · paused: "Free test credits are paused right now. Try again later. Nothing was sent." |
 | Ask too long | "An ask fits in 160 characters. For longer agreements, ask your AI to propose terms." |
-| Sender, waiting | "Waiting for {name}" · **Change** · **Withdraw** |
+| Sender, waiting | your words once, in the own-words frame "Your ask" · "Waiting for {name}" · **Change** · **Withdraw** |
 | Recipient card | "{name} asks you to confirm" · the quoted text (untrusted container) · **Confirm** · **Decline** |
-| Confirm sheet | the stored text (untrusted container) · "Confirming commits you to these words." · "Your AI can't confirm this for you." · "Free for you. {name} pays for the proof." · the receipt line of §5.6 · "Confirm with {sensor}" |
+| Confirm sheet | the stored text, once (untrusted container; the card's quote steps aside while the sheet is open) · "Confirming commits you to these words." · "Your AI can't confirm this for you." · "Free for you. {name} pays for the proof." · the receipt line of §5.6 · "Confirm with {sensor}" |
 | Both, agreed | "Agreed · Proof recorded" (ProofBadge with time), only once {name}'s confirm receipt is recorded (04 §3.4.2) |
 | After a confirm, before the receipt | Both: "Confirmed · Recording proof" · "Confirmed · No proof recorded" (nothing was recorded in time; not charged). Asker only: "Confirmed · Recording when credits arrive" · "Proof recorded · {name}'s receipt missing" (after the receipt window; the one fee was charged) |
 | Declined | "Declined · Not charged" |
@@ -653,11 +654,11 @@ D-160 (decided by Tali in chat, 3 Dec 2026: the flow, withdraw in the first vers
 | Withdrawn | "Withdrawn" (sender: "You withdrew this ask" or "Your AI withdrew this ask", also in Activity; a crossing confirm: "Withdrawn before {name} confirmed") |
 | Confirm of an older version | "{name} confirmed the earlier version" · **Ask again** |
 | After decline, expiry or withdraw | **Ask again** |
-| Proofs list row | "Agreement with {name}" |
+| Proofs list row | "Agreement with {name}" ("· version {n}" only from version 2) · {name} as the conversations show it (11 §5.2) · **Details** on each row (the row opens it too) |
 | Proof detail, **Check proof** (Wave C audit C1; D-95; proposed, owner confirms at merge) | full pass: "This proof is valid." · record-only (the default pack has no content, so this is the usual answer): "Recorded, and unchanged since. This check doesn't cover the content or who sent it." (never "valid") · fails: "This proof doesn't check out." · only when the check could not run: "Couldn't check right now. Try again in a minute." |
 | Too many asks waiting | (sender, AI-prepared) "You have {n} asks waiting for you. Answer them before your AI prepares more." · (recipient, beyond 5 per contact) "{n} more asks from {name}" (no **Confirm** until earlier ones are answered) |
 | Policy screens | "Rules don't apply to Ask to confirm: you always confirm in the app." (D-160; Owner decision, 2026-12-03) |
-| Notifications (in-app list; D-160) | "{name} asks you to confirm" · "{name} asks you to confirm {n} things" (coalesced, 08 §1) · "{name} confirmed · Proof recorded" · "{name} declined" · "{name} withdrew their ask" · line: "Open the conversation"; {name} is the owner-given name, else "A contact"; a tap, in the list or on a desktop notification, opens the conversation at the ask card (`#person=<id>&ask`) |
+| Notifications (in-app list; D-160) | "{name} asks you to confirm" · "{name} asks you to confirm {n} things" (coalesced, 08 §1) · "{name} confirmed · Proof recorded" · "{name} declined" · "{name} withdrew their ask" · line: "Open the conversation"; {name} is the owner-given name, else "A contact" (IR-NOTIFY-1 H-1 kept, orchestrator decision 0.5.21: never a name the contact chose; naming a contact when pairing gives one); a tap, in the list or on a desktop notification, opens the conversation at the ask card (`#person=<id>&ask`) |
 | Desktop notifications (D-160) | Titles: "Ask to confirm" · "Agreed" · "Ask declined" · "Ask withdrawn". Bodies: "{name} asks you to confirm." · "{name} asks you to confirm {n} things." · "{name} confirmed · Proof recorded." · "{name} declined." · "{name} withdrew their ask."; when names are hidden or several contacts coalesce: "A contact …" or "Your contacts ask you to confirm {n} things." · "{n} asks confirmed · Proofs recorded." · "{n} asks declined." · "{n} asks withdrawn." |
 | AI-facing (`agentlink_status`, summaries) | "{name} asks you to confirm something. Only the owner can confirm it, in the AgentLink app." |
 | Ask sheet, what becomes public (with the §5.6 line; proposed, owner confirms at merge) | "If {name} confirms, it also becomes public that they agreed." |
@@ -668,7 +669,7 @@ D-160 (decided by Tali in chat, 3 Dec 2026: the flow, withdraw in the first vers
 
 **Rules.**
 - Say **agreement** and **proof of agreement**; never "contract", "legally binding", "sign" or "notarize" (§5.1). A receipt request ("{contactName} asked you to confirm delivery", §5.6) stays a different action with its own words.
-- The other side's text appears only inside the untrusted-content container (§5.7). Notifications, toasts, Activity rows, page titles, the OS prompt and every AI-facing string name only the contact and the action, never the text.
+- The other side's text appears only inside the untrusted-content container (§5.7). The owner's own ask appears in the own-words frame "Your ask" (plain text, like the owner's own messages); an ask the AI prepared keeps the untrusted container ("From your AI") on its Approvals card until the owner approves it. The owner's own ask in the app is never listed in Approvals (only asks the AI prepared are; 0.5.21 owner preview). Notifications, toasts, Activity rows, page titles, the OS prompt and every AI-facing string name only the contact and the action, never the text.
 - No network, fee token, "transaction" or "gas" in any of these strings; the price is the proof price in $ (§5.1).
 - Nothing confirms from a notification, a link or the AI: tapping opens the conversation card.
 - {sensor} is Touch ID, Windows Hello or passkey, per OS; never hard-coded.

@@ -1324,6 +1324,19 @@ describe('Wave B audit F1: the owner can always ask', () => {
     noStatementText(page.items, withoutCardTerms(mine));
   });
 
+  it('0.5.21 owner preview: ownerPreparedAsks names only the pending asks the owner prepared', async () => {
+    const { a, b } = await twoAgents();
+    clock.t += 1;
+    const ai = field<string>(await aiAsk(a, b, 1), 'approvalId');
+    clock.t += 1;
+    const mine = field<string>(await ownerAsk(a, b, 2), 'approvalId');
+    expect([...(await a.client.terms.ownerPreparedAsks())]).toEqual([mine]);
+    expect(await a.client.terms.ownerPreparedAsks()).not.toContain(ai);
+    // Once it is no longer pending (Cancel), it is not listed.
+    expect(await a.client.terms.dismissAsk(mine)).toBe('dismissed');
+    expect([...(await a.client.terms.ownerPreparedAsks())]).toEqual([]);
+  });
+
   it("the owner's own abandoned asks never block a new one (oldest replaced)", async () => {
     const { a, b } = await twoAgents();
     const own: string[] = [];

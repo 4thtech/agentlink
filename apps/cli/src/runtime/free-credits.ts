@@ -21,10 +21,14 @@ import path from 'node:path';
 import * as chain from '@4thtech-io/chain';
 import type { FreeCreditsAnswer, FreeCreditsPort } from '@4thtech-io/core';
 import { encodeHex, parseJson, randomBytes } from '@4thtech-io/crypto';
-import type {
-  FreeCreditsChainState,
-  FreeCreditsMarker,
+import type { AgentLinkClient } from '@4thtech-io/core';
+import {
+  createFreeCreditsClaimer,
+  type FreeCreditsChainState,
+  type FreeCreditsMarker,
+  type FreeCreditsOutcome,
 } from '@4thtech-io/mcp-tools/free-credits.js';
+import type { ProofPlatformTools } from '@4thtech-io/mcp-tools';
 
 /** The submitter's free test credits path (apps/submitter/src/worker.ts, M1-10b). */
 export const FREE_CREDITS_PATH = '/v1/faucet';
@@ -351,5 +355,27 @@ export function fileFreeCreditsMarker(dir: string, agentId: string): FreeCredits
       writing = run.catch(() => undefined);
       return run;
     },
+  });
+}
+
+/**
+ * AGREE-CREDITS (0.5.21 owner preview): the free test credits claim for the local app's own ask, the
+ * same claimer as the AI's first proof (mcp-tools coreProofTools): the runtime's testnet check and
+ * vault, the agent folder's marker, core `proofs.requestFaucet` (which checks its allowlist again).
+ * Undefined without a proof platform that can tell a testnet, or without a marker.
+ */
+export function freeCreditsClaimOf(
+  client: Pick<AgentLinkClient, 'proofs'>,
+  platform: Pick<ProofPlatformTools, 'isFreeCreditsChain' | 'vaultOf'> | undefined,
+  marker: FreeCreditsMarker | undefined,
+): ((chainId: number) => Promise<FreeCreditsOutcome>) | undefined {
+  const isFreeCreditsChain = platform?.isFreeCreditsChain?.bind(platform);
+  if (isFreeCreditsChain === undefined || marker === undefined) return undefined;
+  const vaultOf = platform?.vaultOf?.bind(platform);
+  return createFreeCreditsClaimer({
+    request: (chainId) => client.proofs.requestFaucet(chainId),
+    isFreeCreditsChain,
+    marker,
+    ...(vaultOf === undefined ? {} : { vaultOf }),
   });
 }

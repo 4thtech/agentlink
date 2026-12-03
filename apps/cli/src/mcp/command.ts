@@ -49,6 +49,7 @@ import { readUiSettingsFile } from '../runtime/agent-dir.js';
 import { desktopAlertsOwner, osApprovalAlertsOn } from '../runtime/desktop-alerts-record.js';
 import { createOtherIdAlerts, type OtherIdAlerts } from '../runtime/other-id-alerts.js';
 import { cliVersion } from '../runtime/cli-version.js';
+import { freeCreditsClaimOf } from '../runtime/free-credits.js';
 import { cliPrefix } from '../runtime/cli-prefix.js';
 import { ownerKnownAbsent } from '../runtime/owner-on-machine.js';
 import { coreToolClient, type HandlerEnvironment, type ToolContext } from '@4thtech-io/mcp-tools';
@@ -365,6 +366,10 @@ export const mcpCommand = (version: string): CommandHandler => {
               name: agent.name,
               client: agent.client,
               ...(agent.proofs === undefined ? {} : { proofs: agent.proofs }),
+              ...(() => {
+                const claim = freeCreditsClaimOf(agent.client, agent.proofs, agent.freeCredits);
+                return claim === undefined ? {} : { freeCredits: claim };
+              })(),
             })),
             version,
           };

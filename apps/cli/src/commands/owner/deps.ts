@@ -41,6 +41,8 @@ import {
   type ReviewedApproval,
 } from '@4thtech-io/node';
 import type { PrecheckResult } from '@4thtech-io/transport-nostr';
+import type { FreeCreditsOutcome } from '@4thtech-io/mcp-tools/free-credits.js';
+import { freeCreditsClaimOf } from '../../runtime/free-credits.js';
 import {
   listAgentNames,
   nodeRuntimeDeps,
@@ -74,6 +76,12 @@ export interface OwnerAgent {
   readonly recoveryKit?: LocalUiRecoveryKitSource;
   /** PROOF-LIST-DETAIL: the proof platform (runtime/proofs.ts) for Check and Save proof in the app. */
   readonly proofs?: LocalUiProofPlatform;
+  /**
+   * AGREE-CREDITS (0.5.21 owner preview): the free test credits claim for the app's own ask, the
+   * same claimer and marker as the AI's first proof (mcp-tools free-credits.ts; testnets only, once
+   * per agent and vault, the service's limits). Absent without a proof platform or a marker.
+   */
+  readonly freeCredits?: (chainId: number) => Promise<FreeCreditsOutcome>;
   close(): Promise<void>;
 }
 
@@ -197,6 +205,14 @@ async function openWithStore(
       cipher: store.cipher,
       ...(keys === undefined ? {} : { epochKeys: keys }),
       ...(result.agent.proofs === undefined ? {} : { proofs: result.agent.proofs }),
+      ...(() => {
+        const claim = freeCreditsClaimOf(
+          result.agent.client,
+          result.agent.proofs,
+          result.agent.freeCredits,
+        );
+        return claim === undefined ? {} : { freeCredits: claim };
+      })(),
       ...(kit === undefined ||
       kit.backend !== 'keychain' ||
       kit.agentId !== result.agent.client.agentId

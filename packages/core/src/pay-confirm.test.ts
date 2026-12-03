@@ -17,6 +17,7 @@ import {
   PAY_CONFIRM_TTL_MS,
   PayConfirmError,
   buildPayConfirmFlow,
+  hasPayCounterparty,
   isPaidPendingAction,
   payConfirmChallenge,
   rememberContactRules,
@@ -170,6 +171,37 @@ describe('a proof approval (rule 2)', () => {
       buildPayConfirmFlow({ kind: 'proof', pendingAction: self, counterpartyName: null }).statement
         .counterparty,
     ).toBeNull();
+  });
+
+  it('0.5.21 owner preview: an Ask to confirm names its contact from the scope, purpose agreement', () => {
+    const ask = (recordWhenAccepted: boolean): JsonObject => ({
+      tool: 'agentlink_propose_terms',
+      args: { to: CONTACT, statement: 'Delivery on 15 Dec for €500.', recordWhenAccepted },
+      context: {
+        triggers: ['commitments.accept'],
+        scope: { counterparty: { agentId: CONTACT, ownerKey: 'cd'.repeat(32) } },
+        fee: { token: FEE_TOKEN, amount: '100000', usd: '0.1' },
+      },
+    });
+    expect(hasPayCounterparty(ask(true))).toBe(true);
+    expect(hasPayCounterparty(notarize('0.1', ['proofs.notarize'], null))).toBe(false);
+    const flow = buildPayConfirmFlow({
+      kind: 'proof',
+      pendingAction: ask(true),
+      counterpartyName: 'Marko',
+    });
+    expect(flow.statement).toMatchObject({ purpose: 'agreement', counterparty: 'Marko' });
+    // A terms request with proof that is not an ask: a proof with that contact, never "own note".
+    expect(
+      buildPayConfirmFlow({ kind: 'proof', pendingAction: ask(false), counterpartyName: 'Marko' })
+        .statement,
+    ).toMatchObject({ purpose: 'proof', counterparty: 'Marko' });
+    // The scope's contact must be named, as any counterparty.
+    expect(
+      reason(() =>
+        buildPayConfirmFlow({ kind: 'proof', pendingAction: ask(true), counterpartyName: null }),
+      ),
+    ).toBe('invalid');
   });
 
   it('keeps no reference to its input', () => {
