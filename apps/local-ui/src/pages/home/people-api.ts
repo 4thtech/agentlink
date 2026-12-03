@@ -91,12 +91,17 @@ export const fileItemId = (envelopeId: string, index: number): string =>
 export function mergeThread(
   inbox: readonly MessageItem[],
   sent: readonly MessageItem[],
+  /** AGREE-UI-CARD (D-160): keep asks (a received ask has no text; its words are in `ask`). */
+  withAsks = false,
 ): ThreadItem[] {
   return [
     ...[...inbox].reverse().map((item) => ({ item, out: false })),
     ...[...sent].reverse().map((item) => ({ item, out: true })),
   ]
-    .filter(({ item }) => item.text !== '' || item.files.length > 0)
+    .filter(
+      ({ item }) =>
+        item.text !== '' || item.files.length > 0 || (withAsks && item.ask !== undefined),
+    )
     .sort((a, b) => oldestFirst(a.item, b.item));
 }
 
