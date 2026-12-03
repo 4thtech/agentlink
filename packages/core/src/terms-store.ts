@@ -456,6 +456,12 @@ export class TermsInbound implements TermsInboundHook {
           voidDeferredRecordsTx(tx, [{ envelopeId: answered.envelopeId, locked }], 'void', now);
         });
       } else if (answered?.type === 'offer' && answered.direction === 'in') {
+        // D-160 (5), 04 §3.4.2 void rule 7: "an offer that had no record when the accept was sent"
+        // is approximated by "no record of it is known now". A current asker never records after
+        // its own withdraw (its Record part is void in the same transaction) and never sends this
+        // reject while its deferred Record is live (a path-(b) reject of a stored accept is
+        // refused). So the two differ only for an older or modified asker that records and then
+        // sends a reject before we learn of the record: it loses only its own receipt from us.
         const voidReceipt = !(await this.#recorded(answered));
         out.push((tx, now) => {
           voidAnsweringScopesTx(tx, answered.envelopeId, voidReceipt, now);

@@ -67,6 +67,7 @@ import type { TopUpRoute } from '@4thtech-io/chain';
 import {
   insertCommitmentPartsTx,
   voidPendingScopeTx,
+  ApprovalNotAdmitted,
   type ApprovalService,
   type ApprovalState,
   type CommitmentPartRow,
@@ -1345,6 +1346,13 @@ export class TermsService {
       if (decision === 'counter') return rejected('INVALID_ARGUMENT');
       if (now > own.terms.validUntil) return rejected('TERMS_EXPIRED');
       if (decision === 'reject') {
+        // D-160 (04 §3.4 "Withdraw", the lock of §3.4.2): this message is the same `reject` as a
+        // withdraw, which reaches only an own, unrecorded, unanswered offer. A statement ask, or an
+        // offer with a deferred Record that is not void, is locked once the accept is stored: the
+        // Record still runs, so the confirmer's receipt is never voided by it.
+        if (isStatementTerms(own.terms, self) || (await this.#deferredRecordLive(own.envelopeId))) {
+          return rejected('TERMS_SUPERSEDED');
+        }
         // 06 §2.2a path (b): replyTo names our own offer, whose terms it carries (IR-D-74-1 F04).
         return this.#sendAnswer('reject', own, note, snapshot, contactId, run);
       }
@@ -1872,11 +1880,7 @@ export class TermsService {
   async #voidParts(approvalId: string, reason: 'expired' | 'superseded' | 'void'): Promise<void> {
     const now = nowOf(this.#ctx);
     await this.#ctx.store.transaction((tx) => {
-      tx.update(
-        'commitment_parts',
-        { approval_id: approvalId, state: { in: ['unclaimed', 'claimed'] } },
-        { state: 'void', void_reason: reason, updated_at: now },
-      );
+      voidOpenPartsTx(tx, approvalId, reason, now);
     });
   }
 
@@ -2524,6 +2528,8 @@ export class TermsService {
     readonly run: IdempotencyRun | undefined;
     /** D-160: a statement ask, whose Record is deferred until the contact's accept. */
     readonly deferred?: boolean;
+    /** D-160 ASK_LIMIT: checked in the transaction that writes the owner request. */
+    readonly admitTx?: (tx: StoreTx) => boolean;
   }): Promise<ProposeOutcome | 'retry'> {
     const deferred = p.deferred === true;
     const { contact, terms, run } = p;
@@ -2590,7 +2596,12 @@ export class TermsService {
       : `Send version ${String(terms.version)} of your terms to ${who} as a firm offer with proof`;
     if (commitmentAsked || quote.triggers.length > 0) {
       const pending = await this.#deps.approvals.request(
-        { action, summary, commitment: { scopeKey, parts } },
+        {
+          action,
+          summary,
+          commitment: { scopeKey, parts },
+          ...(p.admitTx === undefined ? {} : { admitTx: p.admitTx }),
+        },
         run === undefined ? {} : { run },
       );
       const card = this.#offerCard(
@@ -3007,24 +3018,40 @@ export class TermsService {
           ? rejected('TERMS_SUPERSEDED')
           : rejected('USE_RESPOND_TO_TERMS');
       }
-      const r = await this.#firmRequest({
-        tool: PROPOSE_TERMS_TOOL,
-        args: {
-          to,
-          statement,
-          ...(input.validUntil === undefined ? {} : { validUntil: input.validUntil }),
-          ...(input.revises === undefined ? {} : { revises: input.revises }),
-          recordWhenAccepted: true,
-        },
-        selfId: self.agentId,
-        contact,
-        thread,
-        terms,
-        snapshot,
-        now,
-        run,
-        deferred: true,
-      });
+      // The caps again in the transaction that writes the request (Fable audit F3): parallel
+      // calls cannot all pass the check above together.
+      const admitTx = (tx: StoreTx): boolean => {
+        const w = pendingAsksTx(tx, to);
+        return w.contact < ASK_LIMIT_PER_CONTACT && w.total < ASK_LIMIT_TOTAL;
+      };
+      let r: ProposeOutcome | 'retry';
+      try {
+        r = await this.#firmRequest({
+          tool: PROPOSE_TERMS_TOOL,
+          args: {
+            to,
+            statement,
+            ...(input.validUntil === undefined ? {} : { validUntil: input.validUntil }),
+            ...(input.revises === undefined ? {} : { revises: input.revises }),
+            recordWhenAccepted: true,
+          },
+          selfId: self.agentId,
+          contact,
+          thread,
+          terms,
+          snapshot,
+          now,
+          run,
+          deferred: true,
+          admitTx,
+        });
+      } catch (e) {
+        if (!(e instanceof ApprovalNotAdmitted)) throw e;
+        const w = await this.#ctx.store.transaction((tx) => pendingAsksTx(tx, to));
+        return rejected('ASK_LIMIT', {
+          waiting: w.contact >= ASK_LIMIT_PER_CONTACT ? w.contact : w.total,
+        });
+      }
       if (r !== 'retry') return r;
     }
     return rejected('TERMS_SUPERSEDED');
@@ -3127,6 +3154,26 @@ export class TermsService {
       envelopeId: sent.envelopeId,
       withdrawn: true,
     };
+  }
+
+  /** Whether a scope of this agent on its own offer has a deferred Record part that is not void. */
+  async #deferredRecordLive(offerEnvelopeId: string): Promise<boolean> {
+    return this.#ctx.store.transaction((tx) =>
+      tx.select('commitment_parts', { part: 'envelope', item_ref: offerEnvelopeId }).some((p) => {
+        const approval = tx.get('approvals', { approval_id: p.approval_id });
+        let deferred: boolean;
+        try {
+          deferred =
+            (parseJson(approval?.scope_json ?? 'null') as { recordWhenAccepted?: unknown } | null)
+              ?.recordWhenAccepted === true;
+        } catch {
+          deferred = false;
+        }
+        if (!deferred) return false;
+        const record = tx.get('commitment_parts', { approval_id: p.approval_id, part: 'record' });
+        return record !== undefined && record.state !== 'void';
+      }),
+    );
   }
 
   /**
@@ -3322,15 +3369,16 @@ export class TermsService {
         return asker('recorded', { receiptDueBy: offer.terms.validUntil + RECEIPT_WINDOW_SECONDS });
       }
       const accepted = acceptStored(n, offer);
+      // A stored accept with a live Record is locked (04 §3.4.2): it wins over any later reject.
+      if (accepted && record?.state === 'unclaimed') {
+        return asker(
+          this.#waitingCredits.has(record.approval_id)
+            ? 'confirmed_waiting_credits'
+            : 'confirmed_recording',
+        );
+      }
       if (withdrawOf(n, offer) !== undefined) return asker('withdrawn');
       if (accepted) {
-        if (record?.state === 'unclaimed') {
-          return asker(
-            this.#waitingCredits.has(record.approval_id)
-              ? 'confirmed_waiting_credits'
-              : 'confirmed_recording',
-          );
-        }
         if (record?.void_reason === 'superseded') return asker('confirmed_earlier_version');
         if (theirDeclineOf(n, offer) !== undefined) return asker('declined');
         return asker('confirmed_no_proof');
@@ -3743,15 +3791,34 @@ export class TermsService {
         }
         // A scope that cannot be read authorises nothing anyway; its parts are void too.
         if (typeof expiresAt === 'number' && now <= expiresAt) continue;
-        n += tx.update(
-          'commitment_parts',
-          { approval_id: row.approval_id, state: { in: ['unclaimed', 'claimed'] } },
-          { state: 'void', void_reason: 'expired', updated_at: now },
-        );
+        n += voidOpenPartsTx(tx, row.approval_id, 'expired', now);
       }
       return n;
     });
   }
+}
+
+/**
+ * Voids the open parts of one scope: every `unclaimed` part, and a `claimed` envelope or receipt
+ * part. A `claimed` Record part is never voided (Fable audit F2; 04 §3.4.2 "A signed item that did
+ * not land"): it was signed and its fee reserved, it may still land and be charged, and the proofs
+ * service settles it (`claimed` → `done`) or replaces it. Returns the parts changed.
+ */
+function voidOpenPartsTx(
+  tx: StoreTx,
+  approvalId: string,
+  reason: 'expired' | 'superseded' | 'void',
+  now: number,
+): number {
+  const set = { state: 'void', void_reason: reason, updated_at: now } as const;
+  return (
+    tx.update('commitment_parts', { approval_id: approvalId, state: 'unclaimed' }, set) +
+    tx.update(
+      'commitment_parts',
+      { approval_id: approvalId, part: { in: ['envelope', 'receipt'] }, state: 'claimed' },
+      set,
+    )
+  );
 }
 
 /** The policy document hash a grant records (re-exported for the proof pack, 07 §8). */

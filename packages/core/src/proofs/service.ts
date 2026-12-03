@@ -1603,6 +1603,8 @@ export class ProofService implements RecordLookup, CommitmentRecorder {
       if (out !== undefined) {
         replaced += 1;
         if (out.status === 'ok') recorded += 1;
+      } else {
+        await this.#voidUnlandedRecordPart(row.record_id, now);
       }
     }
     return { resent, replaced, recorded };
@@ -1678,6 +1680,30 @@ export class ProofService implements RecordLookup, CommitmentRecorder {
       );
     });
     return none;
+  }
+
+  /**
+   * A commitment's claimed Record part whose item the chain shows can never land, and which no
+   * replacement may follow because its scope expired (04 §3.4.2 "A signed item that did not
+   * land"): the part is void (`expired`). Only here: the terms flow never voids a claimed Record
+   * part, which may still land and be charged after the scope's expiresAt (Fable audit F2).
+   */
+  async #voidUnlandedRecordPart(recordId: string, now: number): Promise<void> {
+    await this.#ctx.store.transaction((tx) => {
+      const part = tx.select('commitment_parts', {
+        part: 'record',
+        item_ref: recordId,
+        state: 'claimed',
+      })[0];
+      if (part === undefined) return;
+      const approval = tx.get('approvals', { approval_id: part.approval_id });
+      if (approval !== undefined && now <= approval.expires_at) return;
+      tx.update(
+        'commitment_parts',
+        { approval_id: part.approval_id, part: 'record', item_ref: recordId, state: 'claimed' },
+        { state: 'void', void_reason: 'expired', updated_at: now },
+      );
+    });
   }
 
   /** One replacement Record: new nonce, fresh salt, new deadline, every other field unchanged. */

@@ -100,8 +100,14 @@ export const commitmentScopeSchema = z
     if (s.recordWhenAccepted === true && s.decision !== 'offer') {
       issue('recordWhenAccepted only in a firm offer', ['recordWhenAccepted']);
     }
+    // A deferred Record is still a Record: the scope notarizes, with its fee cap (04 §3.4.2).
+    if (s.recordWhenAccepted === true && s.notarize !== true) {
+      issue('recordWhenAccepted needs notarize', ['recordWhenAccepted']);
+    }
     // D-160: a deferred Record outlasts the offer by the record window, and a statement's accept
-    // scope by the receipt window; the context check binds both to the statement shape.
+    // scope by the receipt window. The bare scope cannot see its terms: the context check below
+    // and the core's binding check (checkCommitmentBinding) allow either only for the statement
+    // shape; every other scope lasts at most 7 days there.
     const extra =
       s.recordWhenAccepted === true
         ? STATEMENT_RECORD_WINDOW_SECONDS
@@ -376,11 +382,16 @@ const proposeTermsAction = z
     if (a.args?.to !== scope?.counterparty?.agentId) {
       issue('args.to must be the scope counterparty', ['args', 'to']);
     }
-    const args = a.args as { notarize?: unknown; recordWhenAccepted?: unknown } | undefined;
+    const args = a.args as
+      { notarize?: unknown; recordWhenAccepted?: unknown; statement?: unknown } | undefined;
     const deferred = (scope as { recordWhenAccepted?: unknown } | undefined)?.recordWhenAccepted;
     if (args?.recordWhenAccepted === true) {
       if (deferred !== true) {
         issue('args.recordWhenAccepted must match the scope', ['args', 'recordWhenAccepted']);
+      }
+      // The statement is the terms text the owner approves (D-160 (2), (8)): exactly that text.
+      if (args.statement !== a.context?.terms?.subject) {
+        issue('args.statement must be context.terms.subject', ['args', 'statement']);
       }
     } else {
       if (args?.notarize !== scope?.notarize) {

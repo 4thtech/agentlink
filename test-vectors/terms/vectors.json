@@ -88,6 +88,38 @@
       }
     },
     {
+      "id": "terms-accept-statement",
+      "source": "D-160 (04 \u00a73.4 \"Statement asks\"): a statement ask's terms (subject and the one deliverable's description are the same text, d1 by the asker, plaintextSha256 null, price null, deadlines []) are ordinary canonical terms; 04 \u00a73.4 termsHash = sha256(JCS(terms)), 04 \u00a73.1 RFC 8785",
+      "input": {
+        "op": "parseTerms",
+        "terms": {
+          "termsId": "-Oq2vO6FWx5tQZdPDCsjUQ",
+          "version": 1,
+          "parties": [
+            "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+            "0xc5ab3905794f3ac9d245e74c847e12c6df627146"
+          ],
+          "subject": "Delivery on 15 Dec for \u20ac500",
+          "deliverables": [
+            {
+              "id": "d1",
+              "description": "Delivery on 15 Dec for \u20ac500",
+              "by": "0xc5ab3905794f3ac9d245e74c847e12c6df627146",
+              "plaintextSha256": null
+            }
+          ],
+          "price": null,
+          "deadlines": [],
+          "validUntil": 1790604800,
+          "previousTermsHash": null
+        }
+      },
+      "expected": {
+        "outcome": "accept",
+        "termsHash": "0f97e74b2970433b0c6d5080afcea5a4f6ef362fe6f36bc688401a4a82d2f752"
+      }
+    },
+    {
       "id": "terms-accept-version-2",
       "source": "04 \u00a73.4 D-74 version and pointer: version 2 with a pointer",
       "input": {
@@ -23243,6 +23275,670 @@
           "to": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
           "createdAt": 1790000000,
           "type": "reject",
+          "replyTo": "H4plZYn-yLCcRwcGBefLIA",
+          "body": {
+            "terms": {
+              "termsId": "-Oq2vO6FWx5tQZdPDCsjUQ",
+              "version": 1,
+              "parties": [
+                "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+                "0xc5ab3905794f3ac9d245e74c847e12c6df627146"
+              ],
+              "subject": "Spec v2 \u2013 milestone 3",
+              "deliverables": [
+                {
+                  "id": "d1",
+                  "description": "Milestone 3 report",
+                  "by": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+                  "plaintextSha256": null
+                },
+                {
+                  "id": "d2",
+                  "description": "Review of the report",
+                  "by": "0xc5ab3905794f3ac9d245e74c847e12c6df627146",
+                  "plaintextSha256": "0c4e4cba9eb09b3200cc4e1648a95a559c94b5d7af9690abace4580f178bc73f"
+                }
+              ],
+              "price": {
+                "amount": "1500.00",
+                "currency": "EUR",
+                "payer": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c"
+              },
+              "deadlines": [
+                {
+                  "ref": "d1",
+                  "due": "2026-11-30T17:00:00Z"
+                }
+              ],
+              "validUntil": 1790604800,
+              "previousTermsHash": null
+            },
+            "termsHash": "2e560e7e8f1586d47c506fe25461742f043dcb2c4d63ec3139f720aa0db62b7b",
+            "note": null
+          }
+        }
+      },
+      "expected": {
+        "outcome": "valid",
+        "newestVersion": "1",
+        "newestTermsHash": "2e560e7e8f1586d47c506fe25461742f043dcb2c4d63ec3139f720aa0db62b7b"
+      }
+    },
+    {
+      "id": "chain-withdraw-hash-mismatch",
+      "source": "04 \u00a73.4 D-74 how an answer names its offer, D-160 (04 \u00a73.4 \"Withdraw\"): a withdraw naming A's version 2 but quoting version 1's terms is refused (it copies its offer's terms exactly)",
+      "input": {
+        "op": "chainReceive",
+        "self": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+        "now": 1790000000,
+        "log": [
+          {
+            "dir": "received",
+            "envelope": {
+              "id": "H4plZYn-yLCcRwcGBefLIA",
+              "from": "0xc5ab3905794f3ac9d245e74c847e12c6df627146",
+              "to": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+              "createdAt": 1790000000,
+              "type": "offer",
+              "replyTo": null,
+              "body": {
+                "terms": {
+                  "termsId": "-Oq2vO6FWx5tQZdPDCsjUQ",
+                  "version": 1,
+                  "parties": [
+                    "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+                    "0xc5ab3905794f3ac9d245e74c847e12c6df627146"
+                  ],
+                  "subject": "Spec v2 \u2013 milestone 3",
+                  "deliverables": [
+                    {
+                      "id": "d1",
+                      "description": "Milestone 3 report",
+                      "by": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+                      "plaintextSha256": null
+                    },
+                    {
+                      "id": "d2",
+                      "description": "Review of the report",
+                      "by": "0xc5ab3905794f3ac9d245e74c847e12c6df627146",
+                      "plaintextSha256": "0c4e4cba9eb09b3200cc4e1648a95a559c94b5d7af9690abace4580f178bc73f"
+                    }
+                  ],
+                  "price": {
+                    "amount": "1500.00",
+                    "currency": "EUR",
+                    "payer": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c"
+                  },
+                  "deadlines": [
+                    {
+                      "ref": "d1",
+                      "due": "2026-11-30T17:00:00Z"
+                    }
+                  ],
+                  "validUntil": 1790604800,
+                  "previousTermsHash": null
+                },
+                "termsHash": "2e560e7e8f1586d47c506fe25461742f043dcb2c4d63ec3139f720aa0db62b7b",
+                "note": null
+              }
+            }
+          },
+          {
+            "dir": "received",
+            "envelope": {
+              "id": "R1mDmJw3yApxkcONqHD3Ow",
+              "from": "0xc5ab3905794f3ac9d245e74c847e12c6df627146",
+              "to": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+              "createdAt": 1790000000,
+              "type": "offer",
+              "replyTo": null,
+              "body": {
+                "terms": {
+                  "termsId": "-Oq2vO6FWx5tQZdPDCsjUQ",
+                  "version": 2,
+                  "parties": [
+                    "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+                    "0xc5ab3905794f3ac9d245e74c847e12c6df627146"
+                  ],
+                  "subject": "Spec v2 \u2013 milestone 3 (revised)",
+                  "deliverables": [
+                    {
+                      "id": "d1",
+                      "description": "Milestone 3 report",
+                      "by": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+                      "plaintextSha256": null
+                    },
+                    {
+                      "id": "d2",
+                      "description": "Review of the report",
+                      "by": "0xc5ab3905794f3ac9d245e74c847e12c6df627146",
+                      "plaintextSha256": "0c4e4cba9eb09b3200cc4e1648a95a559c94b5d7af9690abace4580f178bc73f"
+                    }
+                  ],
+                  "price": {
+                    "amount": "1500.00",
+                    "currency": "EUR",
+                    "payer": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c"
+                  },
+                  "deadlines": [
+                    {
+                      "ref": "d1",
+                      "due": "2026-11-30T17:00:00Z"
+                    }
+                  ],
+                  "validUntil": 1790604800,
+                  "previousTermsHash": "2e560e7e8f1586d47c506fe25461742f043dcb2c4d63ec3139f720aa0db62b7b"
+                },
+                "termsHash": "f12db0dcb0a137e5c4f46f21a849f3e613d9f9c3f166759a75e8f9668898654a",
+                "note": null
+              }
+            }
+          }
+        ],
+        "incoming": {
+          "id": "dZ2I-juWPxJ6A5D8HilOhg",
+          "from": "0xc5ab3905794f3ac9d245e74c847e12c6df627146",
+          "to": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+          "createdAt": 1790000000,
+          "type": "reject",
+          "replyTo": "R1mDmJw3yApxkcONqHD3Ow",
+          "body": {
+            "terms": {
+              "termsId": "-Oq2vO6FWx5tQZdPDCsjUQ",
+              "version": 1,
+              "parties": [
+                "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+                "0xc5ab3905794f3ac9d245e74c847e12c6df627146"
+              ],
+              "subject": "Spec v2 \u2013 milestone 3",
+              "deliverables": [
+                {
+                  "id": "d1",
+                  "description": "Milestone 3 report",
+                  "by": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+                  "plaintextSha256": null
+                },
+                {
+                  "id": "d2",
+                  "description": "Review of the report",
+                  "by": "0xc5ab3905794f3ac9d245e74c847e12c6df627146",
+                  "plaintextSha256": "0c4e4cba9eb09b3200cc4e1648a95a559c94b5d7af9690abace4580f178bc73f"
+                }
+              ],
+              "price": {
+                "amount": "1500.00",
+                "currency": "EUR",
+                "payer": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c"
+              },
+              "deadlines": [
+                {
+                  "ref": "d1",
+                  "due": "2026-11-30T17:00:00Z"
+                }
+              ],
+              "validUntil": 1790604800,
+              "previousTermsHash": null
+            },
+            "termsHash": "2e560e7e8f1586d47c506fe25461742f043dcb2c4d63ec3139f720aa0db62b7b",
+            "note": null
+          }
+        }
+      },
+      "expected": {
+        "outcome": "refused",
+        "newestVersion": "2",
+        "newestTermsHash": "f12db0dcb0a137e5c4f46f21a849f3e613d9f9c3f166759a75e8f9668898654a"
+      }
+    },
+    {
+      "id": "chain-withdraw-expired",
+      "source": "04 \u00a73.4 D-74 validity boundary, D-160 (04 \u00a73.4 \"Withdraw\"): a withdraw signed at createdAt = validUntil + 1 has lapsed like any answer",
+      "input": {
+        "op": "chainReceive",
+        "self": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+        "now": 1790604801,
+        "log": [
+          {
+            "dir": "received",
+            "envelope": {
+              "id": "H4plZYn-yLCcRwcGBefLIA",
+              "from": "0xc5ab3905794f3ac9d245e74c847e12c6df627146",
+              "to": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+              "createdAt": 1790000000,
+              "type": "offer",
+              "replyTo": null,
+              "body": {
+                "terms": {
+                  "termsId": "-Oq2vO6FWx5tQZdPDCsjUQ",
+                  "version": 1,
+                  "parties": [
+                    "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+                    "0xc5ab3905794f3ac9d245e74c847e12c6df627146"
+                  ],
+                  "subject": "Spec v2 \u2013 milestone 3",
+                  "deliverables": [
+                    {
+                      "id": "d1",
+                      "description": "Milestone 3 report",
+                      "by": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+                      "plaintextSha256": null
+                    },
+                    {
+                      "id": "d2",
+                      "description": "Review of the report",
+                      "by": "0xc5ab3905794f3ac9d245e74c847e12c6df627146",
+                      "plaintextSha256": "0c4e4cba9eb09b3200cc4e1648a95a559c94b5d7af9690abace4580f178bc73f"
+                    }
+                  ],
+                  "price": {
+                    "amount": "1500.00",
+                    "currency": "EUR",
+                    "payer": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c"
+                  },
+                  "deadlines": [
+                    {
+                      "ref": "d1",
+                      "due": "2026-11-30T17:00:00Z"
+                    }
+                  ],
+                  "validUntil": 1790604800,
+                  "previousTermsHash": null
+                },
+                "termsHash": "2e560e7e8f1586d47c506fe25461742f043dcb2c4d63ec3139f720aa0db62b7b",
+                "note": null
+              }
+            }
+          }
+        ],
+        "incoming": {
+          "id": "9u94txhNXxH0OEiJbW5N-Q",
+          "from": "0xc5ab3905794f3ac9d245e74c847e12c6df627146",
+          "to": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+          "createdAt": 1790604801,
+          "type": "reject",
+          "replyTo": "H4plZYn-yLCcRwcGBefLIA",
+          "body": {
+            "terms": {
+              "termsId": "-Oq2vO6FWx5tQZdPDCsjUQ",
+              "version": 1,
+              "parties": [
+                "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+                "0xc5ab3905794f3ac9d245e74c847e12c6df627146"
+              ],
+              "subject": "Spec v2 \u2013 milestone 3",
+              "deliverables": [
+                {
+                  "id": "d1",
+                  "description": "Milestone 3 report",
+                  "by": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+                  "plaintextSha256": null
+                },
+                {
+                  "id": "d2",
+                  "description": "Review of the report",
+                  "by": "0xc5ab3905794f3ac9d245e74c847e12c6df627146",
+                  "plaintextSha256": "0c4e4cba9eb09b3200cc4e1648a95a559c94b5d7af9690abace4580f178bc73f"
+                }
+              ],
+              "price": {
+                "amount": "1500.00",
+                "currency": "EUR",
+                "payer": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c"
+              },
+              "deadlines": [
+                {
+                  "ref": "d1",
+                  "due": "2026-11-30T17:00:00Z"
+                }
+              ],
+              "validUntil": 1790604800,
+              "previousTermsHash": null
+            },
+            "termsHash": "2e560e7e8f1586d47c506fe25461742f043dcb2c4d63ec3139f720aa0db62b7b",
+            "note": null
+          }
+        }
+      },
+      "expected": {
+        "outcome": "refused",
+        "newestVersion": "1",
+        "newestTermsHash": "2e560e7e8f1586d47c506fe25461742f043dcb2c4d63ec3139f720aa0db62b7b"
+      }
+    },
+    {
+      "id": "chain-withdraw-conflicted",
+      "source": "04 \u00a73.4 negotiation chain (D-55) rule 3, D-160 (04 \u00a73.4 \"Withdraw\"): a withdraw of A's conflicting version 2 is refused (that envelope is not acceptable)",
+      "input": {
+        "op": "chainReceive",
+        "self": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+        "now": 1790000000,
+        "log": [
+          {
+            "dir": "received",
+            "envelope": {
+              "id": "H4plZYn-yLCcRwcGBefLIA",
+              "from": "0xc5ab3905794f3ac9d245e74c847e12c6df627146",
+              "to": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+              "createdAt": 1790000000,
+              "type": "offer",
+              "replyTo": null,
+              "body": {
+                "terms": {
+                  "termsId": "-Oq2vO6FWx5tQZdPDCsjUQ",
+                  "version": 1,
+                  "parties": [
+                    "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+                    "0xc5ab3905794f3ac9d245e74c847e12c6df627146"
+                  ],
+                  "subject": "Spec v2 \u2013 milestone 3",
+                  "deliverables": [
+                    {
+                      "id": "d1",
+                      "description": "Milestone 3 report",
+                      "by": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+                      "plaintextSha256": null
+                    },
+                    {
+                      "id": "d2",
+                      "description": "Review of the report",
+                      "by": "0xc5ab3905794f3ac9d245e74c847e12c6df627146",
+                      "plaintextSha256": "0c4e4cba9eb09b3200cc4e1648a95a559c94b5d7af9690abace4580f178bc73f"
+                    }
+                  ],
+                  "price": {
+                    "amount": "1500.00",
+                    "currency": "EUR",
+                    "payer": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c"
+                  },
+                  "deadlines": [
+                    {
+                      "ref": "d1",
+                      "due": "2026-11-30T17:00:00Z"
+                    }
+                  ],
+                  "validUntil": 1790604800,
+                  "previousTermsHash": null
+                },
+                "termsHash": "2e560e7e8f1586d47c506fe25461742f043dcb2c4d63ec3139f720aa0db62b7b",
+                "note": null
+              }
+            }
+          },
+          {
+            "dir": "sent",
+            "envelope": {
+              "id": "NiNgNfJOKETtGgYj7FLfBg",
+              "from": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+              "to": "0xc5ab3905794f3ac9d245e74c847e12c6df627146",
+              "createdAt": 1790000000,
+              "type": "offer",
+              "replyTo": null,
+              "body": {
+                "terms": {
+                  "termsId": "-Oq2vO6FWx5tQZdPDCsjUQ",
+                  "version": 2,
+                  "parties": [
+                    "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+                    "0xc5ab3905794f3ac9d245e74c847e12c6df627146"
+                  ],
+                  "subject": "B's counter",
+                  "deliverables": [
+                    {
+                      "id": "d1",
+                      "description": "Milestone 3 report",
+                      "by": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+                      "plaintextSha256": null
+                    },
+                    {
+                      "id": "d2",
+                      "description": "Review of the report",
+                      "by": "0xc5ab3905794f3ac9d245e74c847e12c6df627146",
+                      "plaintextSha256": "0c4e4cba9eb09b3200cc4e1648a95a559c94b5d7af9690abace4580f178bc73f"
+                    }
+                  ],
+                  "price": {
+                    "amount": "1500.00",
+                    "currency": "EUR",
+                    "payer": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c"
+                  },
+                  "deadlines": [
+                    {
+                      "ref": "d1",
+                      "due": "2026-11-30T17:00:00Z"
+                    }
+                  ],
+                  "validUntil": 1790604800,
+                  "previousTermsHash": "2e560e7e8f1586d47c506fe25461742f043dcb2c4d63ec3139f720aa0db62b7b"
+                },
+                "termsHash": "d4566f77ef4bd063da60e3eaa07ddee2637d5bf40833d67fa22227f1af91c092",
+                "note": null
+              }
+            }
+          },
+          {
+            "dir": "received",
+            "envelope": {
+              "id": "LSF7SinwabnsAsqKy7aAPw",
+              "from": "0xc5ab3905794f3ac9d245e74c847e12c6df627146",
+              "to": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+              "createdAt": 1790000000,
+              "type": "offer",
+              "replyTo": null,
+              "body": {
+                "terms": {
+                  "termsId": "-Oq2vO6FWx5tQZdPDCsjUQ",
+                  "version": 2,
+                  "parties": [
+                    "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+                    "0xc5ab3905794f3ac9d245e74c847e12c6df627146"
+                  ],
+                  "subject": "A's revision",
+                  "deliverables": [
+                    {
+                      "id": "d1",
+                      "description": "Milestone 3 report",
+                      "by": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+                      "plaintextSha256": null
+                    },
+                    {
+                      "id": "d2",
+                      "description": "Review of the report",
+                      "by": "0xc5ab3905794f3ac9d245e74c847e12c6df627146",
+                      "plaintextSha256": "0c4e4cba9eb09b3200cc4e1648a95a559c94b5d7af9690abace4580f178bc73f"
+                    }
+                  ],
+                  "price": {
+                    "amount": "1500.00",
+                    "currency": "EUR",
+                    "payer": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c"
+                  },
+                  "deadlines": [
+                    {
+                      "ref": "d1",
+                      "due": "2026-11-30T17:00:00Z"
+                    }
+                  ],
+                  "validUntil": 1790604800,
+                  "previousTermsHash": "2e560e7e8f1586d47c506fe25461742f043dcb2c4d63ec3139f720aa0db62b7b"
+                },
+                "termsHash": "aca3f017aaa354b83a7a0ceb35b28b273158ad29a259c111b3c55aed9aa049cc",
+                "note": null
+              }
+            }
+          }
+        ],
+        "incoming": {
+          "id": "0ocKGmx74we19Xbh1ZnjSQ",
+          "from": "0xc5ab3905794f3ac9d245e74c847e12c6df627146",
+          "to": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+          "createdAt": 1790000000,
+          "type": "reject",
+          "replyTo": "LSF7SinwabnsAsqKy7aAPw",
+          "body": {
+            "terms": {
+              "termsId": "-Oq2vO6FWx5tQZdPDCsjUQ",
+              "version": 2,
+              "parties": [
+                "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+                "0xc5ab3905794f3ac9d245e74c847e12c6df627146"
+              ],
+              "subject": "A's revision",
+              "deliverables": [
+                {
+                  "id": "d1",
+                  "description": "Milestone 3 report",
+                  "by": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+                  "plaintextSha256": null
+                },
+                {
+                  "id": "d2",
+                  "description": "Review of the report",
+                  "by": "0xc5ab3905794f3ac9d245e74c847e12c6df627146",
+                  "plaintextSha256": "0c4e4cba9eb09b3200cc4e1648a95a559c94b5d7af9690abace4580f178bc73f"
+                }
+              ],
+              "price": {
+                "amount": "1500.00",
+                "currency": "EUR",
+                "payer": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c"
+              },
+              "deadlines": [
+                {
+                  "ref": "d1",
+                  "due": "2026-11-30T17:00:00Z"
+                }
+              ],
+              "validUntil": 1790604800,
+              "previousTermsHash": "2e560e7e8f1586d47c506fe25461742f043dcb2c4d63ec3139f720aa0db62b7b"
+            },
+            "termsHash": "aca3f017aaa354b83a7a0ceb35b28b273158ad29a259c111b3c55aed9aa049cc",
+            "note": null
+          }
+        }
+      },
+      "expected": {
+        "outcome": "refused",
+        "newestVersion": "1",
+        "newestTermsHash": "2e560e7e8f1586d47c506fe25461742f043dcb2c4d63ec3139f720aa0db62b7b"
+      }
+    },
+    {
+      "id": "chain-accept-after-withdraw",
+      "source": "04 \u00a73.4 D-74 how an answer names its offer, D-160 (04 \u00a73.4 \"Withdraw\"): B's accept crossing A's withdraw of version 1 is stored (valid, it locks version 1); A's core records nothing for it",
+      "input": {
+        "op": "chainReceive",
+        "self": "0xc5ab3905794f3ac9d245e74c847e12c6df627146",
+        "now": 1790000000,
+        "log": [
+          {
+            "dir": "sent",
+            "envelope": {
+              "id": "H4plZYn-yLCcRwcGBefLIA",
+              "from": "0xc5ab3905794f3ac9d245e74c847e12c6df627146",
+              "to": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+              "createdAt": 1790000000,
+              "type": "offer",
+              "replyTo": null,
+              "body": {
+                "terms": {
+                  "termsId": "-Oq2vO6FWx5tQZdPDCsjUQ",
+                  "version": 1,
+                  "parties": [
+                    "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+                    "0xc5ab3905794f3ac9d245e74c847e12c6df627146"
+                  ],
+                  "subject": "Spec v2 \u2013 milestone 3",
+                  "deliverables": [
+                    {
+                      "id": "d1",
+                      "description": "Milestone 3 report",
+                      "by": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+                      "plaintextSha256": null
+                    },
+                    {
+                      "id": "d2",
+                      "description": "Review of the report",
+                      "by": "0xc5ab3905794f3ac9d245e74c847e12c6df627146",
+                      "plaintextSha256": "0c4e4cba9eb09b3200cc4e1648a95a559c94b5d7af9690abace4580f178bc73f"
+                    }
+                  ],
+                  "price": {
+                    "amount": "1500.00",
+                    "currency": "EUR",
+                    "payer": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c"
+                  },
+                  "deadlines": [
+                    {
+                      "ref": "d1",
+                      "due": "2026-11-30T17:00:00Z"
+                    }
+                  ],
+                  "validUntil": 1790604800,
+                  "previousTermsHash": null
+                },
+                "termsHash": "2e560e7e8f1586d47c506fe25461742f043dcb2c4d63ec3139f720aa0db62b7b",
+                "note": null
+              }
+            }
+          },
+          {
+            "dir": "sent",
+            "envelope": {
+              "id": "5CW4tUPFs7Dm7nlcXqNyvg",
+              "from": "0xc5ab3905794f3ac9d245e74c847e12c6df627146",
+              "to": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+              "createdAt": 1790000000,
+              "type": "reject",
+              "replyTo": "H4plZYn-yLCcRwcGBefLIA",
+              "body": {
+                "terms": {
+                  "termsId": "-Oq2vO6FWx5tQZdPDCsjUQ",
+                  "version": 1,
+                  "parties": [
+                    "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+                    "0xc5ab3905794f3ac9d245e74c847e12c6df627146"
+                  ],
+                  "subject": "Spec v2 \u2013 milestone 3",
+                  "deliverables": [
+                    {
+                      "id": "d1",
+                      "description": "Milestone 3 report",
+                      "by": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+                      "plaintextSha256": null
+                    },
+                    {
+                      "id": "d2",
+                      "description": "Review of the report",
+                      "by": "0xc5ab3905794f3ac9d245e74c847e12c6df627146",
+                      "plaintextSha256": "0c4e4cba9eb09b3200cc4e1648a95a559c94b5d7af9690abace4580f178bc73f"
+                    }
+                  ],
+                  "price": {
+                    "amount": "1500.00",
+                    "currency": "EUR",
+                    "payer": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c"
+                  },
+                  "deadlines": [
+                    {
+                      "ref": "d1",
+                      "due": "2026-11-30T17:00:00Z"
+                    }
+                  ],
+                  "validUntil": 1790604800,
+                  "previousTermsHash": null
+                },
+                "termsHash": "2e560e7e8f1586d47c506fe25461742f043dcb2c4d63ec3139f720aa0db62b7b",
+                "note": null
+              }
+            }
+          }
+        ],
+        "incoming": {
+          "id": "vAPLR6z18TU9C-Rd7KjMGA",
+          "from": "0x3ab7f9d7dc7a0df70f0f56e4deaf272e48c5b91c",
+          "to": "0xc5ab3905794f3ac9d245e74c847e12c6df627146",
+          "createdAt": 1790000000,
+          "type": "accept",
           "replyTo": "H4plZYn-yLCcRwcGBefLIA",
           "body": {
             "terms": {

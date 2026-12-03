@@ -876,6 +876,31 @@ describe('fix round (Fable audit of AGREE-CORE)', () => {
     expect(await a.client.terms.askState(offerId)).toMatchObject({ state: 'recorded' });
   });
 
+  it('F2: a claimed Record that can never land after the scope expiry is void at the next resubmit pass', async () => {
+    const { a, b } = await twoAgents();
+    const { approvalId, offerId } = await asked(a, b);
+    const scope = field<Loose>(field<Loose>(await storedAction(a, approvalId), 'context'), 'scope');
+    const expiresAt = field<number>(scope, 'expiresAt');
+    await deliver(a, b);
+    clock.t = expiresAt - RECORD_WINDOW_SECONDS - 60;
+    await confirmed(b, offerId);
+    clock.t = expiresAt - 120;
+    chain.censor = true;
+    await deliver(b, a);
+    expect(await part(a, approvalId, 'record')).toMatchObject({ state: 'claimed' });
+    // Past the Record's own deadline and the scope: no replacement may be signed.
+    clock.t = expiresAt + 2 * DAY;
+    await a.client.terms.expireDue();
+    expect(await part(a, approvalId, 'record')).toMatchObject({ state: 'claimed' });
+    await a.client.proofs.resubmitPending();
+    expect(offerRecords()).toHaveLength(0);
+    expect(await part(a, approvalId, 'record')).toMatchObject({
+      state: 'void',
+      void_reason: 'expired',
+    });
+    expect(await a.client.terms.askState(offerId)).toMatchObject({ state: 'confirmed_no_proof' });
+  });
+
   it(`F3: parallel asks never exceed ${String(ASK_LIMIT_PER_CONTACT)} waiting per contact`, async () => {
     const { a, b } = await twoAgents();
     const results = await Promise.all(
