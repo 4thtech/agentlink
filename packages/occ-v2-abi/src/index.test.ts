@@ -235,6 +235,7 @@ describe('@4thtech-io/occ-v2-abi', () => {
       chainKey: 'gnosis-chiado',
       name: 'Gnosis Chiado',
       testnet: true,
+      // TODO(campaign-2): the campaign-2 deployment day and block from the v0.1.0-testnet.5 import.
       deployedOn: '2026-10-19',
       deployBlock: 23594957,
     });
@@ -258,6 +259,7 @@ describe('@4thtech-io/occ-v2-abi', () => {
             )
           : value;
     expect(text).toBe(`${JSON.stringify(sorted(JSON.parse(text)), null, 2)}\n`);
+    // TODO(campaign-2): "campaign-2" once v0.1.0-testnet.5 is imported.
     expect(text.split('\n')[1]).toBe('  "campaign": "campaign-1",');
     expect(deploymentFileText(1)).toBeUndefined();
   });

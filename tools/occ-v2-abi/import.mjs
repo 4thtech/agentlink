@@ -4,6 +4,10 @@
 // Usage (needs `gh` signed in with read access to the private contracts repository):
 //   node tools/occ-v2-abi/import.mjs --tag v0.1.0-testnet.2 --manifest-sha256 <hex from the release notes>
 //   node tools/occ-v2-abi/import.mjs --tag … --manifest-sha256 … --from <dir with the downloaded assets>
+//   node tools/occ-v2-abi/import.mjs --tag unreleased --manifest-sha256 … --bundle <dir> --note "…"
+//     (an UNRELEASED dry-run bundle of a contracts PR, as export.py writes it: abi/, addresses/,
+//     manifest.json with tag null; e.g. the PR's "Release ABI" run artifact. The pin gets the
+//     `unreleased` note and check.mjs warns until the real tag is imported. Campaign-2 lane, 0.5.20.)
 //
 // 1. Downloads the release's JSON assets with `gh release download` into a fresh temp directory
 //    (or reads them from --from), and refuses any asset that is not JSON.
@@ -11,7 +15,7 @@
 //    notes by a person, so a swapped asset cannot vouch for itself), its tag and package name, and
 //    that the tag's commit equals the manifest's sourceCommit (skipped with --from).
 // 3. Verifies every listed file against the manifest. Asset names are the manifest paths with `/`
-//    replaced by `-` (abi/IOCCNotary.json is the asset abi-IOCCNotary.json). Any other asset fails.
+//    replaced by `-` (abi/INotary.json is the asset abi-INotary.json). Any other asset fails.
 // 4. Address files (addresses/<chainId>.json) are checked (allowed chain, chainId, testnet) and
 //    NOT vendored: they become src/addresses.generated.ts, a scanner-safe form (neutral field names,
 //    addresses without `0x`; render.mjs). The import refuses unless the exporter's exact bytes
@@ -24,7 +28,16 @@
 // Nothing is executed from the release; the files are only hashed, parsed and copied. No secret is
 // read or written (gh uses its own stored credentials).
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,6 +46,7 @@ import {
   PACKAGE_DIR,
   PACKAGE_NAME,
   REPOSITORY,
+  UNRELEASED_TAG,
   checkAddressPath,
   checkPackage,
   checkPin,
@@ -67,7 +81,9 @@ export function verifyAssets(dir, { tag, manifestSha256 }) {
     throw new Error(`manifest.json SHA-256 ${actual} differs from the pinned ${manifestSha256}`);
   }
   const manifest = JSON.parse(manifestBytes.toString('utf8'));
-  if (manifest.tag !== tag) throw new Error(`manifest.json names tag ${manifest.tag}, not ${tag}`);
+  const expectedTag = tag === UNRELEASED_TAG ? null : tag;
+  if (manifest.tag !== expectedTag)
+    throw new Error(`manifest.json names tag ${manifest.tag}, not ${expectedTag}`);
   if (manifest.package !== PACKAGE_NAME)
     throw new Error(`manifest.json is not for ${PACKAGE_NAME}`);
   if (manifest.schemaVersion !== 1) throw new Error('manifest.json schemaVersion is not 1');
@@ -93,6 +109,28 @@ export function verifyAssets(dir, { tag, manifestSha256 }) {
   return { manifestBytes, manifest, files };
 }
 
+/**
+ * Copies a bundle in export.py's layout (manifest.json, abi/<Name>.json, addresses/<id>.json) into
+ * `flat` under the release asset names (abi-<Name>.json, …). Refuses any other entry.
+ */
+export function flattenBundle(bundle, flat) {
+  for (const name of readdirSync(bundle).sort()) {
+    const path = join(bundle, name);
+    if (name === 'manifest.json') {
+      copyFileSync(path, join(flat, name));
+    } else if ((name === 'abi' || name === 'addresses') && statSync(path).isDirectory()) {
+      for (const file of readdirSync(path).sort()) {
+        if (!/^[A-Za-z0-9]+\.json$/.test(file) || !statSync(join(path, file)).isFile()) {
+          throw new Error(`unexpected bundle file ${name}/${JSON.stringify(file)}`);
+        }
+        copyFileSync(join(path, file), join(flat, `${name}-${file}`));
+      }
+    } else {
+      throw new Error(`unexpected bundle entry ${JSON.stringify(name)}`);
+    }
+  }
+}
+
 function main() {
   const { values } = parseArgs({
     options: {
@@ -100,13 +138,20 @@ function main() {
       'manifest-sha256': { type: 'string' },
       repository: { type: 'string', default: REPOSITORY },
       from: { type: 'string' },
+      bundle: { type: 'string' },
+      note: { type: 'string' },
     },
   });
+  const unreleased = values.tag === UNRELEASED_TAG;
+  if (unreleased !== Boolean(values.bundle) || (unreleased && !values.note)) {
+    fail(`--tag ${UNRELEASED_TAG} goes with --bundle <dir> and --note "…", and only with them`);
+  }
   const pin = {
     manifestSha256: String(values['manifest-sha256'] ?? '').toLowerCase(),
     repository: values.repository,
     sourceCommit: '0'.repeat(40),
     tag: values.tag,
+    ...(unreleased ? { unreleased: values.note } : {}),
   };
   const pinProblems = checkPin(pin);
   if (pinProblems.length)
@@ -114,7 +159,12 @@ function main() {
 
   let dir = values.from;
   let temp;
-  if (!dir) {
+  if (values.bundle) {
+    temp = mkdtempSync(join(tmpdir(), 'occ-v2-abi-import-'));
+    dir = join(temp, 'assets');
+    mkdirSync(dir);
+    flattenBundle(values.bundle, dir);
+  } else if (!dir) {
     temp = mkdtempSync(join(tmpdir(), 'occ-v2-abi-import-'));
     dir = join(temp, 'assets');
     mkdirSync(dir);
@@ -127,7 +177,7 @@ function main() {
   try {
     const { manifestBytes, manifest, files } = verifyAssets(dir, pin);
     pin.sourceCommit = manifest.sourceCommit;
-    if (!values.from) {
+    if (!values.from && !values.bundle) {
       const tagCommit = execFileSync(
         'gh',
         ['api', `repos/${pin.repository}/commits/${pin.tag}`, '--jq', '.sha'],
@@ -167,9 +217,10 @@ function main() {
     }
     writeFileSync(join(releaseDir, 'manifest.json'), manifestBytes);
     const { manifestSha256, repository, sourceCommit, tag } = pin;
+    const note = unreleased ? { unreleased: pin.unreleased } : {};
     writeFileSync(
       join(PACKAGE_DIR, 'release.json'),
-      `${JSON.stringify({ repository, tag, sourceCommit, manifestSha256 }, null, 2)}\n`,
+      `${JSON.stringify({ repository, tag, sourceCommit, manifestSha256, ...note }, null, 2)}\n`,
     );
     const generatedDir = join(PACKAGE_DIR, 'src', 'generated');
     rmSync(generatedDir, { recursive: true, force: true });

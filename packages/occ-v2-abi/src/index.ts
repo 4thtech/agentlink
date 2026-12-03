@@ -11,8 +11,9 @@
 //   manifest's SHA-256. EIP-55 checksumming (viem getAddress) is applied by @4thtech-io/chain's
 //   loader, the only zone allowed to use viem.
 // - `occNotaryClientAbi` and `occFeeVaultClientAbi` are what client code binds to: the `client`
-//   functions of tags.ts plus every event and error (the inherited OpenZeppelin ones included) for
-//   decoding. The full interface ABIs are exported for decoding and review, not for calls.
+//   functions of tags.ts (the contract's own, then the inherited `paused` and `eip712Domain` views)
+//   plus every event and error (the inherited OpenZeppelin ones included) for decoding. The
+//   inherited `upgradeToAndCall` and `multicall` never join them. The full interface ABIs are exported for decoding and review, not for calls.
 // - `occFeeVaultRelayAbi` is the submitter's: only the `relay` function (`depositWithAuthorization`,
 //   the gasless top-up it sends on an agent's behalf) plus every event and error. Client code never
 //   binds it (D-89).
@@ -36,6 +37,7 @@ import {
 import {
   FEE_VAULT_FUNCTION_TAGS,
   NOTARY_FUNCTION_TAGS,
+  OPEN_ZEPPELIN_FUNCTION_TAGS,
   type ClientFunctionName,
   type FunctionTag,
   type RelayFunctionName,
@@ -47,6 +49,7 @@ export {
   FEE_VAULT_FUNCTION_TAGS,
   FUNCTION_TAGS,
   NOTARY_FUNCTION_TAGS,
+  OPEN_ZEPPELIN_FUNCTION_TAGS,
   type ClientFunctionName,
   type FunctionTag,
   type RelayFunctionName,
@@ -83,6 +86,13 @@ type NonFunction<Abi extends readonly AbiEntry[]> = Exclude<
 /** A client ABI: the client-tagged functions, plus every event and error for decoding. */
 export type ClientAbi<Abi extends readonly AbiEntry[], Tags> = readonly (
   | Extract<Abi[number], { readonly type: 'function'; readonly name: ClientFunctionName<Tags> }>
+  | Extract<
+      (typeof ozAbi)[number],
+      {
+        readonly type: 'function';
+        readonly name: ClientFunctionName<typeof OPEN_ZEPPELIN_FUNCTION_TAGS>;
+      }
+    >
   | NonFunction<Abi>
   | NonFunction<typeof ozAbi>
 )[];
@@ -94,7 +104,10 @@ export type RelayAbi<Abi extends readonly AbiEntry[], Tags> = readonly (
   | NonFunction<typeof ozAbi>
 )[];
 
-/** The functions of `abi` tagged `tag`, plus every event and error (inherited OpenZeppelin ones too). */
+/**
+ * The functions of `abi` tagged `tag`, plus every event and error (inherited OpenZeppelin ones too).
+ * An inherited function joins only when OPEN_ZEPPELIN_FUNCTION_TAGS gives it the same tag.
+ */
 function taggedAbi(
   abi: readonly AbiEntry[],
   tags: Record<string, FunctionTag>,
@@ -104,7 +117,9 @@ function taggedAbi(
     (item) => item.type !== 'function' || tags[item.name ?? ''] === tag,
   );
   const seen = new Set(items.map((item) => `${item.type}:${item.name ?? ''}`));
+  const inherited: Record<string, FunctionTag> = OPEN_ZEPPELIN_FUNCTION_TAGS;
   for (const item of ozAbi) {
+    if (item.type === 'function' && inherited[item.name] !== tag) continue;
     if (!seen.has(`${item.type}:${item.name}`)) items.push(item);
   }
   return deepFreeze(items);
@@ -117,15 +132,15 @@ function clientAbi<Abi extends readonly AbiEntry[], Tags extends Record<string, 
   return taggedAbi(abi, tags, 'client') as unknown as ClientAbi<Abi, Tags>;
 }
 
-/** OCCNotary for client code: notarize, acknowledge and views; no admin or upgrade function. */
+/** The Notary for client code: notarize, acknowledge and views; no admin or upgrade function. */
 export const occNotaryClientAbi = clientAbi(occNotaryAbi, NOTARY_FUNCTION_TAGS);
 /**
- * OCCFeeVault for client code: deposits, withdrawals, credits, quotes and views. No admin, module,
- * integrator or maintenance function, and no `depositWithAuthorization` (relay-only, D-89).
+ * The FeeVault for client code: deposits, withdrawals, credits, quotes and views. No admin, module,
+ * integrator, maintenance or unused function, and no `depositWithAuthorization` (relay-only, D-89).
  */
 export const occFeeVaultClientAbi = clientAbi(occFeeVaultAbi, FEE_VAULT_FUNCTION_TAGS);
 /**
- * OCCFeeVault for the submitter only (M3-4b-t-0; 05 §2.5; 07 §7): `depositWithAuthorization`, the
+ * The FeeVault for the submitter only (M3-4b-t-0; 05 §2.5; 07 §7): `depositWithAuthorization`, the
  * gasless EIP-3009 top-up it relays for an agent, plus every event and error. Never client code.
  */
 export const occFeeVaultRelayAbi = taggedAbi(
@@ -145,8 +160,8 @@ export interface Deployment {
   readonly chainKey: string;
   readonly contracts: {
     readonly AccessManager: Address;
-    readonly OCCFeeVault: Address;
-    readonly OCCNotary: Address;
+    readonly FeeVault: Address;
+    readonly Notary: Address;
   };
   readonly deployBlock: number;
   readonly deployedOn: string;
@@ -174,8 +189,8 @@ function toDeployment(record: SafeRecord): Deployment {
     chainKey: record.chainSlug,
     contracts: {
       AccessManager: prefixed(record.manager),
-      OCCFeeVault: prefixed(record.vault),
-      OCCNotary: prefixed(record.notary),
+      FeeVault: prefixed(record.vault),
+      Notary: prefixed(record.notary),
     },
     deployBlock: record.deployBlock,
     deployedOn: record.deployedOn,
