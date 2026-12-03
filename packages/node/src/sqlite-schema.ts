@@ -130,10 +130,11 @@ const V22_BUDGET_LEDGER_COLUMNS: readonly string[] = ['install_id'];
 const V22_TABLES: readonly TableName[] = ['install_state'];
 /**
  * Tables added by the ask version (AGREE-NODE, D-160; 07 §3.5), version 25 here: the asker's
- * waiting-for-credits marks (F6) and who withdrew an ask. Named by content: if another lane adds a
- * version first, this one takes the next number.
+ * waiting-for-credits marks (F6), who withdrew an ask, and who prepared or dismissed a pending ask
+ * (Wave B audit F1). Named by content: if another lane adds a version first, this one takes the next
+ * number.
  */
-const ASK_TABLES: readonly TableName[] = ['ask_credit_waits', 'ask_withdrawals'];
+const ASK_TABLES: readonly TableName[] = ['ask_credit_waits', 'ask_withdrawals', 'ask_requests'];
 /**
  * Tables added by the network-stats version (NET-STATS; 07 §3.2), version 23 here: per-server counters
  * for the Message network view. Named by content: if another lane adds a version first, this one takes
@@ -454,7 +455,7 @@ function v11Statements(): readonly string[] {
  * adds `budget_ledger.install_id` and `install_state` (DEVICES-INTERIM; nullable, and a new table), version
  * 23 adds `relay_stats` (NET-STATS; a new table, empty), version 24 adds `identity.prev_relays` and
  * `identity.announce_default` (M1-7j, D-158; nullable, null on the existing row), version 25 adds
- * `ask_credit_waits` and `ask_withdrawals` (AGREE-NODE, D-160; new tables, empty). A later
+ * `ask_credit_waits`, `ask_withdrawals` and `ask_requests` (AGREE-NODE, D-160; new tables, empty). A later
  * schema version appends a migration (ALTER TABLE, new tables) and never edits an earlier one;
  * sqlite-store.test.ts pins the digest of every version, so a TABLES change without a new migration
  * fails the build.

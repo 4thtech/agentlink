@@ -1225,7 +1225,7 @@ describe('Wave B audit F1: the owner can always ask', () => {
         reason: 'replaced',
       }),
     ]);
-    noStatementText(page.items, mine);
+    noStatementText(page.items, withoutCardTerms(mine));
   });
 
   it("the owner's own abandoned asks never block a new one (oldest replaced)", async () => {

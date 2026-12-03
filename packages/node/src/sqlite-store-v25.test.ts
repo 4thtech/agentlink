@@ -1,6 +1,7 @@
 // AGREE-NODE (D-160 "Ask to confirm"; F6 of the AGREE-CORE review; 07 §3.5): schema version 25
 // (after version 24, M1-7j), in the single-transaction runner (STORE-CREATE-ONE-TX).
-// - Two new tables, empty: `ask_credit_waits` (the asker's "Confirmed · Recording when credits
+// - Three new tables, empty (the third, `ask_requests`, Wave B audit F1: who prepared or dismissed
+//   a pending ask): `ask_credit_waits` (the asker's "Confirmed · Recording when credits
 //   arrive", so it survives a restart) and `ask_withdrawals` (who withdrew an ask: `owner` or `ai`,
 //   for Activity). IDs, an enum and times only, never statement text (I-5).
 // - Versions 1 to 24 keep their statements; a version 24 file migrates with its rows untouched.
@@ -27,16 +28,18 @@ const OFFER = 'OfferEnvelopeId_000001';
 const CONTACT = `0x${'3d'.repeat(20)}`;
 
 describe('schema version 25 (AGREE-NODE)', () => {
-  it('adds ask_credit_waits and ask_withdrawals only', () => {
+  it('adds ask_credit_waits, ask_withdrawals and ask_requests only', () => {
     expect(STORE_SCHEMA_VERSION).toBeGreaterThanOrEqual(25);
     expect(MIGRATIONS[24]?.version).toBe(25);
     const v25 = (MIGRATIONS[24]?.statements ?? []).join('\n');
     expect(v25).toMatch(/CREATE TABLE "ask_credit_waits"/);
     expect(v25).toMatch(/CREATE TABLE "ask_withdrawals"/);
+    expect(v25).toMatch(/CREATE TABLE "ask_requests"/);
     expect(v25).not.toMatch(/ALTER TABLE/);
     for (const earlier of MIGRATIONS.slice(0, 24)) {
       expect(earlier.statements.join('\n')).not.toContain('"ask_credit_waits"');
       expect(earlier.statements.join('\n')).not.toContain('"ask_withdrawals"');
+      expect(earlier.statements.join('\n')).not.toContain('"ask_requests"');
     }
   });
 
@@ -87,6 +90,32 @@ describe('schema version 25 (AGREE-NODE)', () => {
     );
     await expect(
       store.transaction((tx) => tx.insert('ask_credit_waits', { approval_id: APPROVAL, since: 2 })),
+    ).rejects.toThrow();
+    await store.close();
+  });
+
+  it('ask_requests (Wave B audit F1): enums only, one row per approval, written and read back', async () => {
+    const store = await SqliteStore.open(path());
+    const row = {
+      approval_id: APPROVAL,
+      contact_id: CONTACT,
+      prepared_by: 'owner' as const,
+      dismissed: 'no' as const,
+      at: 1,
+    };
+    await store.transaction((tx) => tx.insert('ask_requests', row));
+    expect(await store.transaction((tx) => tx.select('ask_requests'))).toEqual([row]);
+    await expect(
+      store.transaction((tx) => tx.insert('ask_requests', { ...row, at: 2 })),
+    ).rejects.toThrow();
+    await expect(
+      store.transaction((tx) =>
+        tx.insert('ask_requests', {
+          ...row,
+          approval_id: `apr_${'B'.repeat(22)}`,
+          dismissed: 'deleted' as never,
+        }),
+      ),
     ).rejects.toThrow();
     await store.close();
   });

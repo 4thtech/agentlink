@@ -525,6 +525,7 @@ export {
   type RecordLookup,
   type RespondDecision,
   type RespondOptions,
+  type ProposeOptions,
   type RespondToTermsInput,
   type RespondToTermsResult,
   type TermsChange,

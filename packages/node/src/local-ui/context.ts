@@ -29,6 +29,7 @@ import type {
   ActivityEntry,
   AgentLinkClient,
   AskState,
+  ProposeOptions,
   ProposeTermsInput,
   ProposeTermsResult,
   RespondOptions,
@@ -908,7 +909,13 @@ export interface LocalUiTermsPending {
  * authorise nothing. Never the store, the KeyStore or a signer.
  */
 export interface LocalUiTermsPort {
-  propose(input: ProposeTermsInput): Promise<ProposeTermsResult>;
+  /** `by: 'owner'` from the app's ask and change only (Wave B audit F1; never an MCP tool, I-4). */
+  propose(input: ProposeTermsInput, options?: ProposeOptions): Promise<ProposeTermsResult>;
+  /**
+   * Wave B audit F1: dismisses one pending statement ask (core `terms.dismissAsk`), for Cancel.
+   * Takes authority away only; signs nothing.
+   */
+  dismiss(approvalId: string): Promise<'dismissed' | 'not_pending' | 'not_an_ask'>;
   respond(input: RespondToTermsInput, options?: RespondOptions): Promise<RespondToTermsResult>;
   /** A live pending request with its stored action and digest; undefined when not pending. */
   pending(approvalId: string): Promise<LocalUiTermsPending | undefined>;
@@ -937,7 +944,8 @@ export function termsPort(
   source: { get(approvalId: string): Promise<LocalUiTermsPending | undefined> },
 ): LocalUiTermsPort {
   return Object.freeze<LocalUiTermsPort>({
-    propose: (input) => client.proposeTerms(input),
+    propose: (input, options) => client.proposeTerms(input, options),
+    dismiss: (approvalId) => client.terms.dismissAsk(approvalId),
     respond: (input, options) => client.respondToTerms(input, options),
     async pending(approvalId) {
       const entry = await source.get(approvalId);

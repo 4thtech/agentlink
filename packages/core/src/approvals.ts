@@ -75,6 +75,8 @@ export interface ApprovalRequestInput {
    * and `request` throws `ApprovalNotAdmitted`, so parallel calls cannot pass it together.
    */
   readonly admitTx?: (tx: StoreTx) => boolean;
+  /** Runs in the transaction that wrote the row, with its ID (Wave B audit F1: who prepared an ask). */
+  readonly insertedTx?: (tx: StoreTx, approvalId: string) => void;
 }
 
 /** `request` wrote nothing: the caller's `admitTx` refused it inside the writing transaction. */
@@ -415,6 +417,7 @@ export class ApprovalService {
       if (commitment !== undefined) {
         insertCommitmentPartsTx(tx, approvalId, commitment.parts, requestedAt);
       }
+      input.insertedTx?.(tx, approvalId);
       return true;
     });
     if (written === 'refused') throw new ApprovalNotAdmitted();

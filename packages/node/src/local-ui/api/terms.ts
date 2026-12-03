@@ -22,6 +22,12 @@
 //   Decline is refused after a confirm (`confirmed`) and on a recorded offer (`recorded`: a REJECTED
 //   receipt is a commitment, the card offers the ordinary approval instead). Withdraw is labelled
 //   `by: 'owner'`, so Activity says "You withdrew this ask" (Owner decision, 2026-12-03).
+// - `POST /api/ui/terms/cancel` `{approvalId}` (Wave B audit F1): dismisses a PENDING ask or change
+//   request, the owner's own (the sheet closed) or one the AI prepared; any other request is
+//   `not_an_ask`, one no longer pending `not_pending`. No presence: it takes authority away and
+//   commits nothing. Ask and change are labelled `by: 'owner'` for core, so an owner's ask at a cap
+//   dismisses AI-prepared pending asks first, then the owner's own oldest (never blocked by them);
+//   Activity names who prepared each dismissed ask.
 //
 // The owner commits only with presence, in the §19 sheet bound to the request's `actionDigest`:
 // - an ask carries the proof fee, so the server's paid-action confirmation signs it
@@ -32,12 +38,13 @@
 //   stored action whose digest the sheet showed, core verifies and applies it, and core then sends the
 //   accept under it. A request that changed or is not a statement accept signs nothing.
 //
-// THE REVIEW: built only from the stored pending request: `statement` is the stored
+// THE REVIEW: built only from the stored pending request: `untrusted.statement` is the stored
 // `context.terms.subject` that `actionDigest` binds (never the call's or the message's text as typed,
 // never text an AI prepared without it passing through the request). A statement that does not fit
 // the statement rules (1 to 160 code points, one line, no control character) is refused
-// (`statement_invalid`), never shortened. The contact's statement (a confirm) is untrusted content
-// (I-5): only in `untrusted.statement`. Errors are fixed codes; no statement text is ever in an error,
+// (`statement_invalid`), never shortened. The statement is untrusted content for both kinds (I-5;
+// Wave B audit F2): the contact's (a confirm), and an ask the AI may have prepared from inbound
+// text, so it is only ever in `untrusted.statement`. Errors are fixed codes; no statement text is ever in an error,
 // a state, a log line or Activity (I-5, I-7). Nothing here logs.
 import { CoreError, type AskState } from '@4thtech-io/core';
 import {
@@ -76,6 +83,8 @@ const REQUEST_ID = /^[A-Za-z0-9_-]{16,64}$/;
 const NOT_ONE_LINE = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/u;
 
 const PROPOSE_TOOL = 'agentlink_propose_terms';
+/** Wave B audit F1: the app's ask and change are the owner's (core evicts AI-prepared asks first). */
+const OWNER = Object.freeze({ by: 'owner' as const });
 const RESPOND_TOOL = 'agentlink_respond_to_terms';
 
 const answer = (status: number, body: JsonObject): LocalUiResult =>
@@ -255,7 +264,8 @@ async function review(port: LocalUiTermsPort, approvalId: string): Promise<Local
   if (stored.kind === 'ask') {
     return answer(200, {
       ...base,
-      statement,
+      // Wave B audit F2: an ask the AI prepared may carry inbound text: untrusted, as a confirm.
+      untrusted: { statement },
       version,
       validUntil,
       feeUsd: stored.fee,
@@ -425,12 +435,15 @@ const ask = withPort(async (port, body) => {
     return INVALID;
   }
   if (!statementFits(statement)) return STATEMENT_INVALID;
-  const result = await port.propose({
-    to: contactId,
-    statement,
-    recordWhenAccepted: true,
-    clientRequestId: `ui-ask:${requestId}`,
-  });
+  const result = await port.propose(
+    {
+      to: contactId,
+      statement,
+      recordWhenAccepted: true,
+      clientRequestId: `ui-ask:${requestId}`,
+    },
+    OWNER,
+  );
   return reviewOf(port, result);
 });
 
@@ -443,13 +456,16 @@ const change = withPort(async (port, body) => {
   if (!statementFits(statement)) return STATEMENT_INVALID;
   const mine = await askFor(port, envelopeId, 'asker', 'waiting');
   if (isResult(mine)) return mine;
-  const result = await port.propose({
-    to: mine.contactId,
-    statement,
-    recordWhenAccepted: true,
-    revises: envelopeId,
-    clientRequestId: `ui-change:${requestId}`,
-  });
+  const result = await port.propose(
+    {
+      to: mine.contactId,
+      statement,
+      recordWhenAccepted: true,
+      revises: envelopeId,
+      clientRequestId: `ui-change:${requestId}`,
+    },
+    OWNER,
+  );
   return reviewOf(port, result);
 });
 
@@ -550,6 +566,30 @@ const withdraw = withPort(async (port, body) => {
     return answer(200, { status: 'withdrawn' });
   }
   return otherOutcome(result);
+});
+
+// --- cancel (Wave B audit F1) ---------------------------------------------------------------------
+
+const cancel = withPort(async (port, body) => {
+  if (!exactly(body, ['approvalId'])) return INVALID;
+  const { approvalId } = body;
+  if (typeof approvalId !== 'string' || !APPROVAL_ID.test(approvalId)) return INVALID;
+  const action = await port.storedAction(approvalId);
+  if (action === undefined) return NOT_FOUND;
+  // Only an ask or a change (a stored statement that does not fit is still an ask to dismiss).
+  const stored = storedOf(action as unknown as JsonValue);
+  if (stored === 'not_an_ask' || (stored !== 'statement_invalid' && stored.kind !== 'ask')) {
+    return NOT_AN_ASK;
+  }
+  if ((await port.approvalStatus(approvalId)) !== 'pending') return NOT_PENDING;
+  switch (await port.dismiss(approvalId)) {
+    case 'dismissed':
+      return answer(200, { status: 'cancelled' });
+    case 'not_an_ask':
+      return NOT_AN_ASK;
+    default:
+      return NOT_PENDING;
+  }
 });
 
 // --- confirm (presence) ---------------------------------------------------------------------------
@@ -663,6 +703,7 @@ export const termsReviewRoute = termsRoute('review', reviewStep);
 export const termsSendRoute = termsRoute('send', send);
 export const termsDeclineRoute = termsRoute('decline', decline);
 export const termsWithdrawRoute = termsRoute('withdraw', withdraw);
+export const termsCancelRoute = termsRoute('cancel', cancel);
 
 export const termsConfirmRoute: LocalUiOwnerRoute = Object.freeze<LocalUiOwnerRoute>({
   method: 'POST',
@@ -681,5 +722,6 @@ export const termsRoutes: readonly LocalUiRoute[] = Object.freeze([
   termsSendRoute,
   termsDeclineRoute,
   termsWithdrawRoute,
+  termsCancelRoute,
   termsConfirmRoute,
 ]);

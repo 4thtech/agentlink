@@ -321,6 +321,18 @@ export type ActivityEntry =
       readonly kind: 'ask_withdrawn';
       readonly contactId: string;
       readonly by: 'owner' | 'ai';
+    })
+  | (EntryBase & {
+      /**
+       * Wave B audit F1: the owner dismissed a pending ask before it was sent, with Cancel in the
+       * app (`cancelled`) or by asking at a cap (`replaced`). `preparedBy` names who prepared it:
+       * the owner in the app or the AI through the tool. A contact reference, never the text
+       * (07 §3.5 `ask_requests`; I-5).
+       */
+      readonly kind: 'ask_dismissed';
+      readonly contactId: string;
+      readonly preparedBy: 'owner' | 'ai';
+      readonly reason: 'cancelled' | 'replaced';
     });
 
 export type ApprovalDecision = 'approved' | 'approved_by_rules' | 'denied' | 'cancelled';
@@ -1075,6 +1087,36 @@ export class ActivityService {
           r.at,
           id,
           plain(() => ({ kind: 'ask_withdrawn', id, at: r.at, contactId: r.contact_id, by: r.by })),
+        );
+      }
+
+      // Wave B audit F1: a pending ask the owner dismissed (07 §3.5 `ask_requests`): a contact
+      // reference, who prepared it and why, never the text.
+      const AD = 'ask_dismissed:';
+      for (const r of candidatesTx(
+        tx,
+        'ask_requests',
+        { dismissed: { in: ['cancelled', 'replaced'] } },
+        'at',
+        'approval_id',
+        AD,
+        cursor,
+        limit,
+      )) {
+        if (r.dismissed === 'no') continue;
+        const id = `${AD}${r.approval_id}`;
+        const reason = r.dismissed;
+        add(
+          r.at,
+          id,
+          plain(() => ({
+            kind: 'ask_dismissed',
+            id,
+            at: r.at,
+            contactId: r.contact_id,
+            preparedBy: r.prepared_by,
+            reason,
+          })),
         );
       }
 

@@ -362,6 +362,15 @@ function hostileEntries(rand: () => number): unknown[] {
       by: maybe('owner'),
       text: h(),
     },
+    {
+      kind: 'ask_dismissed',
+      id: h(),
+      at: 1,
+      contactId: maybe(CONTACT),
+      preparedBy: maybe('ai'),
+      reason: maybe('replaced'),
+      text: h(),
+    },
     { kind: h(), id: h(), at: 1, text: h() },
   ];
 }
@@ -408,6 +417,7 @@ const FIELDS: Readonly<Record<string, readonly string[]>> = {
   backup_saved: ['kind', 'at'],
   restore_guard: ['kind', 'at', 'reason', 'until'],
   ask_withdrawn: ['kind', 'at', 'contactId', 'by'],
+  ask_dismissed: ['kind', 'at', 'contactId', 'preparedBy', 'reason'],
 };
 
 describe('GET /api/ui/activity: the restore entry (RESTORE-TRACES)', () => {
@@ -438,6 +448,30 @@ describe('GET /api/ui/activity: a withdrawn ask (AGREE-NODE)', () => {
     expect(items).toEqual([
       { kind: 'ask_withdrawn', at: 5, contactId: CONTACT, by: 'you' },
       { kind: 'ask_withdrawn', at: 6, contactId: CONTACT, by: 'ai' },
+    ]);
+  });
+});
+
+// Wave B audit F1: Activity names who prepared a pending ask the owner dismissed, and why.
+describe('GET /api/ui/activity: a dismissed ask (Wave B audit F1)', () => {
+  it('sends the contact reference, who prepared it (you or your AI) and why; never text', async () => {
+    const at = (n: number, extra: Record<string, unknown>) => ({
+      kind: 'ask_dismissed',
+      id: `ask_dismissed:${String(n)}`,
+      at: n,
+      contactId: CONTACT,
+      ...extra,
+    });
+    const items = await call([
+      at(5, { preparedBy: 'ai', reason: 'replaced' }),
+      at(6, { preparedBy: 'owner', reason: 'cancelled' }),
+      at(7, { preparedBy: 'someone', reason: 'cancelled' }),
+      at(8, { preparedBy: 'ai', reason: 'deleted' }),
+      at(9, { preparedBy: 'ai', reason: 'cancelled', contactId: 'Marko' }),
+    ] as never);
+    expect(items).toEqual([
+      { kind: 'ask_dismissed', at: 5, contactId: CONTACT, preparedBy: 'ai', reason: 'replaced' },
+      { kind: 'ask_dismissed', at: 6, contactId: CONTACT, preparedBy: 'you', reason: 'cancelled' },
     ]);
   });
 });

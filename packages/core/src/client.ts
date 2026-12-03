@@ -84,6 +84,7 @@ import {
   type ProposeTermsResult,
   type RecordLookup,
   type RespondOptions,
+  type ProposeOptions,
   type RespondToTermsInput,
   type RespondToTermsResult,
 } from './terms-flow.js';
@@ -765,11 +766,14 @@ export class AgentLinkClient {
    * Sends an `offer` (07 §2 `proposeTerms`; 06 §2.2a `agentlink_propose_terms`; M1-32): the core
    * fills `termsId`, `version`, `parties`, `previousTermsHash` and `termsHash` from its store.
    */
-  async proposeTerms(input: ProposeTermsInput): Promise<ProposeTermsResult> {
+  async proposeTerms(
+    input: ProposeTermsInput,
+    options?: ProposeOptions,
+  ): Promise<ProposeTermsResult> {
     await this.pause.assertRunning();
     // SEC-INVITE-CAPS: no terms with a contact the AI connected until the owner keeps it.
     if (typeof input.to === 'string') await this.contacts.assertKept(input.to);
-    return this.terms.propose(input);
+    return this.terms.propose(input, options);
   }
 
   /**

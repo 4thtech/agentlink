@@ -25,7 +25,8 @@
  * (per-server counters for the Message network view; named by content, renumbered if another lane
  * lands a version first). Version 24 (M1-7j, D-158) adds `identity.prev_relays` and
  * `identity.announce_default` (07 §3; named by content as well). Version 25 (AGREE-NODE, D-160)
- * adds `ask_credit_waits` and `ask_withdrawals` (07 §3.5; new tables, empty; named by content). An
+ * adds `ask_credit_waits`, `ask_withdrawals` and `ask_requests` (07 §3.5; new tables, empty; named
+ * by content). An
  * older build refuses a newer store (`store_schema_newer`) when it opens it, so an upgrade cannot be
  * rolled back.
  */
