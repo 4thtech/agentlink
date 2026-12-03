@@ -1,5 +1,12 @@
 # @4thtech-io/storage
 
+## 0.5.20
+
+### Patch Changes
+
+- @4thtech-io/crypto@0.5.20
+  - @4thtech-io/log@0.5.20
+
 ## 0.5.19
 
 ### Patch Changes

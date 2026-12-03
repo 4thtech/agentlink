@@ -1,5 +1,11 @@
 # @4thtech-io/drop
 
+## 0.0.41
+
+### Patch Changes
+
+- @4thtech-io/crypto@0.5.20
+
 ## 0.0.40
 
 ### Patch Changes
