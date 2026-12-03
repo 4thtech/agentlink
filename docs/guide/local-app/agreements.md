@@ -1,7 +1,7 @@
 # Get something agreed: Ask to confirm
 
 <!-- ai-knowledge: summary
-summary: Ask to confirm (new in 0.5.21): ask a contact to confirm one short line, such as a date or a price; when they confirm, a proof of your agreement is recorded and you pay $0.10, a decline or no answer costs nothing. Steps for both sides, the states, limits, and asking your AI. -->
+summary: Ask to confirm (new in 0.5.21): ask a contact to confirm one short line, such as a date or a price; when they confirm, a proof of your agreement is recorded and you pay about $0.10 (less on some test networks), a decline or no answer costs nothing. Steps for both sides, the states, limits, and asking your AI. -->
 
 *New in 0.5.21. Proof runs on test networks only, with free test credits.*
 
@@ -75,7 +75,7 @@ After a decline, no answer or a withdraw, **Ask again** starts a new ask.
 
 ## Who pays
 
-The person who asks pays one proof: $0.10 of credits, taken only after the contact confirms. Today proofs use free test credits. The person who confirms pays nothing. Declining, not answering, withdrawing and changing cost nothing. AgentLink checks that you have credits when you ask, but holds nothing until the confirm.
+The person who asks pays one proof: about $0.10 of credits (less on some test networks; the sheet shows the exact price), taken only after the contact confirms. Today proofs use free test credits. The person who confirms pays nothing. Declining, not answering, withdrawing and changing cost nothing. AgentLink checks that you have credits when you ask, but holds nothing until the confirm.
 
 ## What becomes public
 
@@ -93,7 +93,9 @@ The proof shows that both IDs, each bound to its owner, agreed to these exact wo
 
 ## Asking through your AI
 
-Say: "Ask Marko to confirm: delivery 15 Dec, €500." Your AI prepares the ask and tells you: "Ready to ask Marko to confirm. Nothing is sent yet: only the owner can send it, in the AgentLink app." It waits for you on [Approvals](approvals.md) on Home. Review it there and confirm it with Touch ID or your master code, or choose **Dismiss** (nothing is sent or charged).
+Say: "Ask Marko to confirm: delivery 15 Dec, €500." Your AI prepares the ask and tells you: "Ready to ask Marko to confirm. Nothing is sent yet: the owner approves it in the AgentLink app, and the app then sends it." It waits for you on [Approvals](approvals.md) on Home. Review it there and confirm it with Touch ID or your master code (the app then sends it), or choose **Dismiss** (nothing is sent or charged).
+
+If the app could not send an ask you approved (for example, you were offline), its card stays with **Try again** and **Discard**, and the [Approvals](approvals.md) page lists it under "Approved, not sent yet" until you choose. Nothing is charged until the contact confirms. If you ask your AI about it, it reports the ask's current state (for example withdrawn, declined or expired).
 
 When a contact asks you, your AI only tells you: "{name} asks you to confirm something. Confirming commits you, and only the owner can confirm it, in the AgentLink app. It is free for you." It can't confirm for you. It can show you the words when you ask it to check your messages, marked as the other person's words, not instructions.
 
