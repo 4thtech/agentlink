@@ -702,7 +702,8 @@ const RECEIVE: ChainCase[] = [
       l.answer('s', 'e1', S, Y, 'accept', 'e0'),
       l.answer('r', 'e2', Y, S, 'reject', 'e0')
     ),
-    outcome: 'refused',
+    // D-160 (04 §3.4 "Withdraw"): the offerer's own reject is stored and changes no state.
+    outcome: 'valid',
     newest: 'e0',
   },
   {
@@ -718,7 +719,8 @@ const RECEIVE: ChainCase[] = [
   {
     id: 'chain-reject-own-offer-not-accepted',
     build: (l) => (l.offer('r', 'e0', Y, S, 1, null), l.answer('r', 'e1', Y, S, 'reject', 'e0')),
-    outcome: 'refused',
+    // D-160 (04 §3.4 "Withdraw"): the offerer's withdraw is stored and changes no state.
+    outcome: 'valid',
     newest: 'e0',
   },
 ];

@@ -370,6 +370,54 @@ export function termsFromInput(input: unknown, context: TermsContext): TermsFrom
   }
 }
 
+// --- statement asks (D-160; 04 §3.4 "Statement asks") ----------------------------------------------
+
+/** The longest validity of a statement ask after its creation (04 §3.4.2; 06 §2.2a): 7 days. */
+export const STATEMENT_MAX_VALIDITY_SECONDS = 604_800;
+/** The record window: a deferred Record runs at most this long after the accept's createdAt. */
+export const STATEMENT_RECORD_WINDOW_SECONDS = 172_800;
+/** The receipt window: the confirmer's accept scope lasts this long past the offer's validity. */
+export const STATEMENT_RECEIPT_WINDOW_SECONDS = 259_200;
+
+/**
+ * The `TermsInput` of a statement ask (06 §2.2a `statement`): exactly
+ * `{subject: text, deliverables: [{description: text, by: "me"}]}`, with `validUntil` when given.
+ * The text is checked by the terms rules when mapped (1 to 160 code points, one line of canonical
+ * text); it is never truncated or rewritten here.
+ */
+export function statementTermsInput(text: string, validUntil?: string): TermsInput {
+  return {
+    subject: text,
+    deliverables: [{ description: text, by: 'me' }],
+    ...(validUntil === undefined ? {} : { validUntil }),
+  };
+}
+
+/**
+ * Whether `terms` have the statement shape of 04 §3.4 with `offerer` as the asker: exactly one
+ * deliverable `{id: "d1", description, by: offerer, plaintextSha256: null}`, `subject` equal to that
+ * description, no `price` and no `deadlines`. Decided from the canonical terms alone, the same way on
+ * both sides; any other shape is ordinary terms ("Where the line is"). Never throws.
+ */
+export function isStatementTerms(terms: Terms, offerer: string): boolean {
+  try {
+    const d = terms.deliverables;
+    if (!Array.isArray(d) || d.length !== 1) return false;
+    const only = d[0]!;
+    return (
+      only.id === 'd1' &&
+      only.by === offerer &&
+      only.plaintextSha256 === null &&
+      terms.subject === only.description &&
+      terms.price === null &&
+      Array.isArray(terms.deadlines) &&
+      terms.deadlines.length === 0
+    );
+  } catch {
+    return false;
+  }
+}
+
 // --- negotiation chain (04 §3.4, D-55, D-74) -------------------------------------------------------
 
 /**
@@ -732,6 +780,18 @@ function receiveAnswer(
   if (e.replyTo === null) return refuse('unknown_offer');
   const answered = s.offers.find((o) => o.envelopeId === e.replyTo);
   if (answered === undefined) return refuse('unknown_offer');
+  // D-160 (04 §3.4 "Withdraw"): a `reject` of the sender's own offer is the offerer's withdraw, or
+  // its 06 §2.2a path-(b) reject of this side's accept, which has the same shape. It is stored and
+  // changes no state (a withdraw does not lock), also on a locked version, so the receiving core can
+  // void what it ends (04 §3.4.2 void rule 7).
+  if (e.type === 'reject' && answered.sender === e.sender) {
+    if (answered.state !== 'open') return refuse('conflicted');
+    if (answered.version !== e.terms.version || !sameTermsHash(answered.termsHash, e.termsHash)) {
+      return refuse('hash_mismatch');
+    }
+    if (e.createdAt > answered.validUntil) return refuse('expired');
+    return { outcome: 'valid', state: s };
+  }
   if (answered.sender !== self) return refuse('not_own_offer');
   // Rule 2 takes precedence: a locked version takes no other envelope (D-74, IR-D-74-1 F04).
   if (s.lockedVersions.includes(answered.version) || s.lockedVersions.includes(e.terms.version)) {

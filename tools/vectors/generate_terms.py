@@ -105,6 +105,7 @@ S_INPUT = "06 §2.2a TermsInput, D-74 TermsInput rules"
 S_PROBE = "04 §3.4 D-74 runtime check"
 S_CHAIN = "04 §3.4 negotiation chain (D-55)"
 S_ANSWER = "04 §3.4 D-74 how an answer names its offer"
+S_WITHDRAW = 'D-160 (04 §3.4 "Withdraw")'
 S_VALID = "04 §3.4 D-74 validity boundary"
 S_AFTER = "04 §3.4 D-74 after an accept"
 S_DUP = "04 §3.4 D-74 duplicates"
@@ -553,11 +554,15 @@ class Chain:
             return "refused"  # an answer copies its offer's terms exactly
         if direction == "received" and env["createdAt"] > offer["body"]["terms"]["validUntil"]:
             return "refused"  # judged by the signed createdAt, never the receiver's clock
+        # D-160 (04 §3.4 "Withdraw"): a reject of the sender's own offer is the offerer's withdraw,
+        # or its 06 §2.2a path-(b) reject of the receiver's accept, which has the same shape. It is
+        # stored and changes no state (a withdraw does not lock), also on a locked version, so the
+        # receiver can void what the withdraw ends.
+        if env["type"] == "reject" and offer["from"] == sender and offer["to"] == receiver:
+            return "valid"
         if n in st["locked"]:
             # Rule 2: once an accept for a version was sent or received, any other envelope for it
-            # is refused, and rule 2 takes precedence. A path-(b) reject (06 §2.2a) names the
-            # sender's own offer, which the receiver has accepted, so its version is locked and it
-            # is refused here, read literally (see the PR notes).
+            # is refused, and rule 2 takes precedence.
             return "refused"
         if offer["from"] == receiver and offer["to"] == sender:
             if env["type"] == "accept":
@@ -1289,15 +1294,14 @@ def build():
     log_path_b = [received(a1), sent(acc_b_a1)]
     chain_case(
         "reject-path-b-locked",
-        f"{S_CHAIN} rule 2, {S_RESEND} (\"Rule 2 takes precedence over items 1\u20134: for a locked version every such envelope is refused\"): "
-        "after B accepted A's version 1, A's path-(b) reject names A's own offer (06 §2.2a, D-74) but version 1 is locked, so it is refused",
+        f"{S_ANSWER}, {S_WITHDRAW}: after B accepted A's version 1, A's path-(b) reject names A's own offer; a reject of the sender's own offer is the offerer's withdraw (or path-(b) reject): stored, it changes no state, even on a locked version",
         B,
         log_path_b,
         answer("rej-path-b", A, "reject", a1, reply_to=a1["id"]),
-        "refused",
+        "valid",
     )
     chain_case("reject-path-b-names-accept", f"{S_ANSWER}: a path-(b) reject whose replyTo names B's accept, not A's own offer, is refused", B, log_path_b, env("rej-path-b-acc", A, B, "reject", a1["body"]["terms"], reply_to=acc_b_a1["id"]), "refused")
-    chain_case("reject-own-offer-not-accepted", f"{S_ANSWER}: a reject naming the sender's own offer (not an offer the receiver sent) when no accept was sent is refused", B, [received(a1)], answer("rej-own", A, "reject", a1, reply_to=a1["id"]), "refused")
+    chain_case("reject-own-offer-not-accepted", f"{S_ANSWER}, {S_WITHDRAW}: a reject naming the sender's own offer when no accept was sent is the offerer's withdraw: stored, it changes no state", B, [received(a1)], answer("rej-own", A, "reject", a1, reply_to=a1["id"]), "valid")
 
     # A sending core sets version, previousTermsHash and, for a resend, replyTo.
     def next_case(case_id, source, me, contact, tid, log, version, prev, reply_to=None):
