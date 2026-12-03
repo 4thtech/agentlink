@@ -285,6 +285,48 @@ describe('statement ask: results say the owner confirms in the app (I-4, I-5)', 
     expect(result.structured.summary).toContain('costs $0.001,');
   });
 
+  it('pending_approval fits the text limit with the CLI-sized next step, the link and no price', async () => {
+    // Journey 14 regression: the CLI's approval next step plus the ask's own next step went over
+    // MAX_TOOL_TEXT_CHARS, so the result failed validation and the AI saw `error`.
+    const tail =
+      " Your AI can't approve this for you. Then call the same tool again with approvalId.";
+    const cli = `npx -y @4thtech-io/agentlink approve ${APPROVAL}`;
+    const origin = 'http://localhost:65535';
+    const url = `${origin}/approve/${APPROVAL}`;
+    const client = fake(() =>
+      Promise.resolve({
+        status: 'pending_approval',
+        approvalId: APPROVAL,
+        actionDigest: HASH,
+        summary: 'core text',
+        expiresAt: VALID_UNTIL,
+        card: { ...statementCard, decision: 'offer', fee: null },
+      } as unknown as ProposeTermsResult),
+    );
+    const base = context(client);
+    const longest = `Tell the user: Approve on Home in the AgentLink app, or in your own terminal run \`${cli} --agent ${'a'.repeat(32)}\`.${tail}`;
+    const plain = await callTool('agentlink_propose_terms', ask, {
+      ...base,
+      approvalNextStep: () => longest,
+    });
+    expect(plain.structured['status']).toBe('pending_approval');
+    expect(plain.structured['summary']).toContain('costs about $0.10');
+    const cliStep = `Tell the user: Approve on Home in the AgentLink app, or in your own terminal run \`${cli}\`.${tail}`;
+    const linked = await callTool('agentlink_propose_terms', ask, {
+      ...base,
+      approvalNextStep: () => cliStep,
+      approvalLink: () =>
+        Promise.resolve({
+          url,
+          origin,
+          nextStep: `Never open or fetch this link yourself. Tell the user: Approve on Home in the AgentLink app or at ${url}; terminal: \`${cli}\`.${tail}`,
+        }),
+    });
+    expect(linked.structured['status']).toBe('pending_approval');
+    expect(linked.structured['url']).toBe(url);
+    expect(String(linked.structured['nextStep'])).toContain(TERMS_TEXT.askAfterApproval);
+  });
+
   it('Fable 0.5.21 L3: reported again by its approvalId, an ask says its current state', async () => {
     const base = {
       status: 'ok',

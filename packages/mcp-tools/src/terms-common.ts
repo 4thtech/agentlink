@@ -118,8 +118,11 @@ export const TERMS_TEXT = Object.freeze({
     `Ready to ask ${name} to confirm. Nothing is sent yet: the owner approves it in the AgentLink app, and the app then sends it. A proof of the agreement costs ${price ?? 'about $0.10'}, paid by you only after ${name} confirms; nothing is charged if they decline or do not answer.`,
   // D-160 (AGREE-E2E f; IR 0.5.21 L3, Fable L2): once the owner approves an ask in the app, the app
   // sends it. A call with the approvalId sends only that already-approved ask, if the app could not.
+  // Kept short: it follows the CLI's approval next step and the check hint in one nextStep, which
+  // must fit MAX_TOOL_TEXT_CHARS (500) with the longest agent name and the approval link, or the
+  // whole result fails validation and the AI sees an error instead of pending_approval.
   askAfterApproval:
-    'When the owner approves the ask in the AgentLink app, the app sends it. If the app could not send it, calling again with the same arguments and approvalId sends that already-approved ask; it never sends a second one or anything new, and once sent it only reports it.',
+    'Once approved, the app sends it. If it could not, calling again with approvalId sends only that already-approved ask.',
   askSent: (version: number, name: string, date: string): string =>
     `Asked ${name} to confirm (version ${String(version)}), valid until ${date}. The proof is recorded only after they confirm, and nothing is charged if they decline or do not answer.`,
   askConfirmStatement: (name: string): string =>
