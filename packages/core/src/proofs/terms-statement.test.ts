@@ -1071,3 +1071,109 @@ describe('fix round (Fable audit of AGREE-CORE)', () => {
 async function asArgs(b: Agent): Promise<Loose> {
   return { to: b.id, statement: STATEMENT, recordWhenAccepted: true };
 }
+
+// AGREE-NODE (F6 of the AGREE-CORE review; 07 §3.5 `ask_credit_waits`, `ask_withdrawals`): the
+// asker's "Confirmed · Recording when credits arrive" survives a restart, and Activity names who
+// withdrew an ask (Owner decision, 2026-12-03).
+describe('AGREE-NODE: persisted ask state', () => {
+  /** The same agent's store and keys opened by a new client, as after a restart of the app. */
+  async function reopened(agent: Agent): Promise<AgentLinkClient> {
+    return AgentLinkClient.create({
+      keyStore: agent.keyStore,
+      store: agent.store,
+      cipher: agent.cipher,
+      approvals: new RecordingApprovalChannel(),
+      clock: clock.now,
+      transport: relayFactory,
+      policyMark: new MemoryPolicyMark(),
+      logger: createLogger({ name: 'core', level: 'debug', sink: () => undefined }),
+      proofs: chain.platform(),
+    });
+  }
+
+  it('F6: waiting for credits is stored, read after a restart, and dropped once recorded', async () => {
+    const { a, b } = await twoAgents();
+    const { approvalId, offerId } = await asked(a, b);
+    await deliver(a, b);
+    await confirmed(b, offerId);
+    chain.fund(a.id, 0n);
+    await deliver(b, a);
+    expect(await a.client.terms.askState(offerId)).toMatchObject({
+      state: 'confirmed_waiting_credits',
+    });
+    const waits = await a.store.transaction((tx) => tx.select('ask_credit_waits'));
+    expect(waits).toEqual([{ approval_id: approvalId, since: expect.any(Number) }]);
+    // A new client over the same store, before any record pass: still waiting for credits.
+    const again = await reopened(a);
+    expect(await again.terms.askState(offerId)).toMatchObject({
+      side: 'asker',
+      state: 'confirmed_waiting_credits',
+    });
+    // Credits arrive: the Record runs and the mark goes.
+    chain.fund(a.id, 10n * FEE_UNITS);
+    expect(await again.terms.recordConfirmedAsks()).toBe(1);
+    expect(await a.store.transaction((tx) => tx.select('ask_credit_waits'))).toEqual([]);
+    expect(await again.terms.askState(offerId)).toMatchObject({ state: 'recorded' });
+  });
+
+  it('F6: a void record part drops the mark (never "waiting" for an ask that cannot record)', async () => {
+    const { a, b } = await twoAgents();
+    const { approvalId, offerId } = await asked(a, b);
+    await deliver(a, b);
+    await confirmed(b, offerId);
+    chain.fund(a.id, 0n);
+    await deliver(b, a);
+    expect(await a.store.transaction((tx) => tx.count('ask_credit_waits'))).toBe(1);
+    // Past the record window: the part is void on the next pass, and the mark is dropped with it.
+    clock.t += RECORD_WINDOW_SECONDS + 60;
+    expect(await a.client.terms.recordConfirmedAsks()).toBe(0);
+    expect(await part(a, approvalId, 'record')).toMatchObject({ state: 'void' });
+    expect(await a.store.transaction((tx) => tx.count('ask_credit_waits'))).toBe(0);
+    expect(await a.client.terms.askState(offerId)).not.toMatchObject({
+      state: 'confirmed_waiting_credits',
+    });
+  });
+
+  it("withdraw by the AI (the tool's call) is stored as `ai`; Activity lists it without text", async () => {
+    const { a, b } = await twoAgents();
+    const { offerId } = await asked(a, b);
+    const withdrawn = await a.client.respondToTerms({ envelopeId: offerId, decision: 'reject' });
+    expect(withdrawn).toMatchObject({ status: 'ok', withdrawn: true });
+    expect(await a.store.transaction((tx) => tx.select('ask_withdrawals'))).toEqual([
+      { envelope_id: offerId, contact_id: b.id, by: 'ai', at: expect.any(Number) },
+    ]);
+    const page = await a.client.activity.list({ limit: 50 });
+    const entry = page.items.find((e) => e.kind === 'ask_withdrawn');
+    expect(entry).toMatchObject({ kind: 'ask_withdrawn', by: 'ai', contactId: b.id });
+    noStatementText(page.items);
+  });
+
+  it('withdraw from the app (by: owner) is stored as `owner`; Activity names the owner', async () => {
+    const { a, b } = await twoAgents();
+    const { offerId } = await asked(a, b);
+    const withdrawn = await a.client.respondToTerms(
+      { envelopeId: offerId, decision: 'reject' },
+      { by: 'owner' },
+    );
+    expect(withdrawn).toMatchObject({ status: 'ok', withdrawn: true });
+    const rows = await a.store.transaction((tx) => tx.select('ask_withdrawals'));
+    expect(rows).toMatchObject([{ envelope_id: offerId, by: 'owner' }]);
+    const page = await a.client.activity.list({ limit: 50 });
+    expect(page.items.find((e) => e.kind === 'ask_withdrawn')).toMatchObject({ by: 'owner' });
+    // A refused withdraw (a second one) writes nothing more.
+    await a.client.respondToTerms({ envelopeId: offerId, decision: 'reject' }, { by: 'owner' });
+    expect(await a.store.transaction((tx) => tx.count('ask_withdrawals'))).toBe(1);
+  });
+
+  it('a decline (reject of their offer) is not a withdraw: nothing is stored', async () => {
+    const { a, b } = await twoAgents();
+    const { offerId } = await asked(a, b);
+    await deliver(a, b);
+    const declined = await b.client.respondToTerms(
+      { envelopeId: offerId, decision: 'reject' },
+      { by: 'owner' },
+    );
+    expect(declined).toMatchObject({ status: 'ok', decision: 'reject' });
+    expect(await b.store.transaction((tx) => tx.count('ask_withdrawals'))).toBe(0);
+  });
+});

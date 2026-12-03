@@ -28,6 +28,12 @@ import {
 import type {
   ActivityEntry,
   AgentLinkClient,
+  AskState,
+  ProposeTermsInput,
+  ProposeTermsResult,
+  RespondOptions,
+  RespondToTermsInput,
+  RespondToTermsResult,
   ContactView,
   Conversation,
   CreditsMoveResult,
@@ -59,7 +65,7 @@ import type {
   SentFileItem,
   TopUpView,
 } from '@4thtech-io/core';
-import type { JsonObject } from '@4thtech-io/crypto';
+import type { JsonObject, JsonValue } from '@4thtech-io/crypto';
 import type { PreviewReadLimits, PreviewReadOutcome } from './read-preview.js';
 import type { ApprovalContext } from '../owner-approval.js';
 import type { AgentEpochKeys } from '../key-epoch.js';
@@ -450,6 +456,16 @@ export interface LocalUiReadClient {
     prepareResume?(): Promise<PreparedOwnerAction>;
   };
   /**
+   * AGREE-NODE (D-160; 08 §1 "Ask to confirm"): the state of a statement ask by its offer envelope
+   * (core `terms.askState`): fixed values and IDs only, never the statement (I-5). Read-only.
+   * Optional so that page fakes without it stay valid; the server always sets it.
+   */
+  readonly asks?: {
+    state(envelopeId: string): Promise<AskState | undefined>;
+    /** The stored statement of that ask (core `terms.askStatement`): untrusted content (I-5). */
+    statement?(envelopeId: string): Promise<string | undefined>;
+  };
+  /**
    * W4-RENAME-REACHES-CONTACTS (D-141; 07 §3 "Former name", 08 §1): the page showed a contact's
    * "{new} (was {old})" note, so core stops showing it (core `contacts.markNameChangeSeen`). Display
    * state only: nothing is decided from it, nothing is signed. Nothing else of the contact book.
@@ -517,6 +533,11 @@ export function readOnlyClient(client: AgentLinkClient): LocalUiReadClient {
       topUp: () => client.proofs.receiveOptions(),
     }),
     listActivity: (query) => client.activity.list(query),
+    // AGREE-NODE: the per-message ask state (read only; fixed values).
+    asks: Object.freeze({
+      state: (envelopeId: string) => client.terms.askState(envelopeId),
+      statement: (envelopeId: string) => client.terms.askStatement(envelopeId),
+    }),
     // MSG-FILES-IO-c: the Messages reads only.
     messages: Object.freeze({
       conversations: () => client.messages.conversations(),
@@ -866,7 +887,97 @@ export function inviteAcceptPort(client: AgentLinkClient): LocalUiInviteAcceptPo
   });
 }
 
+/** AGREE-NODE: one live pending request, as the approval page source re-reads it. */
+export interface LocalUiTermsPending {
+  /** The stored action, parsed strictly by core; the route recomputes its digest. */
+  readonly action: JsonValue;
+  /** The digest stored with the request (04 §3.4.1). */
+  readonly storedDigest: string;
+  readonly commitment: boolean;
+  readonly summary: string;
+  /** Unix seconds. */
+  readonly expiresAt: number;
+}
+
+/**
+ * AGREE-NODE (D-160 "Ask to confirm"; 08 §1): what the terms routes (api/terms.ts) may call, for those
+ * routes only. `propose` and `respond` are core's own calls (the same ones the MCP tools make, with
+ * the same checks and caps): without an `approvalId` they only create the one pending request, and
+ * with one they run only a request the owner signed and core applied (I-4). `respond` with
+ * `{by: 'owner'}` only labels a withdraw for Activity. The reads open and re-verify stored rows and
+ * authorise nothing. Never the store, the KeyStore or a signer.
+ */
+export interface LocalUiTermsPort {
+  propose(input: ProposeTermsInput): Promise<ProposeTermsResult>;
+  respond(input: RespondToTermsInput, options?: RespondOptions): Promise<RespondToTermsResult>;
+  /** A live pending request with its stored action and digest; undefined when not pending. */
+  pending(approvalId: string): Promise<LocalUiTermsPending | undefined>;
+  /** The stored action of any request (core `approvalService.storedAction`); read only. */
+  storedAction(approvalId: string): Promise<
+    | {
+        readonly tool: string;
+        readonly args: Readonly<Record<string, unknown>>;
+        readonly context: unknown;
+      }
+    | undefined
+  >;
+  /** The re-verified status of a request (core `approvalService.read`): `approved`, `pending`, … */
+  approvalStatus(approvalId: string): Promise<string>;
+  askState(envelopeId: string): Promise<AskState | undefined>;
+  /** The text of one message this ID sent to `contactId`, by its ID; undefined otherwise. */
+  sentText(contactId: string, messageId: string): Promise<string | undefined>;
+}
+
+/** AGREE-NODE: at most this many Sent pages are read to find a message for "Ask to confirm". */
+const SENT_TEXT_PAGES = 10;
+
+/** The terms port over `client` and the approval source (a fresh frozen object of bound calls). */
+export function termsPort(
+  client: AgentLinkClient,
+  source: { get(approvalId: string): Promise<LocalUiTermsPending | undefined> },
+): LocalUiTermsPort {
+  return Object.freeze<LocalUiTermsPort>({
+    propose: (input) => client.proposeTerms(input),
+    respond: (input, options) => client.respondToTerms(input, options),
+    async pending(approvalId) {
+      const entry = await source.get(approvalId);
+      if (entry === undefined) return undefined;
+      return {
+        action: entry.action,
+        storedDigest: entry.storedDigest,
+        commitment: entry.commitment,
+        summary: entry.summary,
+        expiresAt: entry.expiresAt,
+      };
+    },
+    storedAction: (approvalId) => client.approvalService.storedAction(approvalId),
+    async approvalStatus(approvalId) {
+      return (await client.approvalService.read(approvalId)).status;
+    },
+    askState: (envelopeId) => client.terms.askState(envelopeId),
+    async sentText(contactId, messageId) {
+      let cursor: string | undefined;
+      for (let page = 0; page < SENT_TEXT_PAGES; page += 1) {
+        const got = await client.messages.list(contactId, 'out', {
+          limit: 100,
+          ...(cursor === undefined ? {} : { cursor }),
+        });
+        const item = got.items.find((i) => i.id === messageId);
+        if (item !== undefined) return item.type === 'text' ? item.text : undefined;
+        if (got.nextCursor === undefined) return undefined;
+        cursor = got.nextCursor;
+      }
+      return undefined;
+    },
+  });
+}
+
 export interface LocalUiContext {
+  /**
+   * AGREE-NODE (D-160; 08 §1 "Ask to confirm"): core's terms calls for the terms routes only
+   * (api/terms.ts); absent when not set up.
+   */
+  readonly terms?: LocalUiTermsPort;
   /**
    * W4-SHELL-V2 (08 §1, proposed): the app host's UI settings (Under the hood, the section menu),
    * for api/ui-settings.ts only; absent outside the app host. Allowlisted booleans only.

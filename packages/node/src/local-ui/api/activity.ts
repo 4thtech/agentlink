@@ -45,6 +45,7 @@
 //   id_renamed         name?
 //   app_connected, app_disconnected   app?
 //   restore_guard      reason ('restore' | 'update'); until?   (RESTORE-TRACES, D-156: no amount)
+//   ask_withdrawn      contactId, by ('you' | 'ai')   (AGREE-NODE, D-160: who withdrew an ask)
 import {
   CoreError,
   type ActivityEntry,
@@ -245,6 +246,18 @@ function view(entry: ActivityEntry): JsonObject | undefined {
     case 'id_created': {
       const name = idName(entry.name);
       return { kind: entry.kind, at, ...(name === undefined ? {} : { name }) };
+    }
+    case 'ask_withdrawn': {
+      // AGREE-NODE (D-160; Owner decision, 2026-12-03): who withdrew an ask: you (the app) or your
+      // AI (the tool). A contact reference only, never the text.
+      const by: unknown = entry.by;
+      if (!isContactRef(entry.contactId) || (by !== 'owner' && by !== 'ai')) return undefined;
+      return {
+        kind: entry.kind,
+        at,
+        contactId: entry.contactId,
+        by: by === 'owner' ? 'you' : 'ai',
+      };
     }
     case 'restore_guard': {
       // RESTORE-TRACES (D-156): the time, the reason and the end of the window; never an amount.

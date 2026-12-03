@@ -129,6 +129,12 @@ const RESTORE_TRACES_TABLES: readonly TableName[] = ['budget_restores', 'restore
 const V22_BUDGET_LEDGER_COLUMNS: readonly string[] = ['install_id'];
 const V22_TABLES: readonly TableName[] = ['install_state'];
 /**
+ * Tables added by the ask version (AGREE-NODE, D-160; 07 §3.5), version 25 here: the asker's
+ * waiting-for-credits marks (F6) and who withdrew an ask. Named by content: if another lane adds a
+ * version first, this one takes the next number.
+ */
+const ASK_TABLES: readonly TableName[] = ['ask_credit_waits', 'ask_withdrawals'];
+/**
  * Tables added by the network-stats version (NET-STATS; 07 §3.2), version 23 here: per-server counters
  * for the Message network view. Named by content: if another lane adds a version first, this one takes
  * the next number.
@@ -447,7 +453,8 @@ function v11Statements(): readonly string[] {
  * adds `budget_restores` and `restore_replays` (RESTORE-TRACES, D-156; new tables, empty), version 22
  * adds `budget_ledger.install_id` and `install_state` (DEVICES-INTERIM; nullable, and a new table), version
  * 23 adds `relay_stats` (NET-STATS; a new table, empty), version 24 adds `identity.prev_relays` and
- * `identity.announce_default` (M1-7j, D-158; nullable, null on the existing row). A later
+ * `identity.announce_default` (M1-7j, D-158; nullable, null on the existing row), version 25 adds
+ * `ask_credit_waits` and `ask_withdrawals` (AGREE-NODE, D-160; new tables, empty). A later
  * schema version appends a migration (ALTER TABLE, new tables) and never edits an earlier one;
  * sqlite-store.test.ts pins the digest of every version, so a TABLES change without a new migration
  * fails the build.
@@ -470,7 +477,8 @@ export const MIGRATIONS: readonly StoreMigration[] = Object.freeze([
           !V17_TABLES.includes(t) &&
           !RESTORE_TRACES_TABLES.includes(t) &&
           !V22_TABLES.includes(t) &&
-          !NET_STATS_TABLES.includes(t),
+          !NET_STATS_TABLES.includes(t) &&
+          !ASK_TABLES.includes(t),
       ),
       v1Spec,
     ),
@@ -498,6 +506,7 @@ export const MIGRATIONS: readonly StoreMigration[] = Object.freeze([
   Object.freeze({ version: 22, statements: Object.freeze(v22Statements()) }),
   Object.freeze({ version: 23, statements: createSchemaStatements(NET_STATS_TABLES) }),
   Object.freeze({ version: 24, statements: Object.freeze(v24Statements()) }),
+  Object.freeze({ version: 25, statements: createSchemaStatements(ASK_TABLES) }),
 ]);
 
 if (MIGRATIONS.at(-1)?.version !== STORE_SCHEMA_VERSION) {

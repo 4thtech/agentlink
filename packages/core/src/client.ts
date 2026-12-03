@@ -83,6 +83,7 @@ import {
   type ProposeTermsInput,
   type ProposeTermsResult,
   type RecordLookup,
+  type RespondOptions,
   type RespondToTermsInput,
   type RespondToTermsResult,
 } from './terms-flow.js';
@@ -775,11 +776,14 @@ export class AgentLinkClient {
    * Answers an offer, or their accept of our offer (07 §2 `respondToTerms`; 06 §2.2a; M1-32):
    * `accept` is a commitment under one approval per agreement (04 §3.4.2).
    */
-  async respondToTerms(input: RespondToTermsInput): Promise<RespondToTermsResult> {
+  async respondToTerms(
+    input: RespondToTermsInput,
+    options?: RespondOptions,
+  ): Promise<RespondToTermsResult> {
     await this.pause.assertRunning();
     // SEC-INVITE-CAPS: no answer (accept, counter or decline) to a contact that waits for the owner.
     if (await this.#waitingOwnerOf(input.envelopeId)) throw waitingOwnerError();
-    const result = await this.terms.respond(input);
+    const result = await this.terms.respond(input, options);
     // An accept whose offer is already recorded: its ACCEPTED receipt is signed now, under the
     // same approval (07 §2.1 step 3; D-55). Never fails the call.
     if (result.status === 'ok') {

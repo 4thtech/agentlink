@@ -363,6 +363,7 @@ import {
   fileSavePort,
   serverListPort,
   inviteAcceptPort,
+  termsPort,
   inviteDesk,
   pauseDesk,
   readOnlyClient,
@@ -383,6 +384,7 @@ import { pairingFollower, type PairingFollower } from './local-ui/pairing-follow
 import { HOST_SHOW_PATH, HOST_YIELD_PATH, JOIN_PAGE_PATH } from './local-ui/invite-paths.js';
 import type {
   LocalUiInviteRoute,
+  LocalUiTermsRoute,
   LocalUiAttachRoute,
   LocalUiNetworkTestRoute,
   LocalUiReadRoute,
@@ -648,6 +650,11 @@ const REVEAL_ITEM_ID = /^[A-Za-z0-9_-]{1,64}\.[0-9]{2}$/;
 const MAX_INVITE_CHECK_BODY_BYTES = 22_528;
 /** UX2-d1: the largest create body: `{"label":"<name>"}`, a name of at most 128 characters. */
 const MAX_INVITE_CREATE_BODY_BYTES = 1_024;
+/**
+ * AGREE-NODE: the largest terms body: a statement of 160 code points (at most 4 bytes each, or 6
+ * escaped) with its IDs fits; a longer one is refused before it is parsed.
+ */
+const MAX_TERMS_BODY_BYTES = 2_048;
 /** ATT-APP-ATTACH: at most this many attached messages per window, per server (then 429 `wait`). */
 const ATTACH_LIMIT = 20;
 const ATTACH_WINDOW_MS = 60_000;
@@ -2354,6 +2361,11 @@ export async function startApprovalServerWith(
       // UX2-d1: accepting an invite, for the accept owner route; it pairs only after core used an
       // owner-signed, applied approval (I-4).
       ...(agentUi?.client === undefined ? {} : { invites: inviteAcceptPort(agentUi.client) }),
+      // AGREE-NODE (D-160): Ask to confirm. Core's own propose and respond (the MCP tools' checks and
+      // caps); an approval runs only after the owner signed it with presence and core applied it.
+      ...(agentUi?.client === undefined
+        ? {}
+        : { terms: termsPort(agentUi.client, { get: (id) => bound.get(id) }) }),
       ownerContext: () => bound.context(),
       applyOwnerAction: (signed) => bound.apply(signed),
       now: () => now(),
@@ -7305,6 +7317,60 @@ export async function startApprovalServerWith(
   }
 
   /**
+   * AGREE-NODE (D-160 "Ask to confirm"; 08 §1): the terms-answer kind, run after the session, CSRF,
+   * Origin, fetch-metadata, octet-stream and generation checks of every write. It refuses a query, an
+   * operation input and a presence header, reads at most MAX_TERMS_BODY_BYTES, parses one strict
+   * JSON object and hands the handler only that object and the context (its terms port). No owner
+   * presence, no owner store, nothing signed: the owner commits only in the presence sheet. Nothing
+   * here logs the body (I-7).
+   */
+  async function termsGate(
+    req: IncomingMessage,
+    res: ServerResponse,
+    url: URL,
+    route: LocalUiTermsRoute,
+  ): Promise<void> {
+    if (
+      url.search !== '' ||
+      header(req, 'x-agentlink-input') !== undefined ||
+      header(req, 'x-agentlink-presence') !== undefined
+    ) {
+      req.resume();
+      sendJson(res, 400, { error: 'invalid' });
+      return;
+    }
+    const body = await boundedBody(req, res, MAX_TERMS_BODY_BYTES);
+    if (body === undefined) return;
+    try {
+      let parsed: JsonValue;
+      try {
+        parsed = parseJson(decodeUtf8(body));
+      } catch {
+        sendJson(res, 400, { error: 'invalid' });
+        return;
+      }
+      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+        sendJson(res, 400, { error: 'invalid' });
+        return;
+      }
+      if (!stillCurrent(req)) {
+        agentChanged(res);
+        return;
+      }
+      let result: LocalUiResult;
+      try {
+        result = await route.handler(uiContext, parsed as JsonObject);
+      } catch (error) {
+        sendJson(res, 500, failedBody(error));
+        return;
+      }
+      sendResult(res, result);
+    } finally {
+      wipe(body);
+    }
+  }
+
+  /**
    * ATT-APP-ATTACH (08 §1 "Attach a file"; proposed, owner confirms at merge): the attach kind, run
    * after the session, CSRF, Origin, fetch-metadata, octet-stream and generation checks of every
    * write. It refuses a query, an operation input and a presence header; refuses a body without a
@@ -7831,6 +7897,12 @@ export async function startApprovalServerWith(
     if (route.presence === 'invite') {
       // UX2-d1: creating and checking an invite have their own gate; ownerGate never runs them.
       await inviteGate(req, res, url, route);
+      return;
+    }
+    if (route.presence === 'terms-answer') {
+      // AGREE-NODE (D-160): ask, change, review, send, decline and withdraw have their own gate;
+      // ownerGate never runs them (no presence, nothing signed).
+      await termsGate(req, res, url, route);
       return;
     }
     if (route.presence === 'attach') {

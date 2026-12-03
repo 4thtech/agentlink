@@ -311,6 +311,16 @@ export type ActivityEntry =
       readonly kind: 'restore_guard';
       readonly reason: 'restore' | 'update';
       readonly until: number;
+    })
+  | (EntryBase & {
+      /**
+       * AGREE-NODE (D-160; Owner decision, 2026-12-03): one of this ID's asks (or unrecorded offers)
+       * was withdrawn, by the owner in the app (`owner`) or by the AI through the tool (`ai`). A
+       * contact reference and who, never the text (07 §3.5 `ask_withdrawals`; I-5).
+       */
+      readonly kind: 'ask_withdrawn';
+      readonly contactId: string;
+      readonly by: 'owner' | 'ai';
     });
 
 export type ApprovalDecision = 'approved' | 'approved_by_rules' | 'denied' | 'cancelled';
@@ -1044,6 +1054,27 @@ export class ActivityService {
             reason: r.reason,
             until: r.restored_at + RESTORE_GUARD_SECONDS,
           })),
+        );
+      }
+
+      // AGREE-NODE (D-160): who withdrew an ask (07 §3.5 `ask_withdrawals`): a contact reference
+      // and `owner` or `ai`, never the text.
+      const AW = 'ask_withdrawn:';
+      for (const r of candidatesTx(
+        tx,
+        'ask_withdrawals',
+        {},
+        'at',
+        'envelope_id',
+        AW,
+        cursor,
+        limit,
+      )) {
+        const id = `${AW}${r.envelope_id}`;
+        add(
+          r.at,
+          id,
+          plain(() => ({ kind: 'ask_withdrawn', id, at: r.at, contactId: r.contact_id, by: r.by })),
         );
       }
 
