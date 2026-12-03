@@ -229,6 +229,37 @@ describe('Ask to confirm (your own message)', () => {
     expect(host.textContent).not.toContain(A.sheetLine('Bob', '$0.10'));
   });
 
+  it('Wave C audit C3: an approved ask whose send failed is voided by Discard', async () => {
+    answers['POST /api/ui/terms/ask'] = { status: 200, body: review('ask', 'Delivery 15 Dec') };
+    answers['POST /api/ui/terms/send'] = { status: 503, body: { error: 'unavailable' } };
+    answers['POST /api/ui/terms/cancel'] = { status: 200, body: { status: 'cancelled' } };
+    await mount(createElement(AskButton, { messageId: MSG, name: 'Bob', agree: context() }));
+    await click(button(A.askAction));
+    await click(button(A.continue));
+    await click(button('PAY-STUB-OK'));
+    expect(posts('send')).toHaveLength(1);
+    expect(host.textContent).toContain(A.failed);
+    await click(button(A.discard));
+    expect(posts('cancel')).toHaveLength(1);
+    expect(posts('cancel')[0]?.body).toEqual({ approvalId: APR });
+    expect(host.textContent).not.toContain(A.sheetLine('Bob', '$0.10'));
+  });
+
+  it('Wave C audit C3: an approved ask whose send failed is voided when the sheet goes', async () => {
+    answers['POST /api/ui/terms/ask'] = { status: 200, body: review('ask', 'Delivery 15 Dec') };
+    answers['POST /api/ui/terms/send'] = { status: 503, body: { error: 'unavailable' } };
+    answers['POST /api/ui/terms/cancel'] = { status: 200, body: { status: 'cancelled' } };
+    await mount(createElement(AskButton, { messageId: MSG, name: 'Bob', agree: context() }));
+    await click(button(A.askAction));
+    await click(button(A.continue));
+    await click(button('PAY-STUB-OK'));
+    act(() => root.unmount());
+    root = createRoot(host);
+    await settle();
+    expect(posts('cancel')).toHaveLength(1);
+    expect(posts('cancel')[0]?.body).toEqual({ approvalId: APR });
+  });
+
   it('a statement that does not fit says so (never shortened)', async () => {
     answers['POST /api/ui/terms/ask'] = { status: 400, body: { error: 'statement_invalid' } };
     await mount(createElement(AskButton, { messageId: MSG, name: 'Bob', agree: context() }));

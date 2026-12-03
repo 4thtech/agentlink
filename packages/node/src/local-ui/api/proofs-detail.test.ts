@@ -343,9 +343,10 @@ describe('POST /api/ui/proofs/:id/verify', () => {
     const partial = packPort({
       verify: () => Promise.resolve({ valid: true, verdict: 'record_only' }),
     });
-    expect((await run(ctx(client, partial.port))).body).not.toEqual({
+    // Wave C audit C1: the default pack (no content) is a fixed third answer, never `valid`.
+    expect((await run(ctx(client, partial.port))).body).toEqual({
       status: 'ok',
-      result: 'valid',
+      result: 'record_only',
     });
   });
 

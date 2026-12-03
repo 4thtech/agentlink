@@ -121,12 +121,12 @@ interface World {
   context: LocalUiContext;
   owner: LocalUiOwnerOperation;
   /** The stored request the fake core holds. */
-  stored: { action: JsonObject; status: string } | undefined;
+  stored: { action: JsonObject; status: string; sent?: boolean } | undefined;
 }
 
 function world(
   over: Partial<LocalUiTermsPort> = {},
-  stored: { action: JsonObject; status: string } | undefined = {
+  stored: { action: JsonObject; status: string; sent?: boolean } | undefined = {
     action: askAction(),
     status: 'pending',
   },
@@ -198,7 +198,10 @@ function world(
     dismiss: (approvalId) => {
       seen.dismissed.push(approvalId);
       if (approvalId !== APPROVAL || w.stored === undefined) return Promise.resolve('not_pending');
-      if (w.stored.status !== 'pending') return Promise.resolve('not_pending');
+      // Core (dismissAsk): a pending ask, or an approved one never sent (Wave C audit C3).
+      const open =
+        w.stored.status === 'pending' || (w.stored.status === 'approved' && w.stored.sent !== true);
+      if (!open) return Promise.resolve('not_pending');
       w.stored.status = 'void';
       return Promise.resolve('dismissed');
     },
@@ -922,13 +925,29 @@ describe('cancel and the owner label (Wave B audit F1)', () => {
     }
   });
 
-  it('cancel refuses an approved request and any other input shape', async () => {
-    const approved = world({}, { action: askAction(), status: 'approved' });
-    expect(await termsCancelRoute.handler(approved.context, { approvalId: APPROVAL })).toEqual({
+  it('Wave C audit C3: cancel voids an approved ask whose send failed; never a sent one', async () => {
+    const unsent = world({}, { action: askAction(), status: 'approved' });
+    expect(await termsCancelRoute.handler(unsent.context, { approvalId: APPROVAL })).toEqual({
+      status: 200,
+      body: { status: 'cancelled' },
+    });
+    expect(unsent.seen.dismissed).toEqual([APPROVAL]);
+    expect(unsent.seen.signed).toHaveLength(0);
+    const sent = world({}, { action: askAction(), status: 'approved', sent: true });
+    expect(await termsCancelRoute.handler(sent.context, { approvalId: APPROVAL })).toEqual({
       status: 409,
       body: { error: 'not_pending' },
     });
-    expect(approved.seen.dismissed).toHaveLength(0);
+    // Any other status (void, denied, expired) never reaches core.
+    const gone = world({}, { action: askAction(), status: 'void' });
+    expect(await termsCancelRoute.handler(gone.context, { approvalId: APPROVAL })).toEqual({
+      status: 409,
+      body: { error: 'not_pending' },
+    });
+    expect(gone.seen.dismissed).toHaveLength(0);
+  });
+
+  it('cancel refuses any other input shape', async () => {
     for (const body of [{}, { approvalId: 'apr_short' }, { approvalId: APPROVAL, x: 1 }]) {
       const w = world();
       expect(await termsCancelRoute.handler(w.context, body as JsonObject)).toEqual({

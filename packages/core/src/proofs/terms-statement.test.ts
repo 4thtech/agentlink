@@ -944,6 +944,36 @@ describe('fix round (Fable audit of AGREE-CORE)', () => {
     expect(await a.client.terms.askState(offerId)).toMatchObject({ state: 'confirmed_no_proof' });
   });
 
+  it('Wave C audit C4: a conflict before the deadline releases its reservation at a later pass', async () => {
+    const { a, b } = await twoAgents();
+    const { offerId } = await asked(a, b);
+    await deliver(a, b);
+    await confirmed(b, offerId);
+    chain.censor = true;
+    await deliver(b, a);
+    const [row] = await a.store.transaction((tx) => tx.select('proofs', { status: 'pending' }));
+    const item = parseJson(row!.record_json) as unknown as { record: Record<string, unknown> };
+    chain.put({ ...item.record, maxFee: '1' } as never);
+    chain.censor = false;
+    // Conflict found before the Record's deadline: the release is a no-op for now.
+    await a.client.proofs.resubmitPending();
+    expect(
+      await a.store.transaction((tx) => tx.get('proofs', { record_id: row!.record_id })),
+    ).toMatchObject({ status: 'conflict' });
+    const held = (await ledger(a)).filter((e) => e.record_id === row!.record_id);
+    expect(held).toMatchObject([{ state: 'reserved' }]);
+    // Past the deadline, a later pass releases it; nothing is sent or charged.
+    clock.t += RECORD_DEADLINE_SECONDS + 60;
+    const sent = chain.calls.notarize;
+    await a.client.proofs.resubmitPending();
+    expect(chain.calls.notarize).toBe(sent);
+    const after = (await ledger(a)).filter((e) => e.record_id === row!.record_id);
+    expect(after).toMatchObject([{ state: 'released' }]);
+    expect(
+      await a.store.transaction((tx) => tx.get('proofs', { record_id: row!.record_id })),
+    ).toMatchObject({ status: 'conflict' });
+  });
+
   it('R1: a refused Record whose ID now holds another record settles as conflict, once', async () => {
     const { a, b } = await twoAgents();
     const { approvalId, offerId } = await asked(a, b);
@@ -1307,6 +1337,45 @@ describe('Wave B audit F1: the owner can always ask', () => {
     const confirmId = field<string>(confirm, 'approvalId');
     expect(await b.client.terms.dismissAsk(confirmId)).toBe('not_an_ask');
     expect(await b.client.approvalService.read(confirmId)).toMatchObject({ status: 'pending' });
+  });
+
+  it('Wave C audit C3: an approved ask never sent is dismissed; an identical AI call cannot reuse it', async () => {
+    const { a, b } = await twoAgents();
+    const mine = field<string>(await ownerAsk(a, b, 3), 'approvalId');
+    await approve(a, mine);
+    expect(await a.client.terms.dismissAsk(mine)).toBe('dismissed');
+    expect(await a.client.approvalService.read(mine)).toMatchObject({ status: 'void' });
+    expect(await part(a, mine, 'envelope')).toMatchObject({ state: 'void' });
+    expect(await part(a, mine, 'record')).toMatchObject({ state: 'void' });
+    // The same call with that approval runs nothing.
+    const reuse = await a.client.proposeTerms({
+      to: b.id,
+      statement: statementOf(3),
+      recordWhenAccepted: true,
+      approvalId: mine,
+    } as never);
+    expect(reuse.status).not.toBe('ok');
+    expect(await outOfType(a, 'offer')).toHaveLength(0);
+    // The identical call without one starts a new request (owner approval again), not the old one.
+    const again = await a.client.proposeTerms({
+      to: b.id,
+      statement: statementOf(3),
+      recordWhenAccepted: true,
+    } as never);
+    expect(again.status).toBe('pending_approval');
+    expect(field<string>(again, 'approvalId')).not.toBe(mine);
+    const page = await a.client.activity.list({ limit: 50 });
+    expect(page.items.filter((e) => e.kind === 'ask_dismissed')).toEqual([
+      expect.objectContaining({ preparedBy: 'owner', reason: 'cancelled' }),
+    ]);
+  });
+
+  it('Wave C audit C3: a sent ask is never dismissed', async () => {
+    const { a, b } = await twoAgents();
+    const { approvalId } = await asked(a, b);
+    expect(await a.client.terms.dismissAsk(approvalId)).toBe('not_pending');
+    expect(await a.client.approvalService.read(approvalId)).toMatchObject({ status: 'approved' });
+    expect(await part(a, approvalId, 'envelope')).not.toMatchObject({ state: 'void' });
   });
 });
 

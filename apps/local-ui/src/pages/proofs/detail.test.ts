@@ -221,6 +221,20 @@ describe('proof detail (P5)', () => {
     expect(host.textContent).toContain(S.checkValid);
   });
 
+  it('Wave C audit C1: the default pack checks as recorded and signed, never "valid" (D-95)', async () => {
+    await mount({
+      ...routes,
+      'POST /api/ui/proofs/p1/verify': { status: 'ok', result: 'record_only' },
+    });
+    await click(host.querySelector('tbody button'));
+    await click(button(S.checkProof));
+    expect(host.textContent).toContain(S.checkRecordOnly);
+    expect(host.textContent).not.toContain(S.checkValid);
+    expect(host.textContent).not.toContain(S.checkFailed);
+    expect(host.textContent).not.toContain(S.checkInvalid);
+    expect(S.checkRecordOnly.toLowerCase()).not.toContain('valid');
+  });
+
   it('Check proof says so when it cannot check, or the proof does not check out', async () => {
     await mount(routes);
     await click(host.querySelector('tbody button'));
