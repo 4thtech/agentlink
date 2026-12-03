@@ -655,7 +655,7 @@ D-160 (decided by Tali in chat, 3 Dec 2026: the flow, withdraw in the first vers
 | After decline, expiry or withdraw | **Ask again** |
 | Proofs list row | "Agreement with {name}" |
 | Too many asks waiting | (sender, AI-prepared) "You have {n} asks waiting for you. Answer them before your AI prepares more." · (recipient, beyond 5 per contact) "{n} more asks from {name}" (no **Confirm** until earlier ones are answered) |
-| Policy screens | "Rules don't apply to Ask to confirm: you always confirm in the app." (the asking side pending the owner's confirmation, D-160) |
+| Policy screens | "Rules don't apply to Ask to confirm: you always confirm in the app." (D-160; Owner decision, 2026-12-03) |
 | Notifications | "{name} asks you to confirm" · "{name} asks you to confirm {n} things" (coalesced, 08 §1) · "{name} confirmed · Proof recorded" · "{name} declined" |
 | AI-facing (`agentlink_status`, summaries) | "{name} asks you to confirm something. Only the owner can confirm it, in the AgentLink app." |
 
