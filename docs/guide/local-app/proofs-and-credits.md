@@ -1,26 +1,60 @@
 # Proofs and credits
 
 <!-- ai-knowledge: summary
-summary: The page listing your proofs and your credits as proofs left; proof runs on test networks today. Add credits and Withdraw credits are not shown in 0.5.20. -->
+summary: The page listing your proofs (with details, Check proof and Save proof file) and your test credits as proofs left; Add test credits manually and Withdraw credits sit under Under the hood. Proof runs on test networks today. -->
 
-*Open it from Settings (Proofs & credits) or, with Under the hood on, from the Advanced group.*
+*Open it from Settings (Proofs & credits) or, with Under the hood on, from the Advanced group. Proof details, the new credits card and Add test credits manually are new in 0.5.21.*
 
-This page lists your proofs, with when each was made and whether it was recorded. It also shows your credits as the number of proofs you have left, with the dollar balance beside it. In this pre-alpha release proof runs on test networks, with free test credits.
+This page lists your proofs and shows your credits as the number of proofs you have left. In this pre-alpha release proof runs on test networks, with free test credits.
 
-<figure><img src="../.gitbook/assets/local-proofs--list.png" alt="A list of proofs with direction, time and status on the left, and a card on the right saying how many proofs are left."><figcaption><p>Proofs and credits on the test network, with made-up data.</p></figcaption></figure>
+<!-- screenshot: proofs-list -->
 
-If you have no proofs yet, the page suggests what to ask your AI.
+## Your proofs
 
-In 0.5.20, Add credits and Withdraw credits are not shown; the credits card says **Adding credits is not available yet in this version of AgentLink.** They return in a later update. Free test credits still cover your proofs. Test credits from before 0.5.20 are not shown, because proof on the test networks started afresh in 0.5.20; if you already had free test credits, you get new ones within a day.
+The list is headed "Your proofs, newest first". Each row says what the proof is ("Message to Ana", "File from Marko", "Agreement with Ana" for an [Ask to confirm](agreements.md)), the contact by the name you gave them, when, its receipts (such as Delivered or Accepted, or "No receipts yet") and its cost: Held while it is being recorded, Paid once it is, or Not charged. If you have no proofs yet, the page suggests what to ask your AI.
 
-From 0.4.0, a proof that costs more than your limit asks you to confirm with Touch ID, Windows Hello or your passkey first. Proofs inside your limits still run on their own. See [Confirming paid actions](confirm-paid-actions.md). The page says it too: **Your credits stay yours; 4thTech never holds them.**
+**Details** opens one proof:
+
+- **What this proves**: "This was recorded at this time, and nobody has changed it since." For an agreement: "Both sides agreed to these exact terms at these times."
+- **What it doesn't prove**: "That what was sent is true, or that the work was done." For an agreement: "Legal enforceability, authority to agree, or that the work was delivered."
+- Its receipts, and **Open in conversation** to see the message.
+- **Check proof** checks it on this computer against the public record: "This proof is valid." or "This proof doesn't check out."
+- **Save proof file** writes a proof file to your AgentLink Proofs folder ("Saved to AgentLink/Proofs."). "The file shows the proof, your ID card and the message details. It does not include the content." Anyone can check that file, as in [Agreements and proof](../everyday-use/agreements-and-proof.md#save-and-check-a-proof-file).
+
+<!-- screenshot: proof-detail -->
+
+## Your credits
+
+The card shows **Test credits** and how many proofs you have left, worked out from the price of one proof on the network your credits are on. Under it: "Proofs are free during the beta." and "Your credits stay yours; 4thTech never holds them." When you have none left: "Your first proof adds free test credits automatically." You don't need to do anything else: your AI adds free test credits for itself the first time it records a proof.
+
+AgentLink picks the network for you. In 0.5.21 it picks between both test networks again, and every new user starts on the same one. To choose one yourself, see **Proof network** in [Under the hood](under-the-hood.md).
+
+From 0.4.0, a proof that costs more than your limit asks you to confirm with Touch ID, Windows Hello or your passkey first. Proofs inside your limits still run on their own. See [Confirming paid actions](confirm-paid-actions.md).
 
 *New in 0.5.12.* A proof is signed and its fee set aside in one step, so a proof is never charged twice, and your limits are checked the same way every time: several proofs asked for at once cannot go over your hard spending limits. For 24 hours after a restore from a backup every proof asks you first ([Backup & restore](backup-and-restore.md)).
 
+Test credits from before 0.5.20 are not shown, because proof on the test networks started afresh in 0.5.20.
+
 How credits work: [Credits](../everyday-use/credits.md). What a proof makes public: [Agreements and proof](../everyday-use/agreements-and-proof.md).
+
+## Under the hood: add test credits manually
+
+You rarely need this: free test credits cover your proofs. If you want more test credits than the free ones, open **Under the hood · Add test credits manually** under the credits card. It holds **Add credits** and, when you have credits to take back, **Withdraw credits**. Adding test credits by hand works on one of the test networks; the panel names it.
+
+<!-- screenshot: credits-add-manually -->
+
+**Add credits** shows the network and the coin to send (test xDAI), your ID number with a QR code, and **Copy account** next to it. It also tells you how much to send:
+
+- "One proof costs …", from the network's current price.
+- A suggestion for 10 proofs and for 100 proofs ("For 10 proofs, send … xDAI").
+- "Send at least …" and how much stays with this ID to cover network costs, when AgentLink knows it.
+
+Send that amount of test xDAI from another account to the account shown. When it arrives, the page says what it is worth ("That is about 12 proofs."). "The account you add credits from is publicly linked to your AgentLink ID. For more privacy, use free test credits or a separate account only for AgentLink."
+
+**Withdraw credits** takes unused credits back to this ID's own account, after you confirm with your master code. "Credits go back to this ID's own account. Sending them to another account comes in a later update."
 
 ## Follow your funds
 
-When **Add credits** returns, it will show where your funds are in three steps: **Waiting for your funds** (with the AgentLink waiting mark, a diamond that turns only here), **Arrived** (with the amount) and **Added to credits**. A step changes only when AgentLink has checked, never on a timer. To turn arrived funds into credits, you will press **Add $X to your credits** and confirm as before.
+After you send funds, **Add credits** shows where they are in three steps: **Waiting for your funds** (with the AgentLink waiting mark, a diamond that turns only here), **Arrived** (with the amount) and **Added to credits**. A step changes only when AgentLink has checked, never on a timer. To turn arrived funds into credits, press **Add $X to your credits** and confirm with your master code.
 
 Back to [The local app](README.md).

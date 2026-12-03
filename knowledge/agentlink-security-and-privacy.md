@@ -23,6 +23,7 @@ Private keys, recovery codes, plaintext messages and files, file keys, contact l
 - **Shared server connection (0.5.18, off by default).** Programs on one computer pass already-encrypted messages through one local channel; keys never move, any failure falls back to separate connections. A server can tell the IDs on one computer share a connection.
 - **Received acknowledgements.** By default your AI app tells a contact you keep, with a signed private note (no content, not a public record), that a message arrived. Turn it off in Settings › Rules ("Tell contacts when your AI receives a message"). A proof file leaves this note out unless you ask your AI to include it, which also shows who received the message. Public delivery receipts stay off unless you turn them on.
 - **Menu bar widget.** Its one-line message preview can be turned off in Settings › Appearance ("Show message previews").
+- **Ask to confirm.** Asking a contact to confirm, and confirming, always need you in the app with Touch ID, Windows Hello or your master code; no rule or AI can do either (an AI can only prepare an ask). The other side's words are shown only as their content, never in notifications, Activity or instructions to your AI.
 - **Fresh confirmations.** Each Touch ID, Windows Hello or passkey confirmation is used once for exactly one request. Keys, codes, plaintext and download links never reach logs. You can export everything and leave.
 
 ## Who can see what
