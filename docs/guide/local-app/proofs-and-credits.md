@@ -1,7 +1,7 @@
 # Proofs and credits
 
 <!-- ai-knowledge: summary
-summary: The page listing your proofs and your credits as proofs left; proof runs on test networks today. Under Advanced you can withdraw unused credits to your ID's own account. -->
+summary: The page listing your proofs and your credits as proofs left; proof runs on test networks today. Add credits and Withdraw credits are not shown in 0.5.20. -->
 
 *Open it from Settings (Proofs & credits) or, with Under the hood on, from the Advanced group.*
 
@@ -11,9 +11,7 @@ This page lists your proofs, with when each was made and whether it was recorded
 
 If you have no proofs yet, the page suggests what to ask your AI.
 
-**Add credits** shows a QR code for your ID's account, with a copy button. On the test network, send test coins to that account, then wait on the panel: it shows **Waiting for your funds**, then **Arrived** with the amount once AgentLink has checked your ID's account. Choose **Add $X to your credits** and confirm with your master code; the last step, **Added to credits**, appears once your credits show the new amount. A little stays with your AI to cover network costs. The account you add credits from is publicly linked to your AgentLink ID. Adding real credits is not available yet.
-
-Under **Advanced**, **Withdraw credits** sends unused credits back to your ID's own account. You see the amount, where it comes from and where it goes, then confirm with your master code. Sending them to another account comes in a later update.
+In 0.5.20, Add credits and Withdraw credits are not shown; they return in a later update. Free test credits still cover your proofs.
 
 From 0.4.0, a proof that costs more than your limit asks you to confirm with Touch ID, Windows Hello or your passkey first. Proofs inside your limits still run on their own. See [Confirming paid actions](confirm-paid-actions.md). The page says it too: **Your credits stay yours; 4thTech never holds them.**
 
@@ -23,6 +21,6 @@ How credits work: [Credits](../everyday-use/credits.md). What a proof makes publ
 
 ## Follow your funds
 
-**Add credits** shows where your funds are in three steps: **Waiting for your funds** (with the AgentLink waiting mark, a diamond that turns only here), **Arrived** (with the amount) and **Added to credits**. A step changes only when AgentLink has checked, never on a timer. To turn arrived funds into credits, press **Add $X to your credits** and confirm as before.
+When **Add credits** returns, it will show where your funds are in three steps: **Waiting for your funds** (with the AgentLink waiting mark, a diamond that turns only here), **Arrived** (with the amount) and **Added to credits**. A step changes only when AgentLink has checked, never on a timer. To turn arrived funds into credits, you will press **Add $X to your credits** and confirm as before.
 
 Back to [The local app](README.md).

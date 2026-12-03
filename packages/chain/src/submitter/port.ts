@@ -177,7 +177,7 @@ export function batchCalldata(items: readonly SubmitItem[]): Hex {
 const ABSENT_RECORD = Object.freeze({
   signer: ZERO_ADDRESS as string,
   recordStructHash: `0x${'0'.repeat(64)}`,
-  receiptAt: Object.freeze([]) as readonly bigint[],
+  receiptTimestamps: Object.freeze([]) as readonly bigint[],
 });
 
 /** The contract error name in revert data, or `reverted`. */
@@ -283,7 +283,7 @@ export function createSubmitterChain(
       throw error;
     }
     if (typeof raw !== 'string') throw new ChainError('bad_answer');
-    let stored: { signer: string; recordStructHash: string; receiptAt: readonly bigint[] };
+    let stored: { signer: string; recordStructHash: string; receiptTimestamps: readonly bigint[] };
     try {
       stored = decodeFunctionResult({
         abi: NOTARY_CLIENT_ABI,
@@ -344,7 +344,7 @@ export function createSubmitterChain(
       if (typeof gas === 'string') return failedOrPaused(gas);
       // The checks passed; the type already set means the batch would skip it (05 §3.3).
       const stored = await getRecord(item.recordId);
-      const at = stored.receiptAt[item.receipt.receiptType - 1] ?? 0n;
+      const at = stored.receiptTimestamps[item.receipt.receiptType - 1] ?? 0n;
       return at !== 0n ? { outcome: 'skipped' } : { outcome: 'ok', gas };
     },
 
@@ -353,7 +353,7 @@ export function createSubmitterChain(
       if (stored.signer.toLowerCase() === ZERO_ADDRESS) return { charged: false, set: [] };
       const set: number[] = [];
       for (let t = 1; t <= 4; t += 1) {
-        if ((stored.receiptAt[t - 1] ?? 0n) !== 0n) set.push(t);
+        if ((stored.receiptTimestamps[t - 1] ?? 0n) !== 0n) set.push(t);
       }
       return { charged: true, set };
     },

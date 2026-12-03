@@ -61,7 +61,7 @@ flowchart LR
 | Verify | `apps/verify` and CLI | Browser, CLI | Verify proof packs against the chain via public RPC |
 | Submitter | `apps/submitter` | 4thTech Worker | Submits signed records and receipts, pays gas, recovers it from fees |
 | Encrypted drop | `apps/drop` | 4thTech Worker + R2 | Default store for file ciphertext; random object keys, no file names, 7-day expiry |
-| Contracts | private `occ-v2-contracts` | EVM test networks today | `OCCFeeVault`, `OCCNotary`; `OCCRegistry` planned (M2) |
+| Contracts | private `occ-v2-contracts` | EVM test networks today | `FeeVault`, `Notary`; `OCCRegistry` planned (M2) |
 
 ## The local app
 

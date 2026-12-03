@@ -257,11 +257,11 @@ async function packOf(from: TestAgent, to: TestAgent, envelope: Envelope, cek: U
     signer: from.id,
     timestamp: BigInt(notarizedAt),
     kind: 1,
-    receiptFlags: 1,
+    receiptBitmap: 1,
     envelopeHash: envHash,
     recipientCommitment: record.recipientCommitment,
     recordStructHash: encodeHex0x(hashRecord(domain, record).structHash),
-    receiptAt: [BigInt(deliveredAt), 0n, 0n, 0n],
+    receiptTimestamps: [BigInt(deliveredAt), 0n, 0n, 0n],
   };
   const iso = (s: number) => new Date(s * 1000).toISOString().replace('.000Z', 'Z');
   const pack = (signer: object | undefined) => ({

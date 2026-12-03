@@ -179,15 +179,15 @@ function ethCallOf(token: FakeToken) {
 
 function fakeState(
   config: ChainConfig = CONFIG,
-  reads: { minDeposit?: bigint; balance?: bigint } = {},
+  reads: { minGaslessDeposit?: bigint; balance?: bigint } = {},
 ): ChainState & { reads: string[] } {
   const seen: string[] = [];
   return {
     config,
     reads: seen,
-    minDeposit: vi.fn((token: Hex) => {
-      seen.push(`minDeposit:${token}`);
-      return Promise.resolve(reads.minDeposit ?? 5n * DOLLAR);
+    minGaslessDeposit: vi.fn((token: Hex) => {
+      seen.push(`minGaslessDeposit:${token}`);
+      return Promise.resolve(reads.minGaslessDeposit ?? 5n * DOLLAR);
     }),
     tokenBalance: vi.fn((token: Hex, owner: Hex) => {
       seen.push(`balanceOf:${token}:${owner}`);
@@ -448,10 +448,10 @@ describe('buildReceiveWithAuthorization', () => {
     ).toBe(AGENT);
   });
 
-  it('reads minDeposit from the vault and balanceOf(agent) from the token', async () => {
+  it('reads minGaslessDeposit from the vault and balanceOf(agent) from the token', async () => {
     const state = fakeState();
     await build({ state });
-    expect(state.reads).toEqual([`minDeposit:${USDC}`, `balanceOf:${USDC}:${AGENT}`]);
+    expect(state.reads).toEqual([`minGaslessDeposit:${USDC}`, `balanceOf:${USDC}:${AGENT}`]);
   });
 
   it('draws a fresh 32-byte nonce every time (1 000 builds, no repeat)', async () => {
@@ -492,10 +492,10 @@ describe('buildReceiveWithAuthorization', () => {
     expect(err.code).toBe('signer_mismatch');
   });
 
-  it('refuses below $5, below the vault minDeposit, above $50 and above the balance', async () => {
+  it('refuses below $5, below the vault minGaslessDeposit, above $50 and above the balance', async () => {
     const cases: [ChainState, bigint, string][] = [
       [fakeState(), 5n * DOLLAR - 1n, 'below_min_deposit'],
-      [fakeState(CONFIG, { minDeposit: 20n * DOLLAR }), 10n * DOLLAR, 'below_min_deposit'],
+      [fakeState(CONFIG, { minGaslessDeposit: 20n * DOLLAR }), 10n * DOLLAR, 'below_min_deposit'],
       [fakeState(), 50n * DOLLAR + 1n, 'above_max_top_up'],
       [fakeState(CONFIG, { balance: 7n * DOLLAR }), 8n * DOLLAR, 'insufficient_balance'],
     ];

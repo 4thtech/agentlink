@@ -100,8 +100,8 @@ interface Row {
   credits?: bigint;
   /** Stablecoin balance in micro-dollars; counted only where the gasless top-up exists. */
   balance?: bigint;
-  /** The vault's minDeposit in micro-dollars (gasless top-up only). */
-  minDeposit?: bigint;
+  /** The vault's minGaslessDeposit in micro-dollars (gasless top-up only). */
+  minGaslessDeposit?: bigint;
 }
 
 function scale(config: ChainConfig, token: FeeTokenSymbol, micros: bigint): bigint {
@@ -119,9 +119,9 @@ function funding(rows: Row[], unavailable: number[] = []): FundingDetection {
           quote: quoteOf(r.config, token, r.fee),
           credits: scale(r.config, token, r.credits ?? 0n),
           topUpBalance: r.balance === undefined ? null : scale(r.config, token, r.balance),
-          ...(r.minDeposit === undefined
+          ...(r.minGaslessDeposit === undefined
             ? {}
-            : { minDeposit: scale(r.config, token, r.minDeposit) }),
+            : { minGaslessDeposit: scale(r.config, token, r.minGaslessDeposit) }),
         },
       ],
     };
@@ -199,16 +199,26 @@ describe('pickChain: the 07 §6.3 order, no user choice (D-40)', () => {
       want: { status: 'ok', chainId: 10200, reason: 'default', payFrom: 'credits' },
     },
     {
-      name: 'gasless top-up: a balance below the vault minDeposit does not fund',
+      name: 'gasless top-up: a balance below the vault minGaslessDeposit does not fund',
       rows: () => [
-        { config: baseTopUp(), fee: 10n * CENT, balance: 300n * CENT, minDeposit: 500n * CENT },
+        {
+          config: baseTopUp(),
+          fee: 10n * CENT,
+          balance: 300n * CENT,
+          minGaslessDeposit: 500n * CENT,
+        },
       ],
       want: { status: 'needs_credits', chainId: 84532 },
     },
     {
-      name: 'gasless top-up: a balance covering the minDeposit funds',
+      name: 'gasless top-up: a balance covering the minGaslessDeposit funds',
       rows: () => [
-        { config: baseTopUp(), fee: 10n * CENT, balance: 500n * CENT, minDeposit: 500n * CENT },
+        {
+          config: baseTopUp(),
+          fee: 10n * CENT,
+          balance: 500n * CENT,
+          minGaslessDeposit: 500n * CENT,
+        },
       ],
       want: { status: 'ok', chainId: 84532, reason: 'cheapest', payFrom: 'top_up' },
     },
@@ -288,7 +298,7 @@ describe('pickChain: the 07 §6.3 order, no user choice (D-40)', () => {
     });
   });
 
-  it('the top-up amount is the shortfall, at least the vault minDeposit where gasless', () => {
+  it('the top-up amount is the shortfall, at least the vault minGaslessDeposit where gasless', () => {
     const plain = pickChain(funding([{ config: base(), fee: 10n * CENT, credits: 4n * CENT }]));
     expect(plain).toMatchObject({ topUp: { usd: '0.06', feeUsd: '0.1' } });
     const withMin = pickChain(
@@ -298,7 +308,7 @@ describe('pickChain: the 07 §6.3 order, no user choice (D-40)', () => {
           fee: 10n * CENT,
           credits: 4n * CENT,
           balance: 0n,
-          minDeposit: 500n * CENT,
+          minGaslessDeposit: 500n * CENT,
         },
       ]),
     );
@@ -455,7 +465,7 @@ interface FakeChain {
   fee?: (token: string) => bigint;
   credits?: (payer: string, token: string) => bigint;
   balance?: (token: string, owner: string) => bigint;
-  minDeposit?: (token: string) => bigint;
+  minGaslessDeposit?: (token: string) => bigint;
   fail?: boolean;
   hang?: boolean;
 }
@@ -494,10 +504,11 @@ function fakeFetch(config: ChainConfig, fake: FakeChain) {
       calls.push({ fn: functionName, to, args: a });
       let result: unknown;
       if (functionName === 'quote') {
-        const p = fake.fee?.((a[1] as string).toLowerCase()) ?? 0n;
+        // quote(feeType, appId, token)
+        const p = fake.fee?.((a[2] as string).toLowerCase()) ?? 0n;
         result = [p, 0n, p];
-      } else if (functionName === 'minDeposit') {
-        result = fake.minDeposit?.((a[0] as string).toLowerCase()) ?? 0n;
+      } else if (functionName === 'minGaslessDeposit') {
+        result = fake.minGaslessDeposit?.((a[0] as string).toLowerCase()) ?? 0n;
       } else if (functionName === 'creditsOf') {
         result =
           fake.credits?.((a[0] as string).toLowerCase(), (a[1] as string).toLowerCase()) ?? 0n;
@@ -561,11 +572,11 @@ describe('detectFunding: credits, quotes and top-up balances on every chain, in 
     const b = reader(c, {
       fee: USDC_FEE,
       balance: () => 7_000_000n,
-      minDeposit: () => 5_000_000n,
+      minGaslessDeposit: () => 5_000_000n,
     });
     const d = await detectFunding([b.reader], PAYER, { feeType: 'NOTARIZE' });
     expect(d.chains[0]?.options[0]?.topUpBalance).toBe(7_000_000n);
-    expect(d.chains[0]?.options[0]?.minDeposit).toBe(5_000_000n);
+    expect(d.chains[0]?.options[0]?.minGaslessDeposit).toBe(5_000_000n);
     expect(b.calls.find((x) => x.fn === 'balanceOf')?.args).toEqual([
       expect.stringMatching(new RegExp(`^${PAYER}$`, 'i')),
     ]);

@@ -90,7 +90,7 @@ describe('files.deleteAfter: receipt, the DELIVERED receipt deletes the stored o
   it('a DELIVERED receipt on-chain: the object is deleted once and the file-key row is gone', async () => {
     const envelopeId = await sendFile();
     const recordId = await notarize(envelopeId);
-    expect(chain.records.get(recordId)?.receiptAt[0]).not.toBe(0n);
+    expect(chain.records.get(recordId)?.receiptTimestamps[0]).not.toBe(0n);
     expect(own.objects.size).toBe(1);
 
     expect(await a.client.deleteFilesOnReceipt()).toEqual({ deleted: 1, failed: 0 });
@@ -152,7 +152,7 @@ describe('files.deleteAfter: receipt, the DELIVERED receipt deletes the stored o
     expect(proof).toMatchObject({ status: 'ok' });
     await deliver(b, a);
     const recordId = (proof as { recordId: string }).recordId;
-    expect(chain.records.get(recordId)?.receiptAt[0]).not.toBe(0n);
+    expect(chain.records.get(recordId)?.receiptTimestamps[0]).not.toBe(0n);
     // A holds the inbound envelope and a `received` record of it. Inbound `files` rows arrive with
     // M1-7f-2; one is planted here (sealed under A's store key, naming B's object) so a pass that
     // selected inbound rows would delete B's object.
@@ -209,7 +209,7 @@ describe('files.deleteAfter: receipt, the DELIVERED receipt deletes the stored o
     expect(own.objects.size).toBe(60);
     const envelopeId = await sendFile();
     const recordId = await notarize(envelopeId);
-    expect(chain.records.get(recordId)?.receiptAt[0]).not.toBe(0n);
+    expect(chain.records.get(recordId)?.receiptTimestamps[0]).not.toBe(0n);
 
     expect(await a.client.deleteFilesOnReceipt()).toEqual({ deleted: 1, failed: 0 });
     expect(own.objects.size).toBe(60);
@@ -232,7 +232,7 @@ describe('a forged receipt or proof from the contact deletes nothing (M1-1g-h)',
   it('a receipt row in the local store, without the receipt on-chain, deletes nothing', async () => {
     const envelopeId = await sendFile();
     const recordId = await notarize(envelopeId);
-    expect(chain.records.get(recordId)?.receiptAt[0]).toBe(0n);
+    expect(chain.records.get(recordId)?.receiptTimestamps[0]).toBe(0n);
     // A forged local DELIVERED for A's own record: only the chain counts.
     await a.store.transaction((tx) =>
       tx.insert('receipts', {
@@ -261,7 +261,7 @@ describe('a forged receipt or proof from the contact deletes nothing (M1-1g-h)',
     expect(
       await a.client.acknowledge({ envelopeId: reply.envelopeId, type: 'delivered' }),
     ).toMatchObject({ status: 'ok' });
-    expect(chain.records.get(recordId)?.receiptAt[0]).not.toBe(0n);
+    expect(chain.records.get(recordId)?.receiptTimestamps[0]).not.toBe(0n);
     // The contact's record as A stores it, pointed at A's own sent envelope (a forged `proof`
     // body naming it): a record A did not make never counts.
     await a.store.transaction((tx) =>
@@ -281,7 +281,7 @@ describe('files.deleteAfter: expiry (the default) or no DELIVERED receipt: nothi
     });
     const envelopeId = await sendFile();
     const recordId = await notarize(envelopeId);
-    expect(chain.records.get(recordId)?.receiptAt[0]).not.toBe(0n);
+    expect(chain.records.get(recordId)?.receiptTimestamps[0]).not.toBe(0n);
     expect(await a.client.deleteFilesOnReceipt()).toEqual({ deleted: 0, failed: 0 });
     expect(own.objects.size).toBe(1);
   });
@@ -293,7 +293,7 @@ describe('files.deleteAfter: expiry (the default) or no DELIVERED receipt: nothi
     });
     const envelopeId = await sendFile();
     const recordId = await notarize(envelopeId);
-    expect(chain.records.get(recordId)?.receiptAt[0]).toBe(0n);
+    expect(chain.records.get(recordId)?.receiptTimestamps[0]).toBe(0n);
     expect(await a.client.deleteFilesOnReceipt()).toEqual({ deleted: 0, failed: 0 });
     expect(own.objects.size).toBe(1);
   });

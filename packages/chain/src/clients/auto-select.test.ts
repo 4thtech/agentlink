@@ -6,11 +6,11 @@
 // path is the faucet's native xDAI `depositFor`. The shipped allowlist is pinned in clients.test.ts.
 import type { Hex } from 'viem';
 import { describe, expect, it, vi } from 'vitest';
-import type { ChainConfig, FeeTokenSymbol } from '../config/index.js';
+import type { ChainConfig } from '../config/index.js';
 import type { FeeQuote } from '../fees/index.js';
-import { buildDepositFor, isFaucetChain } from '../fees/faucet.js';
+import { isFaucetChain } from '../fees/faucet.js';
 import { pickChain, type ChainFunding, type FundingDetection } from '../select/index.js';
-import { autoSelectableChains, chainRegistry, getChainConfig } from './index.js';
+import { autoSelectableChains, chainRegistry, getChainConfig, selectChain } from './index.js';
 import { autoSelectableFrom } from './registry.js';
 
 vi.mock('../fees/faucet.js', async (importOriginal) => {
@@ -60,55 +60,53 @@ function sameFee(fee: bigint, credits: bigint): FundingDetection {
   return { payer: PAYER, chains, unavailable: [] };
 }
 
-describe('automatic selection once the faucet serves Gnosis Chiado (M1-3j-b)', () => {
-  it('selects every registry chain the faucet serves, Chiado included', () => {
+describe('automatic selection holds Gnosis Chiado back (OCC-ABI-V2-CAMPAIGN2)', () => {
+  it('never selects Chiado automatically, though the registry and the faucet still know it', () => {
     const ids = autoSelectableChains().map((c) => c.chainId);
-    expect([...ids].sort((a, b) => a - b)).toEqual([10200, 84532]);
-    expect(ids).toEqual(
-      chainRegistry()
-        .filter((c) => isFaucetChain(c.chainId))
-        .map((c) => c.chainId),
-    );
+    expect(ids).toEqual([84532]);
+    expect(ids).not.toContain(10200);
+    expect(getChainConfig(10200)).toBeDefined();
+    expect(isFaucetChain(10200)).toBe(true);
+    expect(
+      autoSelectableFrom(chainRegistry())
+        .map((c) => c.chainId)
+        .includes(10200),
+    ).toBe(false);
   });
 
-  it('an unfunded payer at equal fees gets the documented tie-break: the lower chain ID, Chiado', () => {
-    const picked = pickChain(sameFee(5n * CENT, 0n));
-    expect(picked).toMatchObject({
+  it('an unfunded payer is routed to Base Sepolia, never Chiado', () => {
+    expect(pickChain(sameFee(5n * CENT, 0n))).toMatchObject({
       status: 'needs_credits',
-      topUp: { chainId: 10200, chain: 'gnosis-chiado', token: 'NATIVE', agentAddress: PAYER },
+      topUp: { chainId: 84532, agentAddress: PAYER },
     });
   });
 
-  it('the top-up route lands on a chain the faucet serves, with its native xDAI depositFor', () => {
-    const picked = pickChain(sameFee(5n * CENT, 0n));
-    if (picked.status !== 'needs_credits') throw new Error('expected needs_credits');
-    expect(isFaucetChain(picked.topUp.chainId)).toBe(true);
-    const chiado = getChainConfig(picked.topUp.chainId) as ChainConfig;
-    const steps = buildDepositFor(chiado, {
-      agent: PAYER,
-      token: picked.topUp.token as FeeTokenSymbol,
-      amount: 10n ** 18n,
-    });
-    expect(steps).toHaveLength(1);
-    expect(steps[0]).toMatchObject({
-      purpose: 'deposit',
-      to: chiado.contracts.vault,
-      value: 10n ** 18n,
-    });
-  });
-
-  it('funded on both at equal fees: Chiado (lower chain ID) pays', () => {
+  it('funded on every automatic chain: Base Sepolia pays', () => {
     expect(pickChain(sameFee(5n * CENT, 100n * CENT))).toMatchObject({
       status: 'ok',
-      chainId: 10200,
+      chainId: 84532,
     });
+  });
+
+  it('credits that exist only on Chiado are not used by automatic selection', () => {
+    const chains: ChainFunding[] = autoSelectableChains().map((config) => ({
+      config,
+      options: [{ quote: quoteOf(config, 5n * CENT), credits: 0n, topUpBalance: null }],
+    }));
+    const picked = pickChain({ payer: PAYER, chains, unavailable: [] });
+    expect(picked.status).toBe('needs_credits');
+    if (picked.status === 'needs_credits') expect(picked.topUp.chainId).toBe(84532);
+  });
+
+  it('an explicit override can still name Chiado', () => {
+    expect(selectChain({ chainId: 10200 }).chainId).toBe(10200);
   });
 
   it('fails closed on a non-testnet entry, even with its chain ID on the faucet allowlist', () => {
-    const chiado = getChainConfig(10200) as ChainConfig;
-    const asMainnet: ChainConfig = { ...chiado, testnet: false };
+    const base = getChainConfig(84532) as ChainConfig;
+    const asMainnet: ChainConfig = { ...base, testnet: false };
     expect(isFaucetChain(asMainnet.chainId)).toBe(true);
     expect(autoSelectableFrom([asMainnet]).map((c) => c.chainId)).toEqual([]);
-    expect(autoSelectableFrom([asMainnet, chiado]).map((c) => c.chainId)).toEqual([10200]);
+    expect(autoSelectableFrom([asMainnet, base]).map((c) => c.chainId)).toEqual([84532]);
   });
 });

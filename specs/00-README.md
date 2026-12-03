@@ -76,7 +76,7 @@ The technical glossary for readers outside this folder (with the user-facing ter
 | **Proof / Notarize** | Paid tier: an on-chain record of an envelope's hash, with receipts |
 | **Receipt** | Signed acknowledgement by the recipient (delivered, opened, accepted, rejected), recorded on-chain |
 | **Proof pack** | Exportable bundle (record ID, chain, envelope hash, receipts, optional disclosed key) that a third party can verify |
-| **Credits** | Prepaid balance in the `OCCFeeVault` contract used to pay fees, enabling gasless notarization; withdrawable by the payer at any time |
+| **Credits** | Prepaid balance in the `FeeVault` contract used to pay fees, enabling gasless notarization; withdrawable by the payer at any time |
 | **Submitter** | Any party that submits a signed record to chain; 4thTech runs one for convenience, but anyone can |
 | **Policy** | Owner-defined limits on what an agent may do without approval |
 | **OCC v1** | Existing 4thTech protocol (Mails, Chat, Users, AppFeeManager…) — legacy |

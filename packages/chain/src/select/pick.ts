@@ -23,10 +23,10 @@ export interface FundingOption {
    */
   readonly topUpBalance: bigint | null;
   /**
-   * The vault's `minDeposit(token)` for a gasless top-up, base units; `null` where no gasless
+   * The vault's `minGaslessDeposit(token)` for a gasless top-up, base units; `null` where no gasless
    * top-up exists (12 §4.1). Absent in a hand-built detection: treated as `null`.
    */
-  readonly minDeposit?: bigint | null;
+  readonly minGaslessDeposit?: bigint | null;
 }
 
 /** One chain that answered in time. */
@@ -62,7 +62,7 @@ export interface TopUpRoute {
   readonly token: FeeTokenSymbol;
   /**
    * The amount to add in USD, rounded up: the shortfall (fee − credits in that token) or, where a
-   * gasless top-up exists, at least the vault's `minDeposit`.
+   * gasless top-up exists, at least the vault's `minGaslessDeposit`.
    */
   readonly usd: string;
   /** The fee for this action in USD. */
@@ -135,10 +135,10 @@ function gasless(config: ChainConfig, option: FundingOption): boolean {
   return fee?.eip3009 === true && option.topUpBalance !== null;
 }
 
-/** Base units to add before the action is funded: the shortfall, at least `minDeposit` when gasless. */
+/** Base units to add before the action is funded: the shortfall, at least `minGaslessDeposit` when gasless. */
 function topUpUnits(config: ChainConfig, option: FundingOption): bigint {
   const short = option.quote.total > option.credits ? option.quote.total - option.credits : 0n;
-  const min = gasless(config, option) ? (option.minDeposit ?? 0n) : 0n;
+  const min = gasless(config, option) ? (option.minGaslessDeposit ?? 0n) : 0n;
   return short > min ? short : min;
 }
 

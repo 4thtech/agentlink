@@ -361,7 +361,7 @@ describe("the KeyStore's direct-mode allowlist matches the shipped chains and AB
       return toFunctionSelector(f);
     };
     expect({ ...DIRECT_TX_SELECTORS }).toEqual({
-      notarizeDirect: sel(NOTARY_CLIENT_ABI as Abi, 'notarizeDirect'),
+      notarizeAndPay: sel(NOTARY_CLIENT_ABI as Abi, 'notarizeAndPay'),
       notarizeBatch: sel(NOTARY_CLIENT_ABI as Abi, 'notarizeBatch'),
       acknowledge: sel(NOTARY_CLIENT_ABI as Abi, 'acknowledge'),
       acknowledgeBatch: sel(NOTARY_CLIENT_ABI as Abi, 'acknowledgeBatch'),

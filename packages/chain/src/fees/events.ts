@@ -3,7 +3,7 @@
 // A log counts only when it comes from the configured (canonical) vault address, is final in the
 // RPC's view (not `removed`, not pending), decodes strictly against the client ABI, names an offered
 // fee token, and moves a nonzero amount. Anyone can emit a zero-amount `Deposited` (deposit 0),
-// `Swept` or `IntegratorWithdrawn`, so those are ignored rather than shown.
+// `Swept` or `IntegratorFeesWithdrawn`, so those are ignored rather than shown.
 //
 // The history read asks the vault address only, for one payer, over a bounded block range. Proof
 // verification never reads logs (07 §8, M1-4d): some RPCs prune them.
@@ -20,21 +20,21 @@ export const MAX_LOG_BLOCK_SPAN = 10_000n;
 
 /** The events that change or explain a payer's credits, and the vault's own movements. */
 export type CreditEventName =
-  'Deposited' | 'Withdrawn' | 'Charged' | 'Swept' | 'IntegratorWithdrawn';
+  'Deposited' | 'Withdrawn' | 'Charged' | 'Swept' | 'IntegratorFeesWithdrawn';
 
 const CREDIT_EVENTS: readonly CreditEventName[] = Object.freeze([
   'Deposited',
   'Withdrawn',
   'Charged',
   'Swept',
-  'IntegratorWithdrawn',
+  'IntegratorFeesWithdrawn',
 ]);
 /** Events whose `amount` must be nonzero to count. */
 const AMOUNT_EVENTS: readonly string[] = Object.freeze([
   'Deposited',
   'Withdrawn',
   'Swept',
-  'IntegratorWithdrawn',
+  'IntegratorFeesWithdrawn',
 ]);
 /** The payer's own events, read by `readCreditHistory`. */
 const PAYER_EVENTS: readonly CreditEventName[] = Object.freeze([

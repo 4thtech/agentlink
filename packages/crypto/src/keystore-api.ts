@@ -225,7 +225,7 @@ export interface KeyStore extends EnvelopeKeys {
    *
    * It is never a general transaction signer: only EIP-1559 on a chain of DIRECT_TX_ALLOWLIST (the
    * launch testnets; never a mainnet), to that chain's Notary, fee vault or an offered fee token
-   * (never a contract creation), with one of the direct-mode calls (`notarizeDirect`,
+   * (never a contract creation), with one of the direct-mode calls (`notarizeAndPay`,
    * `notarizeBatch`, `acknowledge`, `acknowledgeBatch`; `deposit`, `withdraw` to this agent's own
    * address; `approve` with the vault as spender), bounded value, calldata, gas and fees
    * (directTransactionSnapshot). Anything else is CryptoInputError `transaction_refused` with the

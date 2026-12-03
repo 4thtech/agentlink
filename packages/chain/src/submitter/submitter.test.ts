@@ -310,7 +310,7 @@ const RPC_URL = 'https://rpc.provider-one.io/v1/secret-path-key';
 type StoredRecord = {
   signer: Hex;
   structHash: Hex;
-  receiptAt: [bigint, bigint, bigint, bigint];
+  receiptTimestamps: [bigint, bigint, bigint, bigint];
 };
 
 interface MockChain {
@@ -438,11 +438,11 @@ function mockFetch(chain: MockChain) {
                 signer: stored?.signer ?? ZERO_ADDRESS,
                 timestamp: stored ? 1n : 0n,
                 kind: stored ? 1 : 0,
-                receiptFlags: 0,
+                receiptBitmap: 0,
                 envelopeHash: hash32('00'),
                 recipientCommitment: hash32('00'),
                 recordStructHash: stored?.structHash ?? hash32('00'),
-                receiptAt: stored?.receiptAt ?? [0n, 0n, 0n, 0n],
+                receiptTimestamps: stored?.receiptTimestamps ?? [0n, 0n, 0n, 0n],
               } as never,
             }),
           );
@@ -526,13 +526,13 @@ describe('createSubmitterChain (the Worker’s chain port)', () => {
     chain.records.set(item.recordId, {
       signer: AGENT,
       structHash: encodeHex0x(recordStructHash(item.record)) as Hex,
-      receiptAt: [0n, 0n, 0n, 0n],
+      receiptTimestamps: [0n, 0n, 0n, 0n],
     });
     expect(await p.simulateItem(item)).toEqual({ outcome: 'skipped' });
     chain.records.set(item.recordId, {
       signer: AGENT,
       structHash: hash32('99'),
-      receiptAt: [0n, 0n, 0n, 0n],
+      receiptTimestamps: [0n, 0n, 0n, 0n],
     });
     expect(await p.simulateItem(item)).toEqual({ outcome: 'failed', error: 'RecordExists' });
   });
@@ -545,6 +545,13 @@ describe('createSubmitterChain (the Worker’s chain port)', () => {
     expect(await p.simulateItem(item)).toEqual({ outcome: 'failed', error: 'InsufficientCredits' });
     chain.revertWith = { name: 'InvalidSignature' };
     expect(await p.simulateItem(item)).toEqual({ outcome: 'failed', error: 'InvalidSignature' });
+    // Campaign-2 names (the rewritten contracts): renamed and new errors decode by name.
+    chain.revertWith = { name: 'FeeTokenNotAllowed', args: [ZERO_ADDRESS] };
+    expect(await p.simulateItem(item)).toEqual({ outcome: 'failed', error: 'FeeTokenNotAllowed' });
+    chain.revertWith = { name: 'ZeroAmount' };
+    expect(await p.simulateItem(item)).toEqual({ outcome: 'failed', error: 'ZeroAmount' });
+    chain.revertWith = { name: 'NativeValueMismatch' };
+    expect(await p.simulateItem(item)).toEqual({ outcome: 'failed', error: 'NativeValueMismatch' });
     chain.revertWith = { name: 'EnforcedPause' };
     expect(await p.simulateItem(item)).toEqual({ outcome: 'paused' });
     expect(await p.simulateBatch([item])).toEqual({
@@ -567,13 +574,13 @@ describe('createSubmitterChain (the Worker’s chain port)', () => {
     chain.records.set(recordId, {
       signer: AGENT,
       structHash: hash32('77'),
-      receiptAt: [0n, 0n, 0n, 0n],
+      receiptTimestamps: [0n, 0n, 0n, 0n],
     });
     expect(await p.simulateItem(item)).toEqual({ outcome: 'ok', gas: 150_000n });
     chain.records.set(recordId, {
       signer: AGENT,
       structHash: hash32('77'),
-      receiptAt: [5n, 0n, 0n, 0n],
+      receiptTimestamps: [5n, 0n, 0n, 0n],
     });
     expect(await p.simulateItem(item)).toEqual({ outcome: 'skipped' });
   });
@@ -587,13 +594,13 @@ describe('createSubmitterChain (the Worker’s chain port)', () => {
     chain.records.set(recordId, {
       signer: AGENT,
       structHash: hash32('77'),
-      receiptAt: [0n, 0n, 0n, 0n],
+      receiptTimestamps: [0n, 0n, 0n, 0n],
     });
     expect(await p.recordReceipts(recordId)).toEqual({ charged: true, set: [] });
     chain.records.set(recordId, {
       signer: AGENT,
       structHash: hash32('77'),
-      receiptAt: [5n, 0n, 6n, 0n],
+      receiptTimestamps: [5n, 0n, 6n, 0n],
     });
     expect(await p.recordReceipts(recordId)).toEqual({ charged: true, set: [1, 3] });
     // One read: getRecord only; no estimate, no balance or credit read of anyone.
@@ -1074,7 +1081,7 @@ describe('the port reads "absent" only from RecordNotFound (M1-4c-c, 04 §5, I-3
     chain.records.set(hash32('36'), {
       signer: ZERO_ADDRESS as Hex,
       structHash: hash32('00'),
-      receiptAt: [0n, 0n, 0n, 0n],
+      receiptTimestamps: [0n, 0n, 0n, 0n],
     });
     const p = port(chain);
     await expect(p.recordReceipts(hash32('36'))).rejects.toMatchObject({ code: 'bad_answer' });

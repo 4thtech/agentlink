@@ -151,18 +151,19 @@ describe('savePack', () => {
 });
 
 describe('nodeProofs: the default chain set (M1-3j-b)', () => {
-  it('routes automatic selection to exactly the chains the testnet faucet serves', () => {
-    // Gnosis Chiado (10200) joined when the faucet allowlist named it (M1-3j-c).
+  it('routes automatic selection to the faucet chains minus the held-back ones', () => {
+    // Gnosis Chiado (10200) is held back from automatic selection in 0.5.20
+    // (AUTO_SELECT_HELD_BACK in the chain registry); Base Sepolia is the only automatically selected proof network.
     const proofs = nodeProofs();
     const ids = proofs?.platform.chains.map((c) => c.config.chainId) ?? [];
     expect(ids).toEqual(
       chain
         .chainRegistry()
-        .filter((c) => chain.isFaucetChain(c.chainId))
+        .filter((c) => chain.isFaucetChain(c.chainId) && c.chainId !== 10200)
         .map((c) => c.chainId),
     );
-    expect(ids).toContain(84532);
-    expect(ids).toContain(10200);
+    expect(ids).toEqual([84532]);
+    expect(ids).not.toContain(10200);
   });
 });
 
@@ -309,7 +310,7 @@ describe('nodeProofs: paid calls and status follow the automatic selection (M1-2
       let words: bigint[];
       if (functionName === 'quote') words = [fake.fee, 0n, fake.fee];
       else if (functionName === 'creditsOf') words = [fake.credits ?? 0n];
-      else if (functionName === 'minDeposit') words = [0n];
+      else if (functionName === 'minGaslessDeposit') words = [0n];
       else return Promise.reject(new Error('unexpected function'));
       return answer(`0x${words.map((w) => w.toString(16).padStart(64, '0')).join('')}`);
     };
@@ -381,7 +382,7 @@ describe('nodeProofs: paid calls and status follow the automatic selection (M1-2
     expect(cheapest?.credits[0]?.chain).toBe(THIRD.key);
   });
 
-  it('Gnosis Chiado is selected and read by default: for the paid call and for status (M1-3j-c)', async () => {
+  it('Base Sepolia is the only automatically selected network: for the paid call and for status (M1-3j-c)', async () => {
     const shipped = chain.chainRegistry();
     const chiado = shipped.find((c) => c.chainId === 10200) as chain.ChainConfig;
     const base = shipped.find((c) => c.chainId === 84532) as chain.ChainConfig;
@@ -389,17 +390,27 @@ describe('nodeProofs: paid calls and status follow the automatic selection (M1-2
       [base.chainId, { fee: 100_000n }],
       [chiado.chainId, { fee: 1n, credits: 10n ** 24n }],
     ]);
-    const { fetchFn, hosts } = rpc(fakes, [base, chiado]);
+    const { fetchFn } = rpc(fakes, [base, chiado]);
     // The shipped defaults: no `configs`.
     const proofs = nodeProofs({ fetchFn, submitterUrls: [] })!;
-    // Base Sepolia holds no credits; Chiado is funded, so the paid call pays there.
+    // Chiado is funded but held back from automatic selection: the paid call never pays there,
+    // it asks for credits on Base Sepolia.
     const selection = await coreSelect(proofs);
-    expect(selection).toMatchObject({ status: 'ok', chainId: chiado.chainId, payFrom: 'credits' });
+    expect(selection).toMatchObject({ status: 'needs_credits', topUp: { chainId: base.chainId } });
+    expect(selection).not.toMatchObject({ chainId: chiado.chainId });
     const account = await proofs.tools.account(PAYER);
-    expect(account?.credits.map((c) => c.chain)).toContain(chiado.key);
-    expect(proofs.tools.chainIdOf(chiado.key)).toBe(chiado.chainId);
-    const chiadoHosts = chiado.rpcUrls.map((u) => new URL(u).host);
-    expect(hosts.some((host) => chiadoHosts.includes(host))).toBe(true);
+    expect(account?.credits.map((c) => c.chain)).not.toContain(chiado.key);
+    // Once Base Sepolia holds credits, the paid call and status both follow it.
+    fakes.set(base.chainId, { fee: 100_000n, credits: 5_000_000n });
+    const funded = nodeProofs({ fetchFn, submitterUrls: [] })!;
+    expect(await coreSelect(funded)).toMatchObject({
+      status: 'ok',
+      chainId: base.chainId,
+      payFrom: 'credits',
+    });
+    const fundedAccount = await funded.tools.account(PAYER);
+    expect(fundedAccount?.credits[0]).toMatchObject({ chain: base.key });
+    expect(fundedAccount?.credits.map((c) => c.chain)).not.toContain(chiado.key);
   });
 });
 

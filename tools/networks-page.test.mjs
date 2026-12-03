@@ -64,11 +64,13 @@ describe('networks-and-contracts page', () => {
     }
   });
 
-  it('shows Chiado as live with its deploy transactions, a passed smoke test and automatic use (M1-3j-c)', () => {
+  it('shows Chiado as live with its deploy transactions, its campaign-1 smoke test passed, and held back from automatic use in 0.5.20 (M1-3j-c)', () => {
     expect(page).toMatch(/\| Gnosis Chiado[^\n]*Live/);
     expect(page).not.toMatch(/\| Gnosis Chiado[^\n]*planned/i);
-    expect(page).toMatch(/\| Gnosis Chiado[^\n]*smoke test passed[^\n]*used automatically/i);
-    expect(page).not.toMatch(/smoke test pending|not used by default/i);
+    expect(page).toMatch(
+      /\| Gnosis Chiado[^\n]*smoke test passed[^\n]*held back from automatic selection[^\n]*not chosen automatically/i,
+    );
+    expect(page).not.toMatch(/smoke test pending|not used by default|used automatically/i);
     const hashes = page.match(/gnosis-chiado\.blockscout\.com\/tx\/0x[0-9a-f]{64}\b/g) ?? [];
     expect(new Set(hashes).size).toBe(3);
   });

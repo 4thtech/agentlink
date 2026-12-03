@@ -13,7 +13,7 @@
 // The gasless EIP-3009 top-up (`depositWithAuthorization`) is gated (D-89, M3-4b-t-0): it is not in
 // the client ABI and is never built or called here. `checkGaslessTopUp` is the client-side gate for
 // it: the token must carry the shipped `eip3009` flag (off while the GASLESS_TOPUP_ENABLED kill switch is off), and
-// the amount must reach the vault's `minDeposit(token)` (05 §2.2, 12 §4.1).
+// the amount must reach the vault's `minGaslessDeposit(token)` (05 §2.2, 12 §4.1).
 import { decodeFunctionData, encodeFunctionData, erc20Abi } from 'viem';
 import type { Address, ChainConfig, FeeTokenSymbol } from '../config/index.js';
 import { encodeFeeVaultCall, FEE_VAULT_CLIENT_ABI } from '../clients/calls.js';
@@ -241,13 +241,13 @@ export async function sendDeposit(
 
 /**
  * The client-side gate for a gasless top-up (12 §4.1; 07 §7 `/v1/deposit-authorization`): the token
- * must carry the shipped `eip3009` flag and the amount must reach the vault's `minDeposit`. Refused
+ * must carry the shipped `eip3009` flag and the amount must reach the vault's `minGaslessDeposit`. Refused
  * before any read while the flag is off (D-89). Builds and sends nothing.
  */
 export async function checkGaslessTopUp(
   state: ChainState,
   request: { readonly token: FeeTokenSymbol; readonly amount: bigint },
-): Promise<{ readonly minDeposit: bigint }> {
+): Promise<{ readonly minGaslessDeposit: bigint }> {
   const amount = checkAmount(request.amount);
   const { token, vaultAddress } = offeredToken(state.config, request.token);
   if (token.eip3009 !== true || token.address === null) {
@@ -256,9 +256,9 @@ export async function checkGaslessTopUp(
       'no gasless top-up for that token on this chain',
     );
   }
-  const minDeposit = await state.minDeposit(vaultAddress as Hex);
-  if (amount < minDeposit) {
+  const minGaslessDeposit = await state.minGaslessDeposit(vaultAddress as Hex);
+  if (amount < minGaslessDeposit) {
     throw new ChainInputError('below_min_deposit', 'amount: below the vault minimum deposit');
   }
-  return Object.freeze({ minDeposit });
+  return Object.freeze({ minGaslessDeposit });
 }

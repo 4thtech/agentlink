@@ -13,12 +13,16 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-/** ABI file (abi/<name>.json in the release) -> exported constant. A new file needs an entry here. */
+/**
+ * ABI file (abi/<name>.json in the release) -> exported constant. A new file needs an entry here.
+ * The export names stayed when the contracts were renamed (Notary, FeeVault, ManagedUpgradeable;
+ * campaign-2), so consumers keep binding to occNotaryAbi, occFeeVaultAbi and occManagedAbi.
+ */
 export const ABI_EXPORTS = {
+  IFeeVault: 'occFeeVaultAbi',
+  IManagedUpgradeable: 'occManagedAbi',
+  INotary: 'occNotaryAbi',
   IOCCErrors: 'occErrorsAbi',
-  IOCCFeeVault: 'occFeeVaultAbi',
-  IOCCManaged: 'occManagedAbi',
-  IOCCNotary: 'occNotaryAbi',
   OpenZeppelinInherited: 'openZeppelinInheritedAbi',
 };
 
@@ -87,7 +91,7 @@ export function toSafeRecord(file) {
   if (!sameKeys(file.capabilities, ['depositWithAuthorization'])) {
     throw new Error('address file: unexpected capabilities');
   }
-  if (!sameKeys(file.contracts, ['AccessManager', 'OCCFeeVault', 'OCCNotary'])) {
+  if (!sameKeys(file.contracts, ['AccessManager', 'FeeVault', 'Notary'])) {
     throw new Error('address file: unexpected contracts');
   }
   if (!Array.isArray(file.feeTokens)) throw new Error('address file: feeTokens is not a list');
@@ -96,8 +100,8 @@ export function toSafeRecord(file) {
     depositWithAuthorization: file.capabilities.depositWithAuthorization,
     chainId: file.chainId,
     chainSlug: file.chainKey,
-    notary: hex40(file.contracts.OCCNotary, 'OCCNotary'),
-    vault: hex40(file.contracts.OCCFeeVault, 'OCCFeeVault'),
+    notary: hex40(file.contracts.Notary, 'Notary'),
+    vault: hex40(file.contracts.FeeVault, 'FeeVault'),
     manager: hex40(file.contracts.AccessManager, 'AccessManager'),
     deployBlock: file.deployBlock,
     deployedOn: file.deployedOn,
@@ -128,8 +132,8 @@ export function fromSafeRecord(record) {
     chainKey: record.chainSlug,
     contracts: {
       AccessManager: `0x${record.manager}`,
-      OCCFeeVault: `0x${record.vault}`,
-      OCCNotary: `0x${record.notary}`,
+      FeeVault: `0x${record.vault}`,
+      Notary: `0x${record.notary}`,
     },
     deployBlock: record.deployBlock,
     deployedOn: record.deployedOn,

@@ -68,7 +68,7 @@ Hosting is Cloudflare Workers, with static sites as Workers static assets. The z
 | `@4thtech-io/types`, `crypto`, `chain`, `transport-nostr`, `storage`, `core`, `node`, `ui` | public `packages/*` | Not published: `"private": true`, bundled into `@4thtech-io/agentlink` (owner decision, 2026-10-16, OPS-REL-1). Publishing one later is a decision plus its own trusted publishers | — | — |
 | Claude Desktop extension bundle (06 §7) | public `apps/cli` | OPTIONAL convenience package for one harness (D-91); the product stays harness-agnostic and every MCP harness uses the same `npx -y @4thtech-io/agentlink` server. Built by `release.yml` from the same commit as the npm release, pinned to that version, self-contained (Claude Desktop runtime; per-platform native modules), no secrets; attached to the GitHub release with its SHA-256 and a build provenance attestation; signed when the current format supports it (beta: a 4thTech key, self-signed allowed). Production gate: the npm `latest` click (D-52). Directory listing: M3 | — | Owner |
 | `@4thtech-io/occ-v2-abi` (ABIs + addresses) | contracts release artifacts | Private in-repo workspace package, bundled into the CLI (D-83, `development-process.md` §9.2) | Not published | None: it ships inside the CLI release |
-| `OCCFeeVault`, `OCCNotary` (M1), `OCCRegistry` (M2) proxies and implementations | private `src/`, `script/` | §4.2 testnet (CI, private repo), §4.3 mainnet (by hand) | Testnets | Mainnet: owner by hand after an independent review, with a second person witnessing; `@denisjazbec`'s review recommended |
+| `FeeVault`, `Notary` (M1), `OCCRegistry` (M2) proxies and implementations | private `src/`, `script/` | §4.2 testnet (CI, private repo), §4.3 mainnet (by hand) | Testnets | Mainnet: owner by hand after an independent review, with a second person witnessing; `@denisjazbec`'s review recommended |
 | Contract upgrades and config changes | private repo + Safe | §4.4 (by hand) | Testnet Safe | Owner + Safe signers |
 | Submitter Worker (+ DO rate limits), `submit.` | public `apps/submitter` | Cloudflare deploy workflow (§4.5) | `workers.dev` (automatic) | Automatic after staging smoke (`production`, D-52) |
 | Testnet credits faucet | public `apps/submitter` | §4.5 | `workers.dev` | Part of the submitter; testnet chain IDs only, wherever it runs |
@@ -183,7 +183,7 @@ The testnet key is kept for the testnet campaign (D-71 (1)), so that Chiado, the
 - [ ] M3-1 closed: High and Medium fixed and verified by the auditor; zero open Critical/High (`audit-rules.md` §8).
 - [ ] Audited commit = deploy commit (tag and SHA match the final audit report); bytecode rebuilt from the tag matches the audited build.
 - [ ] The owner's "merge" (D-51, D-52) and an independent review recorded on the release PR (`@denisjazbec`'s review recommended).
-- [ ] Per-chain config verified **independently by two people** against official issuer lists: USDC and USDT addresses and decimals per chain; EIP-3009 flag (native Circle USDC yes; bridged variants checked individually); no fee-on-transfer tokens; initial fees, caps, `minDeposit`; treasury Safe.
+- [ ] Per-chain config verified **independently by two people** against official issuer lists: USDC and USDT addresses and decimals per chain; EIP-3009 flag (native Circle USDC yes; bridged variants checked individually); no fee-on-transfer tokens; initial fees, caps, `minGaslessDeposit`; treasury Safe.
 - [ ] CreateX deployed at its canonical address on each chain (code hash checked).
 - [ ] `evm_version` and Solidity version supported on each chain.
 - [ ] Safes created per chain (≥ 2-of-3); each signer has confirmed their signer address on their own hardware device; the two ops hardware keys (`PAUSER`, `GUARDIAN`) set up.
@@ -210,7 +210,7 @@ DECISION NEEDED (owner): who witnesses when `@denisjazbec` is unavailable.
 - Sourcify and explorer verification (at M3-6, BUSL-1.1 source).
 - Proxy addresses identical across the mainnet chains and equal to the mainnet campaign's address file (05 §9.1); they differ from the testnet addresses (D-71 (1)).
 - Roles: AccessManager members exactly as configured. AccessManager has no member enumeration, so members are reconstructed from the `RoleGranted`/`RoleRevoked` events since the deployment block. The check also confirms: no open `OperationScheduled`; per target, `authority()`, `isTargetClosed` and `getTargetFunctionRole` for every selector, with no restricted selector left at role 0; `getRoleAdmin`, `getRoleGuardian` and `getRoleGrantDelay` for every role; `hasRole(id, deployer)` false for every ID, including 0. Deployer holds no role; selector-to-role mapping, execution delays, grant delays, guardians, role admins and target admin delays as in 05 §5.1, with each delay tier on its own role (`audit-rules.md` CT-5).
-- Implementations have initializers disabled; proxies initialised; config read back (tokens, fees, caps, `minDeposit`, treasury).
+- Implementations have initializers disabled; proxies initialised; config read back (tokens, fees, caps, `minGaslessDeposit`, treasury).
 - Contracts stay paused (05 §5.1). Order: role check (above) → wait until `getRoleGrantDelay` and `getTargetAdminDelay` return the configured values (deployment + 5 days) → the Safe unpauses (`PAUSE_ADMIN`) → smoke test → publish. Each step is recorded.
 - Smoke test with small amounts (after unpausing): deposit credits, `notarize`, `acknowledge`, verify the proof pack via `agentlink verify` and the verify page, withdraw the remaining credits.
 
@@ -226,12 +226,12 @@ Manual and owner-only (§3.2). Agents prepare the evidence below; they never sch
 | Pause charging/notarization | `PAUSER` (ops hardware key + Safe) | 0 |
 | Unpause | Safe → `PAUSE_ADMIN` | 0 |
 | Cancel a scheduled operation | Safe, or `GUARDIAN` (ops hardware key) | 0 |
-| Token allowlist, `minDeposit` | Safe schedules → delay → Safe executes (`CONFIG_ADMIN`) | 48 h |
+| Token allowlist, `minGaslessDeposit` | Safe schedules → delay → Safe executes (`CONFIG_ADMIN`) | 48 h |
 | Roles, guardians, role admins, function-to-role map, target settings (AccessManager administration) | same (`ADMIN_ROLE`) | 7 days, plus the role's grant delay for a new member |
 | Register a module | same (`MODULE_ADMIN`) | 7 days |
 | Remove a module | Safe → `PAUSE_ADMIN` | 0 |
 | Vault, Notary or Registry upgrade | same (`UPGRADER`) | 7 days (users can withdraw first; every module can charge credits, 05 §5) |
-| Raise `maxProtocolFee`, change `integratorFeeCapMultiple` | same (`CAP_RAISER`) | 7 days |
+| Raise `protocolFeeCap`, change `integratorFeeCapMultiple` | same (`CAP_RAISER`) | 7 days |
 | Treasury change | same (`TREASURY_ADMIN`) | 7 days |
 | `freezeUpgrades()` on the Notary | same (`FREEZER`) | 7 days |
 

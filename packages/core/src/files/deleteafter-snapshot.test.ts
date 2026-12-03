@@ -106,7 +106,7 @@ async function notarize(envelopeId: string): Promise<void> {
   expect(proof).toMatchObject({ status: 'ok' });
   await deliver(a, b);
   const recordId = (proof as { recordId: string }).recordId;
-  expect(chain.records.get(recordId)?.receiptAt[0]).not.toBe(0n);
+  expect(chain.records.get(recordId)?.receiptTimestamps[0]).not.toBe(0n);
 }
 
 const fileRow = (envelopeId: string) =>

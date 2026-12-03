@@ -20,7 +20,7 @@ We build in public, in stages, and each stage ends with something you can try. T
 | 4 | Local node | OS keychain and a local database |
 | 5 | MCP server + CLI | How your agent (and you) use AgentLink |
 | 6 | Files | Encrypted drop by default, own storage optional (D-48, D-49) |
-| 7 | Proof | Contracts (OCCFeeVault, OCCNotary), chain client, submitter |
+| 7 | Proof | Contracts (FeeVault, Notary), chain client, submitter |
 | 8 | Apps | Local approval UI, then owner console, then desktop apps for macOS, Windows and Linux |
 | 9 | Cloud agent | Self-host in your own Cloudflare account |
 
@@ -105,7 +105,7 @@ Design is delivered by the owner in three drops so it never blocks the build. Th
 | Task | Package | Acceptance |
 |---|---|---|
 | M1-1 `@4thtech-io/crypto` (rest) | crypto | Test vectors for STREAM file encryption, EIP-712 (`Record`, `Receipt`, `Registration`) with commitments, passkey PRF wrapping and the recovery code pass in all three runtimes |
-| M1-3 Contracts: OCCFeeVault + OCCNotary | contracts | Full unit/fuzz/invariant suite (incl. ERC-1271 signers); gas targets met; Slither/Aderyn clean; deployed to Base Sepolia via CreateX (CREATE3) at the addresses predicted by the fork dry-run; Gnosis Chiado follows later at the same addresses (D-63 (1), build-plan deviation announced by the owner). Proposed (D-63 (2); salts per 05 §9.1): the Chiado run is card M1-3j, checked against the published Base Sepolia addresses |
+| M1-3 Contracts: FeeVault + Notary | contracts | Full unit/fuzz/invariant suite (incl. ERC-1271 signers); gas targets met; Slither/Aderyn clean; deployed to Base Sepolia via CreateX (CREATE3) at the addresses predicted by the fork dry-run; Gnosis Chiado follows later at the same addresses (D-63 (1), build-plan deviation announced by the owner). Proposed (D-63 (2); salts per 05 §9.1): the Chiado run is card M1-3j, checked against the published Base Sepolia addresses |
 | M1-4 `@4thtech-io/chain` | chain | EIP-712 parity with contract test vectors; quote, notarize (direct + submitter), acknowledge, verifyProofPack against testnets; zero-config chain selection (D-40): the client ships the chain list, picks the default chain if funded, otherwise the cheapest funded one, and never asks for a chain outside Advanced |
 | M1-6 `@4thtech-io/storage` (inline + encrypted drop + S3 via aws4fetch) | storage | Upload/presign/download/delete against R2 and MinIO; streaming 1 GB file without loading into memory; `drop` adapter against the drop Worker (signed upload, signed GET, signed delete); storage selection per 07 §5.6 (D-48) |
 | M1-27 Encrypted drop Worker + R2 (D-48) | apps/drop | Signed uploads verified against test vectors; random 128-bit object keys; size cap and weekly quota per drop key, rate limits per drop key and per IP; hard 7-day expiry (Worker check plus R2 lifecycle rule); DELETE only by the uploading drop key; objects served only as attachments; no request URLs, signed URLs, object keys or upload signatures in any log (asserted in tests); deployed to `drop.agentlink.4thtech.io` |
@@ -169,7 +169,7 @@ OCCDeals state machine · x402 settlement linkage · arbitrator disclosure. (Per
 
 ## M6 — Solana (after the EVM chains; D-110)
 
-Direction only, no dates. Once the EVM chains on this plan are deployed (Base and Gnosis in M3, the M4 EVM chains), AgentLink adds Solana: on-chain programs equivalent to OCCNotary and OCCFeeVault, and client support in the chain package, the verifier and the submitter. It starts with a design spike (M6-1) that answers the open questions in D-110 before any program or client code; each program is externally audited before mainnet, like the EVM contracts.
+Direction only, no dates. Once the EVM chains on this plan are deployed (Base and Gnosis in M3, the M4 EVM chains), AgentLink adds Solana: on-chain programs equivalent to Notary and FeeVault, and client support in the chain package, the verifier and the submitter. It starts with a design spike (M6-1) that answers the open questions in D-110 before any program or client code; each program is externally audited before mainnet, like the EVM contracts.
 
 ---
 

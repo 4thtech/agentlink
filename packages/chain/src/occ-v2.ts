@@ -40,8 +40,8 @@ export function loadOccV2Contracts(chainId: number): OccV2Contracts | undefined 
   if (!deployment) return undefined;
   return Object.freeze({
     chainId: deployment.chainId,
-    notary: checksummed(deployment.contracts.OCCNotary),
-    feeVault: checksummed(deployment.contracts.OCCFeeVault),
+    notary: checksummed(deployment.contracts.Notary),
+    feeVault: checksummed(deployment.contracts.FeeVault),
     accessManager: checksummed(deployment.contracts.AccessManager),
     feeTokens: Object.freeze(
       deployment.feeTokens.map(({ address, decimals, eip3009, native, symbol }) =>

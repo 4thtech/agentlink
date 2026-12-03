@@ -250,8 +250,8 @@ describe('notarize → DELIVERED → OPENED → export → verify (acceptance, t
 
     // The proof envelope reaches B; B checks on-chain, then DELIVERED goes out under B's rule.
     await deliver(a, b);
-    expect(stored?.receiptAt[0]).not.toBe(0n);
-    expect(stored?.receiptAt[1]).toBe(0n);
+    expect(stored?.receiptTimestamps[0]).not.toBe(0n);
+    expect(stored?.receiptTimestamps[1]).toBe(0n);
     expect(await receipts(b)).toEqual([
       expect.objectContaining({ record_id: recordId, type: 1, signer: b.id }),
     ]);
@@ -262,7 +262,7 @@ describe('notarize → DELIVERED → OPENED → export → verify (acceptance, t
       recordId,
       receipt: 'OPENED',
     });
-    expect(stored?.receiptAt[1]).not.toBe(0n);
+    expect(stored?.receiptTimestamps[1]).not.toBe(0n);
 
     const view = await a.client.getProof({ envelopeId });
     expect(view?.receipts.map((r) => r.type)).toEqual(['DELIVERED', 'OPENED']);
@@ -379,7 +379,7 @@ describe('notarize → DELIVERED → OPENED → export → verify (acceptance, t
     const recordC = (await c.client.notarize({ envelopeId: fromC })) as { recordId: string };
     await deliver(c, b);
     expect((await receipts(b)).map((r) => r.record_id)).toEqual([recordA.recordId]);
-    expect(onChain(recordC.recordId)?.receiptAt[0]).toBe(0n);
+    expect(onChain(recordC.recordId)?.receiptTimestamps[0]).toBe(0n);
     expect(chain.calls.acknowledge).toBe(1);
   });
 
@@ -1151,7 +1151,7 @@ describe('signed receipts are stored and resent unchanged (04 §5; IR-M1-7g-1 M1
       onChain: true,
     });
     expect(chain.receiptSignatures.at(-1)).toBe(first);
-    expect(onChain(proof.recordId)!.receiptAt[1]).not.toBe(0n);
+    expect(onChain(proof.recordId)!.receiptTimestamps[1]).not.toBe(0n);
   });
 
   it('an approved ACCEPTED that did not land is resent by resubmitPending, not lost with its approval', async () => {
@@ -1165,10 +1165,10 @@ describe('signed receipts are stored and resent unchanged (04 §5; IR-M1-7g-1 M1
     chain.censor = true;
     await b.client.acknowledge({ envelopeId, type: 'accepted', approvalId });
     const first = chain.receiptSignatures.at(-1);
-    expect(onChain(proof.recordId)!.receiptAt[2]).toBe(0n);
+    expect(onChain(proof.recordId)!.receiptTimestamps[2]).toBe(0n);
     chain.censor = false;
     expect(await b.client.proofs.resubmitPending()).toMatchObject({ recorded: 1 });
-    expect(onChain(proof.recordId)!.receiptAt[2]).not.toBe(0n);
+    expect(onChain(proof.recordId)!.receiptTimestamps[2]).not.toBe(0n);
     expect(chain.receiptSignatures.at(-1)).toBe(first);
   });
 
@@ -1185,7 +1185,7 @@ describe('signed receipts are stored and resent unchanged (04 §5; IR-M1-7g-1 M1
     chain.censor = false;
     await b.client.proofs.resubmitPending();
     expect(chain.receiptSignatures.at(-1)).not.toBe(first);
-    expect(onChain(proof.recordId)!.receiptAt[0]).not.toBe(0n);
+    expect(onChain(proof.recordId)!.receiptTimestamps[0]).not.toBe(0n);
   });
 
   it('a deferred ACCEPTED whose submit failed is republished and its part marked done when it lands', async () => {
@@ -1205,7 +1205,7 @@ describe('signed receipts are stored and resent unchanged (04 §5; IR-M1-7g-1 M1
     expect((await part())?.state).toBe('claimed');
     chain.censor = false;
     await b.client.proofs.resubmitPending();
-    expect(onChain(rec.recordId)!.receiptAt[2]).not.toBe(0n);
+    expect(onChain(rec.recordId)!.receiptTimestamps[2]).not.toBe(0n);
     expect((await part())?.state).toBe('done');
   });
 
@@ -1218,7 +1218,7 @@ describe('signed receipts are stored and resent unchanged (04 §5; IR-M1-7g-1 M1
     expect(await receipts(b)).toEqual([]);
     // Now the message itself arrives: the kept proof is checked and DELIVERED signed.
     await deliver(a, b);
-    expect(onChain(rec.recordId)!.receiptAt[0]).not.toBe(0n);
+    expect(onChain(rec.recordId)!.receiptTimestamps[0]).not.toBe(0n);
     expect(await b.client.getProof({ envelopeId })).toMatchObject({ recordId: rec.recordId });
   });
 });
@@ -1238,7 +1238,7 @@ describe('the deferred ACCEPTED receipt (07 §2.1 step 4, D-55)', () => {
     const rec = await recordDirectly(a, b, offer, RECORD_KIND.OFFER);
     await sendProofEnvelope(a, b, { envelopeId: offer, recordId: rec.recordId, salt: rec.salt });
     const stored = onChain(rec.recordId)!;
-    expect(stored.receiptAt[2]).not.toBe(0n);
+    expect(stored.receiptTimestamps[2]).not.toBe(0n);
     const parts = await b.store.transaction((tx) =>
       tx.get('commitment_parts', { approval_id: approvalId, part: 'receipt' }),
     );
@@ -1255,13 +1255,13 @@ describe('the deferred ACCEPTED receipt (07 §2.1 step 4, D-55)', () => {
     const { a, b } = await twoAgents();
     const { envelopeId: offer, recordId } = await offerRecorded(a, b);
     const accepted = await b.client.respondToTerms({ envelopeId: offer, decision: 'accept' });
-    expect(onChain(recordId)!.receiptAt[2]).toBe(0n);
+    expect(onChain(recordId)!.receiptTimestamps[2]).toBe(0n);
     const approvalId = (accepted as { approvalId: string }).approvalId;
     await approve(b, approvalId);
     expect(
       await b.client.respondToTerms({ envelopeId: offer, decision: 'accept', approvalId }),
     ).toMatchObject({ status: 'ok' });
-    expect(onChain(recordId)!.receiptAt[2]).not.toBe(0n);
+    expect(onChain(recordId)!.receiptTimestamps[2]).not.toBe(0n);
     expect((await receipts(b)).filter((r) => r.type === 3)).toHaveLength(1);
   });
 
@@ -1276,7 +1276,7 @@ describe('the deferred ACCEPTED receipt (07 §2.1 step 4, D-55)', () => {
     chain.fund(a.id, 10n * FEE_UNITS);
     const rec = await recordDirectly(a, b, offer, RECORD_KIND.OFFER);
     await sendProofEnvelope(a, b, { envelopeId: offer, recordId: rec.recordId, salt: rec.salt });
-    expect(onChain(rec.recordId)!.receiptAt[2]).toBe(0n);
+    expect(onChain(rec.recordId)!.receiptTimestamps[2]).toBe(0n);
   });
 
   it('an OFFER record of another envelope gets no ACCEPTED', async () => {
@@ -1289,7 +1289,7 @@ describe('the deferred ACCEPTED receipt (07 §2.1 step 4, D-55)', () => {
     const note = await sendText(a, b, 'not the offer');
     const rec = await recordDirectly(a, b, note, RECORD_KIND.MESSAGE);
     await sendProofEnvelope(a, b, { envelopeId: note, recordId: rec.recordId, salt: rec.salt });
-    expect(onChain(rec.recordId)!.receiptAt[2]).toBe(0n);
+    expect(onChain(rec.recordId)!.receiptTimestamps[2]).toBe(0n);
     expect((await receipts(b)).filter((r) => r.type === 3)).toEqual([]);
   });
 });
@@ -1416,7 +1416,7 @@ describe('recipient-side export verifies end to end (07 §8, D-107)', () => {
     ).toMatchObject({ status: 'ok' });
     const rec = await signedRecordOf(a, b, offer, RECORD_KIND.OFFER);
     await sendProofEnvelope(a, b, bodyOf(rec, offer));
-    expect(onChain(rec.recordId)!.receiptAt[2]).not.toBe(0n);
+    expect(onChain(rec.recordId)!.receiptTimestamps[2]).not.toBe(0n);
 
     const exported = await b.client.exportProofPack({ envelopeId: offer });
     expect(exported.status).toBe('ok');
@@ -2663,7 +2663,7 @@ describe('the recipient: a receipt request alone never signs anything (D-109, I-
     expect(await receipts(b)).toEqual([
       expect.objectContaining({ record_id: proof.recordId, type: 1, signer: b.id }),
     ]);
-    expect(onChain(proof.recordId)!.receiptAt[0]).not.toBe(0n);
+    expect(onChain(proof.recordId)!.receiptTimestamps[0]).not.toBe(0n);
     expect(chain.calls.acknowledge).toBe(1);
 
     const second = await b.client.acknowledge({ envelopeId, type: 'delivered' });
@@ -2839,12 +2839,12 @@ describe('`confirm` signs the ACCEPTED receipt on their ACCEPT record (M1-7g-d; 
     expect(asked.status).toBe('pending_approval');
     const approvalId = (asked as { approvalId: string }).approvalId;
     // Nothing is signed before the owner approves (04 §3.4.2).
-    expect(onChain(recordId)!.receiptAt[2]).toBe(0n);
+    expect(onChain(recordId)!.receiptTimestamps[2]).toBe(0n);
     await approve(a, approvalId);
     expect(
       await a.client.respondToTerms({ envelopeId: accept, decision: 'accept', approvalId }),
     ).toMatchObject({ status: 'ok' });
-    expect(onChain(recordId)!.receiptAt[2]).not.toBe(0n);
+    expect(onChain(recordId)!.receiptTimestamps[2]).not.toBe(0n);
     expect((await receipts(a)).filter((r) => r.type === 3)).toHaveLength(1);
     const part = await a.store.transaction((tx) =>
       tx.get('commitment_parts', { approval_id: approvalId, part: 'receipt' }),
@@ -2881,7 +2881,7 @@ describe('`confirm` signs the ACCEPTED receipt on their ACCEPT record (M1-7g-d; 
     expect(
       await a.client.respondToTerms({ envelopeId: accept, decision: 'accept', approvalId }),
     ).toMatchObject({ status: 'ok', receipt: { type: 'ACCEPTED', status: 'submitted' } });
-    expect(onChain(recordId)!.receiptAt[2]).toBe(0n);
+    expect(onChain(recordId)!.receiptTimestamps[2]).toBe(0n);
     chain.censor = false;
   });
 
@@ -2936,7 +2936,7 @@ describe('`confirm` signs the ACCEPTED receipt on their ACCEPT record (M1-7g-d; 
     expect(
       await b.client.respondToTerms({ envelopeId: offer, decision: 'accept', approvalId }),
     ).toMatchObject({ status: 'ok', receipt: { type: 'ACCEPTED', status: 'recorded' } });
-    expect(onChain(rec.recordId)!.receiptAt[2]).not.toBe(0n);
+    expect(onChain(rec.recordId)!.receiptTimestamps[2]).not.toBe(0n);
   });
 
   it('a confirm that is only pending signs nothing, whatever the sync passes', async () => {
@@ -2945,7 +2945,7 @@ describe('`confirm` signs the ACCEPTED receipt on their ACCEPT record (M1-7g-d; 
     expect(asked.status).toBe('pending_approval');
     await a.client.proofs.runDeferredReceipts();
     await a.client.proofs.processInbound([]);
-    expect(onChain(recordId)!.receiptAt[2]).toBe(0n);
+    expect(onChain(recordId)!.receiptTimestamps[2]).toBe(0n);
     expect((await receipts(a)).filter((r) => r.type === 3)).toEqual([]);
   });
 
@@ -2962,7 +2962,7 @@ describe('`confirm` signs the ACCEPTED receipt on their ACCEPT record (M1-7g-d; 
     });
     expect(r.status).toBe('rejected');
     await a.client.proofs.runDeferredReceipts();
-    expect(onChain(recordId)!.receiptAt[2]).toBe(0n);
+    expect(onChain(recordId)!.receiptTimestamps[2]).toBe(0n);
   });
 
   it('an approved accept scope never matches an ACCEPT record', async () => {
@@ -2978,7 +2978,7 @@ describe('`confirm` signs the ACCEPTED receipt on their ACCEPT record (M1-7g-d; 
         signer: b.id,
       }),
     ).toEqual({ status: 'none' });
-    expect(onChain(recordId)!.receiptAt[2]).toBe(0n);
+    expect(onChain(recordId)!.receiptTimestamps[2]).toBe(0n);
   });
 });
 

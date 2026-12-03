@@ -4,7 +4,7 @@
 // here, from the chain, through the configured RPCs.
 //
 // - Reads only. Simulation (`eth_call`, `eth_estimateGas`) is bound to the few client functions the
-//   direct path sends: `notarizeDirect`, `notarizeBatch`, `acknowledge` and `acknowledgeBatch` on
+//   direct path sends: `notarizeAndPay`, `notarizeBatch`, `acknowledge` and `acknowledgeBatch` on
 //   the Notary, `deposit` and `withdraw` (M1-4c-b) on the vault and `approve` on a fee token.
 //   Anything else is refused before any request (`depositWithAuthorization` is not even in the
 //   client ABI, D-89).
@@ -24,7 +24,7 @@ export interface StoredRecord {
   readonly signer: Hex;
   readonly recordStructHash: Hex;
   /** Timestamps for DELIVERED, OPENED, ACCEPTED, REJECTED; 0 where the type is not set. */
-  readonly receiptAt: readonly bigint[];
+  readonly receiptTimestamps: readonly bigint[];
 }
 
 export interface BlockInfo {
@@ -74,8 +74,8 @@ export interface ChainState {
   pendingNonce(address: Hex): Promise<number>;
   nativeBalance(address: Hex): Promise<bigint>;
   allowance(token: Hex, owner: Hex, spender: Hex): Promise<bigint>;
-  /** The vault's `minDeposit(token)` (the gasless top-up floor, 05 §2.2). */
-  minDeposit(token: Hex): Promise<bigint>;
+  /** The vault's `minGaslessDeposit(token)` (the gasless top-up floor, 05 §2.2). */
+  minGaslessDeposit(token: Hex): Promise<bigint>;
   creditsOf(payer: Hex, token: Hex): Promise<bigint>;
   /** An ERC-20 fee token's `balanceOf(owner)`. */
   tokenBalance(token: Hex, owner: Hex): Promise<bigint>;
@@ -83,7 +83,7 @@ export interface ChainState {
 
 /** The functions the direct path may send, per contract. */
 const DIRECT_FUNCTIONS: Readonly<Record<ContractName, readonly string[]>> = Object.freeze({
-  notary: Object.freeze(['notarizeDirect', 'notarizeBatch', 'acknowledge', 'acknowledgeBatch']),
+  notary: Object.freeze(['notarizeAndPay', 'notarizeBatch', 'acknowledge', 'acknowledgeBatch']),
   // `withdraw` (M1-4c-b): through sendWithdraw only, the agent's own credits to its own account;
   // the KeyStore refuses any other recipient.
   vault: Object.freeze(['deposit', 'withdraw']),
@@ -145,7 +145,7 @@ export function createChainState(reader: {
     config,
 
     async getRecord(recordId: Hex, blockNumber?: bigint) {
-      let raw: { signer: string; recordStructHash: string; receiptAt: readonly bigint[] };
+      let raw: { signer: string; recordStructHash: string; receiptTimestamps: readonly bigint[] };
       try {
         raw = await read({
           address: notary,
@@ -178,7 +178,7 @@ export function createChainState(reader: {
       return Object.freeze({
         signer: raw.signer.toLowerCase() as Hex,
         recordStructHash: raw.recordStructHash.toLowerCase() as Hex,
-        receiptAt: Object.freeze([...raw.receiptAt]),
+        receiptTimestamps: Object.freeze([...raw.receiptTimestamps]),
       });
     },
 
@@ -252,11 +252,11 @@ export function createChainState(reader: {
         args: [owner, spender],
       }),
 
-    minDeposit: (token: Hex) =>
+    minGaslessDeposit: (token: Hex) =>
       read<bigint>({
         address: vault,
         abi: FEE_VAULT_CLIENT_ABI as Abi,
-        functionName: 'minDeposit',
+        functionName: 'minGaslessDeposit',
         args: [token],
       }),
 

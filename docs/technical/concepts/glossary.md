@@ -24,7 +24,7 @@ summary: Technical glossary mapping product words used in the app to their techn
 | **Proof** | Record (notarization) | An EIP-712-signed OCC v2 record of an envelope's hash, written on-chain ([Records, receipts and proof packs](proof.md)) |
 | **Proof file** | Proof pack | An exportable bundle (record ID, chain, envelope hash, receipts, optional disclosed key) that anyone can verify ([Proof pack format](../reference/proof-pack-format.md)) |
 | **Public record** | Chain | The EVM network that holds OCC v2 records; picked automatically, test networks today |
-| **Credits** | Fee vault balance | A prepaid balance in `OCCFeeVault` that pays proof fees; withdrawable by the payer ([Payments, credits and trust](payments-credits-and-trust.md)) |
+| **Credits** | Fee vault balance | A prepaid balance in `FeeVault` that pays proof fees; withdrawable by the payer ([Payments, credits and trust](payments-credits-and-trust.md)) |
 | **Encrypted drop** | Drop | The 4thTech zero-knowledge file relay: ciphertext only, random object keys, at most 7 days (D-48) |
 | **Inbox folder** / **Send folder** | Allowed folders | The folders files are saved to and sent from, each checked by realpath (04 §4) |
 | **Pause** / **Resume** | Agent pause | Stops an ID in every AI app until the owner resumes it with presence |
@@ -35,7 +35,7 @@ summary: Technical glossary mapping product words used in the app to their techn
 
 | Term | Meaning |
 |---|---|
-| **OCC v2** | 4thTech On-Chain Communication, version 2: the protocol under AgentLink, with its envelope format, pairing, receipts and the contracts `OCCFeeVault`, `OCCNotary` and `OCCRegistry` ([Protocol OCC v2](protocol.md), [05](https://github.com/4thtech/agentlink/blob/main/specs/05-contracts-occ-v2.md)) |
+| **OCC v2** | 4thTech On-Chain Communication, version 2: the protocol under AgentLink, with its envelope format, pairing, receipts and the contracts `FeeVault`, `Notary` and `OCCRegistry` ([Protocol OCC v2](protocol.md), [05](https://github.com/4thtech/agentlink/blob/main/specs/05-contracts-occ-v2.md)) |
 | **OCC v1** | The earlier 4thTech protocol (Mails, Chat, Users). Reference only; no code is shared |
 | **Envelope** | The signed, encrypted container for one message or file reference: a content key wrapped for every recipient (always including both owners), a key commitment `aead.kc`, and the ciphertext ([Envelopes and encryption](envelopes.md), 04 §3) |
 | **Envelope hash** | The hash that identifies the exact bytes of an envelope; what a record notarizes and what an `ack` v2 binds to |

@@ -62,7 +62,7 @@ flowchart LR
 | **Submitter** | `apps/submitter` | 4thTech Cloudflare Worker | Accepts signed records/receipts/authorizations, simulates, submits; pays gas; rate-limited by on-chain credits |
 | **Encrypted drop** | `apps/drop` | 4thTech Cloudflare Worker + R2 | Default store for file ciphertext (D-48): verifies agent-signed uploads, issues short-lived upload targets and signed download URLs, enforces size caps, quotas, rate limits and the hard 7-day expiry; random object keys, no file names, no accounts; holds no user secrets (07 §5.4) |
 | **Relay (optional)** | strfry or similar, ops repo | 4thTech or user | Free Nostr relay with longer retention (30 days); stores only gift-wrapped ciphertext |
-| **Contracts** | `occ-v2-contracts` (private) | EVM chains | `OCCFeeVault` (credits, fees), `OCCNotary` (records, receipts), `OCCRegistry` (verified agents) |
+| **Contracts** | `occ-v2-contracts` (private) | EVM chains | `FeeVault` (credits, fees), `Notary` (records, receipts), `OCCRegistry` (verified agents) |
 
 ---
 
@@ -179,7 +179,7 @@ Direct mode: any core may call the contract itself (paying gas in the chain's na
 
 ### 4.4 Credits top-up
 
-- **Gasless USDC (preferred):** user sends USDC to the agent address → core detects the balance → signs an EIP-3009 `receiveWithAuthorization` authorization with the vault as payee → submitter calls `OCCFeeVault.depositWithAuthorization` → credits appear. (P1, M3; requires native EIP-3009 USDC on that chain.)
+- **Gasless USDC (preferred):** user sends USDC to the agent address → core detects the balance → signs an EIP-3009 `receiveWithAuthorization` authorization with the vault as payee → submitter calls `FeeVault.depositWithAuthorization` → credits appear. (P1, M3; requires native EIP-3009 USDC on that chain.)
 - **Testnet faucet (M1):** a 4thTech faucet calls `depositFor` so testers never need gas.
 - **Console deposit:** console page lets the owner deposit an allowlisted stablecoin (USDC, USDT where available, xDAI on Gnosis; D-46, 12 §3) for any agent address with any wallet (`depositFor`). Native coins are not fee tokens at launch; they may return later behind a bounded `PRICE_UPDATER` (M4, 12 §3.4). (P1)
 - **Direct:** agent with native gas (for the transaction only) calls `deposit` itself with an allowlisted stablecoin. (P0)

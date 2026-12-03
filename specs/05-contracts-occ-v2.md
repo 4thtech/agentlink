@@ -11,17 +11,17 @@ OCC v2 is a **new codebase**. It reuses ideas from OCC v1 (Mails' record + `setO
 
 | Contract | Purpose | Beta |
 |---|---|---|
-| `OCCFeeVault` | **Credits** (deposits/withdrawals), fee configuration, quotes, charging, treasury sweeps, integrator apps and payouts | ✅ M1 |
-| `OCCNotary` | Notarized records and receipts (signature-based, submitter-agnostic) | ✅ M1 |
+| `FeeVault` | **Credits** (deposits/withdrawals), fee configuration, quotes, charging, treasury sweeps, integrator apps and payouts | ✅ M1 |
+| `Notary` | Notarized records and receipts (signature-based, submitter-agnostic) | ✅ M1 |
 | `OCCRegistry` | Verified agent cards (agent ↔ owner binding), revocation | ✅ M2 |
 | `OCCAnchor` | Batched Merkle roots of many envelopes | P2 |
 | `OCCDeals` | Offer → counter → accept → deliver → confirm state machine | P2 |
 
-All charging goes through `OCCFeeVault.charge`, callable only by registered **modules** (Notary, Registry, later Anchor and Deals). Credits are shared across modules.
+All charging goes through `FeeVault.charge`, callable only by registered **modules** (Notary, Registry, later Anchor and Deals). Credits are shared across modules.
 
 ---
 
-## 2. OCCFeeVault
+## 2. FeeVault
 
 ### 2.1 Fee types
 
@@ -33,19 +33,19 @@ enum FeeType { NOTARIZE, REGISTER, ANCHOR, DEAL, DISCLOSE }
 
 ```solidity
 mapping(FeeType => mapping(address token => uint256)) protocolFee;    // address(0) = native coin
-mapping(FeeType => mapping(address token => uint256)) maxProtocolFee;  // cap
+mapping(FeeType => mapping(address token => uint256)) protocolFeeCap;  // cap
 mapping(address token => bool) feeTokenAllowed;                        // launch: USD stablecoins only (D-46)
-mapping(address token => uint256) minDeposit;                          // anti-griefing for gasless deposits
+mapping(address token => uint256) minGaslessDeposit;                          // anti-griefing for gasless deposits
 uint16 integratorFeeCapMultiple;                                       // default 4 (×protocol fee), ≤ MAX_MULTIPLE = 10 (constant)
 ```
 
-- `FEE_ADMIN` sets `protocolFee` ≤ `maxProtocolFee` (immediate; above the cap reverts `FeeAboveCap()`).
-- `maxProtocolFee` can be **lowered** immediately and only **raised** with a 7-day execution delay, so users see fee-cap increases in advance. These are two functions, each mapped to one role (§5, G-3; decided, D-59): **lower the cap** (`FEE_ADMIN`, immediate; if the current fee is above the new cap, the fee drops to the cap) and **raise the cap** (`CAP_RAISER`, 7 days). Each reverts `InvalidCapChange()` if the new value goes the other way.
-- `setIntegratorFeeCapMultiple` reverts `MultipleAboveMax()` if the new multiple is above `MAX_MULTIPLE` (proposed). The exact function names and parameters of every restricted function are in §5.2.
+- `FEE_ADMIN` sets `protocolFee` ≤ `protocolFeeCap` (immediate; above the cap reverts `FeeAboveCap()`).
+- `protocolFeeCap` can be **lowered** immediately and only **raised** with a 7-day execution delay, so users see fee-cap increases in advance. These are two functions, each mapped to one role (§5, G-3; decided, D-59): **lower the cap** (`FEE_ADMIN`, immediate; if the current fee is above the new cap, the fee drops to the cap) and **raise the cap** (`CAP_RAISER`, 7 days). Each reverts `InvalidCapChange()` if the new value goes the other way.
+- `setIntegratorFeeCapMultiple` reverts `IntegratorFeeCapMultipleTooHigh()` if the new multiple is above `MAX_MULTIPLE` (proposed). The exact function names and parameters of every restricted function are in §5.2.
 - Fees are fixed token amounts (no oracle).
-- **Launch configuration (D-45, D-46; 12 §2–§3):** only USD stablecoins are allowlisted: USDC, USDT where available, and on Gnosis the native xDAI (`address(0)`), which counts as a USD-pegged native coin. No volatile native coin (e.g. ETH) is allowlisted. Each token is valued at $1, so every fee is the same USD amount on every chain: `NOTARIZE` $0.10 with `maxProtocolFee` $0.50, `REGISTER` $5 with `maxProtocolFee` $25, set in token units (USD × 10^decimals, e.g. 500000 for $0.50 in 6-decimal USDC). `ANCHOR`, `DEAL` and `DISCLOSE` are not configured (fee 0 and cap 0; their modules do not exist yet).
+- **Launch configuration (D-45, D-46; 12 §2–§3):** only USD stablecoins are allowlisted: USDC, USDT where available, and on Gnosis the native xDAI (`address(0)`), which counts as a USD-pegged native coin. No volatile native coin (e.g. ETH) is allowlisted. Each token is valued at $1, so every fee is the same USD amount on every chain: `NOTARIZE` $0.10 with `protocolFeeCap` $0.50, `REGISTER` $5 with `protocolFeeCap` $25, set in token units (USD × 10^decimals, e.g. 500000 for $0.50 in 6-decimal USDC). `ANCHOR`, `DEAL` and `DISCLOSE` are not configured (fee 0 and cap 0; their modules do not exist yet).
 - Removing a token from the allowlist stops new deposits and charges in it; `withdraw` of existing credits in it keeps working (§2.5 invariant).
-- **Later (M4, `DECISION NEEDED`):** native volatile coins only behind a separate bounded **`PRICE_UPDATER`** role that can move a native-coin fee only within a narrow band around its USD target, at a limited rate and never above `maxProtocolFee`. It needs a contract design, a security review and an external audit delta before any such token is allowlisted (12 §3.4).
+- **Later (M4, `DECISION NEEDED`):** native volatile coins only behind a separate bounded **`PRICE_UPDATER`** role that can move a native-coin fee only within a narrow band around its USD target, at a limited rate and never above `protocolFeeCap`. It needs a contract design, a security review and an external audit delta before any such token is allowlisted (12 §3.4).
 
 ### 2.3 Integrator apps
 
@@ -56,7 +56,9 @@ mapping(bytes32 appId => mapping(FeeType => mapping(address token => uint256))) 
 
 function registerApp(string calldata name) external returns (bytes32 appId);          // integrator = msg.sender
 function setIntegratorFee(bytes32 appId, FeeType t, address token, uint256 amount) external; // integrator only
-function setIntegrator(bytes32 appId, address newIntegrator) external;                 // integrator only (appId unchanged)
+function proposeIntegrator(bytes32 appId, address newIntegrator) external;          // integrator only; starts a two-step handover (appId unchanged)
+function acceptIntegrator(bytes32 appId) external;                                     // the proposed integrator only; completes the handover
+// pendingIntegrator(appId) view returns the proposed address (zero if none)
 function setAppActive(bytes32 appId, bool active) external;                            // FEE_ADMIN
 ```
 
@@ -68,7 +70,7 @@ function setAppActive(bytes32 appId, bool active) external;                     
 ### 2.4 Quotes and charging
 
 ```solidity
-function quote(FeeType t, address token, bytes32 appId)
+function quote(FeeType feeType, bytes32 appId, address token)
     external view returns (uint256 protocolPart, uint256 integratorPart, uint256 total);
 
 function charge(address payer, FeeType t, bytes32 appId, address token, uint256 maxTotal) external; // modules only
@@ -78,7 +80,7 @@ function charge(address payer, FeeType t, bytes32 appId, address token, uint256 
 1. Requires caller is a registered module and the token is allowed; app active if `appId ≠ 0`.
 2. `total = protocolPart + integratorPart` (cap applied); requires `total ≤ maxTotal` (signed by the payer).
 3. Debits `credits[payer][token]`; reverts `InsufficientCredits(payer, token, needed, available)` if short.
-4. Accrues `protocolAccrued[token]` and `integratorAccrued[appId][token]`.
+4. Accrues `accruedProtocolFees[token]` and `accruedIntegratorFees[appId][token]`.
 
 **Direct payment** (no credits): modules expose `payable` "direct" functions where `msg.sender` is the payer. The module forwards funds via `vault.depositFromModule{value}(payer, token, amount)`. This function is module-only and pulls ERC-20s from `payer` with `transferFrom` (payer must have approved the vault). It is followed immediately by `charge`. **Approvals (G-3; decided, D-59):** clients approve the vault for the exact amount of each direct payment and never an unlimited amount, and they prefer EIP-3009 (`depositWithAuthorization`) or permit flows that leave no standing allowance. A standing allowance is exposed to any later vault or module upgrade, which withdrawing credits does not undo.
 
@@ -94,19 +96,21 @@ function creditsOf(address payer, address token) external view returns (uint256)
 ```
 
 - `SafeERC20`; credits the **measured balance delta**. Fee-on-transfer tokens are unsupported and never allowlisted.
-- `depositWithAuthorization` calls the token's **`receiveWithAuthorization`** (payee = vault, so front-running cannot redirect funds; never `transferWithAuthorization`). EIP-3009 capability is an off-chain flag in the per-chain config (§9), read by the client and the submitter, which never offer this path for an unflagged token (verify per chain: native Circle USDC yes; bridged variants may not be; G-17, D-89). The vault keeps no flag: it requires an allowed token and `value ≥ minDeposit[token]`, measures its balance before and after `receiveWithAuthorization`, and reverts unless the increase equals `value` (`DepositMismatch()`), so a token that accepts the call and moves nothing cannot credit anyone. It credits `from` with that amount.
+- `depositWithAuthorization` calls the token's **`receiveWithAuthorization`** (payee = vault, so front-running cannot redirect funds; never `transferWithAuthorization`). EIP-3009 capability is an off-chain flag in the per-chain config (§9), read by the client and the submitter, which never offer this path for an unflagged token (verify per chain: native Circle USDC yes; bridged variants may not be; G-17, D-89). The vault keeps no flag: it requires an allowed token and `value ≥ minGaslessDeposit[token]`, measures its balance before and after `receiveWithAuthorization`, and reverts unless the increase equals `value` (`DepositMismatch()`), so a token that accepts the call and moves nothing cannot credit anyone. It credits `from` with that amount.
+- **Newer deposit paths.** `depositWithPermit` credits a payer through an EIP-2612 permit, and `depositWithAuthorizationSignature` takes the EIP-3009 authorization as a single signature (exact signatures: the ABI files). Both follow the same rules as `depositWithAuthorization`; a permit the token did not consume reverts `PermitNotConsumed()`.
+- **Zero amounts revert.** A zero-amount `deposit` or `withdraw` reverts `ZeroAmount()`; clients refuse such amounts before sending (07 §6).
 - **Invariant:** no admin function can move, freeze or reduce a payer's credits. Pause blocks new charges and deposits, **never withdrawals**.
 
 ### 2.6 Treasury and payouts
 
 - `treasury` = 4thTech Safe multisig per chain. Changing it requires a 7-day execution delay.
-- `sweep(token)` is permissionless: sends `protocolAccrued[token]` to `treasury` using `call` (never `transfer`).
-- `withdrawIntegrator(appId, token, to)` callable by the app's integrator.
+- `sweep(token)` is permissionless: sends `accruedProtocolFees[token]` to `treasury` using `call` (never `transfer`).
+- `withdrawIntegratorFees(appId, token, to)` callable by the app's integrator.
 - All value transfers: checks-effects-interactions + `nonReentrant`.
 
 ---
 
-## 3. OCCNotary
+## 3. Notary
 
 ### 3.1 Types (EIP-712, domain `{name:"OCC", version:"2", chainId, verifyingContract}`)
 
@@ -146,10 +150,10 @@ struct Receipt {
 ```solidity
 function notarize(Record calldata r, bytes calldata sig) external returns (bytes32 recordId);
 function notarizeBatch(Record[] calldata rs, bytes[] calldata sigs) external returns (bytes32[] memory);
-function notarizeDirect(Record calldata r) external payable returns (bytes32 recordId); // requires msg.sender == r.signer; pays now
+function notarizeAndPay(Record calldata r) external payable returns (bytes32 recordId); // requires msg.sender == r.signer; pays now
 function acknowledge(Receipt calldata rc, bytes calldata sig) external;
 function acknowledgeBatch(Receipt[] calldata rcs, bytes[] calldata sigs) external;
-function getRecord(bytes32 recordId) external view returns (RecordState memory);
+function getRecord(bytes32 recordId) external view returns (StoredRecord memory);
 function computeRecordId(address signer, uint256 nonce) external view returns (bytes32);
 ```
 
@@ -162,27 +166,27 @@ Signatures are verified with OpenZeppelin `SignatureChecker.isValidSignatureNow(
 2. `recordId = keccak256(abi.encode(block.chainid, address(this), r.signer, r.nonce))`; requires `records[recordId].signer == address(0)` (this also enforces single-use nonces, so no separate nonce mapping is needed).
 3. Store (before the charge; FA-9, proposed, owner confirms at merge):
    ```solidity
-   struct RecordState {
+   struct StoredRecord {
        address signer;              // slot 1: 20 B
        uint64  timestamp;           //         8 B
        uint8   kind;                //         1 B
-       uint8   receiptFlags;        //         1 B  (bit per receipt type)
+       uint8   receiptBitmap;        //         1 B  (bit per receipt type)
        bytes32 envelopeHash;        // slot 2
        bytes32 recipientCommitment; // slot 3
        bytes32 recordStructHash;    // slot 4: EIP-712 struct hash (commits parentRecordId, appId, fee fields)
-       uint64[4] receiptAt;         // slot 5: timestamps for DELIVERED, OPENED, ACCEPTED, REJECTED (packed)
+       uint64[4] receiptTimestamps;         // slot 5: timestamps for DELIVERED, OPENED, ACCEPTED, REJECTED (packed)
    }
    ```
 4. Emit `RecordNotarized(...)`.
 5. `vault.charge(r.signer, NOTARIZE, r.appId, r.feeToken, r.maxFee)`, last. The contract stores and emits before it charges, so a re-entrant call from the vault or a fee token finds the record already stored and its nonce spent (checks-effects-interactions). A failed charge reverts the store and the event with it.
 
-**`receiptFlags` layout (D-97; decided by Tali in chat, 2026-10-19).** Receipt type `t` (§3.1: 1 DELIVERED, 2 OPENED, 3 ACCEPTED, 4 REJECTED) sets bit `t − 1` of `receiptFlags` (bit 0 = DELIVERED, bit 1 = OPENED, bit 2 = ACCEPTED, bit 3 = REJECTED), and its block time is stored in `receiptAt[t − 1]`. Bits 4–7 are always 0. A bit is set exactly when its `receiptAt` entry is non-zero, and bits 2 and 3 are never both set. A verifier cross-checks the flags against `receiptAt` and reports any mismatch as `malformed_record` (07 §8).
+**`receiptBitmap` layout (D-97; decided by Tali in chat, 2026-10-19).** Receipt type `t` (§3.1: 1 DELIVERED, 2 OPENED, 3 ACCEPTED, 4 REJECTED) sets bit `t − 1` of `receiptBitmap` (bit 0 = DELIVERED, bit 1 = OPENED, bit 2 = ACCEPTED, bit 3 = REJECTED), and its block time is stored in `receiptTimestamps[t − 1]`. Bits 4–7 are always 0. A bit is set exactly when its `receiptTimestamps` entry is non-zero, and bits 2 and 3 are never both set. A verifier cross-checks the flags against `receiptTimestamps` and reports any mismatch as `malformed_record` (07 §8).
 
 **acknowledge**
 1. Record exists; `deadline` valid; signature valid for `rc.signer`.
 2. `keccak256(abi.encode(rc.signer, rc.salt)) == recipientCommitment` (only the intended recipient can acknowledge).
 3. Receipt type not yet set; `ACCEPTED` and `REJECTED` are mutually exclusive (so at most **3 receipts** per record). The one-time flag prevents replay.
-4. Set bit `type − 1` of `receiptFlags` and `receiptAt[type − 1]` (layout above, D-97); emit `ReceiptRecorded`.
+4. Set bit `type − 1` of `receiptBitmap` and `receiptTimestamps[type − 1]` (layout above, D-97); emit `ReceiptRecorded`.
 5. **No fee:** receipts are included in the record fee.
 
 **Batches (G-4; decided by the owner in chat, 14 Oct 2026, D-61; wording confirmed at merge).** `notarizeBatch` and `acknowledgeBatch` are all-or-nothing, with one exception: an item that is already on-chain in identical form is skipped.
@@ -269,7 +273,7 @@ OpenZeppelin Contracts v5 `AccessManager`; the role map below is **decided (D-59
 | 2 | `PAUSER` | `pause` (vault, Notary, Registry) | Two ops hardware keys **and** the Safe | 0 | 0 | — | `PAUSE_ADMIN` |
 | 3 | `PAUSE_ADMIN` | `unpause` (vault, Notary, Registry); remove a module (vault); admin of `PAUSER` and `GUARDIAN` | Safe | 0 | 0 | — | `ADMIN_ROLE` |
 | 4 | `GUARDIAN` | No function; guardian of roles 10–24, so it can **cancel** their scheduled operations, never execute | The two ops hardware keys | 0 | 0 | — | `PAUSE_ADMIN` |
-| 10 | `CONFIG_ADMIN` | Allowlist or remove a fee token, set `minDeposit` (vault) | Safe | 48 h | 48 h | `GUARDIAN` | `ADMIN_ROLE` |
+| 10 | `CONFIG_ADMIN` | Allowlist or remove a fee token, set `minGaslessDeposit` (vault) | Safe | 48 h | 48 h | `GUARDIAN` | `ADMIN_ROLE` |
 | 20 | `CAP_RAISER` | Raise the cap, set `integratorFeeCapMultiple` (vault) | Safe | 7 days | 7 days | `GUARDIAN` | `ADMIN_ROLE` |
 | 21 | `TREASURY_ADMIN` | Change the treasury (vault) | Safe | 7 days | 7 days | `GUARDIAN` | `ADMIN_ROLE` |
 | 22 | `MODULE_ADMIN` | Register a module (vault) | Safe | 7 days | 7 days | `GUARDIAN` | `ADMIN_ROLE` |
@@ -282,10 +286,10 @@ OpenZeppelin Contracts v5 `AccessManager`; the role map below is **decided (D-59
 - **Why `ADMIN_ROLE` is 7 days** (decided, D-59). With every AccessManager change at 7 days, no path to a 7-day power is shorter than 7 days. Grant delays and target admin delays add a second, independent layer. The only exceptions are the 0-delay emergency and fee roles above. Execution delays of existing members can be lowered only after the reduction (OZ); a revoke-and-regrant counts as a new grant and waits for the grant delay.
 - **Bound (tested in M1-3a).** With the Safe compromised, every path to `UPGRADER`, `MODULE_ADMIN`, `TREASURY_ADMIN`, `CAP_RAISER` or `FREEZER` power takes at least 7 days on-chain. That covers using the role, granting it to a new account, remapping the function, switching the authority, and lowering a delay first. `CONFIG_ADMIN` power takes at least 48 h.
 - **Emergency.**
-  - **Pause.** `PAUSER` (either ops key or the Safe) pauses at once. **Pause scope:** pause blocks charges, deposits, notarization, **receipts** (`acknowledge`, `acknowledgeBatch`; decided by the owner in chat, 14 Oct 2026, D-61; amends D-59) and registration. It **never** blocks `withdraw`, `withdrawIntegrator`, `sweep` or the Registry `revoke` (resolves G-39; decided, D-59). A stolen ops key therefore cannot trap funds or stop the revocation of a compromised agent.
+  - **Pause.** `PAUSER` (either ops key or the Safe) pauses at once. **Pause scope:** pause blocks charges, deposits, notarization, **receipts** (`acknowledge`, `acknowledgeBatch`; decided by the owner in chat, 14 Oct 2026, D-61; amends D-59) and registration. It **never** blocks `withdraw`, `withdrawIntegratorFees`, `sweep` or the Registry `revoke` (resolves G-39; decided, D-59). A stolen ops key therefore cannot trap funds or stop the revocation of a compromised agent.
     - **Items signed before or during a pause** (D-62, accepted by Tali, 2026-10-14, at merge of 4thtech/agentlink#34). The submitter holds them and sends them after unpause if their `deadline` has not passed (§3.3). A D-55 commitment part (04 §3.4.2) stays `claimed`, with its signed item kept. When the deadline has passed, a replacement is signed only under 04 §5 ("Replacing a signed item"): the earlier item's deadline has passed **and** the chain's `finalized` block, with a timestamp after that deadline, shows no record (or no receipt of that type). If the earlier item landed, it stands, and nothing is signed or charged again. The rule depends on chain state, not on the pause, because the core cannot observe why an item did not land. For a commitment part, a replacement is signed only before the scope's `expiresAt`. After it, the unused parts are void and the owner is asked again.
     - **Pause after freeze** (D-62, accepted by Tali, 2026-10-14, at merge of 4thtech/agentlink#34). After `freezeUpgrades`, every upgrade reverts and nothing else changes. `pause`, `unpause` and the role map are unaffected, so a frozen Notary can still be paused, and only the Safe unpauses it.
-    - **Accepted residual risk (decided, D-59).** Because pause never blocks `withdrawIntegrator`, pause cannot stop an integrator withdrawing a balance inflated by a bug. The M3-1 audit scope must cover this path.
+    - **Accepted residual risk (decided, D-59).** Because pause never blocks `withdrawIntegratorFees`, pause cannot stop an integrator withdrawing a balance inflated by a bug. The M3-1 audit scope must cover this path.
   - **Unpause.** Only the Safe unpauses (`PAUSE_ADMIN`), so a stolen ops key cannot undo a pause during an incident. It can only pause again (denial of service), or cancel scheduled operations as `GUARDIAN`.
   - **Stolen ops key.** The Safe revokes `PAUSER` and `GUARDIAN` from it **at once**, in the same Safe batch before unpausing, because `PAUSE_ADMIN` administers both roles with no delay. Trade-off: a compromised Safe can also remove the guardians at once, so the guardian adds no time beyond the 7-day bound against a compromised Safe. It is a fast veto for honest mistakes and for operations nobody expected.
   - **Cancel.** `GUARDIAN` or the Safe cancels any unexpected scheduled operation at once. OZ allows no guardian on `ADMIN_ROLE`, so only the Safe or the scheduler can cancel scheduled AccessManager changes.
@@ -321,13 +325,13 @@ Contracts are UUPS proxies with ERC-7201 namespaced storage; `_authorizeUpgrade`
 
 | Contract | Function (parameters) | Role | Delay | Notes |
 |---|---|---|---|---|
-| vault | `setProtocolFee` (fee type, token, fee) | `FEE_ADMIN` | 0 | Reverts `FeeAboveCap()` if the fee is above `maxProtocolFee` |
-| vault | `lowerMaxProtocolFee` (fee type, token, new cap) | `FEE_ADMIN` | 0 | Lowers the cap; a current fee above it drops to it; `InvalidCapChange()` if the new cap is higher |
-| vault | `raiseMaxProtocolFee` (fee type, token, new cap) | `CAP_RAISER` | 7 days | `InvalidCapChange()` if the new cap is lower |
-| vault | `setIntegratorFeeCapMultiple` (multiple) | `CAP_RAISER` | 7 days | Reverts `MultipleAboveMax()` above `MAX_MULTIPLE` (10) |
+| vault | `setProtocolFee` (fee type, token, fee) | `FEE_ADMIN` | 0 | Reverts `FeeAboveCap()` if the fee is above `protocolFeeCap` |
+| vault | `lowerProtocolFeeCap` (fee type, token, new cap) | `FEE_ADMIN` | 0 | Lowers the cap; a current fee above it drops to it; `InvalidCapChange()` if the new cap is higher |
+| vault | `raiseProtocolFeeCap` (fee type, token, new cap) | `CAP_RAISER` | 7 days | `InvalidCapChange()` if the new cap is lower |
+| vault | `setIntegratorFeeCapMultiple` (multiple) | `CAP_RAISER` | 7 days | Reverts `IntegratorFeeCapMultipleTooHigh()` above `MAX_MULTIPLE` (10) |
 | vault | `setAppActive` (app ID, active) | `FEE_ADMIN` | 0 | |
 | vault | `setFeeTokenAllowed` (token, allowed) | `CONFIG_ADMIN` | 48 h | Allowlist or remove a fee token |
-| vault | `setMinDeposit` (token, amount) | `CONFIG_ADMIN` | 48 h | |
+| vault | `setMinGaslessDeposit` (token, amount) | `CONFIG_ADMIN` | 48 h | |
 | vault | `setTreasury` (new treasury) | `TREASURY_ADMIN` | 7 days | |
 | vault | `registerModule` (module) | `MODULE_ADMIN` | 7 days | Never a combined `setModule` |
 | vault | `removeModule` (module) | `PAUSE_ADMIN` | 0 | |
@@ -336,7 +340,7 @@ Contracts are UUPS proxies with ERC-7201 namespaced storage; `_authorizeUpgrade`
 | vault, Notary, Registry | `upgradeToAndCall` (implementation, data) | `UPGRADER` | 7 days | Gated through `_authorizeUpgrade` |
 | Notary | `freezeUpgrades` | `FREEZER` | 7 days | One-way |
 
-As in OpenZeppelin `Pausable`, `pause` while already paused reverts `EnforcedPause()` and `unpause` while not paused reverts `ExpectedPause()`; neither emits an event in that case (proposed). The integrator's own functions (`setIntegratorFee`, `setIntegrator`, `withdrawIntegrator`) and every user function are not restricted (§5).
+As in OpenZeppelin `Pausable`, `pause` while already paused reverts `EnforcedPause()` and `unpause` while not paused reverts with the matching OpenZeppelin `Pausable` error (`ExpectedPause()` is no longer one of the contract's own custom errors); neither emits an event in that case (proposed). The integrator's own functions (`setIntegratorFee`, `proposeIntegrator`, `acceptIntegrator`, `withdrawIntegratorFees`) and every user function are not restricted (§5).
 
 ---
 
@@ -359,13 +363,14 @@ Swept(address indexed token, uint256 amount, address treasury)
 Parameters of the entries that were listed by name only (they match the M1-3a interfaces). `feeType` is `uint8`, as in `Charged`.
 
 ```
-FeeSet(uint8 feeType, address indexed token, uint256 fee)
-CapSet(uint8 feeType, address indexed token, uint256 cap)
+ProtocolFeeSet(uint8 feeType, address indexed token, uint256 fee)
+ProtocolFeeCapSet(uint8 feeType, address indexed token, uint256 cap)
 AppRegistered(bytes32 indexed appId, address indexed integrator, string name)
 IntegratorFeeSet(bytes32 indexed appId, uint8 feeType, address indexed token, uint256 amount)
-AppStatusChanged(bytes32 indexed appId, bool active)
-ModuleSet(address indexed module, bool registered)
-TokenAllowed(address indexed token, bool allowed)
+AppActiveSet(bytes32 indexed appId, bool active)
+ModuleRegistered(address indexed module)
+ModuleRemoved(address indexed module)
+FeeTokenAllowedSet(address indexed token, bool allowed)
 UpgradesFrozen()
 ```
 
@@ -375,10 +380,11 @@ Added:
 Paused(address account)                      -- vault, Notary, Registry
 Unpaused(address account)                    -- vault, Notary, Registry
 TreasuryChanged(address indexed oldTreasury, address indexed newTreasury)
-MinDepositSet(address indexed token, uint256 amount)
+MinGaslessDepositSet(address indexed token, uint256 amount)
 IntegratorFeeCapMultipleSet(uint16 multiple)
-IntegratorChanged(bytes32 indexed appId, address indexed oldIntegrator, address indexed newIntegrator)
-IntegratorWithdrawn(bytes32 indexed appId, address indexed token, address indexed to, uint256 amount)
+IntegratorProposed(bytes32 indexed appId, address indexed currentIntegrator, address indexed proposedIntegrator)
+IntegratorTransferred(bytes32 indexed appId, address indexed oldIntegrator, address indexed newIntegrator)
+IntegratorFeesWithdrawn(bytes32 indexed appId, address indexed token, address indexed to, uint256 amount)
 RecordSkipped(bytes32 indexed recordId)                      -- Notary, notarizeBatch (G-4)
 ReceiptSkipped(bytes32 indexed recordId, uint8 receiptType)  -- Notary, acknowledgeBatch (G-4)
 ```
@@ -387,25 +393,26 @@ ReceiptSkipped(bytes32 indexed recordId, uint8 receiptType)  -- Notary, acknowle
 |---|---|---|
 | `Paused(account)` / `Unpaused(account)` | `pause` / `unpause` (§5.2), on each state change only (a call that reverts emits nothing); also once at initialisation, when a mainnet contract starts paused (§5.1) | `account` is the caller; at initialisation under CREATE3 it names the CREATE3 intermediate proxy (the proxy constructor's `msg.sender` under CreateX CREATE3), never the deployer key, the stage deployer or CreateX (FA-10; mainnet only, since testnets start unpaused; proposed, owner confirms at merge). Monitoring does not treat that address as an ops key or alert on it as one. Both functions have no delay, so it is the actual ops key or Safe that paused, and which one tells the on-call who to revoke. Same names and signature as OpenZeppelin `Pausable`, so standard monitors recognise them. |
 | `TreasuryChanged(old, new)` | `setTreasury` | The address that receives `sweep` changed. The most important event to monitor: it redirects all protocol fees. Both addresses are indexed so an alert can match either. |
-| `MinDepositSet(token, amount)` | `setMinDeposit` | New anti-griefing minimum for gasless deposits in `token`. |
+| `MinGaslessDepositSet(token, amount)` | `setMinGaslessDeposit` | New anti-griefing minimum for gasless deposits in `token`. |
 | `IntegratorFeeCapMultipleSet(multiple)` | `setIntegratorFeeCapMultiple` | New integrator fee cap, as a multiple of the protocol fee. |
-| `IntegratorChanged(appId, old, new)` | `setIntegrator` | An app's integrator address changed; `appId` is unchanged. After this, `withdrawIntegrator` for that app is callable by the new address. |
-| `IntegratorWithdrawn(appId, token, to, amount)` | `withdrawIntegrator` | An integrator withdrew `amount` of `token` for `appId` to `to`. This path stays open while paused (§5.1), so an alert on unusually large amounts is the compensating control for that residual risk. |
+| `IntegratorProposed(appId, current, proposed)` | `proposeIntegrator` | An app's integrator proposed a new address; nothing changes until that address accepts. |
+| `IntegratorTransferred(appId, old, new)` | `acceptIntegrator` | The proposed address accepted: the app's integrator changed; `appId` is unchanged. After this, `withdrawIntegratorFees` for that app is callable by the new address. A wrong address cannot take over an app because it must accept (`NotPendingIntegrator()` otherwise). |
+| `IntegratorFeesWithdrawn(appId, token, to, amount)` | `withdrawIntegratorFees` | An integrator withdrew `amount` of `token` for `appId` to `to`. This path stays open while paused (§5.1), so an alert on unusually large amounts is the compensating control for that residual risk. |
 | `RecordSkipped(recordId)` | `notarizeBatch` (§3.3) | An item identical to a stored record was skipped: no charge and no state change. Anyone can cause it by replaying a record's public calldata in a batch, so it is never evidence of a submission, of a signer's intent or of a payment. Verifiers use `getRecord` and `RecordNotarized`. |
 | `ReceiptSkipped(recordId, receiptType)` | `acknowledgeBatch` (§3.3) | A receipt item whose type was already set was skipped: no state change. It is never evidence of a receipt; verifiers use `getRecord` and `ReceiptRecorded`. |
 
 Notes:
 
-- **No actor on delayed changes.** An operation with an execution delay runs through the AccessManager, so the caller the contract sees is the AccessManager. `TreasuryChanged`, `MinDepositSet`, `IntegratorFeeCapMultipleSet`, `ModuleSet`, `TokenAllowed`, `CapSet` and the upgrade events therefore carry no actor. Who scheduled the operation is in the AccessManager's `OperationScheduled` event (caller, target, data), and its `OperationExecuted` and `OperationCanceled` events mark the outcome. Monitoring watches both: the schedule (7 days before the change) is the early warning, and the contract event confirms it happened.
+- **No actor on delayed changes.** An operation with an execution delay runs through the AccessManager, so the caller the contract sees is the AccessManager. `TreasuryChanged`, `MinGaslessDepositSet`, `IntegratorFeeCapMultipleSet`, `ModuleRegistered`, `ModuleRemoved`, `FeeTokenAllowedSet`, `ProtocolFeeCapSet` and the upgrade events therefore carry no actor. Who scheduled the operation is in the AccessManager's `OperationScheduled` event (caller, target, data), and its `OperationExecuted` and `OperationCanceled` events mark the outcome. Monitoring watches both: the schedule (7 days before the change) is the early warning, and the contract event confirms it happened.
 - **Inherited events.** The ERC-1967 `Upgraded(address indexed implementation)` marks every upgrade; the AccessManager emits `RoleGranted`, `RoleRevoked`, `TargetFunctionRoleUpdated` and related events for every role-map change.
-- **`CapSet`** is emitted by both `lowerMaxProtocolFee` and `raiseMaxProtocolFee`; `FeeSet` is also emitted when a lowered cap drags the current fee down to it. `ModuleSet` is emitted with `registered = true` by `registerModule` and `false` by `removeModule`.
-- **Naming.** The pause events use the OpenZeppelin v5 names (`Paused`, `Unpaused`). The earlier error `Paused()` could not coexist with an event of the same name in one contract, so the error is renamed to the OpenZeppelin name `EnforcedPause()`, which also reverts a `pause` while paused, and `ExpectedPause()` reverts an `unpause` while not paused (§7).
+- **`ProtocolFeeCapSet`** is emitted by both `lowerProtocolFeeCap` and `raiseProtocolFeeCap`; `ProtocolFeeSet` is also emitted when a lowered cap drags the current fee down to it. `ModuleRegistered` is emitted by `registerModule` and `ModuleRemoved` by `removeModule`.
+- **Naming.** The pause events use the OpenZeppelin v5 names (`Paused`, `Unpaused`). The earlier error `Paused()` could not coexist with an event of the same name in one contract, so the error is renamed to the OpenZeppelin name `EnforcedPause()`, which also reverts a `pause` while paused; an `unpause` while not paused reverts with the OpenZeppelin `Pausable` error (§7).
 
 ---
 
 ## 7. Errors (custom errors only)
 
-`Expired()`, `InvalidSignature()`, `NonceUsed()`, `EpochMismatch()`, `AgentNotRegistered()`, `AlreadyRevoked()`, `RecordExists()`, `RecordNotFound()`, `ReceiptExists()`, `ConflictingReceipt()`, `NotRecipient()`, `NotSigner()`, `InsufficientCredits(address payer, address token, uint256 needed, uint256 available)`, `FeeAboveMax(uint256 total, uint256 maxTotal)`, `TokenNotAllowed(address token)`, `BelowMinDeposit()`, `DepositMismatch()` (G-17, D-89; M1-3c), `NotModule()`, `AppExists()`, `AppInactive()`, `NotIntegrator()`, `FeeAboveCap()`, `EnforcedPause()` (renamed from `Paused()`, which collided with the event `Paused`; proposed, §6), `UpgradesAreFrozen()`, `ZeroAddress()`, `TransferFailed()`, `InvalidCapChange()` (G-3; decided, D-59), `ExpectedPause()` and `MultipleAboveMax()` (proposed; §5.2).
+`Expired()`, `InvalidSignature()`, `NonceUsed()`, `EpochMismatch()`, `AgentNotRegistered()`, `AlreadyRevoked()`, `RecordExists()`, `RecordNotFound()`, `ReceiptExists()`, `ConflictingReceipt()`, `NotRecipient()`, `NotSigner()`, `InsufficientCredits(address payer, address token, uint256 needed, uint256 available)`, `FeeAboveMax(uint256 total, uint256 maxTotal)`, `FeeTokenNotAllowed(address token)`, `BelowMinGaslessDeposit()`, `DepositMismatch()` (G-17, D-89; M1-3c), `NotModule()`, `AppExists()`, `AppInactive()`, `NotIntegrator()`, `FeeAboveCap()`, `EnforcedPause()` (renamed from `Paused()`, which collided with the event `Paused`; proposed, §6), `UpgradesAlreadyFrozen()`, `ZeroAddress()`, `TransferFailed()`, `InvalidCapChange()` (G-3; decided, D-59) and `IntegratorFeeCapMultipleTooHigh()` (proposed; §5.2). The rewritten contracts add `LengthMismatch()` (batch arrays of different length), `InvalidReceiptType()`, `NativeValueMismatch()`, `ZeroAmount()` (a zero-amount deposit or withdraw reverts), `PermitNotConsumed()`, `InvalidTreasury()`, `AppNotFound()` and `NotPendingIntegrator()`. `ExpectedPause()` is no longer a custom error of the contracts (the OpenZeppelin `Pausable` error applies).
 
 **Inherited OpenZeppelin errors and events (M1-3f; proposed, IR-M1-3b-1 choices 1 and 10, owner confirms at merge).** The deployed contracts inherit OpenZeppelin Contracts v5 (upgradeable), so calls can also revert with, and the proxies can also emit, items that are not in the interfaces above. The contracts release exports them as `abi/OpenZeppelinInherited.json`, and `@4thtech-io/occ-v2-abi` adds them to the client ABIs so a client can decode every revert and event:
 
@@ -419,7 +426,7 @@ Notes:
 ## 8. Testing and security gates
 
 - Unit tests for every function and revert path; **fuzz tests** for signatures, fees, credits; **invariant tests**:
-  - Σ credits + Σ protocolAccrued + Σ integratorAccrued **≤** vault balance (per token; funds can be force-sent).
+  - Σ credits + Σ accruedProtocolFees + Σ accruedIntegratorFees **≤** vault balance (per token; funds can be force-sent).
   - A record's fields never change after creation; receipt flags and timestamps only ever get set once.
   - No role can reduce a payer's credits.
   - After `freezeUpgrades`, no upgrade succeeds.
@@ -468,7 +475,7 @@ CreateX turns this into the guarded salt `keccak256(abi.encode(bytes32(uint256(u
 
 - **Proxies carry no version.** A proxy address is the contract's identity on every chain and survives every upgrade. An upgrade changes only the ERC-1967 implementation slot (`upgradeToAndCall` through `UPGRADER`, §5.1). No upgrade needs the campaign deployer key.
 - **Implementations use CREATE2,** so the address commits to the init code: the same build under the same guard gives the same address, and anyone can recompute it from the audited bytecode. An implementation holds no power (initializers disabled in the constructor, UUPS functions `onlyProxy`), so it may be deployed in an earlier transaction than its stage. That keeps the stage transaction small. An upgrade's implementation is deployed by whichever key prepares the upgrade; the upgrade evidence (`release-and-deployment.md` §4.4) states its salt, guard, predicted address and runtime code hash.
-- **Stage deployer.** The guard of the AccessManager and the proxies is a one-shot contract that performs its whole stage in its constructor: the AccessManager with itself as initial admin, each proxy with its initializer, `OCCRoleSetup.configure`, the role grants, and renouncing `ADMIN_ROLE`. So no transaction exists in which the deployer holds power over a live proxy (M1-3g, option (a)). It is deployed with CREATE3 under the deployer key's guard, so its address, and therefore every address it guards, is the same on every chain, although its constructor arguments (the per-chain config) differ. A guard is never deployed with plain CREATE: its address would depend on the key's nonce and differ per chain. A stage without AccessManager setup (the Registry) still uses its own stage deployer, so one rule covers every stage.
+- **Stage deployer.** The guard of the AccessManager and the proxies is a one-shot contract that performs its whole stage in its constructor: the AccessManager with itself as initial admin, each proxy with its initializer, `RoleMapSetup.configure`, the role grants, and renouncing `ADMIN_ROLE`. So no transaction exists in which the deployer holds power over a live proxy (M1-3g, option (a)). It is deployed with CREATE3 under the deployer key's guard, so its address, and therefore every address it guards, is the same on every chain, although its constructor arguments (the per-chain config) differ. A guard is never deployed with plain CREATE: its address would depend on the key's nonce and differ per chain. A stage without AccessManager setup (the Registry) still uses its own stage deployer, so one rule covers every stage.
 - **Authority is explicit.** Under CREATE3 a constructor's `msg.sender` is CreateX's intermediate proxy, and under `deployCreate3AndInit` an initializer's `msg.sender` is CreateX itself. So every constructor and initializer takes its authority (AccessManager `initialAdmin`, `authority`, any owner) as an explicit argument, never from `msg.sender`. The post-deploy check confirms that neither CreateX nor any CREATE3 intermediate address holds a role.
 - **The stage deployer has no callable function.** Its runtime code is non-empty (CreateX refuses empty code), but every call reverts. Otherwise it would remain a guard through which a caller could create contracts at its addresses on chains not yet reached. A test asserts that every call reverts, and the post-deploy check pins its runtime code hash.
 - **Deploy and initialise atomically.** Each proxy's init code carries its implementation and initializer call (ERC-1967 proxy constructor; preferred). CreateX `deployCreate3AndInit` is allowed only for an initializer that takes nothing from `msg.sender`. Either way it is one call, so no uninitialised proxy exists in any block. Because proxy addresses are predicted before deployment, the vault initializer registers the Notary as a module at its predicted address (M1-3b).

@@ -19,14 +19,14 @@ describe('check-no-solidity', () => {
     expect(findSolidity(root, files)).toEqual([]);
   });
 
-  it.each(['contracts/OCCNotary.sol', 'a/b/IOCCErrors.SOL', 'x.Sol', 'packages/occ-v2-abi/x.sol'])(
+  it.each(['contracts/Notary.sol', 'a/b/IOCCErrors.SOL', 'x.Sol', 'packages/occ-v2-abi/x.sol'])(
     'flags the path %s',
     (path) => {
       expect(isSolidityPath(path)).toBe(true);
     },
   );
 
-  it.each(['x.solution', 'sol', 'solidity.md', 'abi/IOCCNotary.json', 'a.sol.json'])(
+  it.each(['x.solution', 'sol', 'solidity.md', 'abi/INotary.json', 'a.sol.json'])(
     'does not flag the path %s',
     (path) => {
       expect(isSolidityPath(path)).toBe(false);

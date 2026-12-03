@@ -69,11 +69,13 @@ const DOMAIN = { name: 'USDC', version: '2', chainId: 84532, verifyingContract: 
 // The relay ABI as 05 §2.5 specifies it; step 0 (M3-4b-t-0) passes occFeeVaultRelayAbi.
 const RELAY_ABI = parseAbi([
   'function depositWithAuthorization(address token, address from, uint256 value, uint256 validAfter, uint256 validBefore, bytes32 nonce, uint8 v, bytes32 r, bytes32 s)',
-  'error BelowMinDeposit()',
+  'error BelowMinGaslessDeposit()',
   'error DepositMismatch()',
   'event Deposited(address indexed payer, address indexed token, uint256 amount)',
 ]);
-const VAULT_READ_ABI = parseAbi(['function minDeposit(address token) view returns (uint256)']);
+const VAULT_READ_ABI = parseAbi([
+  'function minGaslessDeposit(address token) view returns (uint256)',
+]);
 const TOKEN_ABI = parseAbi([
   'function name() view returns (string)',
   'function version() view returns (string)',
@@ -84,7 +86,7 @@ const TOKEN_ABI = parseAbi([
 ]);
 
 interface MockChain {
-  minDeposit: bigint;
+  minGaslessDeposit: bigint;
   code: Map<string, string>;
   used: Set<string>;
   estimate: bigint;
@@ -97,7 +99,7 @@ interface MockChain {
 }
 
 const newChain = (): MockChain => ({
-  minDeposit: 5n * DOLLAR,
+  minGaslessDeposit: 5n * DOLLAR,
   code: new Map(),
   used: new Set(),
   estimate: 120_000n,
@@ -142,12 +144,12 @@ function mockFetch(chain: MockChain) {
         const call = p[0] as { to: string; data: ViemHex };
         const to = call.to.toLowerCase();
         if (to === VAULT) {
-          chain.calls.push('minDeposit');
+          chain.calls.push('minGaslessDeposit');
           return reply(
             encodeFunctionResult({
               abi: VAULT_READ_ABI,
-              functionName: 'minDeposit',
-              result: chain.minDeposit,
+              functionName: 'minGaslessDeposit',
+              result: chain.minGaslessDeposit,
             }),
           );
         }
@@ -360,7 +362,7 @@ describe('check: relay validation before the gas key signs', () => {
       'below_min_deposit',
       async () => {
         const chain = newChain();
-        chain.minDeposit = 20n * DOLLAR;
+        chain.minGaslessDeposit = 20n * DOLLAR;
         return { req: await signed(), chain };
       },
     ],

@@ -1,4 +1,4 @@
-// Fee quotes (07 §6.2; 12 §4 step 1, §5; 05 §2.2): `OCCFeeVault.quote(feeType, token, appId)`,
+// Fee quotes (07 §6.2; 12 §4 step 1, §5; 05 §2.2): `FeeVault.quote(feeType, appId, token)`,
 // shown in USD with the protocol and integrator parts separate. The quote is the contract's own,
 // integrator cap included; the client only checks that the answer is possible and fails closed
 // otherwise. Official clients use appId 0, so their integrator part is always 0 (12 §4.3).
@@ -71,8 +71,8 @@ export async function quoteFee(
   const { token, vaultAddress } = offeredToken(config, request.token);
   const [protocolPart, integratorPart, total] = await feeVaultReader(client, config).read.quote([
     t,
-    vaultAddress,
     appId,
+    vaultAddress,
   ]);
   if (
     total !== protocolPart + integratorPart ||

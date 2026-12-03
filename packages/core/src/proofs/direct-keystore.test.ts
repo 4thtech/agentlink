@@ -107,7 +107,7 @@ describe('direct mode signs through the KeyStore (M1-4c-b)', () => {
       contract: 'notary',
       to: notary,
       value: record.maxFee,
-      functionName: 'notarizeDirect',
+      functionName: 'notarizeAndPay',
       args: [record],
     });
     expect([a.ok, b.ok, c.ok]).toEqual([true, true, true]);

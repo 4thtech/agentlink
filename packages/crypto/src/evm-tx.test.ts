@@ -49,7 +49,7 @@ const VAULT_ABI = parseAbi([
 const NOTARY_ABI = parseAbi([
   'struct Record { address signer; bytes32 envelopeHash; bytes32 recipientCommitment; bytes32 parentRecordId; bytes32 appId; uint8 kind; address feeToken; uint256 maxFee; uint256 nonce; uint64 deadline; }',
   'struct Receipt { address signer; bytes32 recordId; uint8 receiptType; bytes32 salt; uint64 deadline; }',
-  'function notarizeDirect(Record r) payable returns (bytes32)',
+  'function notarizeAndPay(Record r) payable returns (bytes32)',
   'function notarizeBatch(Record[] rs, bytes[] sigs) returns (bytes32[])',
   'function acknowledge(Receipt rc, bytes sig)',
   'function acknowledgeBatch(Receipt[] rcs, bytes[] sigs)',
@@ -140,13 +140,13 @@ function allowedCalls(): [string, DirectTransaction][] {
   return [
     ['native deposit on Chiado', tx()],
     [
-      'notarizeDirect paying the native fee',
+      'notarizeAndPay paying the native fee',
       tx({
         to: chiado.notary,
         value: RECORD.maxFee,
         data: encodeFunctionData({
           abi: NOTARY_ABI,
-          functionName: 'notarizeDirect',
+          functionName: 'notarizeAndPay',
           args: [RECORD],
         }),
       }),
@@ -207,7 +207,7 @@ function allowedCalls(): [string, DirectTransaction][] {
 describe('signDirectTransaction (M1-4c-b): viem as the oracle', () => {
   it('the selectors are the ABI functions direct mode sends', () => {
     const want: Record<string, string> = {
-      notarizeDirect: toFunctionSelector(NOTARY_ABI.find((f) => f.name === 'notarizeDirect')!),
+      notarizeAndPay: toFunctionSelector(NOTARY_ABI.find((f) => f.name === 'notarizeAndPay')!),
       notarizeBatch: toFunctionSelector(NOTARY_ABI.find((f) => f.name === 'notarizeBatch')!),
       acknowledge: toFunctionSelector(NOTARY_ABI.find((f) => f.name === 'acknowledge')!),
       acknowledgeBatch: toFunctionSelector(NOTARY_ABI.find((f) => f.name === 'acknowledgeBatch')!),
