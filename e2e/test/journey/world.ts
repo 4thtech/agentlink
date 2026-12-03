@@ -16,6 +16,7 @@ import { join } from 'node:path';
 import { encodeHex, randomBytes } from '@4thtech-io/crypto';
 import type { Browser, BrowserContext, Page } from 'playwright';
 import { expect } from 'vitest';
+import type { RuntimeDeps } from '../../../apps/cli/dist/runtime/index.js';
 import { createFakeDrop } from '../../src/fake-drop.mjs';
 import { memoryRelays } from '../../src/memory-relay.mjs';
 import {
@@ -77,14 +78,24 @@ export interface JourneyWorld {
 }
 
 /** `okDelayMs` (W6-ACCEPT-CONNECTED): the relay answers each publish that much later (real relays). */
-export function journeyWorld(options: { readonly okDelayMs?: number } = {}): JourneyWorld {
+export function journeyWorld(
+  options: {
+    readonly okDelayMs?: number;
+    /** AGREE-PREVIEW: a proof platform for every computer (default: none). */
+    readonly proofs?: RuntimeDeps['proofs'];
+  } = {},
+): JourneyWorld {
   const relays = memoryRelays(options);
   const drop = createFakeDrop();
   return {
     relays,
     drop,
     computer: async () => {
-      const pc = await newComputer(relays);
+      const pc = await newComputer(
+        relays,
+        undefined,
+        options.proofs === undefined ? {} : { proofs: options.proofs },
+      );
       const base = pc.runtime;
       // The agents' real drop adapter talks to the shared fake drop (as world.ts does for the CLI).
       const runtime = {
@@ -439,14 +450,16 @@ export async function twoOwners(
   files: Map<string, Uint8Array>,
   world: JourneyWorld,
   closers: (() => Promise<unknown>)[],
+  /** AGREE-PREVIEW: the two owners' names (default Ana and Bo). */
+  names: readonly [string, string] = ['Ana', 'Bo'],
 ): Promise<TwoOwners> {
   const pcA = await world.computer();
   const pcB = await world.computer();
   const a = await journeyPage(browser);
   const b = await journeyPage(browser);
   const uiA = await startUiRun(pcA, files, closers);
-  await firstRunWithTouchId(a, uiA.link, 'Ana');
-  await firstRunWithTouchId(b, await startUi(pcB, files, closers), 'Bo');
+  await firstRunWithTouchId(a, uiA.link, names[0]);
+  await firstRunWithTouchId(b, await startUi(pcB, files, closers), names[1]);
   const mcpA = await startAiAppMcp(pcA, undefined);
   closers.push(() => mcpA.close());
   const mcpB = await startAiAppMcp(pcB, undefined);
@@ -521,12 +534,21 @@ export async function pairedOwners(
   files: Map<string, Uint8Array>,
   world: JourneyWorld,
   closers: (() => Promise<unknown>)[],
+  names: readonly [string, string] = ['Ana', 'Bo'],
 ): Promise<TwoOwners> {
-  const two = await twoOwners(browser, files, world, closers);
+  const two = await twoOwners(browser, files, world, closers, names);
   const link = await createInviteInApp(two.a);
-  await acceptInviteInApp(two.b, link, 'Ana');
-  await until('Bo is paired with Ana', () => pairedWith(two.mcpB, 'Ana'), 30_000);
-  await until('Ana is paired with Bo', () => pairedWith(two.mcpA, 'Bo'), 30_000);
+  await acceptInviteInApp(two.b, link, names[0]);
+  await until(
+    `${names[1]} is paired with ${names[0]}`,
+    () => pairedWith(two.mcpB, names[0]),
+    30_000,
+  );
+  await until(
+    `${names[0]} is paired with ${names[1]}`,
+    () => pairedWith(two.mcpA, names[1]),
+    30_000,
+  );
   return two;
 }
 
