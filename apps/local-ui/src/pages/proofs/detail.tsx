@@ -22,6 +22,7 @@ import {
   NOTE_WORDS,
   PROOFS_STRINGS as S,
   RECEIPT_WORDS,
+  contactWords,
   whatLabel,
 } from './strings.js';
 
@@ -63,7 +64,7 @@ export interface ProofDetailProps {
 export function ProofDetail({ row, api, onBack }: ProofDetailProps): ReactElement {
   const [check, setCheck] = useState<Outcome>({ kind: 'idle' });
   const [save, setSave] = useState<Outcome>({ kind: 'idle' });
-  const name = row.contact?.name;
+  const name = contactWords(row.contact);
   const agreement = row.kind === 'agreement';
   const title = whatLabel(row.kind, row.direction, name, row.version);
   const receipts = row.receipts ?? [];

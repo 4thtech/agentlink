@@ -38,8 +38,9 @@
 // PROOF-LIST-DETAIL (08 §1 Proofs; 07 §8; 04 §4; I-5, I-7): the list's detail and its two actions.
 // - A list row also carries: `id`, the record ID's 32 bytes as base64url (an opaque handle for the
 //   two paths below, never shown); `kind` (`message`, `file`, `agreement`) from the Record kind;
-//   `contact` {id, name}, the owner's own alias for the stored contact only (I-5: a contact's
-//   self-declared name never), never text from a message or a file name;
+//   `contact` {id, name, selfDeclared?}, the owner's alias, or the contact's own name through the
+//   name rule with `selfDeclared: true` (post-final L2; the page labels it "Not checked yet", I-5),
+//   never text from a message or a file name;
 //   `receipts` [{kind, at}] (delivered, opened, accepted); for an agreement its `version` and, with
 //   no receipt yet, one fixed `receiptNote` from the ask's state; and one fixed `cost` word
 //   (held, paid, not-charged; none for a proof a contact made). A failing contacts or ask read
@@ -203,7 +204,7 @@ function recordIdOf(id: string | undefined): string | undefined {
 }
 
 /** The contact names core shows, by contact ID (control characters out, bounded). */
-type Names = ReadonlyMap<string, string>;
+type Names = ReadonlyMap<string, { readonly name: string; readonly selfDeclared: boolean }>;
 
 function cleanName(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
@@ -221,12 +222,15 @@ async function contactNames(
 ): Promise<Names> {
   if (!items.some((i) => typeof i.contactId === 'string')) return new Map();
   try {
-    const names = new Map<string, string>();
+    const names: Map<string, { name: string; selfDeclared: boolean }> = new Map();
     for (const view of await client.contacts.list()) {
-      // 0.5.21 owner preview: the name the conversations show (core's display name: the owner's
-      // alias, else the contact's own name through the name rule, restrictName; I-5), never raw.
+      // The name the conversations show (core's display name: the owner's alias, else the contact's
+      // own name through the name rule, restrictName; I-5), never raw. Post-final L2: a name the
+      // owner did not give carries `selfDeclared`, so the page shows "Not checked yet" with it.
       const name = cleanName(view.display?.name);
-      if (typeof view.id === 'string' && name !== undefined) names.set(view.id, name);
+      if (typeof view.id === 'string' && name !== undefined) {
+        names.set(view.id, { name, selfDeclared: view.display?.nameSource !== 'owner' });
+      }
     }
     return names;
   } catch {
@@ -319,9 +323,13 @@ async function row(
   const kind = item.kind === undefined ? undefined : fromTable(KIND, item.kind);
   if (kind !== undefined) out.kind = kind;
   if (typeof item.contactId === 'string') {
-    const name = names.get(item.contactId);
-    if (name !== undefined) {
-      out.contact = CONTACT_ID.test(item.contactId) ? { id: item.contactId, name } : { name };
+    const known = names.get(item.contactId);
+    if (known !== undefined) {
+      const { name } = known;
+      const mark = known.selfDeclared ? { selfDeclared: true } : {};
+      out.contact = CONTACT_ID.test(item.contactId)
+        ? { id: item.contactId, name, ...mark }
+        : { name, ...mark };
     }
   }
   const receipts: JsonObject[] = [];

@@ -656,8 +656,34 @@ describe('AGREE-NODE: the ask state per message', () => {
         version: 2,
         validUntil: VALID,
         withdrawnBy: shown,
+        preparedBy: 'ai',
       });
     }
+  });
+
+  it('post-final L1: preparedBy is you only for an ask the owner typed; anything else is the AI', async () => {
+    for (const [mark, shown] of [
+      ['owner', 'you'],
+      ['ai', 'ai'],
+      [undefined, 'ai'],
+      ['bogus', 'ai'],
+    ] as const) {
+      const res = await callBox(
+        askContext([ASK_OUT], {
+          [ASK_OUT.id]: ask('asker', 'waiting', mark === undefined ? {} : { preparedBy: mark }),
+        }),
+        BOB,
+        'box=out',
+      );
+      expect(itemsOf(res)[0]?.['ask']).toMatchObject({ side: 'asker', preparedBy: shown });
+    }
+    // The confirmer side never carries it.
+    const res = await callBox(
+      askContext([ASK_IN], { [ASK_IN.id]: ask('confirmer', 'open', { preparedBy: 'owner' }) }),
+      BOB,
+      'box=in',
+    );
+    expect(itemsOf(res)[0]?.['ask']).not.toHaveProperty('preparedBy');
   });
 
   it('asker, recorded: agreed only once their ACCEPTED receipt is known', async () => {
@@ -673,6 +699,7 @@ describe('AGREE-NODE: the ask state per message', () => {
     expect(itemsOf(waiting)[0]?.['ask']).toEqual({
       side: 'asker',
       state: 'confirmed_recording',
+      preparedBy: 'ai',
       version: 2,
       validUntil: VALID,
       receiptDueBy: due,

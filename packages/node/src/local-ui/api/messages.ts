@@ -244,7 +244,7 @@ async function askView(
     return undefined;
   }
   if (ask === undefined || typeof ask !== 'object') return undefined;
-  const { side, version, validUntil, receiptDueBy, withdrawnBy } = ask;
+  const { side, version, validUntil, receiptDueBy, withdrawnBy, preparedBy } = ask;
   if (!isTime(version) || !isTime(validUntil)) return undefined;
   let state: string | undefined;
   const extra: Record<string, JsonValue> = {};
@@ -262,6 +262,8 @@ async function askView(
     } else {
       state = ASKER_STATES[ask.state];
     }
+    // L1: only an ask the owner typed in the app is "you"; anything else is the AI's.
+    extra['preparedBy'] = preparedBy === 'owner' ? 'you' : 'ai';
     if (state === 'withdrawn' && (withdrawnBy === 'owner' || withdrawnBy === 'ai')) {
       extra['withdrawnBy'] = withdrawnBy === 'owner' ? 'you' : 'ai';
     }

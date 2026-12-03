@@ -537,11 +537,17 @@ export function Conversation({
                         {item.text}
                       </div>
                     )}
-                    {/* A standalone ask (no message text): its stored statement once, in the
-                        own-words frame "Your ask", like your own messages (plain React text, I-5;
-                        0.5.21 owner preview: your own ask is never "their words"). */}
+                    {/* A standalone ask (no message text): its stored statement once. In the
+                        own-words frame "Your ask" only when you typed it in the app; an ask your
+                        AI prepared (even one you approved) keeps the untrusted frame (I-5). */}
                     {item.text === '' && myAsk?.untrusted?.statement !== undefined ? (
-                      <OwnAsk statement={myAsk.untrusted.statement} />
+                      myAsk.preparedBy === 'you' ? (
+                        <OwnAsk statement={myAsk.untrusted.statement} />
+                      ) : (
+                        <UntrustedContent from={ours} kind="offer">
+                          {myAsk.untrusted.statement}
+                        </UntrustedContent>
+                      )
                     ) : null}
                   </>
                 ) : (

@@ -44,6 +44,7 @@ import {
   inCredits,
   priceLine,
   proofsLeft,
+  contactWords,
   whatLabel,
 } from './strings.js';
 import { ProofDetail, receiptsLine } from './detail.js';
@@ -136,7 +137,7 @@ function rowLabel(item: ProofRow): string {
     ? item.direction === 'sent'
       ? S.sent
       : S.received
-    : whatLabel(item.kind, item.direction, item.contact?.name, item.version);
+    : whatLabel(item.kind, item.direction, contactWords(item.contact), item.version);
 }
 
 function WhatCell({
@@ -203,7 +204,7 @@ function ProofTable({
               <td>
                 <WhatCell item={item} onOpen={onOpen} />
               </td>
-              <td>{item.contact?.name ?? ''}</td>
+              <td>{contactWords(item.contact) ?? ''}</td>
               <td>
                 <When seconds={item.createdAt} />
               </td>

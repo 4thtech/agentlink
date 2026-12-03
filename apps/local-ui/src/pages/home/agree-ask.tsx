@@ -4,7 +4,8 @@
 //
 // One gesture per side: the sheet prepares the ask (`/api/ui/terms/ask` or `/change`, no presence,
 // nothing approved), shows the exact stored statement (only from `untrusted.statement`) once, in the
-// own-words frame "Your ask" (0.5.21 owner preview: the owner's own ask is never framed as "their
+// own-words frame "Your ask" only when you typed it here (compose, change); in message mode the text is
+// a message your AI sent and keeps the untrusted frame (post-final L1) (0.5.21 owner preview: the owner's own ask is never framed as "their
 // words"; the text stays plain React text, I-5; an ask your AI prepared keeps the untrusted frame on
 // its Approvals card), the price (formatUsd: "$0.10") and the §5.6 lines; then
 // the paid-action confirmation sheet (`{flow: "proof", approvalId}`, pay-confirm) is the only place
@@ -15,7 +16,7 @@
 // parts (Button, the own message bubble, StatusChip); the sheet follows the delete sheet's layout.
 // AGREE-CREDITS: an ask that needs credits on a test network waits while the server's free test
 // credits claim lands ("Getting free test credits…"), then goes on (agree-api withFreeCredits).
-import { Button, InlineError, formatUsd } from '@4thtech-io/ui';
+import { Button, InlineError, UntrustedContent, formatUsd } from '@4thtech-io/ui';
 import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
 import { notify } from '../../notices/index.js';
 import { PayConfirm } from '../../pay-confirm/index.js';
@@ -271,7 +272,14 @@ export function AskSheet({
       ) : null}
       {review === undefined ? null : (
         <>
-          <OwnAsk statement={review.untrusted.statement} />
+          {mode.kind === 'message' ? (
+            // The text is a message your AI sent: the untrusted frame (I-5).
+            <UntrustedContent from={agree.ours} kind="offer">
+              {review.untrusted.statement}
+            </UntrustedContent>
+          ) : (
+            <OwnAsk statement={review.untrusted.statement} />
+          )}
           <p className="al-text-body">
             {A.sheetLine(name, review.feeUsd === undefined ? undefined : formatUsd(review.feeUsd))}
           </p>

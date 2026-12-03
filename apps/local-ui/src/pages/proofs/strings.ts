@@ -219,6 +219,14 @@ export function aboutProofs(n: number): string {
 
 const WHAT = { message: 'Message', file: 'File', agreement: 'Agreement' } as const;
 
+/** Post-final L2: a contact's own (self-declared) name always carries its label. */
+export function contactWords(
+  contact: { name: string; selfDeclared?: true } | undefined,
+): string | undefined {
+  if (contact === undefined) return undefined;
+  return contact.selfDeclared === true ? `${contact.name} (Not checked yet)` : contact.name;
+}
+
 /** The "What" words: fixed, never inbound text or file names (11 §6.12). */
 export function whatLabel(
   kind: 'message' | 'file' | 'agreement' | undefined,

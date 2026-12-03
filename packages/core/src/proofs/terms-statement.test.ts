@@ -1337,6 +1337,37 @@ describe('Wave B audit F1: the owner can always ask', () => {
     expect([...(await a.client.terms.ownerPreparedAsks())]).toEqual([]);
   });
 
+  it('post-final L1: askState says who prepared the ask, and the owner mark outlives the approval', async () => {
+    const { a, b } = await twoAgents();
+    const send = async (by: 'owner' | undefined, n: number) => {
+      clock.t += 1;
+      const args = { to: b.id, statement: statementOf(n), recordWhenAccepted: true };
+      const pending = await a.client.proposeTerms(
+        args as never,
+        by === undefined ? undefined : { by },
+      );
+      const approvalId = field<string>(pending, 'approvalId');
+      await approve(a, approvalId);
+      const sent = await a.client.proposeTerms(
+        { ...args, approvalId } as never,
+        by === undefined ? undefined : { by },
+      );
+      return field<string>(sent, 'envelopeId');
+    };
+    const mine = await send('owner', 1);
+    const theirs = await send(undefined, 2);
+    // The owner's approval pruned nothing it needs: sweep, then ask again.
+    await a.client.terms.expireDue();
+    expect(await a.client.terms.askState(mine)).toMatchObject({
+      side: 'asker',
+      preparedBy: 'owner',
+    });
+    expect(await a.client.terms.askState(theirs)).toMatchObject({
+      side: 'asker',
+      preparedBy: 'ai',
+    });
+  });
+
   it("the owner's own abandoned asks never block a new one (oldest replaced)", async () => {
     const { a, b } = await twoAgents();
     const own: string[] = [];

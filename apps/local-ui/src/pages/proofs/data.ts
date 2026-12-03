@@ -31,7 +31,12 @@ export interface ProofRow {
   /** The agreement's version (kind agreement only). */
   readonly version?: number;
   /** The contact: its local ID (for the link back) and the owner's name for it. */
-  readonly contact?: { readonly id?: string; readonly name: string };
+  readonly contact?: {
+    readonly id?: string;
+    readonly name: string;
+    /** Not the owner's alias: the contact's own name (shown with "Not checked yet"). */
+    readonly selfDeclared?: true;
+  };
   readonly receipts?: readonly Receipt[];
   readonly receiptNote?: ReceiptNote;
   readonly cost?: Cost;
@@ -94,7 +99,11 @@ function extras(v: Record<string, unknown>): Partial<ProofRow> {
     const name = cleanName(v.contact.name);
     const cid = v.contact.id;
     if (name !== '') {
-      out.contact = typeof cid === 'string' && CONTACT_ID.test(cid) ? { id: cid, name } : { name };
+      const mark = v.contact.selfDeclared === true ? { selfDeclared: true as const } : {};
+      out.contact =
+        typeof cid === 'string' && CONTACT_ID.test(cid)
+          ? { id: cid, name, ...mark }
+          : { name, ...mark };
     }
   }
   if (Array.isArray(v.receipts)) {

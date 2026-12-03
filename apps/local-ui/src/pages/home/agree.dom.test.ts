@@ -213,7 +213,7 @@ const ask = (over: Partial<AskInfo>): AskInfo => ({
 });
 
 describe('Ask to confirm (your own message)', () => {
-  it('prepares, shows the stored statement once in the own-words frame, pays, then sends', async () => {
+  it('message mode: the text is a message your AI sent, so the sheet keeps the untrusted frame', async () => {
     answers['POST /api/ui/terms/ask'] = {
       status: 200,
       body: review('ask', 'Delivery 15 Dec, €500'),
@@ -227,8 +227,9 @@ describe('Ask to confirm (your own message)', () => {
     expect(body['requestId']).toMatch(/^[A-Za-z0-9_-]{16,64}$/);
     expect(host.textContent).toContain(A.sheetLine('Bob', '$0.10'));
     expect(host.textContent).toContain(A.notCharged);
-    onlyInOwnAsk('Delivery 15 Dec, €500');
-    expect(host.textContent).not.toContain('their words');
+    // Post-final L1: never "Your ask" for words your AI wrote.
+    onlyInUntrusted('Delivery 15 Dec, €500');
+    expect(host.querySelector('.hm-own-ask')).toBeNull();
     // Nothing is sent before the paid-action sheet approved it.
     expect(posts('send')).toHaveLength(0);
     await click(button(A.continue));
@@ -302,6 +303,8 @@ describe('Ask to confirm (your own message)', () => {
     await type(field, 'Ship on Friday');
     await click(button(A.continue));
     expect(posts('ask')[0]?.body).toMatchObject({ contactId: BOB, statement: 'Ship on Friday' });
+    // Typed here: the own-words frame, once.
+    onlyInOwnAsk('Ship on Friday');
   });
 });
 
@@ -605,12 +608,30 @@ describe('In the conversation', () => {
       at: 1_800_000_050,
       text: '',
       status: 'sent',
-      ask: ask({ untrusted: { statement: `${CANARY} mine` } }),
+      ask: ask({ preparedBy: 'you', untrusted: { statement: `${CANARY} mine` } }),
     });
     await render([standalone]);
     expect(host.textContent).toContain(`${CANARY} mine`);
     expect(host.textContent).toContain(A.waitingFor('Bob'));
     onlyInOwnAsk(`${CANARY} mine`);
+  });
+
+  it('post-final L1: an ask your AI prepared (even approved) keeps the untrusted frame', async () => {
+    for (const preparedBy of ['ai', undefined] as const) {
+      const standalone = msg({
+        id: ENV,
+        at: 1_800_000_050,
+        text: '',
+        status: 'sent',
+        ask: ask({
+          untrusted: { statement: `${CANARY} ai` },
+          ...(preparedBy === undefined ? {} : { preparedBy }),
+        }),
+      });
+      await render([standalone]);
+      expect(host.querySelector('.hm-own-ask')).toBeNull();
+      onlyInUntrusted(`${CANARY} ai`);
+    }
   });
 
   it('a removed connection: states only, no actions', async () => {

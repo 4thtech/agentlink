@@ -27,6 +27,8 @@ export interface AskInfo {
   readonly receiptDueBy?: number;
   /** The asker's own withdraw: by the owner here ("you") or by the AI. */
   readonly withdrawnBy?: 'you' | 'ai';
+  /** Who prepared the ask: `you` only when typed in the app; else the AI's (untrusted frame). */
+  readonly preparedBy?: 'you' | 'ai';
   /** The stored statement: untrusted content, rendered only inside the untrusted container. */
   readonly untrusted?: { readonly statement: string };
 }
@@ -69,7 +71,8 @@ const isTime = (v: unknown): v is number =>
 /** The `ask` of one message, or undefined when anything is outside the allowlist. */
 export function parseAsk(raw: unknown): AskInfo | undefined {
   if (!isRecord(raw)) return undefined;
-  const { side, state, version, validUntil, receiptDueBy, withdrawnBy, untrusted } = raw;
+  const { side, state, version, validUntil, receiptDueBy, withdrawnBy, preparedBy, untrusted } =
+    raw;
   if (side !== 'asker' && side !== 'confirmer') return undefined;
   if (typeof state !== 'string') return undefined;
   if (!BOTH.has(state) && !(side === 'asker' && ASKER_ONLY.has(state))) return undefined;
@@ -87,6 +90,7 @@ export function parseAsk(raw: unknown): AskInfo | undefined {
     ...(side === 'asker' && state === 'withdrawn' && (withdrawnBy === 'you' || withdrawnBy === 'ai')
       ? { withdrawnBy }
       : {}),
+    ...(side === 'asker' && (preparedBy === 'you' || preparedBy === 'ai') ? { preparedBy } : {}),
     ...(statement === undefined ? {} : { untrusted: { statement } }),
   };
 }

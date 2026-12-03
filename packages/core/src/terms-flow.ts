@@ -448,6 +448,12 @@ export interface AskState {
   readonly receiptDueBy?: number;
   /** Asker, `withdrawn` (AGREE-NODE): the owner in the app, or the AI through the tool. */
   readonly withdrawnBy?: 'owner' | 'ai';
+  /**
+   * Fable 0.5.21 post-final L1, asker: who prepared the ask (07 §3.5 `ask_requests`): `owner` only
+   * when the owner typed it in the app; `ai` for the AI's (also one without a mark). The app frames
+   * the statement as "Your ask" only for `owner`.
+   */
+  readonly preparedBy?: 'owner' | 'ai';
 }
 
 /**
@@ -3474,10 +3480,19 @@ export class TermsService {
     if (offer.direction === 'out') {
       if (!isStatementTerms(offer.terms, self)) return undefined;
       const record = parts.find((p) => p.part === 'record');
+      // Who prepared it (07 §3.5 `ask_requests`): an owner mark is kept after the approval.
+      const preparedBy: 'owner' | 'ai' = await this.#ctx.store.transaction((tx) =>
+        parts.some(
+          (p) => tx.get('ask_requests', { approval_id: p.approval_id })?.prepared_by === 'owner',
+        )
+          ? 'owner'
+          : 'ai',
+      );
       const asker = (state: AskState['state'], extra: Partial<AskState> = {}): AskState => ({
         side: 'asker',
         state,
         ...base,
+        preparedBy,
         ...extra,
       });
       if (record?.state === 'claimed' || record?.state === 'done') {

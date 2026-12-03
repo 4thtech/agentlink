@@ -255,7 +255,8 @@ describe('GET /api/ui/proofs: detail fields', () => {
       undefined,
       { name: 'Ana' },
       undefined,
-      { id: '0x' + '22'.repeat(20), name: 'Marko' },
+      // Post-final L2: the contact's own name carries the self-declared mark; the alias does not.
+      { id: '0x' + '22'.repeat(20), name: 'Marko', selfDeclared: true },
     ]);
     expect(JSON.stringify(rows)).not.toContain('RAW-COUNTERPARTY-NAME');
   });

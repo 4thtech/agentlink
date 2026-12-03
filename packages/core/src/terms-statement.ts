@@ -350,12 +350,18 @@ export function admitOwnerAskTx(tx: StoreTx, contactId: string, now: number): bo
   return false;
 }
 
-/** Wave B audit F6 (07 §3.5): undismissed `ask_requests` rows whose request is no longer pending. */
+/**
+ * Wave B audit F6 (07 §3.5): undismissed `ask_requests` rows whose request is no longer pending go,
+ * except the owner's mark of an approved ask: it is kept (IDs and an enum), so the app still knows
+ * the owner typed that ask (Fable 0.5.21 post-final L1).
+ */
 export function pruneAskRequestsTx(tx: StoreTx): number {
   let n = 0;
   for (const row of tx.select('ask_requests', { dismissed: 'no' })) {
     const a = tx.get('approvals', { approval_id: row.approval_id });
-    if (a?.status !== 'pending') n += tx.delete('ask_requests', { approval_id: row.approval_id });
+    if (a?.status === 'pending') continue;
+    if (a?.status === 'approved' && row.prepared_by === 'owner') continue;
+    n += tx.delete('ask_requests', { approval_id: row.approval_id });
   }
   return n;
 }
