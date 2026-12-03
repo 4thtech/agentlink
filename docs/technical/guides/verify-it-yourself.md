@@ -34,6 +34,8 @@ The addresses come from a tagged release of the private contracts repository. Th
 
 The addresses are the same on both testnets because the contracts are deployed with CREATE3 through CreateX (05 §9). Use only the addresses listed for each chain ID.
 
+These are the campaign-2 contracts (3 Dec 2026), used from AgentLink 0.5.20. Proofs made with earlier versions were recorded on the campaign-1 contracts and do not verify against these (a testnet reset).
+
 To re-check the vendored files yourself, from a clone of this repository: `node tools/occ-v2-abi/check.mjs`.
 
 ## 2. Check the contract state
