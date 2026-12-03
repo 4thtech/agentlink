@@ -276,6 +276,7 @@ export {
   commitmentVoidedByPolicy,
   evaluateCommitment,
   isCommitmentAction,
+  isStatementCommitment,
   policyDocumentHash,
   recheckCommitmentGrant,
   type AutoAcceptMiss,

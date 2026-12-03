@@ -80,8 +80,8 @@ const theirs = statement(C);
 const confirm = facts(theirs, scope(theirs, 'accept'));
 /** This side declines the contact's statement. */
 const decline = facts(theirs, scope(theirs, 'reject'));
-/** A `confirm` decision on the contact's statement. */
-const confirmDecision = facts(theirs, scope(theirs, 'confirm'));
+/** The asker's `confirm` decision on its own statement (ACCEPTED on the contact's accept). */
+const confirmDecision = facts(askTerms, scope(askTerms, 'confirm'));
 
 const signed = (edit: (p: Policy) => void = () => {}): EffectivePolicy => {
   const p = defaultPolicy();
