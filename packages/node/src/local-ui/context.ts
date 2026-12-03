@@ -653,9 +653,9 @@ export type LocalUiPackCheck =
   | { readonly valid: true; readonly verdict: 'verified' | 'record_only' };
 
 /**
- * PROOF-LIST-DETAIL: the proof platform's pack half the CLI wires in (apps/cli runtime/proofs.ts,
- * the same `savePack` and `verify` the MCP tools use): `savePack` writes a new 0600 file into the
- * given folder after realpath, never overwriting or following a link; `verify` is the chain
+ * PROOF-LIST-DETAIL: the proof platform's pack half the CLI wires in
+ * (apps/cli/src/runtime/proofs.ts, the same `savePack` and `verify` the MCP tools use): `savePack`
+ * writes a new 0600 file into the given folder after realpath, never overwriting or following a link; `verify` is the chain
  * package's 07 §8 verifier against the shipped chains' known Notary only.
  */
 export interface LocalUiProofPlatform {

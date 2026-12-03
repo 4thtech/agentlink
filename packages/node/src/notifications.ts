@@ -55,8 +55,8 @@ export interface NotificationRecord {
 
 /**
  * AGREE-NOTIFY: at most this many ask keys are kept (the oldest dropped). About 50 bytes each, so
- * the record stays within the ID folder file's 192 KiB bound (apps/cli agent-dir.ts) with the 200
- * items and 2,000 seen events.
+ * the record stays within the ID folder file's 192 KiB bound (apps/cli/src/runtime/agent-dir.ts)
+ * with the 200 items and 2,000 seen events.
  */
 const MAX_ASK_KEYS = 500;
 
