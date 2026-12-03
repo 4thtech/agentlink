@@ -641,20 +641,22 @@ D-160 (decided by Tali in chat, 3 Dec 2026: the flow, withdraw in the first vers
 | Where | String |
 |---|---|
 | Message action (own message); composer | **Ask to confirm** · "Ask to confirm…" |
-| Ask sheet | "{name} will be asked to confirm. When they do, a proof of your agreement is recorded ({price})." · "Not charged if they decline or don't answer." · the two §5.6 lines · "Confirm with Touch ID" (§19 sheet; "For: a proof of your agreement with {name}") |
+| Ask sheet | the exact statement as it will be sent (the stored request's text, 08 §1; never truncated) · "{name} will be asked to confirm. When they do, a proof of your agreement is recorded ({price})." · "Not charged if they decline or don't answer." · the two §5.6 lines · "Confirm with {sensor}" (§19 sheet; "For: a proof of your agreement with {name}") |
 | Ask too long | "An ask fits in 160 characters. For longer agreements, ask your AI to propose terms." |
 | Sender, waiting | "Waiting for {name}" · **Change** · **Withdraw** |
 | Recipient card | "{name} asks you to confirm" · the quoted text (untrusted container) · **Confirm** · **Decline** |
-| Confirm sheet | "Confirming commits you to these words." · "Your AI can't confirm this for you." · "Free for you. {name} pays for the proof." · the receipt line of §5.6 · "Confirm with Touch ID" |
-| Both, agreed | "Agreed · Proof recorded" (ProofBadge with time) |
-| After a confirm, before the record | "Confirmed · Recording proof" · "Confirmed · Recording when credits arrive" · "Confirmed · No proof recorded" (the asker's app never recorded it; not charged) |
+| Confirm sheet | the stored text (untrusted container) · "Confirming commits you to these words." · "Your AI can't confirm this for you." · "Free for you. {name} pays for the proof." · the receipt line of §5.6 · "Confirm with {sensor}" |
+| Both, agreed | "Agreed · Proof recorded" (ProofBadge with time), only once {name}'s confirm receipt is recorded (04 §3.4.2) |
+| After a confirm, before the receipt | Both: "Confirmed · Recording proof" · "Confirmed · No proof recorded" (nothing was recorded in time; not charged). Asker only: "Confirmed · Recording when credits arrive" · "Proof recorded · {name}'s receipt missing" (after the receipt window; the one fee was charged) |
 | Declined | "Declined · Not charged" |
 | No answer by expiry | "No answer · Not charged" |
-| Withdrawn | "Withdrawn" (sender: "You withdrew this ask"; a crossing confirm: "Withdrawn before {name} confirmed") |
+| Withdrawn | "Withdrawn" (sender: "You withdrew this ask" or "Your AI withdrew this ask", also in Activity; a crossing confirm: "Withdrawn before {name} confirmed") |
 | Confirm of an older version | "{name} confirmed the earlier version" · **Ask again** |
 | After decline, expiry or withdraw | **Ask again** |
 | Proofs list row | "Agreement with {name}" |
-| Notifications | "{name} asks you to confirm" · "{name} confirmed · Proof recorded" · "{name} declined" |
+| Too many asks waiting | (sender, AI-prepared) "You have {n} asks waiting for you. Answer them before your AI prepares more." · (recipient, beyond 5 per contact) "{n} more asks from {name}" (no **Confirm** until earlier ones are answered) |
+| Policy screens | "Rules don't apply to Ask to confirm: you always confirm in the app." (the asking side pending the owner's confirmation, D-160) |
+| Notifications | "{name} asks you to confirm" · "{name} asks you to confirm {n} things" (coalesced, 08 §1) · "{name} confirmed · Proof recorded" · "{name} declined" |
 | AI-facing (`agentlink_status`, summaries) | "{name} asks you to confirm something. Only the owner can confirm it, in the AgentLink app." |
 
 **Rules.**
@@ -662,6 +664,9 @@ D-160 (decided by Tali in chat, 3 Dec 2026: the flow, withdraw in the first vers
 - The other side's text appears only inside the untrusted-content container (§5.7). Notifications, toasts, Activity rows, page titles, the OS prompt and every AI-facing string name only the contact and the action, never the text.
 - No network, fee token, "transaction" or "gas" in any of these strings; the price is the proof price in $ (§5.1).
 - Nothing confirms from a notification, a link or the AI: tapping opens the conversation card.
+- {sensor} is Touch ID, Windows Hello or passkey, per OS; never hard-coded.
+- Strings about credits or the receipt window are shown to the asker only: the confirmer cannot know the asker's credits.
+- "Not charged" appears only when the asker's deferred record was never claimed (04 §3.4.2 void rules 7 and 8).
 
 ## 6. Surfaces and information architecture
 

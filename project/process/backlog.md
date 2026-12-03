@@ -11755,7 +11755,8 @@ Plan: one integration branch `rel0521/agree`, a worktree per card, at most 4 wri
 - **Spec:** D-160; 04 §3.4 "Statement asks", "Withdraw"; 04 §3.4.2; 06 §2.2a
 - **Invariants:** I-4, I-5, I-6
 - **Scope:** statement mapping and recognition; scope `recordWhenAccepted`; the deferred Record part claimed only after a valid accept of that version; withdraw send and receive; void rules 7 and 8; `TERMS_WITHDRAWN`; `notarize` refused on an accept of a statement; vectors statement → `termsHash`.
-- **Acceptance:** `RED (expected):` commit; tests: no Record and no charge on decline, expiry, withdraw, change and a crossing accept; Record once after the accept; a superseded accept stored, never recorded; existing scopes' digests unchanged; vectors shared with the independent generator.
+- **Scope (round 1 of the spec review):** statement-shaped offers sent only with `recordWhenAccepted`; final decline (`TERMS_DECLINED`); withdraw only on unrecorded offers; lock after a valid accept; rules 7 and 8 void only `unclaimed` parts; claim vs withdraw, reject or newer-version storage in one store transaction; record window (accept `createdAt` + 48 h) and receipt window (+72 h); spending checks at claim time; withdraw or newer version voids the confirmer's unused receipt part (3); ask caps (`ASK_LIMIT`, 5 shown per contact).
+- **Acceptance:** `RED (expected):` commit; tests: no Record and no charge on decline, expiry, withdraw, change and a crossing accept; Record once after the accept; a superseded accept stored, never recorded; existing scopes' digests unchanged; vectors shared with the independent generator. Also one test each for: statement-shaped `terms` without `recordWhenAccepted`, a statement-shaped counter and a statement with `notarize` refused; the confirmer's state moves to "No proof recorded" at the scope's `expiresAt` when no record appears; a claim after the record window refused and the receipt window outlasting it; a counter, reject or withdraw stored after a valid accept does not void the Record; a decline is final and a later accept of that version refused (`TERMS_DECLINED`); a claimed Record is not voided by rules 7 or 8, and a concurrent claim and withdraw or reject leave exactly one outcome; withdraw of a recorded firm offer refused; a withdraw or newer version after a sent accept voids the receipt part; over a hard ceiling or `maxFeeUsd` at claim time the part is void with no new approval request; the caps.
 
 #### PROOF-AI-COPY · What the AI is told about proofs (audit P1)
 - **Status:** backlog · **Size:** S · **Tier:** Sonnet; Opus review · **Security:** S1
@@ -11784,7 +11785,7 @@ Plan: one integration branch `rel0521/agree`, a worktree per card, at most 4 wri
 - **Depends on:** AGREE-CORE
 - **Spec:** D-160 (7); 04 §3.4.2 auto-accept; 06 §3
 - **Invariants:** I-4
-- **Acceptance:** `RED (expected):` commit; `evaluate` returns `approval` for a statement ask and its accept under `allow` and under every auto-accept setting, `rejected` under `deny`; no grant row is created; a forged grant row authorises nothing.
+- **Acceptance:** `RED (expected):` commit; `evaluate` returns `approval` for a statement ask and its accept under `allow` and under every auto-accept setting, `rejected` under `deny`; no grant row is created; a forged grant row authorises nothing; a near-statement is evaluated as ordinary terms. The asking side follows the owner's answer to D-160 point (b) (pending at the spec merge; build it as specified unless the owner decides otherwise).
 
 #### AGREE-NODE · Local-UI routes for asking and answering
 - **Status:** backlog · **Size:** M · **Tier:** Opus; Fable 5.2 audit · **Security:** S2
@@ -11793,7 +11794,7 @@ Plan: one integration branch `rel0521/agree`, a worktree per card, at most 4 wri
 - **Spec:** 08 §1 "Ask to confirm"; 04 §2.5.3
 - **Invariants:** I-4, I-5, I-7
 - **Scope:** ask, change and confirm with the presence sheet bound to `actionDigest`; decline and withdraw as the `terms-answer` kind; per-message ask and proof state; inbound text only in the untrusted field.
-- **Acceptance:** `RED (expected):` commit; presence required on ask, change and confirm; no route reachable from MCP or a URL; fixed error codes; log scan clean.
+- **Acceptance:** `RED (expected):` commit; presence required on ask, change and confirm; the ask and confirm sheets render the stored `context.terms` bound to `actionDigest`, and a text that does not fit is refused (`statement_invalid`), never truncated; decline refused on a recorded offer (`recorded`) and after a confirm; Activity names who withdrew; per-message states include `confirmed_waiting_credits` and `recorded_receipt_missing` for the asker only, and `agreed` only after the receipt; no route reachable from MCP or a URL; fixed error codes; log scan clean.
 
 #### AGREE-MCP · Statement input and AI-facing lines
 - **Status:** backlog · **Size:** S · **Tier:** Opus · **Security:** S1 (S2 parts reviewed by Opus)
@@ -11801,7 +11802,7 @@ Plan: one integration branch `rel0521/agree`, a worktree per card, at most 4 wri
 - **Depends on:** AGREE-CORE
 - **Spec:** 06 §2.2a, §5, §6.1
 - **Invariants:** I-4, I-5
-- **Acceptance:** `statement`, `validUntil` and `recordWhenAccepted` inputs; withdraw path (c); `TERMS_WITHDRAWN`; summaries and status lines without the statement text (canary test); instructions text, snapshot, SKILL.md and install prompts changed together.
+- **Acceptance:** `statement`, `validUntil` and `recordWhenAccepted` inputs; statement-shaped `terms` or counter refused; withdraw path (c) on unrecorded offers only; `TERMS_WITHDRAWN`, `TERMS_DECLINED` and `ASK_LIMIT` with its fixed sentence; summaries and status lines without the statement text (canary test); instructions text, snapshot, SKILL.md and install prompts changed together.
 
 #### AGREE-NOTIFY · Notifications for asks and answers
 - **Status:** backlog · **Size:** S · **Tier:** Opus; Opus review · **Security:** S2
@@ -11810,7 +11811,7 @@ Plan: one integration branch `rel0521/agree`, a worktree per card, at most 4 wri
 - **Spec:** 08 §1 "Ask to confirm"; 11 §5.16
 - **Invariants:** I-5, I-7
 - **Scope:** kinds `confirm` and `agreed`; desktop notification; notification-centre strings; tapping opens the conversation card, never confirms.
-- **Acceptance:** canary test: no message text in any notification. **FYI Denis:** notifications are his area (code owner); Tali tells him before the build starts.
+- **Acceptance:** `RED (expected):` commit first; canary test: no message text in any notification; coalescing test (one `confirm` notification per contact per 10 minutes, count updated; none for asks beyond the 5 shown). **FYI Denis:** notifications are his area (code owner); Tali tells him before the build starts.
 
 #### AGREE-UI-ASK · Ask to confirm on your own messages
 - **Status:** backlog · **Size:** M · **Tier:** Sonnet · **Security:** S1
@@ -11824,7 +11825,7 @@ Plan: one integration branch `rel0521/agree`, a worktree per card, at most 4 wri
 - **Repo/path:** agentlink · `apps/local-ui/src/pages/home/agree-card.tsx (new)`, `terms-trail.ts`
 - **Depends on:** AGREE-UI-ASK
 - **Spec:** 08 §1; 11 §5.16; D-116 (CommitmentCard, UntrustedContent)
-- **Acceptance:** Confirm, Decline, Declined, Expired, Withdrawn, Recording and earlier-version states; text only in the untrusted container; the owner reviews the card in the preview.
+- **Acceptance:** Confirm, Decline, Declined, Expired, Withdrawn ("You" / "Your AI"), Recording, No proof recorded, receipt missing (asker only), credits (asker only) and earlier-version states; "Agreed" only after the receipt; asks beyond 5 per contact listed without Confirm; strings use {sensor}; text only in the untrusted container; the owner reviews the card in the preview.
 
 #### PROOF-BADGES · Proof shown on messages and the terms trail (audit P2, P9)
 - **Status:** backlog · **Size:** S · **Tier:** Sonnet · **Security:** S1
@@ -11867,7 +11868,7 @@ Plan: one integration branch `rel0521/agree`, a worktree per card, at most 4 wri
 #### AGREE-IR · Integrated review of the agreement batch
 - **Status:** backlog · **Size:** S · **Tier:** Opus review; Fable 5.2 security audit · **Security:** S2
 - **Repo/path:** agentlink · the `rel0521/agree` diff
-- **Acceptance:** one independent review of the whole batch; a Fable 5.2 audit of AGREE-CORE, AGREE-POLICY, AGREE-NODE, CHIADO-ON and the export path; findings closed or carded.
+- **Acceptance:** one independent review of the whole batch; a Fable 5.2 audit of AGREE-CORE, AGREE-POLICY, AGREE-NODE, CHIADO-ON and the export path; findings closed or carded. **Gate:** the D-160 entry is removed from `tools/security-docs.json` (DOCS-AGREE-TECH) and `check-security-docs` is green before the release PR.
 
 #### DOCS-AGREE-GUIDE · User guide for agreements
 - **Status:** backlog · **Size:** M · **Tier:** Sonnet · **Security:** S1
