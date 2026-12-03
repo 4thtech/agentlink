@@ -280,6 +280,7 @@ describe('the default registry: one stub per page (M1-11s-b)', () => {
       '/api/ui/terms/send',
       '/api/ui/terms/decline',
       '/api/ui/terms/withdraw',
+      '/api/ui/terms/cancel',
       '/api/ui/terms/confirm',
     ]);
     const registry = createLocalUiRoutes();

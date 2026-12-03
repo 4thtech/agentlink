@@ -35,6 +35,7 @@ import {
 import {
   STATEMENT_MAX_CODE_POINTS,
   termsAskRoute,
+  termsCancelRoute,
   termsChangeRoute,
   termsConfirmRoute,
   termsDeclineRoute,
@@ -107,6 +108,8 @@ const digestOf = (action: JsonValue): string => encodeHex(sha256(canonicalizeToB
 
 interface Seen {
   proposed: unknown[];
+  proposeOptions: unknown[];
+  dismissed: string[];
   responded: { input: unknown; options: unknown }[];
   signed: OwnerSignRequest[][];
   applied: unknown[];
@@ -128,11 +131,19 @@ function world(
     status: 'pending',
   },
 ): World {
-  const seen: Seen = { proposed: [], responded: [], signed: [], applied: [] };
+  const seen: Seen = {
+    proposed: [],
+    proposeOptions: [],
+    dismissed: [],
+    responded: [],
+    signed: [],
+    applied: [],
+  };
   const w: World = { seen, stored } as World;
   const port: LocalUiTermsPort = {
-    propose: (input) => {
+    propose: (input, options) => {
       seen.proposed.push(input);
+      seen.proposeOptions.push(options);
       return Promise.resolve(
         (input as { approvalId?: string }).approvalId === undefined
           ? ({
@@ -184,6 +195,13 @@ function world(
       Promise.resolve(
         approvalId === APPROVAL && w.stored !== undefined ? w.stored.status : 'unknown',
       ),
+    dismiss: (approvalId) => {
+      seen.dismissed.push(approvalId);
+      if (approvalId !== APPROVAL || w.stored === undefined) return Promise.resolve('not_pending');
+      if (w.stored.status !== 'pending') return Promise.resolve('not_pending');
+      w.stored.status = 'void';
+      return Promise.resolve('dismissed');
+    },
     askState: () => Promise.resolve(undefined),
     sentText: (contactId, messageId) =>
       Promise.resolve(contactId === CONTACT && messageId === MESSAGE ? MINE : undefined),
@@ -241,6 +259,7 @@ describe('routes (08 §1 "Ask to confirm")', () => {
       send: '/api/ui/terms/send',
       decline: '/api/ui/terms/decline',
       withdraw: '/api/ui/terms/withdraw',
+      cancel: '/api/ui/terms/cancel',
     });
     for (const [route, step] of [
       [termsAskRoute, 'ask'],
@@ -249,6 +268,7 @@ describe('routes (08 §1 "Ask to confirm")', () => {
       [termsSendRoute, 'send'],
       [termsDeclineRoute, 'decline'],
       [termsWithdrawRoute, 'withdraw'],
+      [termsCancelRoute, 'cancel'],
     ] as const) {
       expect(route).toMatchObject({
         method: 'POST',
@@ -266,7 +286,7 @@ describe('routes (08 §1 "Ask to confirm")', () => {
       path: TERMS_CONFIRM_PATH,
       presence: true,
     });
-    expect(termsRoutes).toHaveLength(7);
+    expect(termsRoutes).toHaveLength(8);
   });
 });
 
@@ -295,7 +315,8 @@ describe('ask: the review renders the stored statement bound to actionDigest', (
         actionDigest: digestOf(askAction()),
         expiresAt: 1_790_000_900,
         contactId: CONTACT,
-        statement: MINE,
+        // Wave B audit F2: the statement only in the untrusted field, for both kinds (I-5).
+        untrusted: { statement: MINE },
         version: 1,
         validUntil: VALID_UNTIL,
         feeUsd: '0.02',
@@ -316,7 +337,8 @@ describe('ask: the review renders the stored statement bound to actionDigest', (
       statement: MINE,
       requestId: REQUEST,
     });
-    expect((result.body as JsonObject)['statement']).toBe(stored);
+    expect((result.body as JsonObject)['untrusted']).toEqual({ statement: stored });
+    expect(result.body).not.toHaveProperty('statement');
     expect((result.body as JsonObject)['actionDigest']).toBe(digestOf(askAction(stored)));
   });
 
@@ -846,11 +868,74 @@ describe('no port: the routes answer not_set_up', () => {
       termsSendRoute,
       termsDeclineRoute,
       termsWithdrawRoute,
+      termsCancelRoute,
     ]) {
       expect(await route.handler(bare, { envelopeId: OFFER })).toEqual({
         status: 409,
         body: { error: 'not_set_up' },
       });
+    }
+  });
+});
+
+// Wave B audit F1 (DoS/UX): an abandoned sheet or an AI-prepared ask never blocks the owner. The
+// app's ask and change are labelled `by: 'owner'` (core evicts AI-prepared asks first at the cap),
+// and Cancel dismisses a pending ask or change request (no presence: it only takes authority away).
+describe('cancel and the owner label (Wave B audit F1)', () => {
+  it("ask and change from the app are labelled by: 'owner' for core", async () => {
+    const w = world({ askState: () => Promise.resolve(askState('waiting', 'asker')) });
+    await termsAskRoute.handler(w.context, {
+      contactId: CONTACT,
+      statement: MINE,
+      requestId: REQUEST,
+    });
+    await termsChangeRoute.handler(w.context, {
+      envelopeId: OFFER,
+      statement: MINE,
+      requestId: REQUEST,
+    });
+    expect(w.seen.proposeOptions).toEqual([{ by: 'owner' }, { by: 'owner' }]);
+  });
+
+  it('cancel dismisses a pending ask request (mine or AI-prepared): nothing signed', async () => {
+    const w = world();
+    const result = await termsCancelRoute.handler(w.context, { approvalId: APPROVAL });
+    expect(result).toEqual({ status: 200, body: { status: 'cancelled' } });
+    expect(w.seen.dismissed).toEqual([APPROVAL]);
+    expect(w.seen.signed).toHaveLength(0);
+    expect(w.seen.applied).toHaveLength(0);
+    // Again: no longer pending.
+    expect(await termsCancelRoute.handler(w.context, { approvalId: APPROVAL })).toEqual({
+      status: 409,
+      body: { error: 'not_pending' },
+    });
+  });
+
+  it('cancel refuses a request that is not an ask or a change (a confirm, a send)', async () => {
+    for (const action of [confirmAction(), { tool: 'agentlink_send', args: {}, context: {} }]) {
+      const w = world({}, { action: action as JsonObject, status: 'pending' });
+      expect(await termsCancelRoute.handler(w.context, { approvalId: APPROVAL })).toEqual({
+        status: 409,
+        body: { error: 'not_an_ask' },
+      });
+      expect(w.seen.dismissed).toHaveLength(0);
+    }
+  });
+
+  it('cancel refuses an approved request and any other input shape', async () => {
+    const approved = world({}, { action: askAction(), status: 'approved' });
+    expect(await termsCancelRoute.handler(approved.context, { approvalId: APPROVAL })).toEqual({
+      status: 409,
+      body: { error: 'not_pending' },
+    });
+    expect(approved.seen.dismissed).toHaveLength(0);
+    for (const body of [{}, { approvalId: 'apr_short' }, { approvalId: APPROVAL, x: 1 }]) {
+      const w = world();
+      expect(await termsCancelRoute.handler(w.context, body as JsonObject)).toEqual({
+        status: 400,
+        body: { error: 'invalid' },
+      });
+      expect(w.seen.dismissed).toHaveLength(0);
     }
   });
 });
