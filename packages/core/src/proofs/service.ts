@@ -1383,13 +1383,20 @@ export class ProofService implements RecordLookup, CommitmentRecorder {
   async #setStatus(row: Row<'proofs'>, status: OwnStatus): Promise<CommitmentRecordResult> {
     const now = nowOf(this.#ctx);
     await this.#ctx.store.transaction((tx) => {
+      // A refused (`failed`) Record whose ID turns out to hold another record settles as a
+      // conflict too, or it would stay reserved, claimed and resent every pass (AGREE-CORE R1).
+      const from = status === 'conflict' ? [...LIVE, 'failed'] : [...LIVE];
       const set = tx.update(
         'proofs',
-        { record_id: row.record_id, status: { in: [...LIVE] } },
+        { record_id: row.record_id, status: { in: from } },
         { status },
       );
-      // The Record's ID holds another record: this item can never land (AGREE-CORE N1).
-      if (status === 'conflict' && set > 0) voidClaimedRecordPart(tx, row.record_id, now);
+      // The Record's ID holds another record: this item can never land (AGREE-CORE N1). Its
+      // reservation is released once past its deadline (a no-op before it, 06 §3).
+      if (status === 'conflict' && set > 0) {
+        releaseProofReservation(tx, { recordId: row.record_id, now, chainHasRecord: false });
+        voidClaimedRecordPart(tx, row.record_id, now);
+      }
     });
     return this.#resultOf({ ...row, status }, false);
   }
