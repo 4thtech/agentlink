@@ -16,6 +16,7 @@ import {
   writeFileSync,
   mkdirSync,
 } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -26,6 +27,7 @@ import {
   checkPin,
   describePin,
   readPin,
+  runCheck,
 } from './check.mjs';
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -111,6 +113,63 @@ describe('occ-v2-abi bundle check', () => {
     expect(
       describePin({ ...readPin(PACKAGE_DIR), tag: 'unreleased', unreleased: 'contracts PR' }),
     ).toMatch(/^WARNING: unreleased/);
+  });
+
+  /** A copy pinned as a valid unreleased bundle (manifest tag null, `unreleased` note). */
+  function unreleasedCopy() {
+    const dir = copyPackage();
+    const pin = readPin(dir);
+    const target = join(dir, 'artifacts', 'unreleased');
+    cpSync(join(dir, 'artifacts', pin.tag), target, { recursive: true });
+    rmSync(join(dir, 'artifacts', pin.tag), { recursive: true, force: true });
+    const manifestPath = join(target, 'manifest.json');
+    const text = `${JSON.stringify({ ...JSON.parse(readFileSync(manifestPath, 'utf8')), tag: null }, null, 2)}\n`;
+    writeFileSync(manifestPath, text);
+    writeFileSync(
+      join(dir, 'release.json'),
+      `${JSON.stringify({ ...pin, tag: 'unreleased', unreleased: 'test PR', manifestSha256: sha256(text) }, null, 2)}\n`,
+    );
+    return dir;
+  }
+
+  it('an unreleased pin fails the check without --allow-unreleased', () => {
+    const dir = unreleasedCopy();
+    expect(checkPackage(dir)).toEqual([]);
+    const result = runCheck([], dir);
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toMatch(/unreleased.*--allow-unreleased/);
+  });
+
+  it('an unreleased pin only warns with --allow-unreleased', () => {
+    const result = runCheck(['--allow-unreleased'], unreleasedCopy());
+    expect(result.exitCode).toBe(0);
+    expect(result.stderr).toMatch(/WARNING: unreleased/);
+  });
+
+  it('a released pin passes without the flag', () => {
+    expect(runCheck([], PACKAGE_DIR).exitCode).toBe(0);
+  });
+
+  it('import --tag unreleased refuses without --allow-unreleased', () => {
+    const args = [
+      '--tag',
+      'unreleased',
+      '--manifest-sha256',
+      '0'.repeat(64),
+      '--bundle',
+      '.',
+      '--note',
+      'x',
+    ];
+    const run = (extra) =>
+      spawnSync(process.execPath, [join(import.meta.dirname, 'import.mjs'), ...args, ...extra], {
+        encoding: 'utf8',
+      });
+    const refused = run([]);
+    expect(refused.status).not.toBe(0);
+    expect(refused.stderr).toMatch(/requires --allow-unreleased/);
+    // With the flag it gets past the guard (and then fails on the bogus bundle, not on the flag).
+    expect(run(['--allow-unreleased']).stderr).not.toMatch(/requires --allow-unreleased/);
   });
 
   it('a copy passes before it is tampered with', () => {
