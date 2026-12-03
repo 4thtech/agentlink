@@ -35,4 +35,4 @@ Verification needs only a public RPC: the contract's `getRecord` returns everyth
 
 ## Fees
 
-Notarization charges a `NOTARIZE` fee through `OCCFeeVault`, from prepaid credits or paid directly, never above the signed `maxFee`. Beta price: $0.10 per record including receipts, on-chain cap $0.50, stablecoins only. See the [fee schedule](https://github.com/4thtech/agentlink/blob/main/specs/12-economics-and-fees.md).
+Notarization charges a `NOTARIZE` fee through `FeeVault`, from prepaid credits or paid directly, never above the signed `maxFee`. Beta price: $0.10 per record including receipts, on-chain cap $0.50, stablecoins only. See the [fee schedule](https://github.com/4thtech/agentlink/blob/main/specs/12-economics-and-fees.md).

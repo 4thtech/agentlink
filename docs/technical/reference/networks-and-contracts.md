@@ -24,8 +24,8 @@ Mainnet addresses will differ from testnet addresses (D-71) and are published at
 
 | Contract | Address | Verified activity |
 |---|---|---|
-| `OCCNotary` (proxy) | [0xB29dEdEe26D480105DAD5b90f549a09d376d855F](https://sepolia.basescan.org/address/0xB29dEdEe26D480105DAD5b90f549a09d376d855F) | [Transactions](https://sepolia.basescan.org/address/0xB29dEdEe26D480105DAD5b90f549a09d376d855F) |
-| `OCCFeeVault` (proxy) | [0x91A40104553Bd1731c3fBe05209A908B40e50f8d](https://sepolia.basescan.org/address/0x91A40104553Bd1731c3fBe05209A908B40e50f8d) | [Transactions](https://sepolia.basescan.org/address/0x91A40104553Bd1731c3fBe05209A908B40e50f8d) |
+| `Notary` (proxy) | [0xB29dEdEe26D480105DAD5b90f549a09d376d855F](https://sepolia.basescan.org/address/0xB29dEdEe26D480105DAD5b90f549a09d376d855F) | [Transactions](https://sepolia.basescan.org/address/0xB29dEdEe26D480105DAD5b90f549a09d376d855F) |
+| `FeeVault` (proxy) | [0x91A40104553Bd1731c3fBe05209A908B40e50f8d](https://sepolia.basescan.org/address/0x91A40104553Bd1731c3fBe05209A908B40e50f8d) | [Transactions](https://sepolia.basescan.org/address/0x91A40104553Bd1731c3fBe05209A908B40e50f8d) |
 | `AccessManager` | [0x7B05B6C56E4f073df60da9Fa640b1f7ffCD9D3A2](https://sepolia.basescan.org/address/0x7B05B6C56E4f073df60da9Fa640b1f7ffCD9D3A2) | [Transactions](https://sepolia.basescan.org/address/0x7B05B6C56E4f073df60da9Fa640b1f7ffCD9D3A2) |
 | Fee token: test USDC (6 decimals; EIP-3009 deposits not enabled) | [0x036CbD53842c5426634e7929541eC2318f3dCF7e](https://sepolia.basescan.org/address/0x036CbD53842c5426634e7929541eC2318f3dCF7e) | [Transactions](https://sepolia.basescan.org/address/0x036CbD53842c5426634e7929541eC2318f3dCF7e) |
 
@@ -37,8 +37,8 @@ Deployed on 2026-10-19 (campaign-1). The contracts use CREATE3 through CreateX, 
 
 | Contract | Address | Verified activity |
 |---|---|---|
-| `OCCNotary` (proxy) | [0xB29dEdEe26D480105DAD5b90f549a09d376d855F](https://gnosis-chiado.blockscout.com/address/0xB29dEdEe26D480105DAD5b90f549a09d376d855F) | [Transactions](https://gnosis-chiado.blockscout.com/address/0xB29dEdEe26D480105DAD5b90f549a09d376d855F) |
-| `OCCFeeVault` (proxy) | [0x91A40104553Bd1731c3fBe05209A908B40e50f8d](https://gnosis-chiado.blockscout.com/address/0x91A40104553Bd1731c3fBe05209A908B40e50f8d) | [Transactions](https://gnosis-chiado.blockscout.com/address/0x91A40104553Bd1731c3fBe05209A908B40e50f8d) |
+| `Notary` (proxy) | [0xB29dEdEe26D480105DAD5b90f549a09d376d855F](https://gnosis-chiado.blockscout.com/address/0xB29dEdEe26D480105DAD5b90f549a09d376d855F) | [Transactions](https://gnosis-chiado.blockscout.com/address/0xB29dEdEe26D480105DAD5b90f549a09d376d855F) |
+| `FeeVault` (proxy) | [0x91A40104553Bd1731c3fBe05209A908B40e50f8d](https://gnosis-chiado.blockscout.com/address/0x91A40104553Bd1731c3fBe05209A908B40e50f8d) | [Transactions](https://gnosis-chiado.blockscout.com/address/0x91A40104553Bd1731c3fBe05209A908B40e50f8d) |
 | `AccessManager` | [0x7B05B6C56E4f073df60da9Fa640b1f7ffCD9D3A2](https://gnosis-chiado.blockscout.com/address/0x7B05B6C56E4f073df60da9Fa640b1f7ffCD9D3A2) | [Transactions](https://gnosis-chiado.blockscout.com/address/0x7B05B6C56E4f073df60da9Fa640b1f7ffCD9D3A2) |
 | Fee asset: native xDAI (18 decimals; the zero address 0x0000000000000000000000000000000000000000 stands for the native asset, it is not a contract) | Not applicable | Not applicable |
 

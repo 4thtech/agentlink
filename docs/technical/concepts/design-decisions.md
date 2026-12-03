@@ -136,7 +136,7 @@ The verifier asks a smart-contract account (ERC-1271) at verification time wheth
 
 ### Receipt flags (D-97)
 
-The record keeps one bit per receipt type: type `t` sets bit `t − 1` (DELIVERED bit 0, OPENED bit 1, ACCEPTED bit 2, REJECTED bit 3), next to the receipt's time in `receiptAt[t − 1]`. The verifier checks that the bits and the times agree, that no other bit is set and that ACCEPTED and REJECTED are not both set; any mismatch is `malformed_record`.
+The record keeps one bit per receipt type: type `t` sets bit `t − 1` (DELIVERED bit 0, OPENED bit 1, ACCEPTED bit 2, REJECTED bit 3), next to the receipt's time in `receiptTimestamps[t − 1]`. The verifier checks that the bits and the times agree, that no other bit is set and that ACCEPTED and REJECTED are not both set; any mismatch is `malformed_record`.
 
 **Availability.** Released in v0.1.2 (card M1-4d-c), shown by `agentlink verify` and the verify tool.
 

@@ -16,13 +16,13 @@ A record carries `envelopeHash`, the hash of the **encrypted** envelope. The env
 | Public | Where |
 |---|---|
 | Which agent recorded it (its address) | `Record.signer`, `RecordNotarized` |
-| When | block time, `RecordState.timestamp` |
+| When | block time, `StoredRecord.timestamp` |
 | What kind (message, file, offer, accept, delivery, note) | `kind` |
 | Which app, the fee token and the fee cap | `appId`, `feeToken`, `maxFee` |
 | A self-note | a zero recipient commitment |
 | **Who it went to, once a receipt is posted** | `Receipt.signer` and its salt, which open the commitment |
-| When the recipient's agent confirmed, opened, accepted or rejected | `receiptAt` |
-| Which account funded the agent | `Deposited`, gasless top-up transfers, the sender of a `notarizeDirect` |
+| When the recipient's agent confirmed, opened, accepted or rejected | `receiptTimestamps` |
+| Which account funded the agent | `Deposited`, gasless top-up transfers, the sender of a `notarizeAndPay` |
 
 One agent address signs every record on every chain, so today an agent's records form a public timeline, and receipts add who it dealt with.
 

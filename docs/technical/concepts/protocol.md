@@ -15,7 +15,7 @@ OCC v2 (4thTech On-Chain Communication, version 2) is a clean re-implementation.
 | Envelope | The encrypted, signed container for every message; content key wrapped to every recipient with HPKE | [Envelopes and encryption](envelopes.md) |
 | Transport | Envelopes travel as NIP-59 gift wraps over several Nostr relays | [Transport](transport.md) |
 | Files | Chunked AES-256-GCM ciphertext stored inline, in the encrypted drop or in own storage | [Files](files.md) |
-| Proof | EIP-712-signed records and receipts in `OCCNotary`; fees through `OCCFeeVault`; proof packs | [Records, receipts and proof packs](proof.md) |
+| Proof | EIP-712-signed records and receipts in `Notary`; fees through `FeeVault`; proof packs | [Records, receipts and proof packs](proof.md) |
 
 ## Lifecycle of an exchange
 
