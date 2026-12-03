@@ -418,9 +418,11 @@ import {
   type NotificationItem,
   type NotifyPrefKey,
 } from '@4thtech-io/types/ui-contract/notifications';
+import { askSourceOf, createAskGatherer } from './notification-asks.js';
 import {
   createNotificationStore,
   memoryNotificationPersistence,
+  type NotificationAsk,
   type NotificationInbound,
   type NotificationPersistence,
   type NotificationSignals,
@@ -1983,6 +1985,11 @@ export async function startApprovalServerWith(
   // inbound message and file events (contact ID, kind, time), the update state and the relay check.
   // No text, name, file name or link is read for it (I-5, I-7); no MCP tool reaches it (I-4).
   const notificationStores = new Map<string, NotificationStore>();
+  /** AGREE-NOTIFY: the throttled ask pass per ID and client (notification-asks.ts). */
+  const askGatherers = new Map<
+    string,
+    { client: unknown; gather: () => Promise<NotificationAsk[] | undefined> }
+  >();
   let notificationsName: string | undefined;
   const networkDownSince = new Map<string, number>();
   /** The network counts as a problem for the centre only after 10 minutes (PLAN-NOTIFY §3.2). */
@@ -2017,6 +2024,7 @@ export async function startApprovalServerWith(
         networkDown?: boolean;
         otherComputer?: boolean;
         otherComputerSeenAt?: number;
+        asks?: readonly NotificationAsk[];
       } = {};
       try {
         out.approvals = (await bound.list())
@@ -2077,6 +2085,23 @@ export async function startApprovalServerWith(
           }
         } catch {
           // Unknown: the devices item stays as it was.
+        }
+        // AGREE-NOTIFY (D-160): the statement asks, from the core's ask states (IDs and fixed
+        // states only; never the statement, I-5). At most every 30 s per ID; a failed pass
+        // leaves the ask items as they were.
+        try {
+          let gatherer = askGatherers.get(name);
+          if (gatherer === undefined || gatherer.client !== client) {
+            gatherer = {
+              client,
+              gather: createAskGatherer(askSourceOf(client), { now: () => now() / 1000 }),
+            };
+            askGatherers.set(name, gatherer);
+          }
+          const asks = await gatherer.gather();
+          if (asks !== undefined) out.asks = asks;
+        } catch {
+          // Unknown: the ask items stay as they were.
         }
       }
       return out;

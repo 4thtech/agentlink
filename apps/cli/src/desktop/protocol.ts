@@ -30,7 +30,8 @@
 //       The person chose "Check for updates" in Settings. No other key.
 //   {"v":1,"type":"notify","kind":<NOTIFY_KINDS>,"count":n,"name":""|<owner alias>}   (N7)
 //       Raise one native notification: a fixed code; the shell builds every word and opens only
-//       the kind's fixed route on a click. `count` >= 1. `name` is "" except on messages and files,
+//       the kind's fixed route on a click. `count` >= 1. `name` is "" except on messages, files and
+//       the ask kinds (AGREE-NOTIFY: confirm, agreed, declined, withdrawn; never the statement),
 //       and only while the owner turned on Show names: then an alias the OWNER gave the contact
 //       (nameSource 'owner', never a self-declared name), in the plain NOTIFY_NAME shape. Sent only
 //       for the kinds the owner switched on (Settings > Notifications). Never message text, a file
@@ -87,10 +88,27 @@ export const SHOW_ROUTES = Object.freeze([
 export type ShowRoute = (typeof SHOW_ROUTES)[number];
 
 /** N7: the kinds a native notification can be about (the notification store's kinds that alert). */
-export const NOTIFY_KINDS = Object.freeze(['approvals', 'messages', 'files', 'update'] as const);
+export const NOTIFY_KINDS = Object.freeze([
+  'approvals',
+  'messages',
+  'files',
+  'update',
+  // AGREE-NOTIFY (D-160; 11 §5.16): the asks; a person kind each (a name and a person target).
+  'confirm',
+  'agreed',
+  'declined',
+  'withdrawn',
+] as const);
 export type NotifyKind = (typeof NOTIFY_KINDS)[number];
 /** N7: the kinds that may carry an owner-given name. */
-export const NOTIFY_NAME_KINDS: readonly NotifyKind[] = Object.freeze(['messages', 'files']);
+export const NOTIFY_NAME_KINDS: readonly NotifyKind[] = Object.freeze([
+  'messages',
+  'files',
+  'confirm',
+  'agreed',
+  'declined',
+  'withdrawn',
+]);
 /** N7: the longest name, in code points (06 §2.1's restricted length). */
 export const NOTIFY_NAME_MAX_CODE_POINTS = 32;
 /** N7: letters, marks, numbers, single spaces, apostrophes and hyphens; starts with a letter or number. */
@@ -268,6 +286,10 @@ export function isNotifyTarget(kind: NotifyKind | ShowRoute, value: unknown): va
   if (typeof value !== 'string') return false;
   if (kind === 'approvals') return APPROVAL_TARGET.test(value);
   if (kind === 'messages' || kind === 'files' || kind === 'inbox') return PERSON_TARGET.test(value);
+  // AGREE-NOTIFY: an ask opens that person's conversation (the card); never confirms.
+  if (kind === 'confirm' || kind === 'agreed' || kind === 'declined' || kind === 'withdrawn') {
+    return PERSON_TARGET.test(value);
+  }
   return false;
 }
 

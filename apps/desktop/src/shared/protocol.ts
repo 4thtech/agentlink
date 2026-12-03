@@ -50,8 +50,10 @@
 //       N7 (PLAN-NOTIFY §3.5): raise one native notification. A fixed code only: the shell builds
 //       every word from `kind` (notify.ts), opens only that kind's fixed route on a click and
 //       throttles one per kind per 30 s. `count` 1..MAX_COUNT: approvals waiting (approvals), new
-//       ones since the last notify (messages, files), 1 (update). `name` is "" except on messages
-//       and files, where it may be the owner-given alias (see "Never on the pipe" above). The core
+//       ones since the last notify (messages, files), 1 (update), the item's count (the asks).
+//       `name` is "" except on messages, files and the ask kinds (AGREE-NOTIFY: confirm, agreed,
+//       declined, withdrawn; never the statement), where it may be the owner-given alias (see
+//       "Never on the pipe" above). The core
 //       sends it only for the kinds the owner switched on (Settings > Notifications).
 //   {"v":1,"type":"app-update-install"}
 //       UPD-5: the person chose "Update now" (owner session + CSRF in the page). No other key: the
@@ -185,10 +187,27 @@ export const SHOW_ROUTES = ['home', 'approvals', 'join', 'inbox', 'files', 'upda
 export type ShowRoute = (typeof SHOW_ROUTES)[number];
 
 /** N7: the kinds a native notification can be about (the notification store's kinds that alert). */
-export const NOTIFY_KINDS = ['approvals', 'messages', 'files', 'update'] as const;
+export const NOTIFY_KINDS = [
+  'approvals',
+  'messages',
+  'files',
+  'update',
+  // AGREE-NOTIFY (D-160; 11 §5.16): the asks; a person kind each (a name and a person target).
+  'confirm',
+  'agreed',
+  'declined',
+  'withdrawn',
+] as const;
 export type NotifyKind = (typeof NOTIFY_KINDS)[number];
 /** N7: the kinds that may carry an owner-given name. */
-export const NOTIFY_NAME_KINDS: readonly NotifyKind[] = ['messages', 'files'];
+export const NOTIFY_NAME_KINDS: readonly NotifyKind[] = [
+  'messages',
+  'files',
+  'confirm',
+  'agreed',
+  'declined',
+  'withdrawn',
+];
 /** N7: the longest name, in code points (06 §2.1's restricted length). */
 export const NOTIFY_NAME_MAX_CODE_POINTS = 32;
 /**
@@ -338,6 +357,10 @@ export function isNotifyTarget(kind: NotifyKind | ShowRoute, value: unknown): va
   if (typeof value !== 'string') return false;
   if (kind === 'approvals') return APPROVAL_TARGET.test(value);
   if (kind === 'messages' || kind === 'files' || kind === 'inbox') return PERSON_TARGET.test(value);
+  // AGREE-NOTIFY: an ask opens that person's conversation (the card); never confirms.
+  if (kind === 'confirm' || kind === 'agreed' || kind === 'declined' || kind === 'withdrawn') {
+    return PERSON_TARGET.test(value);
+  }
   return false;
 }
 
