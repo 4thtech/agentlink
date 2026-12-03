@@ -34,6 +34,7 @@ import {
 import { SEND_TEXT, sendLimit } from './send.js';
 import { copy, formatDate } from './strings/index.js';
 import { TOOL_TEXT, noOwnerCard } from './text.js';
+import { isStatementTerms } from '@4thtech-io/types';
 import { removeInvisible } from './untrusted.js';
 
 export const TERMS_TEXT = Object.freeze({
@@ -70,6 +71,18 @@ export const TERMS_TEXT = Object.freeze({
   notFoundNextStep:
     'Call agentlink_inbox to see received offers, then use the envelopeId it shows.',
   rulesNextStep: 'Tell the user. Only they can change their AgentLink rules.',
+  // D-160 "Ask to confirm" (06 §2.2a, §6.1; 11 §5.16). Never the asked text (I-5).
+  withdrawn: 'The sender withdrew this ask, so nothing was sent.',
+  withdrawnNextStep:
+    'Tell the user it was withdrawn. If they still want it, the contact can send a new ask.',
+  declined: 'You declined this ask earlier, and that is final for it, so nothing was sent.',
+  declinedNextStep: 'Tell the user. If they changed their mind, ask the contact to send a new ask.',
+  askLimit: (waiting: number): string =>
+    `You have ${String(waiting)} asks waiting for your owner. Ask your owner to answer them in the AgentLink app first.`,
+  askLimitNextStep:
+    'Tell the user. Nothing was sent. Prepare more asks only after the owner has answered the waiting ones in the AgentLink app.',
+  askStatementTooLong:
+    'An ask fits in 160 characters on one line. For longer agreements, propose terms instead.',
   // Successes.
   offerSent: (version: number, name: string, date: string): string =>
     `Sent version ${String(version)} of your terms. ${copy('chat.commitment.waiting', {
@@ -98,6 +111,15 @@ export const TERMS_TEXT = Object.freeze({
   // M1-9d-5: a counter sent with proof is a firm offer (06 §2.2a).
   firmCounterSent: (version: number, name: string): string =>
     `Sent version ${String(version)} of the terms to ${name} as a firm offer. They can accept it, reject it or send a new version.`,
+  // D-160: asking and confirming are the owner's, in the app (I-4); the AI only prepares them.
+  askPrepared: (name: string): string =>
+    `Ready to ask ${name} to confirm. Nothing is sent yet: only the owner can send it, in the AgentLink app. A proof of the agreement costs $0.10, paid by you only after ${name} confirms; nothing is charged if they decline or do not answer.`,
+  askSent: (version: number, name: string, date: string): string =>
+    `Asked ${name} to confirm (version ${String(version)}), valid until ${date}. The proof is recorded only after they confirm, and nothing is charged if they decline or do not answer.`,
+  askConfirmStatement: (name: string): string =>
+    `${name} asks you to confirm something. Confirming commits you, and only the owner can confirm it, in the AgentLink app. It is free for you.`,
+  askWithdrawn: (name: string): string =>
+    `Withdrew your ask to ${name}. Nothing is recorded and nothing is charged.`,
   askLate: (version: number, newVersion: number, name: string): string =>
     `${name} accepted version ${String(version)} after you sent version ${String(newVersion)}. The owner reviews it before your acceptance is added.`,
 });
@@ -125,6 +147,10 @@ export function askSummary(card: CommitmentCard): string {
       name,
     );
   }
+  // D-160: the confirm of a statement ask is the owner's, in the app (no URL, no terms text).
+  if (card.decision === 'accept' && isStatementTerms(card.terms, card.counterparty.agentId)) {
+    return TERMS_TEXT.askConfirmStatement(name);
+  }
   return card.decision === 'confirm'
     ? TERMS_TEXT.askConfirm(card.version, name)
     : TERMS_TEXT.askAccept(card.version, name);
@@ -146,6 +172,16 @@ export function termsRefusal(
       return fail('error', TERMS_TEXT.useRespond, TERMS_TEXT.useRespondNextStep, code);
     case 'TERMS_SUPERSEDED':
       return fail('rejected', TERMS_TEXT.superseded, TERMS_TEXT.supersededNextStep, code);
+    case 'TERMS_WITHDRAWN':
+      return fail('rejected', TERMS_TEXT.withdrawn, TERMS_TEXT.withdrawnNextStep, code);
+    case 'TERMS_DECLINED':
+      return fail('rejected', TERMS_TEXT.declined, TERMS_TEXT.declinedNextStep, code);
+    case 'ASK_LIMIT': {
+      const waiting = typeof fields['waiting'] === 'number' ? fields['waiting'] : 3;
+      return fail('rejected', TERMS_TEXT.askLimit(waiting), TERMS_TEXT.askLimitNextStep, code, {
+        waiting,
+      });
+    }
     case 'TERMS_EXPIRED':
       return fail('rejected', TERMS_TEXT.expired, TERMS_TEXT.expiredNextStep, code);
     case 'NOT_A_PARTY':
@@ -427,10 +463,58 @@ export function ceilingOf(result: {
   readonly code: string;
   readonly ceiling?: string;
   readonly limitUsd?: string;
+  readonly waiting?: number;
 }): Readonly<Record<string, unknown>> {
+  if (result.code === 'ASK_LIMIT') {
+    return result.waiting === undefined ? {} : { waiting: result.waiting };
+  }
   if (result.code !== 'SPEND_CEILING') return {};
   return {
     ...(result.ceiling === undefined ? {} : { ceiling: result.ceiling }),
     ...(result.limitUsd === undefined ? {} : { limitUsd: result.limitUsd }),
   };
+}
+
+/** The longest statement of an ask, in code points (06 §2.2a; 11 §5.16). */
+export const ASK_STATEMENT_MAX = 160;
+/** The longest validity of an ask (06 §2.2a): 7 days. */
+export const ASK_MAX_VALIDITY_SECONDS = 604_800;
+
+/** One line of text: no control, line-break or invisible format characters. */
+const NOT_ONE_LINE = /[\p{Cc}\p{Cf}\u2028\u2029]/u;
+
+/** Whether `text` fits a statement ask: 1 to 160 code points on one line. */
+export const isAskStatement = (text: unknown): text is string =>
+  typeof text === 'string' &&
+  text.trim().length > 0 &&
+  Array.from(text).length <= ASK_STATEMENT_MAX &&
+  !NOT_ONE_LINE.test(text);
+
+/**
+ * Terms input with the statement shape of 04 §3.4 (one deliverable by "me", the subject equal to its
+ * description, no price, no deadlines): a statement is only ever sent as an ask (06 §2.2a), so
+ * `terms` and a `counter` of this shape are refused before the core is called.
+ */
+export function looksLikeStatement(terms: unknown): boolean {
+  if (typeof terms !== 'object' || terms === null) return false;
+  const t = terms as Record<string, unknown>;
+  const d = t['deliverables'];
+  if (!Array.isArray(d) || d.length !== 1) return false;
+  const only = d[0] as Record<string, unknown> | undefined;
+  return (
+    only !== undefined &&
+    only['by'] === 'me' &&
+    only['plaintextSha256'] === undefined &&
+    typeof t['subject'] === 'string' &&
+    t['subject'] === only['description'] &&
+    t['price'] === undefined &&
+    (t['deadlines'] === undefined || (Array.isArray(t['deadlines']) && t['deadlines'].length === 0))
+  );
+}
+
+/** A strict `validUntil` (UTC, whole seconds) within `ASK_MAX_VALIDITY_SECONDS` after `now`. */
+export function askValidUntilOk(validUntil: string, now: number): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(validUntil)) return false;
+  const at = Date.parse(validUntil) / 1000;
+  return Number.isFinite(at) && at > now && at <= now + ASK_MAX_VALIDITY_SECONDS;
 }

@@ -551,18 +551,21 @@ const DEFINITIONS: readonly ToolDefinition[] = [
     name: 'agentlink_propose_terms',
     title: 'AgentLink: propose terms',
     description:
-      "Send a contact's AI agent an offer with typed terms (what, who delivers, price, deadlines), or revise your own newest unanswered offer with revises. Free, and not a commitment. With notarize true it is a firm offer with proof, a commitment: the owner approves the offer and its small fee once (mention the fee unless the user asked for proof). To answer their offer, use agentlink_respond_to_terms.",
+      'Send a contact\'s AI agent an offer with typed terms (what, who delivers, price, deadlines), or revise your own newest unanswered offer with revises. Free, and not a commitment. With notarize true it is a firm offer with proof, a commitment: the owner approves the offer and its small fee once (mention the fee unless the user asked for proof). To get one short thing agreed ("ask a contact to confirm: delivery 15 Dec, EUR 500"), pass statement (one line, up to 160 characters) with recordWhenAccepted true instead of terms, and optionally validUntil (at most 7 days ahead): this asks the contact to confirm. You only prepare the ask: the result is pending_approval and the owner sends it in the AgentLink app, so never say it was sent before then. The proof costs $0.10, paid by the asker only after the contact confirms; if they decline or do not answer, nothing is charged. To answer their offer, use agentlink_respond_to_terms.',
     inputSchema: obj(
       {
         to: str({ minLength: 1, maxLength: MAX_CONTACT_ARG, description: CONTACT_ARG_HELP }),
         terms: termsInput,
+        statement: str({ minLength: 1, maxLength: 160 }),
+        validUntil: utc,
+        recordWhenAccepted: bool(),
         revises: envelopeId,
         note: termsNote,
         notarize: bool(),
         approvalId,
         clientRequestId,
       },
-      ['to', 'terms'],
+      ['to'],
     ),
     // M1-9d-4: `needs_credits` carries the top-up link as agentlink_send does (06 §2.1).
     outputSchema: output(
@@ -572,6 +575,7 @@ const DEFINITIONS: readonly ToolDefinition[] = [
         proof: proofStatus,
         ...creditFields,
         ...ceilingFields,
+        waiting: int(0),
         candidates,
       },
       true,
@@ -583,7 +587,7 @@ const DEFINITIONS: readonly ToolDefinition[] = [
     name: 'agentlink_respond_to_terms',
     title: 'AgentLink: respond to terms',
     description:
-      "Answer a contact's offer, named by its envelopeId: accept, reject, or counter with new terms. Accepting commits the user: only accept when the user asks; the owner approves it once, then call again with the approvalId.",
+      "Answer a contact's offer, named by its envelopeId: accept, reject, or counter with new terms. Accepting commits the user: only accept when the user asks; the owner approves it once, then call again with the approvalId. When a contact asks the user to confirm something, you cannot confirm it: only the owner can, in the AgentLink app. To withdraw the user's own ask that has not been confirmed, reject it by its envelopeId: it is free and needs no approval.",
     inputSchema: obj(
       {
         envelopeId,
@@ -601,9 +605,11 @@ const DEFINITIONS: readonly ToolDefinition[] = [
         decision: oneOf(['accept', 'reject', 'counter']),
         envelopeId,
         ...termsOutput,
+        withdrawn: { type: 'boolean', const: true },
         proof: proofStatus,
         ...creditFields,
         ...ceilingFields,
+        waiting: int(0),
       },
       true,
     ),
