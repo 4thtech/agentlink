@@ -333,6 +333,66 @@ describe('ProofService.list (M1-11r-a)', () => {
     assertNoSecretFields(all);
   });
 
+  it('PROOF-LIST-DETAIL: adds the record kind, the contact ID and the stored receipts, store only', async () => {
+    const a = await openAgent(clock, 50);
+    const contact = '0x' + '5c'.repeat(20);
+    const sent = await insertProof(a, { n: 11, status: 'recorded', createdAt: 600 });
+    const got = await insertProof(a, { n: 12, status: 'received', createdAt: 500 });
+    const bare = await insertProof(a, { n: 13, status: 'pending', createdAt: 400 });
+    await a.store.transaction((tx) => {
+      tx.update('proofs', { record_id: sent }, { record_json: '{"record":{"kind":3}}' });
+      tx.update('proofs', { record_id: got }, { record_json: '{"received":{"kind":2}}' });
+      tx.insert('envelopes', {
+        envelope_id: 'env11',
+        envelope_hash: hex64(9011),
+        thread_id: 'T1',
+        direction: 'out',
+        contact_id: contact,
+        from_key: hex64(9111),
+        type: 'offer',
+        state: 'ok',
+        refused_reason: null,
+        created_at: 600,
+        envelope_json: null,
+        payload_json: null,
+        read_at: null,
+        delivery: 'sent',
+        refused_at: null,
+        request_accepted_at: null,
+        deleted_at: null,
+        availability: null,
+        relays_accepted: null,
+        relays_available: null,
+      });
+      tx.insert('receipts', { record_id: sent, type: 2, signer: contact, tx_hash: null, at: 650 });
+      tx.insert('receipts', { record_id: sent, type: 1, signer: contact, tx_hash: null, at: 620 });
+    });
+    const page = await a.client.proofs.list({ limit: 10 });
+    const byId = new Map(page.items.map((i) => [i.recordId, i]));
+    expect(byId.get(sent)).toMatchObject({
+      kind: 3,
+      contactId: contact,
+      receipts: [
+        { type: 1, at: 620 },
+        { type: 2, at: 650 },
+      ],
+    });
+    expect(byId.get(got)).toMatchObject({ kind: 2 });
+    expect(byId.get(got)?.contactId).toBeUndefined();
+    expect(byId.get(got)?.receipts).toBeUndefined();
+    // A record_json without a known kind adds nothing.
+    expect(keysOf(byId.get(bare) as object)).toEqual([
+      'chain',
+      'chainId',
+      'createdAt',
+      'direction',
+      'envelopeId',
+      'recordId',
+      'status',
+    ]);
+    assertNoSecretFields(page);
+  });
+
   it('refuses a bad limit or a malformed cursor', async () => {
     const a = await openAgent(clock, 49);
     await expect(a.client.proofs.list({ limit: 0 })).rejects.toMatchObject({

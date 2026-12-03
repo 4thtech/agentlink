@@ -133,6 +133,11 @@ export interface LocalUiOptions {
    * route is refused before the gesture.
    */
   readonly recoveryKit?: LocalUiRecoveryKitSource;
+  /**
+   * PROOF-LIST-DETAIL: the open agent's proof platform pack half (savePack, verify), for the Proofs
+   * page's Check proof and Save proof file. Absent: those routes answer `not_set_up`.
+   */
+  readonly proofs?: LocalUiProofPlatform;
 }
 
 /**
@@ -637,6 +642,58 @@ export function fileSavePort(client: AgentLinkClient): LocalUiFileSavePort {
   });
 }
 
+/** PROOF-LIST-DETAIL: how the platform saved a pack (mcp-tools PackSaveOutcome, structurally). */
+export type LocalUiPackSaveOutcome =
+  | { readonly ok: true; readonly savedTo: string }
+  | { readonly ok: false; readonly reason: 'rules' | 'folder' };
+
+/** PROOF-LIST-DETAIL: the verifier's verdict, the part the route reads (mcp-tools PackCheck). */
+export type LocalUiPackCheck =
+  | { readonly valid: false; readonly verdict: 'failed'; readonly reason: string }
+  | { readonly valid: true; readonly verdict: 'verified' | 'record_only' };
+
+/**
+ * PROOF-LIST-DETAIL: the proof platform's pack half the CLI wires in (apps/cli runtime/proofs.ts,
+ * the same `savePack` and `verify` the MCP tools use): `savePack` writes a new 0600 file into the
+ * given folder after realpath, never overwriting or following a link; `verify` is the chain
+ * package's 07 §8 verifier against the shipped chains' known Notary only.
+ */
+export interface LocalUiProofPlatform {
+  savePack(exportFolder: string, recordId: string, json: string): Promise<LocalUiPackSaveOutcome>;
+  verify(pack: Readonly<Record<string, unknown>>): Promise<LocalUiPackCheck>;
+}
+
+/**
+ * PROOF-LIST-DETAIL (07 §8; 06 §2.4 `agentlink_export_proof_pack` default): the Proofs page's Check
+ * proof and Save proof file. `exportPack` is core's `exportProofPack` for one own record with no
+ * content key, no recipient and no device receipt (the default pack, which needs no approval); it
+ * is never called with anything else. `savePack` writes into the verified rules'
+ * `proofs.exportFolder` only (nothing under fail-closed rules). Nothing else of the client.
+ */
+export interface LocalUiProofPackPort {
+  exportPack(recordId: string): ReturnType<AgentLinkClient['exportProofPack']>;
+  savePack(recordId: string, json: string): Promise<LocalUiPackSaveOutcome>;
+  verify(pack: Readonly<Record<string, unknown>>): Promise<LocalUiPackCheck>;
+}
+
+/** The pack port over `client` and the platform (a fresh frozen object). */
+export function proofPackPort(
+  client: AgentLinkClient,
+  platform: LocalUiProofPlatform,
+): LocalUiProofPackPort {
+  return Object.freeze<LocalUiProofPackPort>({
+    exportPack: (recordId) => client.exportProofPack({ recordId, includeRecipient: false }),
+    async savePack(recordId, json) {
+      // As the MCP tool: the folder comes from the verified rules only (06 §3), none under
+      // fail-closed.
+      const effective = await client.ownerActions.loadPolicy();
+      if (effective.mode === 'fail_closed') return { ok: false, reason: 'rules' };
+      return platform.savePack(effective.policy.proofs.exportFolder, recordId, json);
+    },
+    verify: (pack) => platform.verify(pack),
+  });
+}
+
 /**
  * W4-PAUSE (D-143 (5); 08 §1 `POST /api/ui/agents/pause`): the pause kind's one write over `client`
  * (a fresh frozen object): core `pause.pause`, which writes only the agent's pause row and signs
@@ -1027,6 +1084,11 @@ export interface LocalUiContext {
   ) => Promise<PreviewReadOutcome>;
   /** W4-FILES-SAVE: saving a received file, for the save owner route; undefined when not set up. */
   readonly fileSave?: LocalUiFileSavePort;
+  /**
+   * PROOF-LIST-DETAIL: Check proof and Save proof file (api/proofs.ts) only; absent when not set up
+   * or when the CLI wired no proof platform (LocalUiOptions `proofs`).
+   */
+  readonly proofPacks?: LocalUiProofPackPort;
   /**
    * UX2-d1: accepting an invite, for the accept owner route only; undefined when not set up. Its
    * pairing step runs only after core used an owner-signed, applied approval (I-4).

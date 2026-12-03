@@ -32,6 +32,7 @@ import {
   type ChangeOwnerCodeResult,
   type ApprovalContext,
   type KeyStoreBackendKind,
+  type LocalUiProofPlatform,
   type LocalUiRecoveryKitSource,
   type OwnerInitResult,
   type OwnerSetupOptions,
@@ -71,6 +72,8 @@ export interface OwnerAgent {
    * live in the OS keychain; absent otherwise (the page then says the kit can't be saved here).
    */
   readonly recoveryKit?: LocalUiRecoveryKitSource;
+  /** PROOF-LIST-DETAIL: the proof platform (runtime/proofs.ts) for Check and Save proof in the app. */
+  readonly proofs?: LocalUiProofPlatform;
   close(): Promise<void>;
 }
 
@@ -193,6 +196,7 @@ async function openWithStore(
       store: store.store,
       cipher: store.cipher,
       ...(keys === undefined ? {} : { epochKeys: keys }),
+      ...(result.agent.proofs === undefined ? {} : { proofs: result.agent.proofs }),
       ...(kit === undefined ||
       kit.backend !== 'keychain' ||
       kit.agentId !== result.agent.client.agentId

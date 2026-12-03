@@ -361,6 +361,7 @@ import { NETWORK_TEST_MAX_BODY_BYTES } from './local-ui/route-types.js';
 import {
   creditsPort,
   fileSavePort,
+  proofPackPort,
   serverListPort,
   inviteAcceptPort,
   termsPort,
@@ -2353,6 +2354,11 @@ export async function startApprovalServerWith(
       // W4-FILES-SAVE: for the save owner route only; core takes only a `file.save` and re-verifies
       // the owner signature before it saves (I-4).
       ...(agentUi?.client === undefined ? {} : { fileSave: fileSavePort(agentUi.client) }),
+      // PROOF-LIST-DETAIL: Check proof and Save proof file (core's default pack, the platform's
+      // verifier and confined writer); only with the CLI's proof platform.
+      ...(agentUi?.client === undefined || agentUi.proofs === undefined
+        ? {}
+        : { proofPacks: proofPackPort(agentUi.client, agentUi.proofs) }),
       // NET-OWNER-SET: the server-list routes' reads (own list, leaving servers, announce choice,
       // pause, contacts, card-update progress); the change itself is the gate's `changeServers`.
       ...(agentUi?.client === undefined ? {} : { serverList: serverListPort(agentUi.client) }),

@@ -33,6 +33,18 @@ export interface ProofListItem {
   readonly chain: string;
   /** Unix seconds. */
   readonly createdAt: number;
+  /**
+   * PROOF-LIST-DETAIL: the Record kind (05 §3.1 `RECORD_KINDS`), from the stored record; absent when
+   * the stored row names none.
+   */
+  readonly kind?: number;
+  /** PROOF-LIST-DETAIL: the contact of the proven envelope (its agent ID), when stored. */
+  readonly contactId?: string;
+  /**
+   * PROOF-LIST-DETAIL: the receipts stored for this record (05 §3.1 receipt type and Unix seconds),
+   * oldest first; absent when there are none. Never a signer or a transaction hash.
+   */
+  readonly receipts?: readonly { readonly type: number; readonly at: number }[];
 }
 
 /** Credits on one chain, in the fee tokens it offers (12 §4.1). */
@@ -84,6 +96,26 @@ export type FreeCreditsResult =
 const UNAVAILABLE = Object.freeze({ status: 'unavailable' as const });
 
 /** The stored proofs with a listed status, newest first by (createdAt, recordId). */
+/**
+ * PROOF-LIST-DETAIL: the Record kind of a stored proof row: `record.kind` for an own record,
+ * `received.kind` for a contact's (service.ts ReceivedItem). A small integer only; anything else is
+ * undefined. Never throws.
+ */
+function recordKindOf(json: string): number | undefined {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(json);
+  } catch {
+    return undefined;
+  }
+  if (typeof parsed !== 'object' || parsed === null) return undefined;
+  const holder = parsed as { record?: { kind?: unknown }; received?: { kind?: unknown } };
+  const kind = holder.record?.kind ?? holder.received?.kind;
+  return typeof kind === 'number' && Number.isInteger(kind) && kind >= 1 && kind <= 255
+    ? kind
+    : undefined;
+}
+
 export async function listProofs(
   ctx: CoreContext,
   platform: ProofsPlatform | undefined,
@@ -111,8 +143,23 @@ export async function listProofs(
   );
   const chainKey = (chainId: number): string =>
     platform?.chains.find((c) => c.config.chainId === chainId)?.config.key ?? String(chainId);
-  const items = page.items.map(({ row }) =>
-    Object.freeze({
+  // PROOF-LIST-DETAIL: the envelope's contact and the stored receipts of this page's rows only
+  // (store reads; no chain call). Only IDs, kinds and times leave, never a signer or a hash.
+  const details = await ctx.store.transaction((tx) =>
+    page.items.map(({ row }) => ({
+      contactId: tx.get('envelopes', { envelope_id: row.envelope_id })?.contact_id ?? null,
+      receipts: tx
+        .select('receipts', { record_id: row.record_id })
+        .map((r) => ({ type: r.type, at: r.at }))
+        .sort((a, b) => a.at - b.at || a.type - b.type),
+    })),
+  );
+  const items = page.items.map(({ row }, i) => {
+    const kind = recordKindOf(row.record_json);
+    const detail = details[i];
+    const contactId = detail?.contactId ?? null;
+    const receipts = detail?.receipts ?? [];
+    return Object.freeze({
       recordId: row.record_id,
       envelopeId: row.envelope_id,
       direction: row.status === 'received' ? ('received' as const) : ('sent' as const),
@@ -120,8 +167,13 @@ export async function listProofs(
       chainId: row.chain_id,
       chain: chainKey(row.chain_id),
       createdAt: row.created_at,
-    }),
-  );
+      ...(kind === undefined ? {} : { kind }),
+      ...(contactId === null ? {} : { contactId }),
+      ...(receipts.length === 0
+        ? {}
+        : { receipts: Object.freeze(receipts.map((r) => Object.freeze(r))) }),
+    });
+  });
   return Object.freeze({
     items: Object.freeze(items),
     ...(page.nextCursor === undefined ? {} : { nextCursor: page.nextCursor }),

@@ -361,7 +361,11 @@ export const mcpCommand = (version: string): CommandHandler => {
           // M1-11b-6: the app, and owner setup only while no owner exists anywhere.
           // M1-11s-a-d: the version the status bar's health read answers.
           const localUi = {
-            ...(await localUiOptions({ name: agent.name, client: agent.client })),
+            ...(await localUiOptions({
+              name: agent.name,
+              client: agent.client,
+              ...(agent.proofs === undefined ? {} : { proofs: agent.proofs }),
+            })),
             version,
           };
           setupWired = firstRunReady(localUi);
@@ -392,6 +396,12 @@ export const mcpCommand = (version: string): CommandHandler => {
     // M1-11b-8: the same check the server's own wiring makes, before any server starts, so a
     // machine with an owner starts nothing at all.
     firstRunAvailable: async (agent) =>
-      firstRunReady(await localUiOptions({ name: agent.name, client: agent.client })),
+      firstRunReady(
+        await localUiOptions({
+          name: agent.name,
+          client: agent.client,
+          ...(agent.proofs === undefined ? {} : { proofs: agent.proofs }),
+        }),
+      ),
   });
 };

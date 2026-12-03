@@ -34,6 +34,7 @@ import {
   type LocalUiAssets,
   type LocalUiDataFolder,
   type LocalUiOptions,
+  type LocalUiProofPlatform,
 } from '@4thtech-io/node';
 // The card relay list `owner init` uses (commands/owner/card-relays.ts re-exports this same list;
 // the MCP side never imports an owner command, test/policy-command.test.ts).
@@ -83,6 +84,11 @@ export function nodeLocalUiWiring(home: string = homedir()): LocalUiWiringDeps {
 export interface LocalUiAgent {
   readonly name: string;
   readonly client: AgentLinkClient;
+  /**
+   * PROOF-LIST-DETAIL: the opened agent's proof platform (runtime/proofs.ts), for the Proofs page's
+   * Check proof and Save proof file; absent: those answer `not_set_up`.
+   */
+  readonly proofs?: LocalUiProofPlatform;
 }
 
 /** True when owner setup may be wired for `first` (see the header). Never throws. */
@@ -132,6 +138,7 @@ export async function localUiOptions(
   return {
     assets: deps.assets(),
     client: agent.client,
+    ...(agent.proofs === undefined ? {} : { proofs: agent.proofs }),
     aiApps: deps.aiApps(),
     // REL051-B3b: Under the hood's Version and Data folder (the health read checks and trims both).
     version: cliVersion(),

@@ -234,6 +234,9 @@ describe('routes (M1-11c-a4c)', () => {
       ['GET', '/api/ui/proofs/top-up', false],
       ['POST', '/api/ui/proofs/top-up', true],
       ['POST', '/api/ui/proofs/withdraw', true],
+      // PROOF-LIST-DETAIL: Check proof and Save proof file (mark kind, proofs-detail.test.ts).
+      ['POST', '/api/ui/proofs/:id/verify', 'mark'],
+      ['POST', '/api/ui/proofs/:id/export', 'mark'],
     ]);
     const registry = createLocalUiRoutes();
     for (const [method, path] of [
