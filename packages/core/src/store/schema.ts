@@ -717,6 +717,25 @@ export const TABLES = {
     primaryKey: ['origin'],
     maxRows: 32,
   },
+  // AGREE-NODE (D-160 "Ask to confirm"; 07 §3.5; schema version 25, named by content; proposed,
+  // owner confirms at merge): the asker's statement asks whose contact confirmed and whose deferred
+  // Record waits for credits (terms-flow recordConfirmedAsks), so "Confirmed · Recording when credits
+  // arrive" survives a restart. One row per approval while its `record` part is unclaimed for lack of
+  // credits; dropped when the Record is claimed or the part is void. `since` is when it first waited.
+  // IDs and a time only, never the statement (I-5).
+  ask_credit_waits: {
+    columns: { approval_id: id, since: int },
+    primaryKey: ['approval_id'],
+  },
+  // AGREE-NODE (same version; Owner decision, 2026-12-03): who withdrew one of this agent's own
+  // statement asks or unrecorded offers (04 §3.4 "Withdraw"), for Activity ("You withdrew this ask" /
+  // "Your AI withdrew this ask"). Written in the transaction that stores the withdraw: the offer's
+  // envelope ID, the contact, `owner` (the app's Withdraw) or `ai` (agentlink_respond_to_terms), and
+  // the time. No text (I-5); no MCP tool writes `owner` (I-4).
+  ask_withdrawals: {
+    columns: { envelope_id: id, contact_id: id, by: oneOf('owner', 'ai'), at: int },
+    primaryKey: ['envelope_id'],
+  },
 } as const satisfies Readonly<Record<string, TableSpec>>;
 
 export type Tables = typeof TABLES;

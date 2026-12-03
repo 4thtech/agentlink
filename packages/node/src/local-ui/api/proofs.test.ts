@@ -566,6 +566,8 @@ describe('the read-only client view (context.ts)', () => {
       'agentId',
       // U3-f: the unsigned app.connect / app.disconnect (prepare only).
       'apps',
+      // AGREE-NODE: the per-message ask state and stored statement (reads only).
+      'asks',
       // W4-AUTO-SAVE: the one-time notice (display state only).
       'autoSaveNotice',
       // W4-RENAME-REACHES-CONTACTS: the former-name note's seen mark only (display state).

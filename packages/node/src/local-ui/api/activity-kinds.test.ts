@@ -354,7 +354,14 @@ function hostileEntries(rand: () => number): unknown[] {
     { kind: 'app_disconnected', id: h(), at: 1, app: maybe('codex') },
     { kind: 'backup_saved', id: h(), at: 1, folder: h(), names: [h()] },
     { kind: 'restore_guard', id: h(), at: 1, reason: maybe('restore'), until: 86_401 },
-    { kind: 'ask_withdrawn', id: h(), at: 1, contactId: maybe(CONTACT), by: maybe('owner'), text: h() },
+    {
+      kind: 'ask_withdrawn',
+      id: h(),
+      at: 1,
+      contactId: maybe(CONTACT),
+      by: maybe('owner'),
+      text: h(),
+    },
     { kind: h(), id: h(), at: 1, text: h() },
   ];
 }

@@ -82,7 +82,9 @@ describe('schema version 25 (AGREE-NODE)', () => {
         }),
       ),
     ).rejects.toThrow();
-    await store.transaction((tx) => tx.insert('ask_credit_waits', { approval_id: APPROVAL, since: 1 }));
+    await store.transaction((tx) =>
+      tx.insert('ask_credit_waits', { approval_id: APPROVAL, since: 1 }),
+    );
     await expect(
       store.transaction((tx) => tx.insert('ask_credit_waits', { approval_id: APPROVAL, since: 2 })),
     ).rejects.toThrow();

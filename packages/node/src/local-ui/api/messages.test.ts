@@ -524,7 +524,7 @@ describe('RESTORE-TRACES: received again after a restore', () => {
 });
 
 // AGREE-NODE (D-160; 08 §1 "Ask to confirm"): per message, the ask state (fixed values) beside the
-// item; the statement stays the item's untrusted `text` (I-5, I-7).
+// item; the stored statement only in `ask.untrusted.statement` (I-5, I-7).
 describe('AGREE-NODE: the ask state per message', () => {
   const ASK_IN = INBOX[1] as MessageItem;
   const ASK_OUT: MessageItem = {
@@ -545,6 +545,7 @@ describe('AGREE-NODE: the ask state per message', () => {
     states: Record<string, Record<string, unknown> | undefined>,
     receipts: readonly string[] = [],
     now = 1_800_000_000_000,
+    statements: Record<string, string> = {},
   ): LocalUiContext {
     const client = {
       agentId: 'a',
@@ -559,7 +560,10 @@ describe('AGREE-NODE: the ask state per message', () => {
         conversations: () => Promise.reject(new Error('unused')),
         list: () => Promise.resolve({ items }),
       },
-      asks: { state: (id: string) => Promise.resolve(states[id]) },
+      asks: {
+        state: (id: string) => Promise.resolve(states[id]),
+        statement: (id: string) => Promise.resolve(statements[id]),
+      },
     } as unknown as LocalUiReadClient;
     return {
       client,
@@ -581,11 +585,28 @@ describe('AGREE-NODE: the ask state per message', () => {
 
   const itemsOf = (res: LocalUiResult) => bodyOf(res)['items'] as Record<string, unknown>[];
 
-  it("the contact's open ask: side confirmer, state waiting; the text stays the item's text", async () => {
-    const res = await callBox(askContext([ASK_IN], { [ASK_IN.id]: ask('confirmer', 'open') }), BOB);
-    expect(itemsOf(res)[0]).toMatchObject({
+  it("the contact's open ask: side confirmer, state waiting; the statement only as untrusted", async () => {
+    const res = await callBox(
+      askContext([ASK_IN], { [ASK_IN.id]: ask('confirmer', 'open') }, [], undefined, {
+        [ASK_IN.id]: 'CANARY-THEIR-STATEMENT',
+      }),
+      BOB,
+    );
+    expect(itemsOf(res)[0]).toEqual({
+      id: ASK_IN.id,
+      at: ASK_IN.at,
       type: 'offer',
-      ask: { side: 'confirmer', state: 'waiting', version: 2, validUntil: VALID },
+      text: '',
+      files: [],
+      proof: false,
+      size: 12,
+      ask: {
+        side: 'confirmer',
+        state: 'waiting',
+        version: 2,
+        validUntil: VALID,
+        untrusted: { statement: 'CANARY-THEIR-STATEMENT' },
+      },
     });
   });
 
@@ -674,7 +695,7 @@ describe('AGREE-NODE: the ask state per message', () => {
     expect(itemsOf(text)[0]).not.toHaveProperty('ask');
   });
 
-  it('the ask field carries fixed values only: no statement text, contact or terms ID', async () => {
+  it('the ask field carries fixed values only besides `untrusted`: no contact or terms ID', async () => {
     const res = await callBox(
       askContext([ASK_OUT], { [ASK_OUT.id]: ask('asker', 'waiting') }),
       BOB,
@@ -682,6 +703,15 @@ describe('AGREE-NODE: the ask state per message', () => {
     );
     const shown = itemsOf(res)[0]?.['ask'];
     expect(JSON.stringify(shown)).not.toContain('CANARY');
+    // A statement that is not a string of at most 160 code points is left out, never shortened.
+    const long = await callBox(
+      askContext([ASK_OUT], { [ASK_OUT.id]: ask('asker', 'waiting') }, [], undefined, {
+        [ASK_OUT.id]: 'z'.repeat(161),
+      }),
+      BOB,
+      'box=out',
+    );
+    expect(itemsOf(long)[0]?.['ask']).not.toHaveProperty('untrusted');
     expect(JSON.stringify(shown)).not.toContain(BOB);
     expect(JSON.stringify(shown)).not.toContain('TTTT');
   });

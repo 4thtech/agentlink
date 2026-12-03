@@ -178,12 +178,12 @@ function world(
       ),
     storedAction: (approvalId) =>
       Promise.resolve(
-        approvalId === APPROVAL && w.stored !== undefined
-          ? (w.stored.action as never)
-          : undefined,
+        approvalId === APPROVAL && w.stored !== undefined ? (w.stored.action as never) : undefined,
       ),
     approvalStatus: (approvalId) =>
-      Promise.resolve(approvalId === APPROVAL && w.stored !== undefined ? w.stored.status : 'unknown'),
+      Promise.resolve(
+        approvalId === APPROVAL && w.stored !== undefined ? w.stored.status : 'unknown',
+      ),
     askState: () => Promise.resolve(undefined),
     sentText: (contactId, messageId) =>
       Promise.resolve(contactId === CONTACT && messageId === MESSAGE ? MINE : undefined),
@@ -615,10 +615,14 @@ describe('confirm: presence signs approval.decide bound to the reviewed actionDi
     expect(result).toEqual({ status: 409, body: { error: 'not_an_ask' } });
     expect(mine.seen.signed).toHaveLength(0);
     // Ordinary terms (a price): not a statement, never through this sheet.
-    const priced = confirmAction();
-    ((priced['context'] as JsonObject)['terms'] as JsonObject)['price'] = {
-      amount: '900',
-      currency: 'EUR',
+    const base = confirmAction();
+    const context = base['context'] as JsonObject;
+    const priced: JsonObject = {
+      ...base,
+      context: {
+        ...context,
+        terms: { ...(context['terms'] as JsonObject), price: { amount: '900', currency: 'EUR' } },
+      },
     };
     const other = world({}, { action: priced, status: 'pending' });
     const refused = await termsConfirmRoute.handler(
@@ -671,7 +675,10 @@ describe('confirm: presence signs approval.decide bound to the reviewed actionDi
 
 describe('send: only an approval the owner signed and core applied', () => {
   it('sends an approved ask with the stored arguments and the approval', async () => {
-    const w = world({}, { action: askAction(MINE, { validUntil: '2026-12-10T00:00:00Z' }), status: 'approved' });
+    const w = world(
+      {},
+      { action: askAction(MINE, { validUntil: '2026-12-10T00:00:00Z' }), status: 'approved' },
+    );
     const result = await termsSendRoute.handler(w.context, { approvalId: APPROVAL });
     expect(result).toEqual({
       status: 200,
@@ -818,8 +825,7 @@ describe('withdraw: free, no gesture; Activity names the owner', () => {
   it('core refusing the withdraw answers a fixed code', async () => {
     const w = world({
       askState: () => Promise.resolve(askState('waiting', 'asker')),
-      respond: () =>
-        Promise.resolve({ status: 'rejected', code: 'TERMS_SUPERSEDED' } as never),
+      respond: () => Promise.resolve({ status: 'rejected', code: 'TERMS_SUPERSEDED' } as never),
     });
     expect(await termsWithdrawRoute.handler(w.context, { envelopeId: OFFER })).toEqual({
       status: 409,
@@ -831,7 +837,8 @@ describe('withdraw: free, no gesture; Activity names the owner', () => {
 describe('no port: the routes answer not_set_up', () => {
   it('every terms route', async () => {
     const w = world();
-    const bare: LocalUiContext = { ...w.context, terms: undefined };
+    const bare: LocalUiContext = { ...w.context };
+    Reflect.deleteProperty(bare, 'terms');
     for (const route of [
       termsAskRoute,
       termsChangeRoute,

@@ -413,6 +413,46 @@ export interface LocalUiInviteRoute {
   ) => Promise<LocalUiResult>;
 }
 
+/**
+ * AGREE-NODE (D-160 "Ask to confirm"; 08 §1): the fixed paths of the `terms-answer` kind. `ask` and
+ * `change` prepare an ask (core builds the statement offer with `recordWhenAccepted` and its one
+ * pending request) and `review` re-reads one (or prepares a confirm) for the presence sheet: they
+ * commit nothing. `send` runs an ask (or confirm) the owner already approved with presence. `decline`
+ * and `withdraw` send one free `reject`. None of them signs anything or opens the owner store.
+ */
+export const TERMS_PATHS = Object.freeze({
+  ask: '/api/ui/terms/ask',
+  change: '/api/ui/terms/change',
+  review: '/api/ui/terms/review',
+  send: '/api/ui/terms/send',
+  decline: '/api/ui/terms/decline',
+  withdraw: '/api/ui/terms/withdraw',
+} as const);
+
+export type LocalUiTermsStep = keyof typeof TERMS_PATHS;
+
+/**
+ * AGREE-NODE: Confirm, an ordinary owner route (`presence: true`): the owner's presence signs one
+ * `approval.decide` for the reviewed accept, bound to its `actionDigest` (08 §1).
+ */
+export const TERMS_CONFIRM_PATH = '/api/ui/terms/confirm';
+
+/**
+ * AGREE-NODE (08 §1 "Ask to confirm"): the `terms-answer` kind. Only POST, only at TERMS_PATHS, one
+ * route per step (routes.ts). The server's terms gate runs after the same session, CSRF, Origin,
+ * fetch-metadata, octet-stream and generation checks as every write, refuses a query, an operation
+ * input and a presence header, parses one strict JSON object and hands the handler only that object
+ * and the context (its `terms` port): never the request, a header or the client. No owner presence,
+ * nothing signed, never the owner store (I-4): what commits the owner is the presence sheet.
+ */
+export interface LocalUiTermsRoute {
+  readonly method: 'POST';
+  readonly path: string;
+  readonly presence: 'terms-answer';
+  readonly step: LocalUiTermsStep;
+  readonly handler: (context: LocalUiContext, body: JsonObject) => Promise<LocalUiResult>;
+}
+
 /** ATT-APP-ATTACH (08 §1 "Attach a file"): the fixed path of the attach kind. */
 export const ATTACH_PATH = '/api/ui/attach';
 
@@ -724,7 +764,8 @@ export type LocalUiRoute =
   | LocalUiInboxRevealRoute
   | LocalUiInviteRoute
   | LocalUiAttachRoute
-  | LocalUiNetworkTestRoute;
+  | LocalUiNetworkTestRoute
+  | LocalUiTermsRoute;
 
 /**
  * The shared fixed answers of the page read routes (M1-11c; the same codes as Activity, #417). A

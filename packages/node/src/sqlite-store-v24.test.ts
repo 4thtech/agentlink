@@ -39,7 +39,7 @@ function insertIdentity(raw: Database.Database): void {
 
 describe('schema version 24 (M1-7j)', () => {
   it('appends identity.prev_relays and identity.announce_default only', () => {
-    expect(STORE_SCHEMA_VERSION).toBe(24);
+    expect(STORE_SCHEMA_VERSION).toBeGreaterThanOrEqual(24);
     expect(MIGRATIONS[23]?.version).toBe(24);
     const v24 = MIGRATIONS[23]?.statements ?? [];
     expect(v24).toHaveLength(2);
@@ -57,7 +57,7 @@ describe('schema version 24 (M1-7j)', () => {
     insertIdentity(raw);
     raw.close();
     const store = await SqliteStore.open(path());
-    expect(store.schemaVersion).toBe(24);
+    expect(store.schemaVersion).toBe(STORE_SCHEMA_VERSION);
     const [row] = await store.transaction((tx) => tx.select('identity'));
     expect(row?.agent_id).toBe(AGENT);
     expect(row?.prev_relays).toBeNull();

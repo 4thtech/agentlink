@@ -435,6 +435,17 @@ export interface AskState {
   readonly validUntil: number;
   /** Asker, `recorded`: the confirmer's receipt window ends (validUntil + 72 h). */
   readonly receiptDueBy?: number;
+  /** Asker, `withdrawn` (AGREE-NODE): the owner in the app, or the AI through the tool. */
+  readonly withdrawnBy?: 'owner' | 'ai';
+}
+
+/**
+ * Who answers (AGREE-NODE; Owner decision, 2026-12-03): the app's own routes pass `by: 'owner'`, so a
+ * withdraw is shown as "You withdrew this ask"; every other caller (the MCP tool) is the AI. It is
+ * not part of the tool input and never decides anything: it only labels the Activity row.
+ */
+export interface RespondOptions {
+  readonly by?: 'owner';
 }
 
 /** One run of a respond call: what is kept for its clientRequestId. */
@@ -721,8 +732,6 @@ const TRANSIENT_RECORD_CODES: readonly string[] = [
 export class TermsService {
   readonly #ctx: CoreContext;
   readonly #deps: TermsDeps;
-  /** D-160: statement asks whose confirm arrived and whose Record waits for credits (this process). */
-  readonly #waitingCredits = new Set<string>();
 
   constructor(ctx: CoreContext, deps: TermsDeps) {
     this.#ctx = ctx;
@@ -1163,7 +1172,11 @@ export class TermsService {
    * its negotiation, or (b) the contact's `accept` of one of this agent's own offers that has not
    * expired. `accept` is a commitment under one scope (04 §3.4.2).
    */
-  async respond(input: RespondToTermsInput): Promise<RespondToTermsResult> {
+  async respond(
+    input: RespondToTermsInput,
+    options: RespondOptions = {},
+  ): Promise<RespondToTermsResult> {
+    const by: 'owner' | 'ai' = options.by === 'owner' ? 'owner' : 'ai';
     if (!isObject(input) || !isEnvelopeId(input.envelopeId)) return rejected('INVALID_ARGUMENT');
     const decision = input.decision;
     if (decision !== 'accept' && decision !== 'reject' && decision !== 'counter') {
@@ -1208,7 +1221,7 @@ export class TermsService {
       async (run) => {
         if (firmCounter) return this.#counterFirm(input, run);
         for (let attempt = 0; attempt < CHAIN_ATTEMPTS; attempt += 1) {
-          const result = await this.#respondOnce(input, decision, note.note, run);
+          const result = await this.#respondOnce(input, decision, note.note, run, by);
           if (result !== 'stale') return result;
         }
         return rejected('TERMS_SUPERSEDED');
@@ -1279,6 +1292,7 @@ export class TermsService {
     decision: RespondDecision,
     note: string | null,
     run: IdempotencyRun | undefined,
+    by: 'owner' | 'ai' = 'ai',
   ): Promise<RespondOutcome | 'stale'> {
     const self = (await this.#self()).agentId;
     const call: CommitCall = {
@@ -1304,7 +1318,7 @@ export class TermsService {
       decision === 'reject' &&
       input.notarize !== true
     ) {
-      return this.#withdraw(input.envelopeId, row.contact_id, note, self, run);
+      return this.#withdraw(input.envelopeId, row.contact_id, note, self, run, by);
     }
     if (
       row === undefined ||
@@ -3071,6 +3085,7 @@ export class TermsService {
     note: string | null,
     self: string,
     run: IdempotencyRun | undefined,
+    by: 'owner' | 'ai' = 'ai',
   ): Promise<RespondOutcome | 'stale'> {
     await this.#activeContact(contactId);
     const snapshot = await loadTermsSnapshot(this.#ctx, self, contactId);
@@ -3130,14 +3145,24 @@ export class TermsService {
         }
         return true;
       },
-      effectTx: (tx, now) =>
-        void voidDeferredRecordsTx(
+      effectTx: (tx, now) => {
+        voidDeferredRecordsTx(
           tx,
           [{ envelopeId: own.envelopeId, locked: false }],
           'void',
           now,
           true,
-        ),
+        );
+        // AGREE-NODE (07 §3.5 `ask_withdrawals`): who withdrew it, for Activity. No text (I-5).
+        if (tx.get('ask_withdrawals', { envelope_id: own.envelopeId }) === undefined) {
+          tx.insert('ask_withdrawals', {
+            envelope_id: own.envelopeId,
+            contact_id: contactId,
+            by,
+            at: now,
+          });
+        }
+      },
     });
     if (sent.kind === 'stale') return 'stale';
     if (sent.kind === 'limited') return sent.refusal;
@@ -3221,10 +3246,33 @@ export class TermsService {
     return signed;
   }
 
+  /**
+   * One deferred Record pass for one ask, then its `ask_credit_waits` mark (F6; 07 §3.5): kept (its
+   * first `since`) while the Record waits for credits, dropped on any other outcome, so the asker's
+   * "Recording when credits arrive" survives a restart and never outlives the wait.
+   */
   async #recordConfirmedAsk(
     approvalId: string,
     self: { readonly agentId: string; readonly ownerNostr: string },
   ): Promise<number> {
+    // A pass that throws leaves the mark as it was (the next pass decides).
+    const outcome = await this.#recordConfirmedAskOnce(approvalId, self);
+    const waiting = outcome === 'waiting';
+    await this.#ctx.store.transaction((tx) => {
+      const row = tx.get('ask_credit_waits', { approval_id: approvalId });
+      if (waiting && row === undefined) {
+        tx.insert('ask_credit_waits', { approval_id: approvalId, since: nowOf(this.#ctx) });
+      } else if (!waiting && row !== undefined) {
+        tx.delete('ask_credit_waits', { approval_id: approvalId });
+      }
+    });
+    return waiting ? 0 : outcome;
+  }
+
+  async #recordConfirmedAskOnce(
+    approvalId: string,
+    self: { readonly agentId: string; readonly ownerNostr: string },
+  ): Promise<number | 'waiting'> {
     const stored = await this.#stored(approvalId);
     if (stored === undefined) return 0;
     const { scope, terms } = stored;
@@ -3291,11 +3339,7 @@ export class TermsService {
       counterparty: scope.counterparty.agentId,
       fresh: true,
     });
-    if (quote.status === 'needs_credits') {
-      this.#waitingCredits.add(approvalId);
-      return 0;
-    }
-    this.#waitingCredits.delete(approvalId);
+    if (quote.status === 'needs_credits') return 'waiting';
     if (quote.status === 'rejected') {
       if (!TRANSIENT_RECORD_CODES.includes(quote.code)) await voidRecord('void');
       return 0;
@@ -3307,7 +3351,7 @@ export class TermsService {
     });
     if (proof === undefined || proof === 'lost') return 0;
     if (proof.status === 'ok') return 1;
-    if (proof.status === 'needs_credits') return 0;
+    if (proof.status === 'needs_credits') return 'waiting';
     if (proof.status === 'rejected') {
       // The spending checks of this moment (04 §3.4.2): over a ceiling, a denial or above
       // maxFeeUsd voids the part; the owner is not asked again. Transient failures wait.
@@ -3371,13 +3415,19 @@ export class TermsService {
       const accepted = acceptStored(n, offer);
       // A stored accept with a live Record is locked (04 §3.4.2): it wins over any later reject.
       if (accepted && record?.state === 'unclaimed') {
-        return asker(
-          this.#waitingCredits.has(record.approval_id)
-            ? 'confirmed_waiting_credits'
-            : 'confirmed_recording',
+        // F6 (07 §3.5 `ask_credit_waits`): the stored mark, so the state survives a restart.
+        const waiting = await this.#ctx.store.transaction(
+          (tx) => tx.get('ask_credit_waits', { approval_id: record.approval_id }) !== undefined,
         );
+        return asker(waiting ? 'confirmed_waiting_credits' : 'confirmed_recording');
       }
-      if (withdrawOf(n, offer) !== undefined) return asker('withdrawn');
+      if (withdrawOf(n, offer) !== undefined) {
+        // Who withdrew it (07 §3.5 `ask_withdrawals`); absent for a withdraw stored before it.
+        const by = await this.#ctx.store.transaction(
+          (tx) => tx.get('ask_withdrawals', { envelope_id: offerEnvelopeId })?.by,
+        );
+        return asker('withdrawn', by === undefined ? {} : { withdrawnBy: by });
+      }
       if (accepted) {
         if (record?.void_reason === 'superseded') return asker('confirmed_earlier_version');
         if (theirDeclineOf(n, offer) !== undefined) return asker('declined');
@@ -3416,6 +3466,26 @@ export class TermsService {
     }
     if (now > offer.terms.validUntil) return confirmer('expired');
     return confirmer('open');
+  }
+
+  /**
+   * AGREE-NODE (08 §1 "Ask to confirm"): the stored statement of a statement ask by its offer
+   * envelope, on either side, for the app's conversation card only, where it is shown inside the
+   * untrusted-content container (I-5). Undefined when the envelope is not a statement ask. Content,
+   * never logged; read-only.
+   */
+  async askStatement(offerEnvelopeId: string): Promise<string | undefined> {
+    if (!isEnvelopeId(offerEnvelopeId)) return undefined;
+    const row = await this.#ctx.store.transaction((tx) =>
+      tx.get('envelopes', { envelope_id: offerEnvelopeId }),
+    );
+    if (row === undefined || row.contact_id === null || row.type !== 'offer') return undefined;
+    const self = (await this.#self()).agentId;
+    const snapshot = await loadTermsSnapshot(this.#ctx, self, row.contact_id);
+    const offer = snapshot.byEnvelope.get(offerEnvelopeId)?.record;
+    if (offer === undefined) return undefined;
+    const asker = offer.direction === 'out' ? self : row.contact_id;
+    return isStatementTerms(offer.terms, asker) ? offer.terms.subject : undefined;
   }
 
   // --- card, listing, deferred receipt, expiry -----------------------------------------------------
