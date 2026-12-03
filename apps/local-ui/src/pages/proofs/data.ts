@@ -127,6 +127,10 @@ export type TopUpNetwork =
       readonly received: string;
       readonly addable: Money;
       readonly credits: Money;
+      /** CREDITS-UX stub: the least that is turned into credits at once. Not sent by the API yet. */
+      readonly minimum?: Money;
+      /** CREDITS-UX stub: what stays with the ID for network costs. Not sent by the API yet. */
+      readonly reserve?: Money;
     };
 
 export type TopUpAnswer =
@@ -161,7 +165,19 @@ function network(v: unknown): TopUpNetwork | undefined {
   const credits = money(v.credits);
   if (typeof received !== 'string' || !BALANCE.test(received)) return undefined;
   if (addable === undefined || credits === undefined) return undefined;
-  return { network: word, method, available, address, received, addable, credits };
+  const minimum = money(v.minimum);
+  const reserve = money(v.reserve);
+  return {
+    network: word,
+    method,
+    available,
+    address,
+    received,
+    addable,
+    credits,
+    ...(minimum === undefined ? {} : { minimum }),
+    ...(reserve === undefined ? {} : { reserve }),
+  };
 }
 
 export function parseTopUp(data: unknown): TopUpAnswer {

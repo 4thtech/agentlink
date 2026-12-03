@@ -64,6 +64,29 @@
 .pf-facts dd {
   margin: 0;
 }
+.pf-address-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--al-space-3);
+  inline-size: 100%;
+}
+.pf-address-row .pf-address {
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+}
+.pf-guide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--al-space-2);
+}
+.pf-guide p,
+.pf-guide-list {
+  margin: 0;
+}
+.pf-guide-list {
+  padding-inline-start: var(--al-space-5);
+}
 .pf-address {
   display: block;
   word-break: break-all;

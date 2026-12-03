@@ -128,6 +128,16 @@ const button = (label: string): HTMLButtonElement | undefined =>
   [...host.querySelectorAll('button')].find((b) => b.textContent === label);
 const press = (label: string, fake = true): Promise<void> =>
   act(async () => {
+    // CREDITS-UX: on test credits Add credits and Withdraw sit in a collapsed "Under the hood" group.
+    if (
+      button(label) === undefined &&
+      (label === 'Add credits' || label === 'Withdraw credits') &&
+      button('Under the hood · Add test credits manually')?.getAttribute('aria-expanded') ===
+        'false'
+    ) {
+      button('Under the hood · Add test credits manually')?.click();
+      await settle(fake);
+    }
     const b = button(label);
     expect(b, label).toBeDefined();
     b?.click();
@@ -367,7 +377,6 @@ describe('checking: polite polling', () => {
   it('closing the panel stops the reads', async () => {
     const { calls } = await mount({ [TOP_UP]: topUp({ ...NET0, credits: NET5.addable }) });
     await press('Add credits');
-    await press('Advanced');
     await press('Withdraw credits');
     expect(tracker()).toBeNull();
     const at = reads(calls, TOP_UP);
