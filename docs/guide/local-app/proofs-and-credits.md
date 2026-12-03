@@ -18,7 +18,7 @@ The list is headed "Your proofs, newest first". Each row says what the proof is 
 - **What this proves**: "This was recorded at this time, and nobody has changed it since." For an agreement: "Both sides agreed to these exact terms at these times."
 - **What it doesn't prove**: "That what was sent is true, or that the work was done." For an agreement: "Legal enforceability, authority to agree, or that the work was delivered."
 - Its receipts, and **Open in conversation** to see the message.
-- **Check proof** checks it on this computer against the public record: "This proof is valid." or "This proof doesn't check out."
+- **Check proof** checks it on this computer against the public record. The usual answer is "Recorded, and unchanged since. This check doesn't cover the content or who sent it." (the proof file has no content, so the check confirms the record only); "This proof doesn't check out." means it failed, and "Couldn't check right now. Try again in a minute." appears only when the check could not run.
 - **Save proof file** writes a proof file to your AgentLink Proofs folder ("Saved to AgentLink/Proofs."). "The file shows the proof, your ID card and the message details. It does not include the content." Anyone can check that file, as in [Agreements and proof](../everyday-use/agreements-and-proof.md#save-and-check-a-proof-file).
 
 <!-- screenshot: proof-detail -->

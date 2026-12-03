@@ -100,7 +100,7 @@ A proof is a fingerprint of a message or file, recorded on a public record with 
 
 1. Ask: "Add proof to my last message to Ana." Your AI tells you in plain words what a proof makes public (that something was recorded, when and what kind, not what it says) and asks you to approve.
 2. The first time, AgentLink adds about $0.50 of free test credits by itself, once per test network (about five proofs).
-3. The first proof takes about a minute. "Proof recorded" means done. See proofs under Settings, "Proofs & credits": "Details" shows what a proof proves and its receipts, with "Check proof" and "Save proof file" (to AgentLink/Proofs, without the content). Or ask "Check the proof of my last message to Ana".
+3. The first proof takes about a minute. "Proof recorded" means done. See proofs under Settings, "Proofs & credits": "Details" shows what a proof proves and its receipts, with "Check proof" and "Save proof file" (to AgentLink/Proofs, without the content). Check proof usually answers "Recorded, and unchanged since. This check doesn't cover the content or who sent it." Or ask "Check the proof of my last message to Ana".
 
 **Limits:** each internet connection gets about three free claims per test network per day, so a whole class on one connection may see "Free test credits are paused right now. Try again later." Adding real credits is not available yet; more test credits can be added by hand under "Under the hood · Add test credits manually" on Proofs & credits (Gnosis test network, with "Copy account" and suggested amounts for 10 and 100 proofs). Test credits have no value. Receipts (delivered, opened, accepted or rejected) are off by default.
 
