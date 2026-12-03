@@ -723,6 +723,11 @@
   },
   {
     "inputs": [],
+    "name": "PermitAlreadyUsed",
+    "type": "error"
+  },
+  {
+    "inputs": [],
     "name": "PermitNotConsumed",
     "type": "error"
   },

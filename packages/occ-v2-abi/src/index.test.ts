@@ -60,10 +60,9 @@ describe('@4thtech-io/occ-v2-abi', () => {
     expect(packageName).toBe('@4thtech-io/occ-v2-abi');
     expect(OCC_V2_RELEASE).toEqual({
       repository: '4thtech/occ-v2-contracts',
-      // TODO(campaign-2): v0.1.0-testnet.5, its tag commit and manifest SHA-256 after the re-import.
-      tag: 'unreleased',
-      sourceCommit: '4e2033ff593f6b3da03a13229f30900ecacd12dc',
-      manifestSha256: '08ff45cd298efa8b6366acd27d6888ce3c87cfaa4ca059f8789c702542be1a8d',
+      tag: 'v0.1.0-testnet.5',
+      sourceCommit: 'c366fa456024f0cbda1b8389ddb5d8b116fd0d23',
+      manifestSha256: '544ce0753c0027e3012e1eb2f70189542a9930e8630a0628d24f93a216ec186d',
       compiler: '0.8.37+commit.f401782d',
     });
   });
@@ -235,9 +234,8 @@ describe('@4thtech-io/occ-v2-abi', () => {
       chainKey: 'gnosis-chiado',
       name: 'Gnosis Chiado',
       testnet: true,
-      // TODO(campaign-2): the campaign-2 deployment day and block from the v0.1.0-testnet.5 import.
-      deployedOn: '2026-10-19',
-      deployBlock: 23594957,
+      deployedOn: '2026-12-03',
+      deployBlock: 24289673,
     });
     expect(chiado?.contracts).toEqual(base?.contracts);
     expect(chiado?.feeTokens).toHaveLength(1);
@@ -259,8 +257,7 @@ describe('@4thtech-io/occ-v2-abi', () => {
             )
           : value;
     expect(text).toBe(`${JSON.stringify(sorted(JSON.parse(text)), null, 2)}\n`);
-    // TODO(campaign-2): "campaign-2" once v0.1.0-testnet.5 is imported.
-    expect(text.split('\n')[1]).toBe('  "campaign": "campaign-1",');
+    expect(text.split('\n')[1]).toBe('  "campaign": "campaign-2",');
     expect(deploymentFileText(1)).toBeUndefined();
   });
 

@@ -1,7 +1,6 @@
 {
   "repository": "4thtech/occ-v2-contracts",
-  "tag": "unreleased",
-  "sourceCommit": "4e2033ff593f6b3da03a13229f30900ecacd12dc",
-  "manifestSha256": "08ff45cd298efa8b6366acd27d6888ce3c87cfaa4ca059f8789c702542be1a8d",
-  "unreleased": "4thtech/occ-v2-contracts PR #31 (refactor/code-quality, head 61b471ced39c415bc255c5913e6617847a5cba9a), Release ABI dry-run 46913013423; sourceCommit is that run's PR merge commit. TODO(campaign-2): replace with v0.1.0-testnet.5 after the campaign-2 deployment"
+  "tag": "v0.1.0-testnet.5",
+  "sourceCommit": "c366fa456024f0cbda1b8389ddb5d8b116fd0d23",
+  "manifestSha256": "544ce0753c0027e3012e1eb2f70189542a9930e8630a0628d24f93a216ec186d"
 }

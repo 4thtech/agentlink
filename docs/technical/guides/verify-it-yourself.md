@@ -28,9 +28,9 @@ The addresses come from a tagged release of the private contracts repository. Th
 
 | Contract | Address (Base Sepolia and Gnosis Chiado) |
 |---|---|
-| `Notary` (proxy) | `0xB29dEdEe26D480105DAD5b90f549a09d376d855F` |
-| `FeeVault` (proxy) | `0x91A40104553Bd1731c3fBe05209A908B40e50f8d` |
-| `AccessManager` | `0x7B05B6C56E4f073df60da9Fa640b1f7ffCD9D3A2` |
+| `Notary` (proxy) | `0xA749E6407f17B88A6bca9937014f21aE5ddFF4d9` |
+| `FeeVault` (proxy) | `0xDE67c4269f15d39F2a9E42C83f7484d6D97BfC74` |
+| `AccessManager` | `0x0c42eeD726E119c884Af21C9b0AEEecFB657f913` |
 
 The addresses are the same on both testnets because the contracts are deployed with CREATE3 through CreateX (05 §9). Use only the addresses listed for each chain ID.
 
@@ -43,21 +43,21 @@ To re-check the vendored files yourself, from a clone of this repository: `node 
 **Is anything paused?** `paused()` returns `false` when the contract runs normally. A pause never blocks withdrawals (05 §5.1).
 
 ```sh
-cast call 0x91A40104553Bd1731c3fBe05209A908B40e50f8d "paused()(bool)" --rpc-url https://sepolia.base.org
-cast call 0xB29dEdEe26D480105DAD5b90f549a09d376d855F "paused()(bool)" --rpc-url https://sepolia.base.org
+cast call 0xDE67c4269f15d39F2a9E42C83f7484d6D97BfC74 "paused()(bool)" --rpc-url https://sepolia.base.org
+cast call 0xA749E6407f17B88A6bca9937014f21aE5ddFF4d9 "paused()(bool)" --rpc-url https://sepolia.base.org
 ```
 
 Without Foundry, the same call with `curl` (`0x5c975abb` is the selector of `paused()`; a result ending in `0` means not paused):
 
 ```sh
 curl -s -X POST -H 'content-type: application/json' https://sepolia.base.org \
-  -d '{"jsonrpc":"2.0","id":1,"method":"eth_call","params":[{"to":"0x91A40104553Bd1731c3fBe05209A908B40e50f8d","data":"0x5c975abb"},"latest"]}'
+  -d '{"jsonrpc":"2.0","id":1,"method":"eth_call","params":[{"to":"0xDE67c4269f15d39F2a9E42C83f7484d6D97BfC74","data":"0x5c975abb"},"latest"]}'
 ```
 
 **Which implementation runs behind the proxy?** Read the ERC-1967 implementation slot. If it changes, an upgrade happened, and an `Upgraded(address)` event marks it.
 
 ```sh
-cast storage 0x91A40104553Bd1731c3fBe05209A908B40e50f8d \
+cast storage 0xDE67c4269f15d39F2a9E42C83f7484d6D97BfC74 \
   0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc --rpc-url https://sepolia.base.org
 ```
 
@@ -84,16 +84,16 @@ Every action emits an event (05 §6). On an explorer, open the contract's **Even
 | `ReceiptSkipped` | Notary | `*recordId, receiptType` | `0x357f58fc8bd3eb1d9ee61878fe8ff02d30e6a49d25194ff2d31dce3f432021aa` |
 | `Upgraded` (ERC-1967, inherited) | Vault, Notary | `*implementation` | `0xbc7cd75a20ee27fd9adebab32041f755214dbc6bffa90cc0225b39da2e5c2d3b` |
 
-- The event names and topics above are those of the rewritten contracts (the pinned ABI bundle). The campaign-1 contracts at the addresses above emit the earlier names (for example `FeeSet`, `CapSet`, `ModuleSet`, `IntegratorWithdrawn`) until the campaign-2 deployment replaces them; the unchanged events keep their topics.
+- The event names and topics above are those of the campaign-2 contracts at the addresses above (contracts release `v0.1.0-testnet.5`). The earlier campaign-1 deployment used other addresses and some earlier event names (for example `FeeSet`, `CapSet`, `ModuleSet`, `IntegratorWithdrawn`).
 - `RecordSkipped` and `ReceiptSkipped` are never evidence of a proof or a payment: anyone can cause them by replaying public calldata. Use `RecordNotarized`, `ReceiptRecorded` and `getRecord` (05 §6).
 - Ignore zero-amount `Deposited`, `Swept` and `IntegratorFeesWithdrawn` events, and events from any address other than the listed contracts.
 
 To list the deposits made for your agent with `cast` (replace `<AGENT>` with your agent's address, see step 4):
 
 ```sh
-cast logs --address 0x91A40104553Bd1731c3fBe05209A908B40e50f8d \
+cast logs --address 0xDE67c4269f15d39F2a9E42C83f7484d6D97BfC74 \
   "Deposited(address indexed payer, address indexed token, uint256 amount, address indexed from)" \
-  <AGENT> --from-block 48120712 --rpc-url https://sepolia.base.org
+  <AGENT> --from-block 66802847 --rpc-url https://sepolia.base.org
 ```
 
 Some public RPCs prune or limit old logs. The state reads in steps 4 and 5 do not depend on logs.
@@ -106,11 +106,11 @@ Some public RPCs prune or limit old logs. The state reads in steps 4 and 5 do no
 
 ```sh
 # test USDC on Base Sepolia (6 decimals): 100000 = $0.10
-cast call 0x91A40104553Bd1731c3fBe05209A908B40e50f8d "creditsOf(address,address)(uint256)" \
+cast call 0xDE67c4269f15d39F2a9E42C83f7484d6D97BfC74 "creditsOf(address,address)(uint256)" \
   <AGENT> 0x036CbD53842c5426634e7929541eC2318f3dCF7e --rpc-url https://sepolia.base.org
 
 # native xDAI on Gnosis Chiado (18 decimals; the zero address stands for the native asset)
-cast call 0x91A40104553Bd1731c3fBe05209A908B40e50f8d "creditsOf(address,address)(uint256)" \
+cast call 0xDE67c4269f15d39F2a9E42C83f7484d6D97BfC74 "creditsOf(address,address)(uint256)" \
   <AGENT> 0x0000000000000000000000000000000000000000 --rpc-url https://rpc.chiadochain.net
 ```
 

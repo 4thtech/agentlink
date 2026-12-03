@@ -27,8 +27,6 @@ export {
  * never updates it (the package is in-repo and never published).
  */
 export const OCC_V2_ABI_PIN = Object.freeze({
-  // TODO(campaign-2): the unreleased bundle of the contracts PR (campaign-2 ABI, 0.5.20 lane). After
-  // the owner cuts v0.1.0-testnet.5, re-import it and pin its tag and manifest SHA-256 here.
-  tag: 'unreleased',
-  manifestSha256: '08ff45cd298efa8b6366acd27d6888ce3c87cfaa4ca059f8789c702542be1a8d',
+  tag: 'v0.1.0-testnet.5',
+  manifestSha256: '544ce0753c0027e3012e1eb2f70189542a9930e8630a0628d24f93a216ec186d',
 } as const);

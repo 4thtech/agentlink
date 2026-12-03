@@ -71,23 +71,18 @@ describe('occ-v2-abi bundle check', () => {
     expect(checkPackage(PACKAGE_DIR)).toEqual([]);
   });
 
-  // TODO(campaign-2): after the owner cuts v0.1.0-testnet.5, re-import it and pin the tag, its commit
-  // and the manifest SHA-256 from the release notes here (no `unreleased` key).
-  it('pins the unreleased campaign-2 bundle of 4thtech/occ-v2-contracts at its manifest hash', () => {
+  it('pins v0.1.0-testnet.5 of 4thtech/occ-v2-contracts at its manifest hash', () => {
     expect(readPin(PACKAGE_DIR)).toEqual({
       repository: '4thtech/occ-v2-contracts',
-      tag: 'unreleased',
-      sourceCommit: '4e2033ff593f6b3da03a13229f30900ecacd12dc',
-      manifestSha256: '08ff45cd298efa8b6366acd27d6888ce3c87cfaa4ca059f8789c702542be1a8d',
-      unreleased: expect.stringMatching(/v0\.1\.0-testnet\.5/),
+      tag: 'v0.1.0-testnet.5',
+      sourceCommit: 'c366fa456024f0cbda1b8389ddb5d8b116fd0d23',
+      manifestSha256: '544ce0753c0027e3012e1eb2f70189542a9930e8630a0628d24f93a216ec186d',
     });
   });
 
   it('accepts an unreleased pin only with its note and a manifest without a tag', () => {
-    const dir = copyPackage();
-    const pin = readPin(dir);
-    const { unreleased: _note, ...bare } = pin;
-    writeFileSync(join(dir, 'release.json'), `${JSON.stringify(bare, null, 2)}\n`);
+    const bare = { ...readPin(PACKAGE_DIR), tag: 'unreleased' };
+    const pin = { ...bare, unreleased: 'contracts PR dry-run (test)' };
     expect(checkPin(bare).join('\n')).toMatch(/unreleased/);
     expect(checkPin({ ...pin, tag: 'v0.1.0-testnet.5' }).join('\n')).toMatch(/unreleased/);
     expect(checkPin({ ...pin, unreleased: '' }).join('\n')).toMatch(/unreleased/);
@@ -96,14 +91,15 @@ describe('occ-v2-abi bundle check', () => {
 
   it('fails when an unreleased pin points at a tagged manifest', () => {
     const dir = copyPackage();
-    const manifestPath = join(artifactsOf(dir), 'manifest.json');
-    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
-    const text = `${JSON.stringify({ ...manifest, tag: 'v0.1.0-testnet.5' }, null, 2)}\n`;
-    writeFileSync(manifestPath, text);
     const pin = readPin(dir);
+    cpSync(join(dir, 'artifacts', pin.tag), join(dir, 'artifacts', 'unreleased'), {
+      recursive: true,
+    });
+    rmSync(join(dir, 'artifacts', pin.tag), { recursive: true });
+    const text = readFileSync(join(dir, 'artifacts', 'unreleased', 'manifest.json'), 'utf8');
     writeFileSync(
       join(dir, 'release.json'),
-      `${JSON.stringify({ ...pin, manifestSha256: sha256(text) }, null, 2)}\n`,
+      `${JSON.stringify({ ...pin, tag: 'unreleased', unreleased: 'test', manifestSha256: sha256(text) }, null, 2)}\n`,
     );
     expect(checkPackage(dir).join('\n')).toMatch(
       /manifest\.json: tag v0\.1\.0-testnet\.5 is not unreleased/,
@@ -111,10 +107,10 @@ describe('occ-v2-abi bundle check', () => {
   });
 
   it('describes the pin, flagging an unreleased bundle', () => {
-    expect(describePin(readPin(PACKAGE_DIR))).toMatch(/^WARNING: unreleased/);
+    expect(describePin(readPin(PACKAGE_DIR))).toBe('v0.1.0-testnet.5');
     expect(
-      describePin({ ...readPin(PACKAGE_DIR), tag: 'v0.1.0-testnet.5', unreleased: undefined }),
-    ).toBe('v0.1.0-testnet.5');
+      describePin({ ...readPin(PACKAGE_DIR), tag: 'unreleased', unreleased: 'contracts PR' }),
+    ).toMatch(/^WARNING: unreleased/);
   });
 
   it('a copy passes before it is tampered with', () => {

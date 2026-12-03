@@ -59,12 +59,10 @@ export interface DirectTxChain {
 }
 
 // The OCC v2 contracts are at the same address on every chain (CREATE3, 05 §9); these are the
-// pinned release's (@4thtech-io/occ-v2-abi v0.1.0-testnet.3). The chain package's tests check this
-// table against that release and the shipped chain configs, so the two cannot drift apart.
-// TODO(campaign-2): set both to the campaign-2 Notary and FeeVault proxies when v0.1.0-testnet.5 is
-// imported (packages/chain direct-keystore.test.ts fails until they match the bundle).
-const OCC_NOTARY = '0xb29dedee26d480105dad5b90f549a09d376d855f';
-const OCC_VAULT = '0x91a40104553bd1731c3fbe05209a908b40e50f8d';
+// pinned release's (@4thtech-io/occ-v2-abi v0.1.0-testnet.5, campaign 2). The chain package's tests
+// check this table against that release and the shipped chain configs, so the two cannot drift apart.
+const OCC_NOTARY = '0xa749e6407f17b88a6bca9937014f21ae5ddff4d9';
+const OCC_VAULT = '0xde67c4269f15d39f2a9e42c83f7484d6d97bfc74';
 
 /**
  * Chain ID to what direct mode may call there. Testnets only (Base Sepolia, Gnosis Chiado): a

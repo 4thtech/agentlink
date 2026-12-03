@@ -243,6 +243,7 @@ const PINNED_SURFACE: Record<string, readonly (readonly [string, string, string]
     ['error', 'NotPendingIntegrator()', '0xb2de64bc'],
     ['error', 'NotRecipient()', '0x586d3357'],
     ['error', 'NotSigner()', '0xa1b035c8'],
+    ['error', 'PermitAlreadyUsed()', '0x493efc19'],
     ['error', 'PermitNotConsumed()', '0x069ec942'],
     ['error', 'ReceiptExists()', '0x4b707235'],
     ['error', 'RecordExists()', '0x8301f393'],
@@ -333,6 +334,7 @@ const PINNED_SURFACE: Record<string, readonly (readonly [string, string, string]
     ['error', 'NotPendingIntegrator()', '0xb2de64bc'],
     ['error', 'NotRecipient()', '0x586d3357'],
     ['error', 'NotSigner()', '0xa1b035c8'],
+    ['error', 'PermitAlreadyUsed()', '0x493efc19'],
     ['error', 'PermitNotConsumed()', '0x069ec942'],
     ['error', 'ReceiptExists()', '0x4b707235'],
     ['error', 'RecordExists()', '0x8301f393'],
@@ -366,6 +368,7 @@ const PINNED_SURFACE: Record<string, readonly (readonly [string, string, string]
     ['error', 'NotPendingIntegrator()', '0xb2de64bc'],
     ['error', 'NotRecipient()', '0x586d3357'],
     ['error', 'NotSigner()', '0xa1b035c8'],
+    ['error', 'PermitAlreadyUsed()', '0x493efc19'],
     ['error', 'PermitNotConsumed()', '0x069ec942'],
     ['error', 'ReceiptExists()', '0x4b707235'],
     ['error', 'RecordExists()', '0x8301f393'],
@@ -448,10 +451,8 @@ describe('OCC v2 contract surface', () => {
       manifestSha256: OCC_V2_RELEASE.manifestSha256,
     });
     expect(OCC_V2_ABI_PIN).toEqual({
-      // TODO(campaign-2): the unreleased bundle of the contracts PR (dry-run export); re-pin to
-      // v0.1.0-testnet.5 and its manifest SHA-256 when the owner cuts the tag after deployment.
-      tag: 'unreleased',
-      manifestSha256: '08ff45cd298efa8b6366acd27d6888ce3c87cfaa4ca059f8789c702542be1a8d',
+      tag: 'v0.1.0-testnet.5',
+      manifestSha256: '544ce0753c0027e3012e1eb2f70189542a9930e8630a0628d24f93a216ec186d',
     });
   });
 
@@ -633,6 +634,7 @@ describe('OCC v2 contract surface', () => {
       ['LengthMismatch', []],
       ['InvalidReceiptType', []],
       ['PermitNotConsumed', []],
+      ['PermitAlreadyUsed', []],
     ] as const;
     for (const abi of [occNotaryClientAbi, occFeeVaultClientAbi, occFeeVaultRelayAbi]) {
       for (const [errorName, args] of cases) {
@@ -658,19 +660,15 @@ describe('OCC v2 contract surface', () => {
   });
 });
 
-/**
- * manifest.json `files` of the pinned bundle (its own SHA-256 is pinned as OCC_V2_ABI_PIN).
- * TODO(campaign-2): replace with the v0.1.0-testnet.5 manifest's files (the address hashes change
- * with the campaign-2 addresses).
- */
+/** manifest.json `files` of the pinned bundle (its own SHA-256 is pinned as OCC_V2_ABI_PIN). */
 const MANIFEST_FILES = {
-  'abi/IFeeVault.json': 'ce997287a08733d764da5355f8929685c11b9f976d7bfcc78e1ad4023c792cfd',
+  'abi/IFeeVault.json': '227cbbf3dc023ce0701ca1167a6b5608079a67fd794f280048140f470d69e036',
   'abi/IManagedUpgradeable.json':
     '9c90cfe3ca1f2ffbf4467de94cf577ac80c8116fcc45dd18ae84ee88b6818894',
-  'abi/INotary.json': 'c31f45cb59a7d541c460321f2c713ad76918831100381ab48d349cf396d8f594',
-  'abi/IOCCErrors.json': 'eb1c4d924ec8f772e33b136a3b0b14bee9d4c0383182605e299e1cbe0b63a208',
+  'abi/INotary.json': '8052552a3c304a7898872e3b50e4d9d637c302dbc5c03bff2007451f41a06bf2',
+  'abi/IOCCErrors.json': '7627d775b1ca089fadaa84dcca4badb341a41b1b82ca9a0dffc9167513c9fa34',
   'abi/OpenZeppelinInherited.json':
     'f1ffa44ff0d0230ee062f03dc83be6b001cd2a0e82f4691caa690333775bf654',
-  'addresses/10200.json': '67e54c5fed432a085364bff67cd8ec47467739454076996125c3bc5a5bad78fa',
-  'addresses/84532.json': 'aebaa7eb4d2ad86101fbaefd27ad980fa0a48812755c7554501bbe7eccbbdba0',
+  'addresses/10200.json': '9b719db5396833d002bae9f5043ddd5662a103b068c70bf5eb1bd3f8d26976fe',
+  'addresses/84532.json': 'ad086cb95cc1489cbc88d311ed9bef4d8f2ef32001c203c40c0bf8c0190c7e48',
 };

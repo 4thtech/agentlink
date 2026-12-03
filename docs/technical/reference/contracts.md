@@ -52,21 +52,19 @@ The full trust model (what the contracts guarantee, what 4thTech can and cannot 
 - **Client-safe subset.** The interfaces include governance, upgrade and module-only functions (all gated on chain). The package tags every function (`client`, `integrator`, `maintenance`, `admin`, `upgrade`, `module`, `relay`) and exports `occNotaryClientAbi` and `occFeeVaultClientAbi`, which hold only the `client` functions plus every event and error, for decoding. `occFeeVaultRelayAbi` holds only the `relay` function, for the submitter. Client code binds to these; the full ABIs are for decoding and review. A function added in a new release is a type error until it is tagged.
 - **EIP-3009 deposits.** From `v0.1.0-testnet.4` the Base Sepolia vault accepts `depositWithAuthorization` (the gasless top-up): its address file says `depositWithAuthorization: true` and marks USDC `eip3009: true`. Gnosis Chiado says false. The function is tagged `relay`: only the submitter sends it, so it is in `occFeeVaultRelayAbi` and never in the client ABI. `@4thtech-io/chain` keeps the path off (`GASLESS_TOPUP_ENABLED = false`) until the owner-approved top-up flow ships (M3-4b-t-4); until then clients use `deposit` or `depositFor`.
 
-Previous import: `v0.1.0-testnet.4` of the contracts repository (commit `d4f4c79`), manifest SHA-256 `4d2bfc98e71da1ed3b60fed574c0333ee945a17e701e32bfab10d6cab5bb436e`.
-
-Current pin (`tag: "unreleased"`, manifest SHA-256 `08ff45cd298efa8b6366acd27d6888ce3c87cfaa4ca059f8789c702542be1a8d`): the package pins an unreleased bundle (the rewritten Notary and FeeVault) until the owner cuts `v0.1.0-testnet.5` after the campaign-2 deployment; the addresses listed in these docs stay the campaign-1 ones until then. The exported names (`occNotaryAbi`, `occFeeVaultAbi` and the others above) do not change.
+Current pin: `v0.1.0-testnet.5` of the contracts repository (commit `c366fa4`), manifest SHA-256 `544ce0753c0027e3012e1eb2f70189542a9930e8630a0628d24f93a216ec186d`: the rewritten Notary and FeeVault of the campaign-2 deployment (3 Dec 2026), at new addresses. Previous import: `v0.1.0-testnet.4` (commit `d4f4c79`), the campaign-1 deployment.
 
 ## Addresses
 
-**Testnet only.** These are the pre-audit Base Sepolia deployment (14 Oct 2026), for development and testing; they hold no real value and may be redeployed. The source of truth is the release's `addresses/84532.json`, carried by `@4thtech-io/occ-v2-abi` (`getDeployment(84532)`) and checked against the release manifest; there is no mainnet entry, and CI refuses one.
+**Testnet only.** These are the pre-audit Base Sepolia campaign-2 deployment (3 Dec 2026), for development and testing; they hold no real value and may be redeployed. The source of truth is the release's `addresses/84532.json`, carried by `@4thtech-io/occ-v2-abi` (`getDeployment(84532)`) and checked against the release manifest; there is no mainnet entry, and CI refuses one.
 
 | Chain | Chain ID | Contract | Address |
 |---|---|---|---|
-| Base Sepolia | 84532 | `Notary` (proxy) | `0xB29dEdEe26D480105DAD5b90f549a09d376d855F` |
-| Base Sepolia | 84532 | `FeeVault` (proxy) | `0x91A40104553Bd1731c3fBe05209A908B40e50f8d` |
-| Base Sepolia | 84532 | `AccessManager` | `0x7B05B6C56E4f073df60da9Fa640b1f7ffCD9D3A2` |
+| Base Sepolia | 84532 | `Notary` (proxy) | `0xA749E6407f17B88A6bca9937014f21aE5ddFF4d9` |
+| Base Sepolia | 84532 | `FeeVault` (proxy) | `0xDE67c4269f15d39F2a9E42C83f7484d6D97BfC74` |
+| Base Sepolia | 84532 | `AccessManager` | `0x0c42eeD726E119c884Af21C9b0AEEecFB657f913` |
 
-Fee token on Base Sepolia: test USDC `0x036CbD53842c5426634e7929541eC2318f3dCF7e` (6 decimals; EIP-3009 deposits not enabled yet). On Gnosis Chiado the fee asset is native xDAI, at the same contract addresses (smoke test passed 21 Oct 2026); see [Networks and contract addresses](networks-and-contracts.md). Mainnet addresses differ from testnet addresses (D-71) and are published with the mainnet release (M3).
+Fee token on Base Sepolia: test USDC `0x036CbD53842c5426634e7929541eC2318f3dCF7e` (6 decimals; EIP-3009 deposits not enabled yet). On Gnosis Chiado the fee asset is native xDAI, at the same contract addresses; see [Networks and contract addresses](networks-and-contracts.md). Mainnet addresses differ from testnet addresses (D-71) and are published with the mainnet release (M3).
 
 ## Outline (to come)
 
