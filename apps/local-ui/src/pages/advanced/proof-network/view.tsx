@@ -74,8 +74,8 @@ export function ProofNetwork({
     sent.current = false;
   };
 
-  const choose = async (next: NetworkChoice): Promise<void> => {
-    if (read.kind !== 'ok' || next === read.choice) return;
+  const choose = async (next: NetworkChoice | 'custom'): Promise<void> => {
+    if (read.kind !== 'ok' || next === read.choice || next === 'custom') return;
     setDone(false);
     setError(undefined);
     setPending(next);
@@ -141,13 +141,20 @@ export function ProofNetwork({
           <Segmented
             label={S.groupLabel}
             value={read.choice}
-            onChange={(v) => void choose(v as NetworkChoice)}
-            options={CHOICES.map((c) => ({ value: c, label: S.options[c] }))}
+            onChange={(v) => void choose(v as NetworkChoice | 'custom')}
+            options={[
+              ...CHOICES.map((c) => ({ value: c, label: S.options[c] })),
+              // Wave C audit C2: an unknown stored value shows as Custom (selecting it does nothing).
+              ...(read.choice === 'custom' ? [{ value: 'custom', label: S.custom }] : []),
+            ]}
           />
         ) : null}
       </Skeleton>
       {read.kind === 'ok' && read.choice === 'auto' ? (
         <p className="al-text-body-sm al-muted">{S.autoHint}</p>
+      ) : null}
+      {read.kind === 'ok' && read.choice === 'custom' ? (
+        <p className="al-text-body-sm al-muted">{S.customHint}</p>
       ) : null}
       {done ? (
         // N1 notice lint: the shared toast announces it; the line stays as the page's own record.

@@ -1555,6 +1555,17 @@ export class ProofService implements RecordLookup, CommitmentRecorder {
     let resent = 0;
     let replaced = 0;
     let recorded = 0;
+    // Wave C audit C4: a conflict found before its deadline kept its hold (the release is a no-op
+    // then). Its ID holds another record, so the item can never land: release it once past the
+    // deadline (budget's own check). Sends and signs nothing.
+    {
+      const now = nowOf(this.#ctx);
+      await this.#ctx.store.transaction((tx) => {
+        for (const row of tx.select('proofs', { status: 'conflict' })) {
+          releaseProofReservation(tx, { recordId: row.record_id, now, chainHasRecord: false });
+        }
+      });
+    }
     const receiptRows = await this.#ctx.store.transaction((tx) =>
       tx.select('proofs', { status: RECEIPT_SIGNED }),
     );

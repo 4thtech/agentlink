@@ -969,7 +969,8 @@ export interface LocalUiTermsPort {
   /** `by: 'owner'` from the app's ask and change only (Wave B audit F1; never an MCP tool, I-4). */
   propose(input: ProposeTermsInput, options?: ProposeOptions): Promise<ProposeTermsResult>;
   /**
-   * Wave B audit F1: dismisses one pending statement ask (core `terms.dismissAsk`), for Cancel.
+   * Wave B audit F1: dismisses one pending statement ask (core `terms.dismissAsk`), for Cancel;
+   * Wave C audit C3: also an approved ask never sent (every part unclaimed).
    * Takes authority away only; signs nothing.
    */
   dismiss(approvalId: string): Promise<'dismissed' | 'not_pending' | 'not_an_ask'>;

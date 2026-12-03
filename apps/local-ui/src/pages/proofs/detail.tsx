@@ -76,9 +76,11 @@ export function ProofDetail({ row, api, onBack }: ProofDetailProps): ReactElemen
       setCheck(
         result === 'valid'
           ? { kind: 'done', line: S.checkValid }
-          : result === 'invalid'
-            ? { kind: 'failed', line: S.checkInvalid }
-            : { kind: 'failed', line: S.checkFailed },
+          : result === 'record_only'
+            ? { kind: 'done', line: S.checkRecordOnly }
+            : result === 'invalid'
+              ? { kind: 'failed', line: S.checkInvalid }
+              : { kind: 'failed', line: S.checkFailed },
       );
     });
   };

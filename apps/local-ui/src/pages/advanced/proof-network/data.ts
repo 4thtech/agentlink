@@ -23,13 +23,21 @@ export const CHOICES: readonly NetworkChoice[] = Object.freeze([
   'gnosis-chiado',
 ]);
 
+/**
+ * What the picker shows: one of the choices, or `custom` for a stored value this build does not
+ * offer (an older or hand-edited one; Wave C audit C2). Custom is shown, never saved: choosing
+ * Automatic resets it to `base`.
+ */
+export type ShownChoice = NetworkChoice | 'custom';
+
 export type ProofNetworkRead =
-  | { readonly kind: 'ok'; readonly version: number; readonly choice: NetworkChoice }
+  | { readonly kind: 'ok'; readonly version: number; readonly choice: ShownChoice }
   | { readonly kind: 'unavailable' };
 
-/** The choice a stored value means; anything not offered reads as Automatic. */
-export function choiceOf(chain: unknown): NetworkChoice {
-  return chain === 'base-sepolia' || chain === 'gnosis-chiado' ? chain : 'auto';
+/** The choice a stored value means: none or `base` is Automatic, anything not offered Custom. */
+export function choiceOf(chain: unknown): ShownChoice {
+  if (chain === undefined || chain === null || chain === 'base') return 'auto';
+  return chain === 'base-sepolia' || chain === 'gnosis-chiado' ? chain : 'custom';
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> =>

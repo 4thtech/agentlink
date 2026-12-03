@@ -311,10 +311,17 @@ export const isPositive = (amount: string): boolean => amount !== '0';
 export const checkPath = (id: string): string => `/api/ui/proofs/${encodeURIComponent(id)}/verify`;
 export const savePath = (id: string): string => `/api/ui/proofs/${encodeURIComponent(id)}/export`;
 
-/** `valid` or `invalid`; anything else is "can't check right now". */
-export function parseCheck(data: unknown): 'valid' | 'invalid' | undefined {
+export type CheckResult = 'valid' | 'record_only' | 'invalid';
+
+/**
+ * `valid`, `record_only` (the record checks, the content and sender are not part of the check;
+ * D-95, Wave C audit C1) or `invalid`; anything else is "can't check right now".
+ */
+export function parseCheck(data: unknown): CheckResult | undefined {
   if (!isObject(data) || data.status !== 'ok') return undefined;
-  return data.result === 'valid' || data.result === 'invalid' ? data.result : undefined;
+  return data.result === 'valid' || data.result === 'record_only' || data.result === 'invalid'
+    ? data.result
+    : undefined;
 }
 
 /** True when the file was written to the Proofs folder. */

@@ -3916,6 +3916,11 @@ export class TermsService {
    * authority away and commits nothing, so it needs no owner signature (as Withdraw). The request
    * is void with its open parts; Activity says who prepared it. `not_an_ask` for any other request
    * (nothing changed), `not_pending` when it is no longer pending.
+   *
+   * Wave C audit C3: also an approved ask that was never sent (the app's send failed): every part
+   * still `unclaimed`, so nothing was signed or published. Voiding it means no identical call can
+   * use the approval later. An ask with any part claimed or done (sent, or being sent) is never
+   * touched: `not_pending`.
    */
   async dismissAsk(approvalId: string): Promise<'dismissed' | 'not_pending' | 'not_an_ask'> {
     if (typeof approvalId !== 'string') return 'not_an_ask';
@@ -3932,6 +3937,14 @@ export class TermsService {
         agentId = undefined;
       }
       if (contactId === undefined || agentId !== self) return 'not_an_ask';
+      if (row.status === 'approved') {
+        const parts = tx.select('commitment_parts', { approval_id: approvalId });
+        const unsent = parts.length > 0 && parts.every((p) => p.state === 'unclaimed');
+        if (!unsent) return 'not_pending';
+        return dismissAskTx(tx, approvalId, contactId, 'cancelled', now, 'approved')
+          ? 'dismissed'
+          : 'not_pending';
+      }
       if (row.status !== 'pending') return 'not_pending';
       return dismissAskTx(tx, approvalId, contactId, 'cancelled', now)
         ? 'dismissed'

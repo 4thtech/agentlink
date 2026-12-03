@@ -8,7 +8,8 @@
 // the paid-action confirmation sheet (`{flow: "proof", approvalId}`, pay-confirm) is the only place
 // it is approved, with presence; then `send {approvalId}` runs it. Discard, or leaving the sheet
 // without sending, cancels the prepared ask (`/api/ui/terms/cancel`), so an abandoned ask never
-// counts against the per-contact cap. Withdraw needs no presence (D-160). Built from the designed
+// counts against the per-contact cap. That includes an ask approved in the confirmation sheet whose
+// send failed (Wave C audit C3): no approved request is left for an identical AI call to use. Withdraw needs no presence (D-160). Built from the designed
 // parts (Button, UntrustedContent, StatusChip); the sheet follows the delete sheet's layout.
 import { Button, InlineError, UntrustedContent } from '@4thtech-io/ui';
 import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
@@ -256,11 +257,10 @@ export function AskSheet({
               >
                 {A.continue}
               </Button>
-              {phase.kind === 'unsent' ? null : (
-                <Button variant="ghost" size="sm" onClick={discard}>
-                  {A.discard}
-                </Button>
-              )}
+              {/* Wave C audit C3: also after a failed send; the approved, unsent ask is voided. */}
+              <Button variant="ghost" size="sm" onClick={discard}>
+                {A.discard}
+              </Button>
             </div>
           )}
           {phase.kind === 'paying'

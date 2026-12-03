@@ -23,8 +23,9 @@
 //   receipt is a commitment, the card offers the ordinary approval instead). Withdraw is labelled
 //   `by: 'owner'`, so Activity says "You withdrew this ask" (Owner decision, 2026-12-03).
 // - `POST /api/ui/terms/cancel` `{approvalId}` (Wave B audit F1): dismisses a PENDING ask or change
-//   request, the owner's own (the sheet closed) or one the AI prepared; any other request is
-//   `not_an_ask`, one no longer pending `not_pending`. No presence: it takes authority away and
+//   request, the owner's own (the sheet closed) or one the AI prepared, and (Wave C audit C3) an
+//   APPROVED one never sent (its send failed; core checks no part was claimed); any other request is
+//   `not_an_ask`, one no longer open (sent, used, void) `not_pending`. No presence: it takes authority away and
 //   commits nothing. Ask and change are labelled `by: 'owner'` for core, so an owner's ask at a cap
 //   dismisses AI-prepared pending asks first, then the owner's own oldest (never blocked by them);
 //   Activity names who prepared each dismissed ask.
@@ -581,7 +582,10 @@ const cancel = withPort(async (port, body) => {
   if (stored === 'not_an_ask' || (stored !== 'statement_invalid' && stored.kind !== 'ask')) {
     return NOT_AN_ASK;
   }
-  if ((await port.approvalStatus(approvalId)) !== 'pending') return NOT_PENDING;
+  // Pending, or approved and never sent (Wave C audit C3: the app's send failed). Core voids an
+  // approved one only while every part is unclaimed: a sent ask is never touched.
+  const status = await port.approvalStatus(approvalId);
+  if (status !== 'pending' && status !== 'approved') return NOT_PENDING;
   switch (await port.dismiss(approvalId)) {
     case 'dismissed':
       return answer(200, { status: 'cancelled' });

@@ -30,6 +30,9 @@ const PROBES = {
   'globalThis.console': `export const f = (): void => (globalThis as unknown as { console: { log(x: string): void } }).console.log('x');`,
   'declare const console': `declare const console: { log(x: string): void };\nexport const f = (): void => console.log('x');`,
   'process.stdout.write': `declare const process: { stdout: { write(x: string): void } };\nexport const f = (): void => process.stdout.write('x');`,
+  // Wave C audit C5: a raw write to fd 1 or 2 is the same route.
+  'writeSync(1)': `declare function writeSync(fd: number, x: string): void;\nexport const f = (): void => writeSync(1, 'x');`,
+  'fs.writeSync(2)': `declare const fs: { writeSync(fd: number, x: string): void };\nexport const f = (): void => fs.writeSync(2, 'x');`,
 };
 
 async function rulesHit(code, filePath) {
@@ -57,8 +60,23 @@ describe('console ban in every zone', () => {
     'packages/log/src/console.ts',
     'apps/cli/src/output.ts',
     'packages/node/src/owner-terminal.ts',
+    'e2e/preview/agree-preview.run.ts',
   ])('the documented channel %s is not flagged', async (file) => {
     expect(await rulesHit(PROBES['globalThis.console'], file)).not.toContain(
+      'no-restricted-syntax',
+    );
+  });
+
+  // Wave C audit C5: e2e is not a packages/apps zone; its other files keep the ban, fd writes too.
+  for (const [name, code] of Object.entries(PROBES)) {
+    it(`e2e/preview/other.run.ts: ${name} is flagged`, async () => {
+      expect(await rulesHit(code, 'e2e/preview/other.run.ts')).toContain('no-restricted-syntax');
+    });
+  }
+
+  it('a write to a file descriptor other than 1 or 2 is not flagged', async () => {
+    const code = `declare function writeSync(fd: number, x: string): void;\nexport const f = (fd: number): void => writeSync(fd, 'x');\nexport const g = (): void => writeSync(3, 'x');`;
+    expect(await rulesHit(code, 'packages/core/src/m08-probe.ts')).not.toContain(
       'no-restricted-syntax',
     );
   });

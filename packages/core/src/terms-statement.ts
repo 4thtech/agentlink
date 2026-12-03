@@ -271,6 +271,10 @@ function pendingAskRowsTx(tx: StoreTx): PendingAsk[] {
  * Dismisses one pending statement ask in the caller's transaction: the request is void with its
  * open parts (approving it later runs nothing), and `ask_requests` says who prepared it and why,
  * for Activity. False when it is not pending (nothing written).
+ *
+ * `from: 'approved'` (Wave C audit C3; the caller checked every part is still `unclaimed`): an
+ * approved ask never sent. Only `unclaimed` parts are voided then, so a part claimed meanwhile
+ * (sent) is never touched. Its mark may be gone (pruned once approved); the owner approved it.
  */
 export function dismissAskTx(
   tx: StoreTx,
@@ -278,16 +282,28 @@ export function dismissAskTx(
   contactId: string,
   reason: AskDismissReason,
   now: number,
+  from: 'pending' | 'approved' = 'pending',
 ): boolean {
+  if (from === 'approved') {
+    const claimed = tx.count('commitment_parts', {
+      approval_id: approvalId,
+      state: { in: ['claimed', 'done'] },
+    });
+    if (claimed > 0) return false;
+  }
   const changed = tx.update(
     'approvals',
-    { approval_id: approvalId, status: 'pending' },
-    { status: 'void', decided_at: now },
+    { approval_id: approvalId, status: from },
+    // An approved one keeps the time the owner decided it.
+    from === 'approved' ? { status: 'void' } : { status: 'void', decided_at: now },
   );
   if (changed !== 1) return false;
   tx.update(
     'commitment_parts',
-    { approval_id: approvalId, state: { in: ['unclaimed', 'claimed'] } },
+    {
+      approval_id: approvalId,
+      state: from === 'approved' ? 'unclaimed' : { in: ['unclaimed', 'claimed'] },
+    },
     { state: 'void', void_reason: 'void', updated_at: now },
   );
   const mark = tx.get('ask_requests', { approval_id: approvalId });
@@ -295,7 +311,7 @@ export function dismissAskTx(
     tx.insert('ask_requests', {
       approval_id: approvalId,
       contact_id: contactId,
-      prepared_by: 'ai',
+      prepared_by: from === 'approved' ? 'owner' : 'ai',
       dismissed: reason,
       at: now,
     });

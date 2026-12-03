@@ -24,6 +24,10 @@ export const PROOFS_STRINGS = {
   checking: 'Checking…',
   checkValid: 'This proof is valid.',
   checkInvalid: "This proof doesn't check out.",
+  // Wave C audit C1 (11 §5.16; D-95): the default pack has no content, so a passing check is
+  // record-only. Never "valid", and no claim about who sent it.
+  checkRecordOnly:
+    "Recorded, and unchanged since. This check doesn't cover the content or who sent it.",
   checkFailed: "Couldn't check right now. Try again in a minute.",
   saveProof: 'Save proof file',
   saving: 'Saving…',

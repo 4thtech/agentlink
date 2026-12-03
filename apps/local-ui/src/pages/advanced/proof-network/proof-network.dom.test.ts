@@ -125,10 +125,11 @@ describe('the data', () => {
     expect(Object.values(CHAIN_OF)).toEqual(['base', 'base-sepolia', 'gnosis-chiado']);
     expect(JSON.stringify([S.options, CHAIN_OF])).not.toMatch(/main/i);
   });
-  it('reads the stored value: the default and anything not offered mean Automatic', () => {
+  it('reads the stored value: the default means Automatic, anything not offered Custom (C2)', () => {
     expect(choiceOf('base')).toBe('auto');
-    expect(choiceOf('gnosis')).toBe('auto');
-    expect(choiceOf(7)).toBe('auto');
+    expect(choiceOf(undefined)).toBe('auto');
+    expect(choiceOf('gnosis')).toBe('custom');
+    expect(choiceOf(7)).toBe('custom');
     expect(choiceOf('base-sepolia')).toBe('base-sepolia');
     expect(choiceOf('gnosis-chiado')).toBe('gnosis-chiado');
   });
@@ -177,6 +178,31 @@ describe('the picker', () => {
     });
     expect(m.owned[0]?.presence).toBe('123456');
     expect(text()).toContain(S.saved);
+  });
+
+  it('Wave C audit C2: an unknown stored value shows Custom and resets to Automatic (base)', async () => {
+    const m = mock('gnosis');
+    await mount(m);
+    const custom = option(S.custom);
+    expect(custom).toBeTruthy();
+    expect(custom?.getAttribute('aria-checked')).toBe('true');
+    expect(option(S.options.auto)?.getAttribute('aria-checked')).not.toBe('true');
+    expect(text()).toContain(S.customHint);
+    // Choosing Custom again does nothing.
+    await click(custom);
+    expect(m.gets.some((g) => g.includes('/review'))).toBe(false);
+    await click(option(S.options.auto));
+    const url = m.gets.find((g) => g.includes('/review')) ?? '';
+    const edit = new URL(url, 'http://x').searchParams.get('edit') ?? '';
+    const json = JSON.parse(atob(edit.replace(/-/g, '+').replace(/_/g, '/'))) as unknown;
+    expect(json).toEqual({ base: 3, patch: { proofs: { defaultChain: 'base' } } });
+    expect(text()).toContain(S.sheetBody(S.options.auto));
+  });
+
+  it('says prefer, not will use: the network is a preference (C2)', () => {
+    expect(S.sheetBody('X')).toContain('prefer');
+    expect(S.sheetBody('X')).not.toContain('will use');
+    expect(S.saved).toContain('prefer');
   });
 
   it('the review asks for exactly the network chosen', async () => {

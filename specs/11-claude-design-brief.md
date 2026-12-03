@@ -654,6 +654,7 @@ D-160 (decided by Tali in chat, 3 Dec 2026: the flow, withdraw in the first vers
 | Confirm of an older version | "{name} confirmed the earlier version" · **Ask again** |
 | After decline, expiry or withdraw | **Ask again** |
 | Proofs list row | "Agreement with {name}" |
+| Proof detail, **Check proof** (Wave C audit C1; D-95; proposed, owner confirms at merge) | full pass: "This proof is valid." · record-only (the default pack has no content, so this is the usual answer): "Recorded, and unchanged since. This check doesn't cover the content or who sent it." (never "valid") · fails: "This proof doesn't check out." · only when the check could not run: "Couldn't check right now. Try again in a minute." |
 | Too many asks waiting | (sender, AI-prepared) "You have {n} asks waiting for you. Answer them before your AI prepares more." · (recipient, beyond 5 per contact) "{n} more asks from {name}" (no **Confirm** until earlier ones are answered) |
 | Policy screens | "Rules don't apply to Ask to confirm: you always confirm in the app." (D-160; Owner decision, 2026-12-03) |
 | Notifications (in-app list; D-160) | "{name} asks you to confirm" · "{name} asks you to confirm {n} things" (coalesced, 08 §1) · "{name} confirmed · Proof recorded" · "{name} declined" · "{name} withdrew their ask" · line: "Open the conversation"; {name} is the owner-given name, else "A contact"; a tap, in the list or on a desktop notification, opens the conversation at the ask card (`#person=<id>&ask`) |
