@@ -115,7 +115,8 @@ function vaultFetch(config: ChainConfig, vault: FakeVault) {
     const a = (args ?? []) as unknown as unknown[];
     let result: unknown;
     if (functionName === 'quote') {
-      const [t, token, appId] = a as [number, string, string];
+      // quote(feeType, appId, token): the campaign-2 argument order.
+      const [t, appId, token] = a as [number, string, string];
       if (vault.quote) result = vault.quote(t, token, appId);
       else {
         const p = vault.protocolFee?.(t, token) ?? 0n;
@@ -183,8 +184,8 @@ describe('quoteFee: the contract quote, shown in USD, parts separate (07 §6.2, 
     expect(calls[0]?.to?.toLowerCase()).toBe(base().contracts.vault);
     expect(calls[0]?.args).toEqual([
       0,
-      expect.stringMatching(new RegExp(`^${USDC}$`, 'i')),
       ZERO_APP,
+      expect.stringMatching(new RegExp(`^${USDC}$`, 'i')),
     ]);
   });
 

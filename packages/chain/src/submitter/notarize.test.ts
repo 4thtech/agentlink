@@ -245,7 +245,7 @@ class Ledger implements ChainState {
     const fail = (error: string) => ({ ok: false as const, error });
     const a = tx.args as unknown[];
     switch (tx.functionName) {
-      case 'notarizeDirect': {
+      case 'notarizeAndPay': {
         // Pays now (the deployed Notary): only the signer may send it; for an ERC-20 fee token it
         // pulls exactly maxFee from the signer through its allowance to the vault, for the native
         // coin it deposits msg.value; then it charges the fee from the signer's credits.
@@ -892,7 +892,7 @@ describe('direct mode: the agent pays gas itself, simulated before sending', () 
     expect(selector.clear).toHaveBeenCalled();
   });
 
-  it('USDC without credits: approve exactly maxFee, then notarizeDirect pays now', async () => {
+  it('USDC without credits: approve exactly maxFee, then notarizeAndPay pays now', async () => {
     const ledger = new Ledger();
     ledger.native.set(AGENT, 10n ** 17n);
     ledger.tokenBalances.set(key2(USDC, AGENT), 10_000_000n);
@@ -905,7 +905,7 @@ describe('direct mode: the agent pays gas itself, simulated before sending', () 
     }).notarize(item);
     expect(out).toMatchObject({ status: 'recorded', via: 'direct', recordId: built.recordId });
     const calls = sentCalls(ledger);
-    expect(calls.map((c) => c.functionName)).toEqual(['approve', 'notarizeDirect']);
+    expect(calls.map((c) => c.functionName)).toEqual(['approve', 'notarizeAndPay']);
     expect(calls[0]?.to).toBe(USDC);
     expect(calls[0]?.args).toEqual([getAddress(VAULT), 500_000n]);
     expect(calls[1]?.value).toBe(0n);
@@ -917,7 +917,7 @@ describe('direct mode: the agent pays gas itself, simulated before sending', () 
     expect(selector.clear).toHaveBeenCalled();
   });
 
-  it('USDC without credits and a leftover allowance (USDT style): reset to 0, approve, notarizeDirect', async () => {
+  it('USDC without credits and a leftover allowance (USDT style): reset to 0, approve, notarizeAndPay', async () => {
     const ledger = new Ledger();
     ledger.usdtStyle = true;
     ledger.native.set(AGENT, 10n ** 17n);
@@ -929,7 +929,7 @@ describe('direct mode: the agent pays gas itself, simulated before sending', () 
     }).notarize(item);
     expect(out.status).toBe('recorded');
     const calls = sentCalls(ledger);
-    expect(calls.map((c) => c.functionName)).toEqual(['approve', 'approve', 'notarizeDirect']);
+    expect(calls.map((c) => c.functionName)).toEqual(['approve', 'approve', 'notarizeAndPay']);
     expect(calls.map((c) => c.args[1] ?? null).slice(0, 2)).toEqual([0n, 500_000n]);
   });
 
@@ -945,7 +945,7 @@ describe('direct mode: the agent pays gas itself, simulated before sending', () 
     expect(ledger.broadcasts).toHaveLength(0);
   });
 
-  it('native fee token without credits: notarizeDirect carries maxFee as its value', async () => {
+  it('native fee token without credits: notarizeAndPay carries maxFee as its value', async () => {
     const gnosis = gnosisConfig();
     const ledger = new Ledger(gnosis);
     ledger.native.set(AGENT, 10n ** 18n);
@@ -956,7 +956,7 @@ describe('direct mode: the agent pays gas itself, simulated before sending', () 
     }).notarize(item);
     expect(out).toMatchObject({ status: 'recorded', via: 'direct', recordId: built.recordId });
     const calls = sentCalls(ledger);
-    expect(calls.map((c) => c.functionName)).toEqual(['notarizeDirect']);
+    expect(calls.map((c) => c.functionName)).toEqual(['notarizeAndPay']);
     expect(calls[0]?.value).toBe(maxFee);
     expect(await ledger.creditsOf(AGENT, ZERO_ADDRESS)).toBe(maxFee - FEE);
   });
@@ -983,7 +983,7 @@ describe('direct mode: the agent pays gas itself, simulated before sending', () 
     expect(ledger.broadcasts).toHaveLength(0);
   });
 
-  it('a direct signer that is not the record signer is never used for notarizeDirect', async () => {
+  it('a direct signer that is not the record signer is never used for notarizeAndPay', async () => {
     const ledger = funded(new Ledger());
     ledger.native.set(RECIPIENT, 10n ** 17n);
     const signer = directSigner(OTHER_ACCOUNT);

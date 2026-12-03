@@ -19,7 +19,14 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { MAINNET_CHAIN_IDS, PACKAGE_DIR, checkPackage, readPin } from './check.mjs';
+import {
+  MAINNET_CHAIN_IDS,
+  PACKAGE_DIR,
+  checkPackage,
+  checkPin,
+  describePin,
+  readPin,
+} from './check.mjs';
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
@@ -64,13 +71,50 @@ describe('occ-v2-abi bundle check', () => {
     expect(checkPackage(PACKAGE_DIR)).toEqual([]);
   });
 
-  it('pins v0.1.0-testnet.4 of 4thtech/occ-v2-contracts at its published manifest hash', () => {
+  // TODO(campaign-2): after the owner cuts v0.1.0-testnet.5, re-import it and pin the tag, its commit
+  // and the manifest SHA-256 from the release notes here (no `unreleased` key).
+  it('pins the unreleased campaign-2 bundle of 4thtech/occ-v2-contracts at its manifest hash', () => {
     expect(readPin(PACKAGE_DIR)).toEqual({
       repository: '4thtech/occ-v2-contracts',
-      tag: 'v0.1.0-testnet.4',
-      sourceCommit: 'd4f4c79d783d87cca90409e5084b8c466bb67cfd',
-      manifestSha256: '4d2bfc98e71da1ed3b60fed574c0333ee945a17e701e32bfab10d6cab5bb436e',
+      tag: 'unreleased',
+      sourceCommit: '4e2033ff593f6b3da03a13229f30900ecacd12dc',
+      manifestSha256: '08ff45cd298efa8b6366acd27d6888ce3c87cfaa4ca059f8789c702542be1a8d',
+      unreleased: expect.stringMatching(/v0\.1\.0-testnet\.5/),
     });
+  });
+
+  it('accepts an unreleased pin only with its note and a manifest without a tag', () => {
+    const dir = copyPackage();
+    const pin = readPin(dir);
+    const { unreleased: _note, ...bare } = pin;
+    writeFileSync(join(dir, 'release.json'), `${JSON.stringify(bare, null, 2)}\n`);
+    expect(checkPin(bare).join('\n')).toMatch(/unreleased/);
+    expect(checkPin({ ...pin, tag: 'v0.1.0-testnet.5' }).join('\n')).toMatch(/unreleased/);
+    expect(checkPin({ ...pin, unreleased: '' }).join('\n')).toMatch(/unreleased/);
+    expect(checkPin(pin)).toEqual([]);
+  });
+
+  it('fails when an unreleased pin points at a tagged manifest', () => {
+    const dir = copyPackage();
+    const manifestPath = join(artifactsOf(dir), 'manifest.json');
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    const text = `${JSON.stringify({ ...manifest, tag: 'v0.1.0-testnet.5' }, null, 2)}\n`;
+    writeFileSync(manifestPath, text);
+    const pin = readPin(dir);
+    writeFileSync(
+      join(dir, 'release.json'),
+      `${JSON.stringify({ ...pin, manifestSha256: sha256(text) }, null, 2)}\n`,
+    );
+    expect(checkPackage(dir).join('\n')).toMatch(
+      /manifest\.json: tag v0\.1\.0-testnet\.5 is not unreleased/,
+    );
+  });
+
+  it('describes the pin, flagging an unreleased bundle', () => {
+    expect(describePin(readPin(PACKAGE_DIR))).toMatch(/^WARNING: unreleased/);
+    expect(
+      describePin({ ...readPin(PACKAGE_DIR), tag: 'v0.1.0-testnet.5', unreleased: undefined }),
+    ).toBe('v0.1.0-testnet.5');
   });
 
   it('a copy passes before it is tampered with', () => {
@@ -79,9 +123,9 @@ describe('occ-v2-abi bundle check', () => {
 
   it('fails when a vendored file differs from the manifest', () => {
     const dir = copyPackage();
-    const path = join(artifactsOf(dir), 'abi', 'IOCCNotary.json');
+    const path = join(artifactsOf(dir), 'abi', 'INotary.json');
     writeFileSync(path, readFileSync(path, 'utf8').replace('"notarize"', '"notarise"'));
-    expect(checkPackage(dir).join('\n')).toMatch(/abi\/IOCCNotary\.json.*SHA-256/);
+    expect(checkPackage(dir).join('\n')).toMatch(/abi\/INotary\.json.*SHA-256/);
   });
 
   it('fails when manifest.json differs from the pinned SHA-256', () => {
@@ -93,8 +137,8 @@ describe('occ-v2-abi bundle check', () => {
 
   it('fails when a listed file is missing', () => {
     const dir = copyPackage();
-    rmSync(join(artifactsOf(dir), 'abi', 'IOCCManaged.json'));
-    expect(checkPackage(dir).join('\n')).toMatch(/abi\/IOCCManaged\.json.*missing/);
+    rmSync(join(artifactsOf(dir), 'abi', 'IManagedUpgradeable.json'));
+    expect(checkPackage(dir).join('\n')).toMatch(/abi\/IManagedUpgradeable\.json.*missing/);
   });
 
   it('fails on a file the manifest does not list', () => {

@@ -545,6 +545,13 @@ describe('createSubmitterChain (the Worker’s chain port)', () => {
     expect(await p.simulateItem(item)).toEqual({ outcome: 'failed', error: 'InsufficientCredits' });
     chain.revertWith = { name: 'InvalidSignature' };
     expect(await p.simulateItem(item)).toEqual({ outcome: 'failed', error: 'InvalidSignature' });
+    // Campaign-2 names (the rewritten contracts): renamed and new errors decode by name.
+    chain.revertWith = { name: 'FeeTokenNotAllowed', args: [ZERO_ADDRESS] };
+    expect(await p.simulateItem(item)).toEqual({ outcome: 'failed', error: 'FeeTokenNotAllowed' });
+    chain.revertWith = { name: 'ZeroAmount' };
+    expect(await p.simulateItem(item)).toEqual({ outcome: 'failed', error: 'ZeroAmount' });
+    chain.revertWith = { name: 'NativeValueMismatch' };
+    expect(await p.simulateItem(item)).toEqual({ outcome: 'failed', error: 'NativeValueMismatch' });
     chain.revertWith = { name: 'EnforcedPause' };
     expect(await p.simulateItem(item)).toEqual({ outcome: 'paused' });
     expect(await p.simulateBatch([item])).toEqual({

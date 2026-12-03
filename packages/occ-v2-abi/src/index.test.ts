@@ -9,6 +9,7 @@ import {
   FUNCTION_TAGS,
   NOTARY_FUNCTION_TAGS,
   OCC_V2_RELEASE,
+  OPEN_ZEPPELIN_FUNCTION_TAGS,
   deploymentFileText,
   deployments,
   getDeployment,
@@ -39,18 +40,19 @@ const NEVER_CLIENT = [
   'upgradeToAndCall',
   'freezeUpgrades',
   'setProtocolFee',
-  'raiseMaxProtocolFee',
-  'lowerMaxProtocolFee',
+  'raiseProtocolFeeCap',
+  'lowerProtocolFeeCap',
   'setIntegratorFeeCapMultiple',
   'setAppActive',
   'setFeeTokenAllowed',
-  'setMinDeposit',
+  'setMinGaslessDeposit',
   'setTreasury',
   'registerModule',
   'removeModule',
   'charge',
   'depositFromModule',
   'sweep',
+  'multicall',
 ];
 
 describe('@4thtech-io/occ-v2-abi', () => {
@@ -58,9 +60,10 @@ describe('@4thtech-io/occ-v2-abi', () => {
     expect(packageName).toBe('@4thtech-io/occ-v2-abi');
     expect(OCC_V2_RELEASE).toEqual({
       repository: '4thtech/occ-v2-contracts',
-      tag: 'v0.1.0-testnet.4',
-      sourceCommit: 'd4f4c79d783d87cca90409e5084b8c466bb67cfd',
-      manifestSha256: '4d2bfc98e71da1ed3b60fed574c0333ee945a17e701e32bfab10d6cab5bb436e',
+      // TODO(campaign-2): v0.1.0-testnet.5, its tag commit and manifest SHA-256 after the re-import.
+      tag: 'unreleased',
+      sourceCommit: '4e2033ff593f6b3da03a13229f30900ecacd12dc',
+      manifestSha256: '08ff45cd298efa8b6366acd27d6888ce3c87cfaa4ca059f8789c702542be1a8d',
       compiler: '0.8.37+commit.f401782d',
     });
   });
@@ -72,9 +75,31 @@ describe('@4thtech-io/occ-v2-abi', () => {
     expect(Object.keys(FEE_VAULT_FUNCTION_TAGS).sort()).toEqual(
       [...new Set(functionNames(occFeeVaultAbi))].sort(),
     );
+    expect(Object.keys(OPEN_ZEPPELIN_FUNCTION_TAGS).sort()).toEqual(
+      [...new Set(functionNames(openZeppelinInheritedAbi))].sort(),
+    );
     expect(FUNCTION_TAGS).toEqual({
-      OCCNotary: NOTARY_FUNCTION_TAGS,
-      OCCFeeVault: FEE_VAULT_FUNCTION_TAGS,
+      Notary: NOTARY_FUNCTION_TAGS,
+      FeeVault: FEE_VAULT_FUNCTION_TAGS,
+      OpenZeppelinInherited: OPEN_ZEPPELIN_FUNCTION_TAGS,
+    });
+    // Campaign-2 names (the rewritten contracts).
+    expect(NOTARY_FUNCTION_TAGS).toMatchObject({ notarizeAndPay: 'client', feeVault: 'client' });
+    expect(FEE_VAULT_FUNCTION_TAGS).toMatchObject({
+      minGaslessDeposit: 'client',
+      accruedIntegratorFees: 'client',
+      accruedProtocolFees: 'client',
+      protocolFeeCap: 'client',
+      pendingIntegrator: 'client',
+      proposeIntegrator: 'integrator',
+      acceptIntegrator: 'integrator',
+      withdrawIntegratorFees: 'integrator',
+    });
+    expect(OPEN_ZEPPELIN_FUNCTION_TAGS).toEqual({
+      eip712Domain: 'client',
+      multicall: 'unused',
+      paused: 'client',
+      upgradeToAndCall: 'upgrade',
     });
   });
 
@@ -90,19 +115,27 @@ describe('@4thtech-io/occ-v2-abi', () => {
     }
   });
 
-  it('holds exactly the client-tagged functions, in ABI order', () => {
+  it('holds exactly the client-tagged functions, in ABI order, then the inherited client views', () => {
     const clientOf = (tags: Record<string, string>) =>
       Object.entries(tags)
         .filter(([, tag]) => tag === 'client')
         .map(([name]) => name);
-    expect(functionNames(occNotaryClientAbi)).toEqual(
-      functionNames(occNotaryAbi).filter((name) => clientOf(NOTARY_FUNCTION_TAGS).includes(name)),
+    const inherited = functionNames(openZeppelinInheritedAbi).filter((name) =>
+      clientOf(OPEN_ZEPPELIN_FUNCTION_TAGS).includes(name),
     );
-    expect(functionNames(occFeeVaultClientAbi)).toEqual(
-      functionNames(occFeeVaultAbi).filter((name) =>
+    expect(inherited).toEqual(['eip712Domain', 'paused']);
+    expect(functionNames(occNotaryClientAbi)).toEqual([
+      ...functionNames(occNotaryAbi).filter((name) =>
+        clientOf(NOTARY_FUNCTION_TAGS).includes(name),
+      ),
+      ...inherited,
+    ]);
+    expect(functionNames(occFeeVaultClientAbi)).toEqual([
+      ...functionNames(occFeeVaultAbi).filter((name) =>
         clientOf(FEE_VAULT_FUNCTION_TAGS).includes(name),
       ),
-    );
+      ...inherited,
+    ]);
     expect(functionNames(occNotaryClientAbi)).toEqual(
       expect.arrayContaining(['notarize', 'notarizeBatch', 'acknowledge', 'getRecord']),
     );
@@ -152,12 +185,7 @@ describe('@4thtech-io/occ-v2-abi', () => {
       }
     }
     expect(namesOf(occErrorsAbi, 'error')).toEqual(namesOf(occNotaryAbi, 'error'));
-    expect(namesOf(occManagedAbi, 'function')).toEqual([
-      'pause',
-      'paused',
-      'unpause',
-      'upgradeToAndCall',
-    ]);
+    expect(namesOf(occManagedAbi, 'function')).toEqual(['pause', 'unpause']);
   });
 
   it('carries the G-4 skip events (05 §6)', () => {
@@ -184,8 +212,8 @@ describe('@4thtech-io/occ-v2-abi', () => {
     const evm = /^0x[0-9a-fA-F]{40}$/;
     expect(Object.keys(base?.contracts ?? {}).sort()).toEqual([
       'AccessManager',
-      'OCCFeeVault',
-      'OCCNotary',
+      'FeeVault',
+      'Notary',
     ]);
     for (const value of Object.values(base?.contracts ?? {})) expect(value).toMatch(evm);
     expect(new Set(Object.values(base?.contracts ?? {})).size).toBe(3);
