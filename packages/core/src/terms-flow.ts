@@ -384,6 +384,12 @@ export interface TermsSent {
   readonly proof?: TermsProof;
   /** D-160: a statement ask, sent unrecorded; recorded only after the contact's accept. */
   readonly recordWhenAccepted?: true;
+  /**
+   * D-160 (Fable 0.5.21 L3): a statement ask reported again by its approval ID (the app already sent
+   * it): its current state, so a withdrawn, declined, expired or agreed ask is never reported as
+   * just asked.
+   */
+  readonly askState?: AskState['state'];
 }
 
 /** One run of a propose call: what is kept for its clientRequestId. */
@@ -2962,6 +2968,12 @@ export class TermsService {
   /**
    * This agent's own offers in the negotiation of `terms` below its version, each with its lock (a
    * valid accept of it stored): what a newer version voids under rule 8.
+   *
+   * IR 0.5.21 L1 (D-160 (3)): computed on the snapshot, and still exact in the storing transaction:
+   * #sendEnvelope stores only while `snapshotCurrentTx` holds there (the contact's stored terms rows,
+   * inbound accepts included, are exactly the snapshot's), else `stale` and the caller reads again.
+   * An accept stored in the gap therefore always locks its Record (terms-statement.test.ts "the lock
+   * is decided in the storing transaction").
    */
   #ownLower(
     snapshot: TermsSnapshot,
@@ -3003,6 +3015,7 @@ export class TermsService {
         // D-160 (AGREE-E2E f): the owner's app sends an approved ask itself (/api/ui/terms/send).
         // The same request again, by its approval ID, reports that one ask; nothing is sent twice.
         if (r.status === 'rejected' && r.code === 'APPROVAL_USED' && r.envelopeId !== undefined) {
+          const state = await this.askState(r.envelopeId);
           return {
             status: 'ok',
             envelopeId: r.envelopeId,
@@ -3011,6 +3024,8 @@ export class TermsService {
             version: stored.scope.version,
             termsHash: stored.scope.termsHash,
             validUntil: stored.terms.validUntil,
+            recordWhenAccepted: true,
+            ...(state === undefined ? {} : { askState: state.state }),
           };
         }
         return r;
@@ -3189,7 +3204,9 @@ export class TermsService {
       thread: own.thread,
       snapshot,
       run,
-      // In the storing transaction: the deferred Record is still unclaimed, then rule 7.
+      // In the storing transaction: the deferred Record is still unclaimed, then rule 7. `locked:
+      // false` is exact there: #sendEnvelope checked `snapshotCurrentTx` first, so no accept was
+      // stored since "answered" was read above (IR 0.5.21 L1; an accept in the gap gives `stale`).
       claimTx: (tx) => {
         for (const p of tx.select('commitment_parts', { part: 'envelope', item_ref: envelopeId })) {
           const record = tx.get('commitment_parts', { approval_id: p.approval_id, part: 'record' });
@@ -3963,6 +3980,39 @@ export class TermsService {
       return dismissAskTx(tx, approvalId, contactId, 'cancelled', now)
         ? 'dismissed'
         : 'not_pending';
+    });
+  }
+
+  /**
+   * Fable 0.5.21 L1: this agent's own statement asks the owner approved that were never sent (the
+   * app's send failed): approved, every part still `unclaimed`. The app lists them with Try again
+   * (`/api/ui/terms/send`) and Discard (`dismissAsk`), so none lingers silently. IDs only (I-5).
+   */
+  async unsentAsks(): Promise<
+    readonly { readonly approvalId: string; readonly contactId: string; readonly at: number }[]
+  > {
+    const self = (await this.#self()).agentId;
+    return this.#ctx.store.transaction((tx) => {
+      const out: { approvalId: string; contactId: string; at: number }[] = [];
+      for (const row of tx.select('approvals', { status: 'approved' })) {
+        const contactId = askContactOf(row.scope_json);
+        if (contactId === undefined) continue;
+        let agentId: unknown;
+        try {
+          agentId = (parseJson(row.scope_json ?? 'null') as { agentId?: unknown } | null)?.agentId;
+        } catch {
+          agentId = undefined;
+        }
+        if (agentId !== self) continue;
+        const parts = tx.select('commitment_parts', { approval_id: row.approval_id });
+        if (parts.length === 0 || !parts.every((p) => p.state === 'unclaimed')) continue;
+        out.push({
+          approvalId: row.approval_id,
+          contactId,
+          at: row.decided_at ?? row.created_at,
+        });
+      }
+      return out.sort((a, b) => a.at - b.at);
     });
   }
 }

@@ -178,8 +178,17 @@ export const APPROVAL_STRINGS = Object.freeze({
   dismissFailed: "That didn't work. Nothing was sent. Try again.",
   dismissedLine: 'Dismissed: {summary}',
   // D-160 (AGREE-E2E f): the app sends an approved ask; when that fails, nothing was charged.
+  // Fable 0.5.21 L1: Try again and Discard in place, and the list of asks approved but not sent.
   askNotSent:
-    "Approved, but the ask wasn't sent yet. Nothing was charged. Try again from the conversation.",
+    "Approved, but the ask wasn't sent yet. Nothing was charged. Try again or discard it.",
+  tryAgain: 'Try again',
+  discard: 'Discard',
+  askSentNow: 'Ask sent.',
+  askStillNotSent: "The ask still wasn't sent. Nothing was charged. Try again later or discard it.",
+  askDiscarded: 'Ask discarded. Nothing was sent or charged.',
+  unsentTitle: 'Approved, not sent yet',
+  unsentRow: 'Your ask to {name} was approved but not sent. Nothing was charged.',
+  unsentRowNoName: 'An ask you approved was not sent. Nothing was charged.',
 });
 
 /** The keys whose wording differs from the old page in the name of the code only (11 §5.5). */

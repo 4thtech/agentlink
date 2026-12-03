@@ -37,6 +37,7 @@ import {
   type OwnerView,
 } from './index.js';
 import { APPROVAL_STRINGS as S, fmt } from './strings.js';
+import { UnsentAsks } from './unsent.js';
 import './approvals.css';
 import './board.css';
 
@@ -332,6 +333,7 @@ function ApprovalsList({
         <Results lines={results} />
         <Statuses lines={notices} />
       </div>
+      <UnsentAsks client={client} round={round} />
       <div className="al-list">
         <h2 className="al-section-title">{fmt(S.waiting, { count: all.length })}</h2>
         {all.length === 0 ? <Statuses lines={[S.nothingWaiting]} /> : null}

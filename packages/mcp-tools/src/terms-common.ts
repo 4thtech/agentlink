@@ -112,15 +112,43 @@ export const TERMS_TEXT = Object.freeze({
   firmCounterSent: (version: number, name: string): string =>
     `Sent version ${String(version)} of the terms to ${name} as a firm offer. They can accept it, reject it or send a new version.`,
   // D-160: asking and confirming are the owner's, in the app (I-4); the AI only prepares them.
-  askPrepared: (name: string): string =>
-    `Ready to ask ${name} to confirm. Nothing is sent yet: only the owner can send it, in the AgentLink app. A proof of the agreement costs $0.10, paid by you only after ${name} confirms; nothing is charged if they decline or do not answer.`,
-  // D-160 (AGREE-E2E f): once the owner approves an ask in the app, the app sends it.
+  // IR 0.5.21 L2: the price comes from the server's quote in the result when it has one; otherwise
+  // "about $0.10" (it is less on some test networks).
+  askPrepared: (name: string, price?: string): string =>
+    `Ready to ask ${name} to confirm. Nothing is sent yet: the owner approves it in the AgentLink app, and the app then sends it. A proof of the agreement costs ${price ?? 'about $0.10'}, paid by you only after ${name} confirms; nothing is charged if they decline or do not answer.`,
+  // D-160 (AGREE-E2E f; IR 0.5.21 L3, Fable L2): once the owner approves an ask in the app, the app
+  // sends it. A call with the approvalId sends only that already-approved ask, if the app could not.
   askAfterApproval:
-    'When the owner approves the ask in the AgentLink app, the app sends it; you cannot send it. Calling again with approvalId only reports that ask, it never sends a second one.',
+    'When the owner approves the ask in the AgentLink app, the app sends it. If the app could not send it, calling again with the same arguments and approvalId sends that already-approved ask; it never sends a second one or anything new, and once sent it only reports it.',
   askSent: (version: number, name: string, date: string): string =>
     `Asked ${name} to confirm (version ${String(version)}), valid until ${date}. The proof is recorded only after they confirm, and nothing is charged if they decline or do not answer.`,
   askConfirmStatement: (name: string): string =>
     `${name} asks you to confirm something. Confirming commits you, and only the owner can confirm it, in the AgentLink app. It is free for you.`,
+  // Fable 0.5.21 L3: an ask reported again by its approvalId, in its current state.
+  askReported: (state: string, version: number, name: string, date: string): string | undefined => {
+    switch (state) {
+      case 'withdrawn':
+        return `Your ask to ${name} (version ${String(version)}) was withdrawn. Nothing is recorded and nothing is charged.`;
+      case 'declined':
+        return `${name} declined your ask (version ${String(version)}). Nothing is recorded and nothing is charged.`;
+      case 'expired':
+        return `Your ask to ${name} (version ${String(version)}) expired on ${date} without an answer. Nothing is recorded and nothing is charged.`;
+      case 'changed':
+        return `Your ask to ${name} (version ${String(version)}) was replaced by a newer version.`;
+      case 'confirmed_recording':
+        return `${name} confirmed your ask (version ${String(version)}). The proof is being recorded.`;
+      case 'confirmed_waiting_credits':
+        return `${name} confirmed your ask (version ${String(version)}). The proof is recorded once there are enough credits.`;
+      case 'confirmed_no_proof':
+        return `${name} confirmed your ask (version ${String(version)}), but no proof was recorded in time. Nothing is charged.`;
+      case 'confirmed_earlier_version':
+        return `${name} confirmed an earlier version of your ask. That version is not recorded.`;
+      case 'recorded':
+        return `${name} confirmed your ask (version ${String(version)}) and the proof is recorded.`;
+      default:
+        return undefined; // `waiting`: askSent
+    }
+  },
   askWithdrawn: (name: string): string =>
     `Withdrew your ask to ${name}. Nothing is recorded and nothing is charged.`,
   askLate: (version: number, newVersion: number, name: string): string =>

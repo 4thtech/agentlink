@@ -56,6 +56,7 @@ import type {
 } from './client.js';
 import { usePresenceMode, type PresenceMode } from '../contacts/presence-button.js';
 import { APPROVAL_ID, isAsk } from './client.js';
+import { UnsentAskActions } from './unsent.js';
 import { EARLIER_OWNER_CODE_HINT } from '../../strings.js';
 import { ForgotCodeLink } from '../start-over/forgot-link.js';
 import { normaliseBackupCode, UseCodeInstead } from '../first-run/backup-code.js';
@@ -615,6 +616,9 @@ export function SingleApproval({
     undefined,
   );
   const [reviewing, setReviewing] = useState(false);
+  // Fable 0.5.21 L1: the app's send of an approved ask is in flight, or failed (Try again, Discard).
+  const [sending, setSending] = useState(false);
+  const [unsent, setUnsent] = useState(false);
   // SEC-CARD-FULLTEXT: a long content is shown once before Approve; content that could not be
   // shown is never approved (no Approve at all).
   const [contentShown, setContentShown] = useState(false);
@@ -626,7 +630,7 @@ export function SingleApproval({
   // UI-REFRESH-o-b / o-c: a decided card (approved or denied) leaves once the sheet (if any) is
   // closed and the hold is over. Only an applied answer sets `outcome`.
   const [present, setPresent] = useState(true);
-  const leaving = outcome !== undefined && !paying;
+  const leaving = outcome !== undefined && !paying && !sending && !unsent;
   useEffect(() => {
     if (!leaving) return undefined;
     const timer = setTimeout(() => setPresent(false), APPROVED_HOLD_MS);
@@ -797,6 +801,13 @@ export function SingleApproval({
           ) : null}
           {outcome === 'approved' ? <ApprovedMoment /> : null}
           <Statuses lines={lines} />
+          {unsent ? (
+            <UnsentAskActions
+              approvalId={item.approvalId}
+              client={client}
+              onSettled={() => setUnsent(false)}
+            />
+          ) : null}
           {step === undefined ? null : (
             <CodeStep
               codeSubmit={step === 'approve' ? S.confirmApproval : S.confirmDenial}
@@ -850,9 +861,15 @@ export function SingleApproval({
               onDecided?.();
               // D-160 (AGREE-E2E f): an ask the AI prepared is sent by the app once the owner
               // approved it; the AI never needs to call again.
+              // Fable 0.5.21 L1: when that fails, the card stays with Try again and Discard.
               if (isAsk(item) && client.sendAsk !== undefined) {
+                setSending(true);
                 void client.sendAsk(item.approvalId).then((sent) => {
-                  if (sent !== 'sent') say(S.askNotSent);
+                  setSending(false);
+                  if (sent !== 'sent') {
+                    say(S.askNotSent);
+                    setUnsent(true);
+                  }
                 });
               }
             }}

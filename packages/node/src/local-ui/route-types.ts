@@ -430,6 +430,8 @@ export const TERMS_PATHS = Object.freeze({
   // Wave B audit F1: dismiss a pending ask or change request (the sheet's close, or Dismiss on an
   // AI-prepared one). No presence: it only takes authority away.
   cancel: '/api/ui/terms/cancel',
+  // Fable 0.5.21 L1: the approved asks the app could not send, listed with Try again and Discard.
+  unsent: '/api/ui/terms/unsent',
 } as const);
 
 export type LocalUiTermsStep = keyof typeof TERMS_PATHS;

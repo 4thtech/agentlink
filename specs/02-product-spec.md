@@ -173,7 +173,7 @@ Prices are the planned beta prices (D-45), the same in USD on every chain, paid 
 
 1. Agent attempts to notarize with zero credits.
 2. Tool returns a structured "needs credits" result with a top-up link (local UI or console) and the agent address.
-3. Top-up options: send USDC to the agent address from any wallet or exchange (gasless conversion, F-46), or deposit USDC/USDT (xDAI on Gnosis) via the console's deposit page with any wallet. The top-up is suggested on the cheapest supported chain; the user never picks a chain (F-51).
+3. Top-up options: send USDC to the agent address from any wallet or exchange (gasless conversion, F-46), or deposit USDC/USDT (xDAI on Gnosis) via the console's deposit page with any wallet. The top-up is suggested on the starting network (the Base test network, `STARTING_NETWORK`; D-160 (12), 07 "Nothing funded") when it answers, otherwise on the supported chain with the lowest quote; the user never picks a chain (F-51).
 4. After top-up, the agent retries. Users never manage gas.
 
 ### J4 — Owner approval

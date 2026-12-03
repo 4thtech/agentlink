@@ -29,6 +29,9 @@
 //   commits nothing. Ask and change are labelled `by: 'owner'` for core, so an owner's ask at a cap
 //   dismisses AI-prepared pending asks first, then the owner's own oldest (never blocked by them);
 //   Activity names who prepared each dismissed ask.
+// - `POST /api/ui/terms/unsent` `{}` (Fable 0.5.21 L1): the owner's approved asks the app could not
+//   send (every part unclaimed), with the contact's shown name, so Approvals lists them with Try
+//   again (`send`) and Discard (`cancel`) and none lingers silently. IDs and names only (I-5).
 //
 // The owner commits only with presence, in the §19 sheet bound to the request's `actionDigest`:
 // - an ask carries the proof fee, so the server's paid-action confirmation signs it
@@ -596,6 +599,22 @@ const cancel = withPort(async (port, body) => {
   }
 });
 
+// --- unsent (Fable 0.5.21 L1) ---------------------------------------------------------------------
+
+/** At most this many approved, unsent asks are listed (the caps keep far fewer). */
+const UNSENT_MAX = 20;
+
+const unsent = withPort(async (port, body) => {
+  if (!exactly(body, [])) return INVALID;
+  const asks = (await port.unsent()).slice(0, UNSENT_MAX).map((a) => ({
+    approvalId: a.approvalId,
+    contactId: a.contactId,
+    name: a.name,
+    at: a.at,
+  }));
+  return answer(200, { status: 'ok', asks });
+});
+
 // --- confirm (presence) ---------------------------------------------------------------------------
 
 /** `{approvalId, actionDigest}` exactly, else undefined. */
@@ -708,6 +727,7 @@ export const termsSendRoute = termsRoute('send', send);
 export const termsDeclineRoute = termsRoute('decline', decline);
 export const termsWithdrawRoute = termsRoute('withdraw', withdraw);
 export const termsCancelRoute = termsRoute('cancel', cancel);
+export const termsUnsentRoute = termsRoute('unsent', unsent);
 
 export const termsConfirmRoute: LocalUiOwnerRoute = Object.freeze<LocalUiOwnerRoute>({
   method: 'POST',
@@ -727,5 +747,6 @@ export const termsRoutes: readonly LocalUiRoute[] = Object.freeze([
   termsDeclineRoute,
   termsWithdrawRoute,
   termsCancelRoute,
+  termsUnsentRoute,
   termsConfirmRoute,
 ]);

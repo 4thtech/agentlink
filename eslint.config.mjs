@@ -109,6 +109,12 @@ const CONSOLE_SYNTAX = [
   "CallExpression[callee.name='writeSync'][arguments.0.value=2]",
   "CallExpression[callee.property.name='writeSync'][arguments.0.value=1]",
   "CallExpression[callee.property.name='writeSync'][arguments.0.value=2]",
+  // IR 0.5.21 (info): the same write by the stream's descriptor, writeSync(stdout.fd, …) or
+  // fs.writeSync(process.stderr.fd, …), however the stream was taken (node:process, destructuring).
+  "CallExpression[callee.name='writeSync'][arguments.0.property.name='fd'][arguments.0.object.name=/^(stdout|stderr)$/]",
+  "CallExpression[callee.name='writeSync'][arguments.0.property.name='fd'][arguments.0.object.property.name=/^(stdout|stderr)$/]",
+  "CallExpression[callee.property.name='writeSync'][arguments.0.property.name='fd'][arguments.0.object.name=/^(stdout|stderr)$/]",
+  "CallExpression[callee.property.name='writeSync'][arguments.0.property.name='fd'][arguments.0.object.property.name=/^(stdout|stderr)$/]",
 ].map((selector) => ({ selector, message: CONSOLE_MESSAGE }));
 // Flat config replaces a rule's options instead of merging them: a later block that sets
 // `no-restricted-syntax` for some files silently drops CONSOLE_SYNTAX there. Such a block must

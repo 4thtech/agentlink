@@ -114,6 +114,41 @@ export interface ApprovalsClient {
    * presence and core applied, once (I-4); nothing here approves anything. Optional like Dismiss.
    */
   sendAsk?(approvalId: string): Promise<SendAskAnswer>;
+  /**
+   * Fable 0.5.21 L1: the owner's approved asks the app could not send, `POST /api/ui/terms/unsent
+   * {}`, listed with Try again (`sendAsk`) and Discard (`dismissAsk`). Optional like Dismiss.
+   */
+  unsentAsks?(): Promise<UnsentAnswer>;
+}
+
+/** One approved ask the app could not send: its contact's shown name (null when not a contact). */
+export interface UnsentAsk {
+  readonly approvalId: string;
+  readonly name: string | null;
+}
+
+/** The answer to listing unsent asks. */
+export type UnsentAnswer =
+  { readonly kind: 'ok'; readonly asks: readonly UnsentAsk[] } | { readonly kind: 'offline' };
+
+/** At most this many unsent asks are drawn (the server sends at most 20). */
+const UNSENT_MAX = 20;
+const UNSENT_NAME_MAX = 200;
+
+/** The checked asks of an `unsent` answer; undefined when the shape is off (fail closed). */
+export function unsentOf(json: unknown): readonly UnsentAsk[] | undefined {
+  if (!isObject(json) || json['status'] !== 'ok' || !Array.isArray(json['asks'])) return undefined;
+  const out: UnsentAsk[] = [];
+  for (const a of (json['asks'] as unknown[]).slice(0, UNSENT_MAX)) {
+    if (!isObject(a)) return undefined;
+    const { approvalId, name } = a;
+    if (typeof approvalId !== 'string' || !APPROVAL_ID.test(approvalId)) return undefined;
+    if (name !== null && (typeof name !== 'string' || name.length > UNSENT_NAME_MAX)) {
+      return undefined;
+    }
+    out.push({ approvalId, name: name as string | null });
+  }
+  return out;
 }
 
 /** The answer to sending an approved ask: `sent`, `failed` or `offline`. */
@@ -419,6 +454,32 @@ export function createApprovalsClient(options: ApprovalsClientOptions = {}): App
         json = undefined;
       }
       return res.ok && isObject(json) && json['status'] === 'sent' ? 'sent' : 'failed';
+    },
+
+    async unsentAsks() {
+      let res: Response;
+      try {
+        res = await doFetch('/api/ui/terms/unsent', {
+          method: 'POST',
+          headers: new Headers({
+            [CSRF_HEADER]: token(),
+            'Content-Type': 'application/octet-stream',
+          }),
+          body: new TextEncoder().encode('{}'),
+          credentials: 'same-origin',
+          cache: 'no-store',
+        });
+      } catch {
+        return { kind: 'offline' };
+      }
+      let json: unknown;
+      try {
+        json = await res.json();
+      } catch {
+        json = undefined;
+      }
+      const asks = res.ok ? unsentOf(json) : undefined;
+      return asks === undefined ? { kind: 'offline' } : { kind: 'ok', asks };
     },
 
     async dismissAsk(approvalId) {

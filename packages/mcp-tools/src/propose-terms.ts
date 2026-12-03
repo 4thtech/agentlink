@@ -52,7 +52,7 @@ import {
   termsSendLimit,
   termsWithProof,
 } from './terms-common.js';
-import { PROOF_TEXT, claimFreeCredits } from './proofs-common.js';
+import { PROOF_TEXT, claimFreeCredits, dollars } from './proofs-common.js';
 import { proofDisclosure, withDisclosure } from './strings/privacy.js';
 import { noOwnerResult } from './text.js';
 
@@ -220,10 +220,13 @@ export async function proposeTermsHandler(
       };
       if (isAsk) {
         // An ask: sent unrecorded; the proof comes only after the contact confirms (04 §3.4.2).
-        return ok(
-          TERMS_TEXT.askSent(result.version, nameOf(ref), dateOf(result.validUntil)),
-          fields,
-        );
+        // Fable 0.5.21 L3: reported again by its approvalId, an ask says its current state.
+        const date = dateOf(result.validUntil);
+        const reported =
+          result.askState === undefined
+            ? undefined
+            : TERMS_TEXT.askReported(result.askState, result.version, nameOf(ref), date);
+        return ok(reported ?? TERMS_TEXT.askSent(result.version, nameOf(ref), date), fields);
       }
       if (result.proof === undefined) {
         return ok(
@@ -255,7 +258,7 @@ export async function proposeTermsHandler(
         const prepared = pendingApproval(
           context,
           result.approvalId,
-          TERMS_TEXT.askPrepared(nameOf(ref)),
+          TERMS_TEXT.askPrepared(nameOf(ref), dollars(result.card.fee?.usd)),
         );
         return {
           ...prepared,

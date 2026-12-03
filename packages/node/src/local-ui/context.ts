@@ -18,6 +18,7 @@ import {
   acceptInviteAction,
   decodeInviteLink,
   evaluate,
+  renderContactName,
   type AcceptInviteAction,
   type ConnectingContact,
   type CreatedInvite,
@@ -989,8 +990,23 @@ export interface LocalUiTermsPort {
   /** The re-verified status of a request (core `approvalService.read`): `approved`, `pending`, … */
   approvalStatus(approvalId: string): Promise<string>;
   askState(envelopeId: string): Promise<AskState | undefined>;
+  /**
+   * Fable 0.5.21 L1: the owner's approved asks that were never sent (core `terms.unsentAsks`), each
+   * with its contact's shown name (null when the contact is gone). IDs and names only (I-5).
+   */
+  unsent(): Promise<readonly LocalUiUnsentAsk[]>;
   /** The text of one message this ID sent to `contactId`, by its ID; undefined otherwise. */
   sentText(contactId: string, messageId: string): Promise<string | undefined>;
+}
+
+/** Fable 0.5.21 L1: one approved ask the app could not send (`POST /api/ui/terms/unsent`). */
+export interface LocalUiUnsentAsk {
+  readonly approvalId: string;
+  readonly contactId: string;
+  /** renderContactName of the contact (quoted, with its identity label); null when not a contact. */
+  readonly name: string | null;
+  /** Unix seconds: when the owner approved it. */
+  readonly at: number;
 }
 
 /** AGREE-NODE: at most this many Sent pages are read to find a message for "Ask to confirm". */
@@ -1021,6 +1037,20 @@ export function termsPort(
       return (await client.approvalService.read(approvalId)).status;
     },
     askState: (envelopeId) => client.terms.askState(envelopeId),
+    async unsent() {
+      const asks = await client.terms.unsentAsks();
+      if (asks.length === 0) return [];
+      const contacts = await client.contacts.list();
+      return asks.map((a) => {
+        const contact = contacts.find((c) => c.id === a.contactId);
+        return {
+          approvalId: a.approvalId,
+          contactId: a.contactId,
+          name: contact === undefined ? null : renderContactName(contact.display),
+          at: a.at,
+        };
+      });
+    },
     async sentText(contactId, messageId) {
       let cursor: string | undefined;
       for (let page = 0; page < SENT_TEXT_PAGES; page += 1) {
