@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+## [0.5.20] - 2026-12-03
+
+### Changed
+
+- The README, status page, user guide and knowledge base describe AgentLink 0.5.19 as released: Message network wording and the sturdier shared server connection, still off by default (DOCS-REL-0519, S0).
+- AgentLink now uses the new proof contracts (OCC-ABI-V2-CAMPAIGN2, S2, 05, 07 §6, D-83): the rewritten Notary and FeeVault of the new testnet deployment (campaign 2, 3 Dec 2026 on Base Sepolia and Gnosis Chiado). The pay-now proof call is `notarizeAndPay`, the fee quote takes its arguments as `(feeType, appId, token)`, the gasless top-up floor is `minGaslessDeposit`, and stored receipts read as `receiptBitmap` and `receiptTimestamps`. Renamed and new contract errors (`FeeTokenNotAllowed`, `BelowMinGaslessDeposit`, `ZeroAmount` and others) are recognised by name; a zero amount was already refused before sending and the contracts now refuse it too. Proof records, receipt signatures and the shared test vectors are unchanged. This is a testnet reset: proofs made on the earlier testnet contracts no longer verify against the new ones, earlier testnet credits are not shown, and receipts still pending on the old contracts won't land. The interface package pins contracts release `v0.1.0-testnet.5`, with the campaign-2 addresses (the same on both testnets: Notary `0xA749E6407f17B88A6bca9937014f21aE5ddFF4d9`, FeeVault `0xDE67c4269f15d39F2a9E42C83f7484d6D97BfC74`), and recognises its new `PermitAlreadyUsed` error.
+- In this release, proofs on test networks use Base Sepolia; Gnosis Chiado returns in a later update. Adding credits by QR code and withdrawing credits return with Gnosis Chiado in a later update; free test credits still cover proofs.
+- Testers who already received free test credits get new ones on the new contracts within a day.
+
 ## [0.5.19] - 2026-11-23
 
 ### Changed
@@ -1549,7 +1558,8 @@ M0 Foundations: specifications (spec pack v0.3), development and audit process, 
 
 - Audit of the CI and release workflows: actions pinned to full commit SHAs, least-privilege token permissions per job, no untrusted event data in scripts, no long-lived npm token, and publishing only from `main` through GitHub Environments with provenance.
 
-[Unreleased]: https://github.com/4thtech/agentlink/compare/v0.5.19...HEAD
+[Unreleased]: https://github.com/4thtech/agentlink/compare/v0.5.20...HEAD
+[0.5.20]: https://github.com/4thtech/agentlink/compare/v0.5.19...v0.5.20
 [0.5.19]: https://github.com/4thtech/agentlink/compare/v0.5.18...v0.5.19
 [0.5.18]: https://github.com/4thtech/agentlink/compare/v0.5.17...v0.5.18
 [0.5.17]: https://github.com/4thtech/agentlink/compare/v0.5.16...v0.5.17
