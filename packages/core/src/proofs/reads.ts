@@ -42,6 +42,13 @@ export interface ChainCredits {
   readonly testnet: boolean;
   /** Free test credits can be requested on this chain (requestFaucet). */
   readonly freeCredits: boolean;
+  /** New users start on this chain's network (CHIADO-ON, D-160 (12); chain `isStartingChain`). */
+  readonly starting: boolean;
+  /**
+   * The owner's `proofs.defaultChain` names this chain (its key or its network family): the proof is
+   * charged here first when it holds credits (07 §6.3). Absent when no default chain is set.
+   */
+  readonly preferred?: boolean;
   /** False when the chain could not be read just now; `credits` is then empty. */
   readonly available: boolean;
   readonly credits: readonly {
@@ -50,6 +57,11 @@ export interface ChainCredits {
     readonly amount: string;
     /** USD rounded down; null above the USD range. */
     readonly usd: string | null;
+    /**
+     * The price of one proof in this token on this chain, from the vault's own quote (CHIADO-ON):
+     * base units and USD rounded up. Null when it could not be read just now.
+     */
+    readonly proofPrice: { readonly amount: string; readonly usd: string } | null;
   }[];
 }
 
@@ -119,10 +131,33 @@ export async function listProofs(
 const isFreeCreditsChain = (platform: ProofsPlatform, chain: ProofChain): boolean =>
   chain.config.testnet && platform.kit.isFaucetChain(chain.config.chainId);
 
+/** One proof's price in `token` on `chain` (the vault quote), or null when it cannot be read. */
+async function proofPriceOf(
+  platform: ProofsPlatform,
+  chain: ProofChain,
+  token: string,
+): Promise<{ readonly amount: string; readonly usd: string } | null> {
+  try {
+    const offered = platform.kit.offeredTokens(chain.config).find((o) => o.token.symbol === token);
+    if (offered === undefined) return null;
+    const fee = await chain.state.proofFee(offered.vaultAddress as Hex);
+    const usd = platform.kit.tokenUnitsToUsd(fee, offered.token.decimals, 'up');
+    return usd === null ? null : Object.freeze({ amount: fee.toString(), usd });
+  } catch {
+    // Never the error's text: it could name an RPC URL (07 §6.1).
+    return null;
+  }
+}
+
+/** `proofs.defaultChain` is a chain key or a network family (`base`, `gnosis`; 06 §3). */
+const isDefaultChain = (key: string, defaultChain: string): boolean =>
+  key === defaultChain || key.replace(/-(sepolia|chiado|holesky|amoy)$/, '') === defaultChain;
+
 /** The agent's credits on every chain of the platform, read in parallel (07 §6.3). */
 export async function readCredits(
   platform: ProofsPlatform | undefined,
   agentId: string | undefined,
+  defaultChain?: string,
 ): Promise<CreditsView> {
   if (platform === undefined || agentId === undefined) return UNAVAILABLE;
   const chains = platform.chains;
@@ -134,7 +169,13 @@ export async function readCredits(
           [{ config: chain.config, client: chain.client }],
           agentId as Hex,
         );
-        return read.unavailable.length > 0 ? undefined : read.credits;
+        if (read.unavailable.length > 0) return undefined;
+        return Promise.all(
+          read.credits.map(async (c) => ({
+            ...c,
+            proofPrice: await proofPriceOf(platform, chain, c.token),
+          })),
+        );
       } catch {
         return undefined;
       }
@@ -151,10 +192,19 @@ export async function readCredits(
           chain: chain.config.key,
           testnet: chain.config.testnet,
           freeCredits: isFreeCreditsChain(platform, chain),
+          starting: platform.kit.isStartingChain(chain.config),
+          ...(defaultChain === undefined
+            ? {}
+            : { preferred: isDefaultChain(chain.config.key, defaultChain) }),
           available: credits !== undefined,
           credits: Object.freeze(
             (credits ?? []).map((c) =>
-              Object.freeze({ token: c.token, amount: c.amount.toString(), usd: c.usd }),
+              Object.freeze({
+                token: c.token,
+                amount: c.amount.toString(),
+                usd: c.usd,
+                proofPrice: c.proofPrice,
+              }),
             ),
           ),
         });

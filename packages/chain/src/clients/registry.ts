@@ -110,23 +110,24 @@ export function chainRegistry(): readonly ChainConfig[] {
 }
 
 /**
- * Chains kept out of automatic selection until their live smoke test has passed (owner decision,
- * release 0.5.20): Gnosis Chiado (10200), whose campaign-2 deployment has not run it yet. Data, so
- * re-enabling is removing the ID. The chain stays in the registry, the faucet allowlist, the
- * KeyStore allowlist and verification; an explicit override (`selectChain({ chainId })`) still works.
+ * Chains kept out of automatic selection until their live smoke test has passed. Empty: Gnosis
+ * Chiado (10200), held back in release 0.5.20, passed its campaign-2 smoke test on 3 Dec 2026
+ * (occ-v2-contracts deploy-testnet run 47081092409) and is back (CHIADO-ON, D-160 (12)). Data, so
+ * holding a chain back again is adding its ID. A held-back chain stays in the registry, the faucet
+ * allowlist, the KeyStore allowlist and verification; an explicit override still works.
  */
-export const AUTO_SELECT_HELD_BACK: readonly number[] = Object.freeze([10200]);
+export const AUTO_SELECT_HELD_BACK: readonly number[] = Object.freeze([]);
 
 /**
  * The registry chains that automatic selection and the default proof platform may use: in this
  * testnet release, exactly the testnets the testnet faucet serves (`isFaucetChain`, the hard-coded
- * allowlist in fees/faucet.ts). An unfunded payer is routed to the cheapest chain (07 §6.3; at an
- * equal fee, the lower chain ID), so a chain the faucet does not serve would leave them with no way
- * to get credits. Every registry chain stays available to an explicit override and to verification.
+ * allowlist in fees/faucet.ts). An unfunded payer is routed to the starting network (Base) or,
+ * when none of its chains answered, the cheapest chain (07 §6.3, select/pick.ts), so a chain the
+ * faucet does not serve would leave them with no way to get credits. Every registry chain stays
+ * available to an explicit override and to verification.
  *
- * Gnosis Chiado (10200) is in the registry and on the faucet allowlist but held back by
- * `AUTO_SELECT_HELD_BACK` until its campaign-2 smoke test has passed (0.5.20). Mainnets
- * (M3-2a) need their own rule here: no faucet serves them.
+ * Today: Base Sepolia and Gnosis Chiado (`AUTO_SELECT_HELD_BACK` is empty again, CHIADO-ON).
+ * Mainnets (M3-2a) need their own rule here: no faucet serves them.
  */
 export function autoSelectableChains(): readonly ChainConfig[] {
   return autoSelectableFrom(chainRegistry());

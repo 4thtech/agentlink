@@ -1,6 +1,7 @@
 // Zero-config chain selection (07 §6.3, D-40, 02 F-51; M1-26): detect credits and top-up balances
 // on every supported chain, then pick the default chain if funded, otherwise the cheapest funded
-// chain, otherwise `needs_credits` routed to the cheapest chain. The user never chooses a chain;
+// chain, otherwise `needs_credits` routed to the starting network (Base) or, failing that, the
+// cheapest chain. The user never chooses a chain;
 // the `chainId` override exists for Advanced settings and the tools' `chain?` input only.
 import type { ChainReader } from '../fees/index.js';
 import { canonicalAddress, ChainInputError, type Hex } from '../ids/index.js';
@@ -15,8 +16,10 @@ export {
 } from './detect.js';
 export {
   KNOWN_MAINNET_CHAIN_IDS,
+  STARTING_NETWORK,
   chainFamily,
   isSelectableChain,
+  isStartingChain,
   pickChain,
   type ChainFunding,
   type ChainSelection,

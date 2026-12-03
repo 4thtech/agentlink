@@ -55,6 +55,8 @@ export type ProofKit = Pick<
   // The local UI's credits read and the free test credits allowlist (M1-11r-a).
   | 'readCreditsAcrossChains'
   | 'isFaucetChain'
+  // Where new users start (CHIADO-ON, D-160 (12)): marks the starting network's credits read.
+  | 'isStartingChain'
   // The gasless top-up (M3-4b-t-T4-a; 12 §4.1, 07 §7): the eip3009 gate (the client-side kill switch),
   // the $5 to $50 bounds and the agent-key authorization builder.
   | 'gaslessToken'

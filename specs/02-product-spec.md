@@ -103,7 +103,7 @@ Priority: **P0** = beta must-have · **P1** = beta should-have · **P2** = post-
 | F-48 | **Batched receipts tier** | Hash many messages into one on-chain Merkle root | P2 |
 | F-49 | **Deal records** | Offer → counter → accept → deliver → confirm state machine | P2 (J8 does not need it: it uses typed messages with `terms`, one record and the `ACCEPTED` receipt) |
 | F-50 | **Arbitrator disclosure** | Owner discloses selected content keys to a named arbitrator; disclosure recorded | P2 |
-| F-51 | **Automatic chain selection** | No chain choice in the default UX. The client ships the supported-chain list, detects where the agent has credits or stablecoin balance, and picks the chain: the default chain if funded, otherwise the cheapest funded one; if none, `needs_credits` with a top-up suggestion on the cheapest supported chain. Chain override only under Advanced (or the tools' advanced `chain?` input). Proof packs carry their chain, so verification needs no setup (07 §6.3, D-40) | P0 |
+| F-51 | **Automatic chain selection** | No chain choice in the default UX. The client ships the supported-chain list, detects where the agent has credits or stablecoin balance, and picks the chain: the default chain if funded, otherwise the cheapest funded one; if none, `needs_credits` with a top-up suggestion on the starting network (the Base test network, where new users start; D-160 (12)) when it answered, else on the cheapest supported chain. Chain override only under Advanced (or the tools' advanced `chain?` input). Proof packs carry their chain, so verification needs no setup (07 §6.3, D-40) | P0 |
 
 ### Owner control
 

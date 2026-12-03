@@ -418,7 +418,9 @@ export function ProofsPage({ api: given }: ProofsPageProps = {}): ReactElement {
     hoodFields.push({ kind: 'count', label: 'Proofs shown', value: String(list.items.length) });
   }
   if (credits.kind === 'ok') {
-    hoodFields.push({ kind: 'text', label: 'Proof fee', value: credits.price });
+    if (credits.price !== undefined) {
+      hoodFields.push({ kind: 'text', label: 'Proof fee', value: credits.price });
+    }
     hoodFields.push({
       kind: 'text',
       label: 'Credits type',
@@ -568,7 +570,7 @@ export function ProofsPage({ api: given }: ProofsPageProps = {}): ReactElement {
               onCheckAgain={tracker.checkAgain}
             />
           ) : null}
-          {credits.kind === 'ok' ? (
+          {credits.kind === 'ok' && credits.price !== undefined ? (
             <p className="al-text-body-sm al-muted">{priceLine(credits.price)}</p>
           ) : null}
         </aside>

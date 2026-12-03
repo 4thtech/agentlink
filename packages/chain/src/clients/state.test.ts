@@ -20,6 +20,8 @@ import {
   createReadClient,
   getChainConfig,
 } from './index.js';
+import { FEE_TYPE_IDS, OFFICIAL_APP_ID } from '../fees/index.js';
+import { NOTARIZE_FEE_TYPE, OFFICIAL_APP } from './state.js';
 
 const config = getChainConfig(84532) as ChainConfig;
 const ADDRESS_CHECKED = Symbol.for('agentlink.address-checked-rpc-fetch');
@@ -72,6 +74,48 @@ const recordState = (signer: Hex) =>
   } as never);
 
 describe('createChainState', () => {
+  // CHIADO-ON: the price of one proof comes from the chain (the vault's NOTARIZE quote for the
+  // official app), never from a fixed constant; the campaign-2 Chiado fee is 0.001 xDAI.
+  function quoteState(parts: readonly [bigint, bigint, bigint]) {
+    return stateWith((req) => {
+      if (req.method === 'eth_chainId') return { result: `0x${config.chainId.toString(16)}` };
+      if (req.method !== 'eth_call') throw new Error(`unexpected ${req.method}`);
+      const tx = req.params[0] as { to: string; data: ViemHex };
+      const { functionName, args } = decodeFunctionData({
+        abi: FEE_VAULT_CLIENT_ABI,
+        data: tx.data,
+      });
+      expect(functionName).toBe('quote');
+      expect(tx.to.toLowerCase()).toBe(config.contracts.vault.toLowerCase());
+      // quote(feeType NOTARIZE = 0, the official app ID, token)
+      expect(args?.[0]).toBe(0);
+      expect(args?.[1]).toBe(`0x${'0'.repeat(64)}`);
+      expect(String(args?.[2]).toLowerCase()).toBe(filled('cc'));
+      return {
+        result: encodeFunctionResult({
+          abi: FEE_VAULT_CLIENT_ABI,
+          functionName: 'quote',
+          result: parts,
+        } as never),
+      };
+    });
+  }
+
+  it('proofFee: the NOTARIZE quote total for the official app, read from the vault', async () => {
+    const { state } = quoteState([10n ** 15n, 0n, 10n ** 15n]);
+    expect(await state.proofFee(filled('cc'))).toBe(10n ** 15n);
+  });
+
+  it('proofFee: a quote whose parts do not add up, or a zero fee, is a bad answer', async () => {
+    for (const parts of [
+      [10n ** 15n, 1n, 10n ** 15n],
+      [0n, 0n, 0n],
+    ] as const) {
+      const { state } = quoteState(parts);
+      await expect(state.proofFee(filled('cc'))).rejects.toMatchObject({ code: 'bad_answer' });
+    }
+  });
+
   it('getRecord: the stored state, at the given block', async () => {
     const { state, seen } = stateWith((req) => {
       if (req.method === 'eth_call') return { result: recordState(filled('22')) };
@@ -275,5 +319,12 @@ describe('createBroadcaster', () => {
     const err = await broadcast('0x02f0').catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ChainError);
     expect(String((err as Error).message)).not.toMatch(/https|nonce/);
+  });
+});
+
+describe('proofFee constants', () => {
+  it('state.ts repeats the fee type and the official app ID of fees/quote.ts (no import cycle)', () => {
+    expect(NOTARIZE_FEE_TYPE).toBe(FEE_TYPE_IDS.NOTARIZE);
+    expect(OFFICIAL_APP).toBe(OFFICIAL_APP_ID);
   });
 });

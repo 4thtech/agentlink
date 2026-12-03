@@ -112,7 +112,7 @@ export function lineFor(
     case '/settings/notifications':
       return { line: S.notifications.line };
     case '/settings/proofs':
-      return s?.credits === undefined
+      return s?.credits?.price === undefined
         ? { line: S.proofs.fallback }
         : {
             line: S.proofs.line(s.credits.price),

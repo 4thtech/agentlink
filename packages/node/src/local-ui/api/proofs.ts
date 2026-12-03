@@ -6,7 +6,11 @@
 //
 // Only what the default view shows leaves (UX north star; DESIGN-ADJ-1 PR-1, X-6): a proof row is
 // its direction, one fixed display state and its time; credits are proofs left, a dollar balance,
-// the price of one proof (core's PROOF_PRICE_USD_MICROS, the chain schedule) and two flags. Never
+// the price of one proof and two flags. Proofs left and the price come from each network's own
+// on-chain quote (CHIADO-ON: 0.001 xDAI on Gnosis Chiado, $0.10 on Base Sepolia), never a fixed
+// price: proofs left is the sum, per network and token, of its credits over its price, rounded
+// down; `pricePerProof` is the price on the network that pays next (the cheapest one with a proof
+// left, 07 §6.3; with none, the starting network's, where new users start, D-160 (12)). Never
 // a record, envelope or agent ID, a network, a token or an address (those stay in Advanced), and
 // never an error's text (it could name a path or an RPC URL, 07 §6.1). A row core gives with a
 // status or time this file does not know is left out, so nothing free-form reaches the page. The
@@ -19,7 +23,10 @@
 //   network (Chiado, the one top-up network for now) also the agent's address, for the QR code and
 //   the copy button the owner opens (the only route that returns it: funds are sent there), what
 //   arrived, what can become credits and the credits that can be withdrawn, in dollars and base
-//   units. Base Sepolia is "coming soon"; a mainnet or unknown chain is left out.
+//   units; and, from the chain's quote (CHIADO-ON), `pricePerProof`, `minimum` (the least that
+//   becomes credits at once), `reserve` (kept in the account for later network fees) and
+//   `suggestedAmounts` (what to send for 10, 50 and 100 proofs, reserve included). Base Sepolia is
+//   "coming soon"; a mainnet or unknown chain is left out.
 // - `POST /api/ui/proofs/top-up` and `POST /api/ui/proofs/withdraw` are owner operations
 //   (`presence: true`: the central presence gate runs first). Each checks its input against a fresh
 //   read (the network, the exact amount the page showed and the owner confirmed), signs exactly one
@@ -28,12 +35,7 @@
 //   agent's own account (the recipient grant is a later card, IR-M1-4c-b-1 M-1). Bad input signs
 //   nothing, and the gate answers 409 `refused`.
 // Fixed answers: route-types.ts and below. Never an error's text, a key or a transaction hash.
-import {
-  CoreError,
-  PROOF_PRICE_USD_MICROS,
-  type CreditsView,
-  type ProofListItem,
-} from '@4thtech-io/core';
+import { CoreError, type CreditsView, type ProofListItem } from '@4thtech-io/core';
 import {
   encodeBase64url,
   encodeHex,
@@ -147,17 +149,55 @@ function usdMicros(value: string | null): bigint | undefined {
   return BigInt(m[1] as string) * 1_000_000n + BigInt(frac);
 }
 
-/** `$4.80`: whole dollars and cents, rounded down. */
+/** `$4.80`: whole dollars and cents, rounded down; a sub-cent amount keeps its digits (`$0.004`). */
 function dollars(micros: bigint): string {
+  if (micros > 0n && micros < 10_000n) return subCent(micros);
   const cents = micros / 10_000n;
   return `$${(cents / 100n).toString()}.${(cents % 100n).toString().padStart(2, '0')}`;
+}
+
+/** `$0.004`: below a cent, down to the micro-dollar, so a real amount never shows as `$0.00`. */
+function subCent(micros: bigint): string {
+  return `$0.${micros.toString().padStart(6, '0').replace(/0+$/, '')}`;
+}
+
+/**
+ * A price: `$0.10` in whole cents, or down to the micro-dollar below a cent's precision (`$0.001`),
+ * so a sub-cent price never shows as `$0.00`.
+ */
+function price(micros: bigint): string {
+  if (micros % 10_000n === 0n) return dollars(micros);
+  const frac = (micros % 1_000_000n).toString().padStart(6, '0').replace(/0+$/, '');
+  return `$${(micros / 1_000_000n).toString()}.${frac.padEnd(2, '0')}`;
+}
+
+const UNITS = /^(0|[1-9][0-9]{0,77})$/;
+
+/** A core proof price as base units and micro-dollars, or undefined when absent or malformed. */
+function proofPriceOf(value: unknown): { units: bigint; micros: bigint } | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const { amount, usd } = value as { amount?: unknown; usd?: unknown };
+  if (typeof amount !== 'string' || !UNITS.test(amount) || typeof usd !== 'string') {
+    return undefined;
+  }
+  const micros = usdMicros(usd);
+  const units = BigInt(amount);
+  return micros === undefined || micros === 0n || units === 0n ? undefined : { units, micros };
 }
 
 function creditsBody(view: CreditsView): JsonObject | undefined {
   if (view.status !== 'ok' || view.chains.length === 0) return undefined;
   let total = 0n;
+  let left = 0n;
   let partial = false;
   let read = 0;
+  /** The price on a network with a proof left; on the starting network; on any network. */
+  let funded: bigint | undefined;
+  /** The owner's default network, when it holds a proof's worth: it is charged first (07 §6.3). */
+  let preferred: bigint | undefined;
+  let starting: bigint | undefined;
+  let any: bigint | undefined;
+  const lower = (a: bigint | undefined, b: bigint): bigint => (a === undefined || b < a ? b : a);
   for (const chain of view.chains) {
     if (!chain.available) {
       partial = true;
@@ -166,18 +206,49 @@ function creditsBody(view: CreditsView): JsonObject | undefined {
     read += 1;
     for (const credit of chain.credits) {
       const micros = usdMicros(credit.usd);
-      if (micros === undefined) partial = true;
-      else total += micros;
+      const units =
+        typeof credit.amount === 'string' && UNITS.test(credit.amount)
+          ? BigInt(credit.amount)
+          : undefined;
+      if (micros === undefined || units === undefined) {
+        partial = true;
+        continue;
+      }
+      total += micros;
+      const each = proofPriceOf(credit.proofPrice);
+      if (each === undefined) {
+        // No price read for this network just now: its proofs are not counted.
+        partial = true;
+        continue;
+      }
+      const here = units / each.units;
+      left += here;
+      any = lower(any, each.micros);
+      if (chain.starting === true) starting = lower(starting, each.micros);
+      if (here > 0n) funded = lower(funded, each.micros);
+      if (here > 0n && chain.preferred === true) preferred = lower(preferred, each.micros);
     }
   }
   if (read === 0) return undefined;
-  const left = total / PROOF_PRICE_USD_MICROS;
+  const shown = preferred ?? funded ?? starting ?? any;
   const max = BigInt(Number.MAX_SAFE_INTEGER);
+  // Never a made-up price: with none read from any network the balance still shows, marked partial.
+  if (shown === undefined) {
+    return {
+      status: 'ok',
+      proofsLeft: Number(left > max ? max : left),
+      balance: dollars(total),
+      test: view.chains.every((c) => c.testnet),
+      partial: true,
+    };
+  }
   return {
     status: 'ok',
     proofsLeft: Number(left > max ? max : left),
     balance: dollars(total),
-    price: dollars(PROOF_PRICE_USD_MICROS),
+    pricePerProof: price(shown),
+    // The same value under the name the page read before CHIADO-ON.
+    price: price(shown),
     test: view.chains.every((c) => c.testnet),
     partial,
   };
@@ -206,7 +277,8 @@ const NETWORKS: Readonly<Record<number, { readonly word: string; readonly name: 
 /** The one network where funds sent to the agent's address become credits (D-123). */
 const ADDRESS_NETWORK = 10200;
 const EVM_ADDRESS = /^0x[0-9a-f]{40}$/;
-const UNITS = /^(0|[1-9][0-9]{0,77})$/;
+/** The suggested top-ups, in proofs (`suggestedAmounts`); each also keeps the reserve. */
+const SUGGESTED_PROOFS: readonly number[] = Object.freeze([10, 50, 100]);
 /** A credits move's lifetime: confirmed on the page and sent at once (L(op) = 600 s). */
 const MOVE_LIFETIME_S = 600;
 
@@ -226,6 +298,34 @@ function moneyOf(value: unknown): { usd: string; amount: string } | undefined {
   return micros === undefined ? undefined : { usd: dollars(micros), amount };
 }
 
+/** Like `moneyOf`, for a price or minimum: sub-cent precision kept (`$0.001`), never zero. */
+function priceOf(value: unknown): { usd: string; amount: string; micros: bigint } | undefined {
+  const parsed = proofPriceOf(value);
+  if (parsed === undefined) return undefined;
+  return { usd: price(parsed.micros), amount: parsed.units.toString(), micros: parsed.micros };
+}
+
+/**
+ * What to send for n proofs, reserve included: n proofs at the chain price (at least the minimum)
+ * plus the reserve, in base units and dollars (the network's coin is a US-dollar coin, D-46).
+ */
+function suggestions(
+  each: { units: bigint; micros: bigint },
+  minimum: { units: bigint; micros: bigint },
+  reserve: { units: bigint; micros: bigint },
+): JsonObject[] {
+  return SUGGESTED_PROOFS.map((proofs) => {
+    const n = BigInt(proofs);
+    const base = each.units * n >= minimum.units ? each : minimum;
+    const times = base === each ? n : 1n;
+    return {
+      proofs,
+      usd: price(base.micros * times + reserve.micros),
+      amount: (base.units * times + reserve.units).toString(),
+    };
+  });
+}
+
 /** One network as the page gets it, or undefined (left out). */
 function networkEntry(chain: TopUpChain, address: string): JsonObject | undefined {
   const network = networkOf(chain.chainId);
@@ -239,7 +339,20 @@ function networkEntry(chain: TopUpChain, address: string): JsonObject | undefine
   const received = moneyOf(chain.received);
   const addable = moneyOf(chain.addable);
   const credits = moneyOf(chain.credits);
-  if (received === undefined || addable === undefined || credits === undefined) return undefined;
+  const each = priceOf(chain.pricePerProof);
+  const minimum = priceOf(chain.minimum);
+  const reserve = moneyOf(chain.reserve);
+  if (
+    received === undefined ||
+    addable === undefined ||
+    credits === undefined ||
+    each === undefined ||
+    minimum === undefined ||
+    reserve === undefined
+  ) {
+    return undefined;
+  }
+  const reserveMicros = usdMicros((chain.reserve as { usd: string }).usd) as bigint;
   return {
     network: network.word,
     method: 'address',
@@ -248,6 +361,14 @@ function networkEntry(chain: TopUpChain, address: string): JsonObject | undefine
     received: received.usd,
     addable,
     credits,
+    pricePerProof: { usd: each.usd, amount: each.amount },
+    minimum: { usd: minimum.usd, amount: minimum.amount },
+    reserve,
+    suggestedAmounts: suggestions(
+      { units: BigInt(each.amount), micros: each.micros },
+      { units: BigInt(minimum.amount), micros: minimum.micros },
+      { units: BigInt(reserve.amount), micros: reserveMicros },
+    ),
   };
 }
 

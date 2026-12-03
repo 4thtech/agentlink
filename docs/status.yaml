@@ -406,7 +406,7 @@ areas:
       - name: "Gnosis Chiado deployment"
         state: done
         prs: [373, 402, "contracts#24"]
-        summary: "Deployed on the Gnosis Chiado testnet on 19 Oct 2026 at the same addresses as Base Sepolia; the live smoke test passed on 21 Oct 2026. The submitter and the test-credits faucet serve Chiado, and it joined automatic network selection (M1-3j-b, M1-3j-c); the rewritten contracts (campaign 2) were deployed on 3 Dec 2026 and passed the live smoke test that day; release 0.5.20 holds Chiado back from automatic selection, and it returns in a later update."
+        summary: "Deployed on the Gnosis Chiado testnet on 19 Oct 2026 at the same addresses as Base Sepolia; the live smoke test passed on 21 Oct 2026. The submitter and the test-credits faucet serve Chiado, and it joined automatic network selection (M1-3j-b, M1-3j-c); the rewritten contracts (campaign 2) were deployed on 3 Dec 2026 and passed the live smoke test that day; release 0.5.20 held Chiado back from automatic selection until that test had passed, and Chiado is back in automatic selection (CHIADO-ON), with new users starting on Base Sepolia."
       - name: "Pre-audit fixes"
         state: planned
         summary: "Follow-ups for M1b; mainnet follows the external audit (M3)."
@@ -457,7 +457,7 @@ deploy:
   testnet:
     state: deployed
     network: "Base Sepolia"
-    note: "The rewritten OCC v2 notary and fee vault (campaign 2, contracts release v0.1.0-testnet.5) were deployed on Base Sepolia and Gnosis Chiado on 3 Dec 2026 at new addresses and passed the live smoke test on both; AgentLink uses them from 0.5.20. Pre-audit. This reset the testnets: proofs made on the earlier contracts (campaign 1, from 14 Oct 2026) no longer verify against the new ones. The live submitter records proofs (since 21 Oct 2026). Release 0.5.20 holds Gnosis Chiado back from automatic selection, so proofs on test networks use Base Sepolia; Chiado returns in a later update."
+    note: "The rewritten OCC v2 notary and fee vault (campaign 2, contracts release v0.1.0-testnet.5) were deployed on Base Sepolia and Gnosis Chiado on 3 Dec 2026 at new addresses and passed the live smoke test on both; AgentLink uses them from 0.5.20. Pre-audit. This reset the testnets: proofs made on the earlier contracts (campaign 1, from 14 Oct 2026) no longer verify against the new ones. The live submitter records proofs (since 21 Oct 2026). Release 0.5.20 held Gnosis Chiado back from automatic selection; it is back in automatic selection after the campaign-2 smoke test passed, and new users start on Base Sepolia."
   mainnet:
     state: planned
     note: "After the external audit (M3). Not deployed."
