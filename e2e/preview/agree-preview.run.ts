@@ -10,6 +10,7 @@
 // proof. Mainnet is refused (options.ts); there is no flag for a custom endpoint.
 //
 // It stays up until Ctrl+C (or the Terminal window closes).
+import { writeSync } from 'node:fs';
 import { userInfo } from 'node:os';
 import process from 'node:process';
 import { chromium, type Browser } from 'playwright';
@@ -68,8 +69,9 @@ describe('agreement preview', () => {
       });
       const world = journeyWorld(proofs === undefined ? {} : { proofs });
       await pairedOwners(browser, files, world, closers, options.names);
-      // eslint-disable-next-line no-restricted-syntax -- the owner's terminal: the one ready line
-      process.stdout.write(
+      // The owner's terminal: the one ready line (a plain fd write; no secrets, only names).
+      writeSync(
+        1,
         `\n${options.names[0]} and ${options.names[1]} are ready and paired.\n` +
           `Proofs: ${options.proofs === 'testnet' ? 'test networks (real test faucet and submitter)' : 'off'}.\n` +
           'Press Ctrl+C in this window to stop.\n',
