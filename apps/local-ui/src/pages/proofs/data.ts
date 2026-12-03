@@ -6,11 +6,35 @@ import type { ProofState } from '@4thtech-io/ui';
 
 export type Direction = 'sent' | 'received';
 
+export type ProofKind = 'message' | 'file' | 'agreement';
+export type ReceiptKind = 'recorded' | 'delivered' | 'opened' | 'accepted';
+/** PR-2: why a receipt line is not a receipt. */
+export type ReceiptNote = 'not-confirmed' | 'asked' | 'waiting';
+export type Cost = 'held' | 'paid' | 'not-charged';
+
+export interface Receipt {
+  readonly kind: ReceiptKind;
+  /** Unix seconds, when known. */
+  readonly at?: number;
+}
+
 export interface ProofRow {
   readonly direction: Direction;
   readonly state: ProofState;
   /** Unix seconds. */
   readonly createdAt: number;
+  // The fields below are optional: a node that does not send them still gives a working list
+  // (PROOF-LIST-DETAIL). Each is a fixed word, a number or the owner's own contact name.
+  /** An opaque proof ID for the detail's Check and Save (never shown). */
+  readonly id?: string;
+  readonly kind?: ProofKind;
+  /** The agreement's version (kind agreement only). */
+  readonly version?: number;
+  /** The contact: its local ID (for the link back) and the owner's name for it. */
+  readonly contact?: { readonly id?: string; readonly name: string };
+  readonly receipts?: readonly Receipt[];
+  readonly receiptNote?: ReceiptNote;
+  readonly cost?: Cost;
 }
 
 export type ListAnswer =
@@ -44,6 +68,54 @@ const BALANCE = /^\$[0-9]{1,32}\.[0-9]{2,6}$/;
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
+const KINDS: ReadonlySet<string> = new Set(['message', 'file', 'agreement']);
+const RECEIPT_KINDS: ReadonlySet<string> = new Set(['recorded', 'delivered', 'opened', 'accepted']);
+const NOTES: ReadonlySet<string> = new Set(['not-confirmed', 'asked', 'waiting']);
+const COSTS: ReadonlySet<string> = new Set(['held', 'paid', 'not-charged']);
+const PROOF_ID = /^[A-Za-z0-9_-]{1,64}$/;
+const CONTACT_ID = /^0x[0-9a-f]{40}$/;
+
+/** Control characters out of a name (the owner's alias for the contact). */
+const cleanName = (s: string): string =>
+  [...s]
+    .map((c) => (c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127 ? ' ' : c))
+    .join('')
+    .trim()
+    .slice(0, 64);
+
+function extras(v: Record<string, unknown>): Partial<ProofRow> {
+  const out: { -readonly [K in keyof ProofRow]?: ProofRow[K] } = {};
+  if (typeof v.id === 'string' && PROOF_ID.test(v.id)) out.id = v.id;
+  if (typeof v.kind === 'string' && KINDS.has(v.kind)) out.kind = v.kind as ProofKind;
+  if (typeof v.version === 'number' && Number.isSafeInteger(v.version) && v.version >= 1) {
+    out.version = v.version;
+  }
+  if (isObject(v.contact) && typeof v.contact.name === 'string') {
+    const name = cleanName(v.contact.name);
+    const cid = v.contact.id;
+    if (name !== '') {
+      out.contact = typeof cid === 'string' && CONTACT_ID.test(cid) ? { id: cid, name } : { name };
+    }
+  }
+  if (Array.isArray(v.receipts)) {
+    const rs: Receipt[] = [];
+    for (const r of v.receipts as unknown[]) {
+      if (!isObject(r) || typeof r.kind !== 'string' || !RECEIPT_KINDS.has(r.kind)) continue;
+      const kind = r.kind as ReceiptKind;
+      const at = r.at;
+      rs.push(
+        typeof at === 'number' && Number.isSafeInteger(at) && at >= 0 ? { kind, at } : { kind },
+      );
+    }
+    out.receipts = rs;
+  }
+  if (typeof v.receiptNote === 'string' && NOTES.has(v.receiptNote)) {
+    out.receiptNote = v.receiptNote as ReceiptNote;
+  }
+  if (typeof v.cost === 'string' && COSTS.has(v.cost)) out.cost = v.cost as Cost;
+  return out;
+}
+
 function row(v: unknown): ProofRow | undefined {
   if (!isObject(v)) return undefined;
   const { direction, state, createdAt } = v;
@@ -52,7 +124,7 @@ function row(v: unknown): ProofRow | undefined {
   if (typeof createdAt !== 'number' || !Number.isSafeInteger(createdAt) || createdAt < 0) {
     return undefined;
   }
-  return { direction, state: state as ProofState, createdAt };
+  return { direction, state: state as ProofState, createdAt, ...extras(v) };
 }
 
 export function parseList(data: unknown): ListAnswer {
@@ -233,3 +305,22 @@ export function addressNetwork(
 
 /** `true` for a base-units amount above zero. */
 export const isPositive = (amount: string): boolean => amount !== '0';
+
+// ---- Check and Save (PROOF-LIST-DETAIL; the paths the node must offer, see the card's report) -----
+
+export const checkPath = (id: string): string => `/api/ui/proofs/${encodeURIComponent(id)}/verify`;
+export const savePath = (id: string): string => `/api/ui/proofs/${encodeURIComponent(id)}/export`;
+
+/** `valid` or `invalid`; anything else is "can't check right now". */
+export function parseCheck(data: unknown): 'valid' | 'invalid' | undefined {
+  if (!isObject(data) || data.status !== 'ok') return undefined;
+  return data.result === 'valid' || data.result === 'invalid' ? data.result : undefined;
+}
+
+/** True when the file was written to the Proofs folder. */
+export function parseSave(data: unknown): boolean {
+  return isObject(data) && data.status === 'ok' && data.saved === true;
+}
+
+/** The link back to the person's conversation (an opaque local ID, in the fragment). */
+export const conversationHref = (contactId: string): string => `/#person=${contactId}`;

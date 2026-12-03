@@ -5,6 +5,33 @@ export const PROOFS_STRINGS = {
   colProof: 'Proof',
   colWhen: 'When',
   colStatus: 'Status',
+  colWhat: 'What',
+  colContact: 'Contact',
+  colReceipts: 'Receipts',
+  colCost: 'Cost',
+  open: 'Details',
+  back: 'Proofs',
+  noReceipts: 'No receipts yet',
+  // PROOF-LIST-DETAIL: the proof detail (design: Proof-detail, PD-2, B-8).
+  receiptsHeading: 'Receipts',
+  provesHeading: 'What this proves',
+  proves: 'This was recorded at this time, and nobody has changed it since.',
+  doesntHeading: "What it doesn't prove",
+  doesnt: 'That what was sent is true, or that the work was done.',
+  agreementProves: 'Both sides agreed to these exact terms at these times.',
+  agreementDoesnt: 'Legal enforceability, authority to agree, or that the work was delivered.',
+  checkProof: 'Check proof',
+  checking: 'Checking…',
+  checkValid: 'This proof is valid.',
+  checkInvalid: "This proof doesn't check out.",
+  checkFailed: "Couldn't check right now. Try again in a minute.",
+  saveProof: 'Save proof file',
+  saving: 'Saving…',
+  saved: 'Saved to AgentLink/Proofs.',
+  saveFailed: "Couldn't save the proof file. Try again in a minute.",
+  exportLine:
+    'The file shows the proof, your agent profile and the message details. It does not include the content.',
+  openConversation: 'Open in conversation',
   sent: 'Sent',
   received: 'Received',
   loading: 'Loading…',
@@ -183,6 +210,39 @@ export function reserveStays(usd: string): string {
 export function aboutProofs(n: number): string {
   return `That is about ${proofsWord(n)}.`;
 }
+
+const WHAT = { message: 'Message', file: 'File', agreement: 'Agreement' } as const;
+
+/** The "What" words: fixed, never inbound text or file names (11 §17.4). */
+export function whatLabel(
+  kind: 'message' | 'file' | 'agreement' | undefined,
+  direction: 'sent' | 'received',
+  name: string | undefined,
+  version: number | undefined,
+): string {
+  if (kind === 'agreement') {
+    const base = name === undefined ? 'Agreement' : `Agreement with ${name}`;
+    return version === undefined ? base : `${base} · version ${String(version)}`;
+  }
+  if (kind === undefined) return direction === 'sent' ? 'Proof sent' : 'Proof received';
+  if (name === undefined) return WHAT[kind];
+  return `${WHAT[kind]} ${direction === 'sent' ? 'to' : 'from'} ${name}`;
+}
+
+export const RECEIPT_WORDS = {
+  recorded: 'Recorded',
+  delivered: 'Delivered',
+  opened: 'Opened',
+  accepted: 'Accepted',
+} as const;
+
+export const NOTE_WORDS = {
+  'not-confirmed': 'Not confirmed',
+  asked: 'Asked to confirm',
+  waiting: 'Waiting to post',
+} as const;
+
+export const COST_WORDS = { held: 'Held', paid: 'Paid', 'not-charged': 'Not charged' } as const;
 
 export function sendMoreToAdd(usd: string, received: string): string {
   return `Received ${received}. Send at least ${usd} more to turn it into credits.`;
