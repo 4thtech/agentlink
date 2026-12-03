@@ -265,10 +265,15 @@ describe('chapter 14: ask to confirm', () => {
       );
       await a.page.getByRole('button', { name: 'Check proof' }).click();
       const checked = a.page.getByText(
-        /^(This proof is valid\.|This proof doesn't check out\.|Couldn't check right now\. Try again in a minute\.)$/,
+        /^(This proof is valid\.|Recorded, and unchanged since\. This check doesn't cover the content or who sent it\.|This proof doesn't check out\.|Couldn't check right now\. Try again in a minute\.)$/,
       );
       await checked.first().waitFor({ timeout: 30_000 });
-      expect.soft(await checked.first().innerText(), 'Check proof').toBe('This proof is valid.');
+      // The default proof file has no content: record-only, never "valid" (D-95; 11 §5.16, Wave C C1).
+      expect
+        .soft(await checked.first().innerText(), 'Check proof')
+        .toBe(
+          "Recorded, and unchanged since. This check doesn't cover the content or who sent it.",
+        );
       await a.page.getByRole('button', { name: 'Save proof file' }).click();
       const saved = a.page.getByText(
         /^(Saved to AgentLink\/Proofs\.|Couldn't save the proof file\. Try again in a minute\.)$/,
@@ -304,12 +309,14 @@ describe('chapter 14: ask to confirm', () => {
       );
       await b.page.getByRole('button', { name: 'Check proof' }).click();
       const checked = b.page.getByText(
-        /^(This proof is valid\.|This proof doesn't check out\.|Couldn't check right now\. Try again in a minute\.)$/,
+        /^(This proof is valid\.|Recorded, and unchanged since\. This check doesn't cover the content or who sent it\.|This proof doesn't check out\.|Couldn't check right now\. Try again in a minute\.)$/,
       );
       await checked.first().waitFor({ timeout: 30_000 });
       expect
         .soft(await checked.first().innerText(), 'Check proof on Marko')
-        .toBe('This proof is valid.');
+        .toBe(
+          "Recorded, and unchanged since. This check doesn't cover the content or who sent it.",
+        );
     });
     await openConversation(a.page, MARKO);
     await openConversation(b.page, TALI);

@@ -180,6 +180,11 @@ export interface ActivityApprovalAction {
   readonly files: readonly { readonly name: string; readonly size: number }[];
   /** The fee in USD (04 §2.4.1 spelling) the rules evaluated; null when the action has none. */
   readonly feeUsd: string | null;
+  /**
+   * D-160: true on an `offer_terms` that is an ask to confirm (a statement recorded when the
+   * contact confirms), from the fixed `recordWhenAccepted` flag only, never the statement (I-5).
+   */
+  readonly ask?: true;
 }
 
 /** How a connection was made: the contact accepted your invite, or you accepted theirs. */
@@ -499,12 +504,15 @@ function approvalActionOf(value: unknown): ActivityApprovalAction | null {
       return of('add_proof', action.context.counterparty?.agentId ?? null, action.context.fee.usd);
     case 'agentlink_accept_invite':
       return of('accept_invite', action.context.counterparty.agentId, null);
-    case 'agentlink_propose_terms':
-      return of(
+    case 'agentlink_propose_terms': {
+      const offer = of(
         'offer_terms',
         action.context.scope.counterparty.agentId,
         action.context.fee?.usd ?? null,
       );
+      const ask = (action.args as { recordWhenAccepted?: unknown }).recordWhenAccepted === true;
+      return ask ? { ...offer, ask: true } : offer;
+    }
     case 'agentlink_respond_to_terms': {
       const decision = action.args.decision;
       const type =

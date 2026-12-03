@@ -663,8 +663,12 @@ describe('AGREE-NODE: the ask state per message', () => {
   it('asker, recorded: agreed only once their ACCEPTED receipt is known', async () => {
     const due = VALID + 259_200;
     const recorded = { [ASK_OUT.id]: ask('asker', 'recorded', { receiptDueBy: due }) };
-    const agreed = await callBox(askContext([ASK_OUT], recorded, ['accepted']), BOB, 'box=out');
+    // getProof names receipt types as 05 §3.1 does (core's ReceiptTypeName): 'ACCEPTED'.
+    const agreed = await callBox(askContext([ASK_OUT], recorded, ['ACCEPTED']), BOB, 'box=out');
     expect(itemsOf(agreed)[0]?.['ask']).toMatchObject({ state: 'agreed' });
+    // A lowercase name is not a receipt type getProof returns: never Agreed from it.
+    const odd = await callBox(askContext([ASK_OUT], recorded, ['accepted']), BOB, 'box=out');
+    expect(itemsOf(odd)[0]?.['ask']).toMatchObject({ state: 'confirmed_recording' });
     const waiting = await callBox(askContext([ASK_OUT], recorded, []), BOB, 'box=out');
     expect(itemsOf(waiting)[0]?.['ask']).toEqual({
       side: 'asker',
@@ -674,7 +678,7 @@ describe('AGREE-NODE: the ask state per message', () => {
       receiptDueBy: due,
     });
     const missing = await callBox(
-      askContext([ASK_OUT], recorded, ['delivered'], (due + 1) * 1000),
+      askContext([ASK_OUT], recorded, ['DELIVERED'], (due + 1) * 1000),
       BOB,
       'box=out',
     );

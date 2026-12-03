@@ -177,6 +177,9 @@ export const APPROVAL_STRINGS = Object.freeze({
   dismissGone: 'This ask is no longer waiting.',
   dismissFailed: "That didn't work. Nothing was sent. Try again.",
   dismissedLine: 'Dismissed: {summary}',
+  // D-160 (AGREE-E2E f): the app sends an approved ask; when that fails, nothing was charged.
+  askNotSent:
+    "Approved, but the ask wasn't sent yet. Nothing was charged. Try again from the conversation.",
 });
 
 /** The keys whose wording differs from the old page in the name of the code only (11 §5.5). */

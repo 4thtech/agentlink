@@ -261,7 +261,11 @@ export function ApprovalFacts({
             ))}
           </dl>
           {d.terms !== undefined && d.terms.length > 0 ? (
-            <TermsDetails lines={d.terms} showAdvanced={hood} />
+            <TermsDetails
+              lines={d.terms}
+              showAdvanced={hood}
+              {...(isAsk(item) ? { label: S.fromAi } : {})}
+            />
           ) : null}
           {d.content === undefined ? null : (
             <ContentBlock content={d.content} expanded={shown} onExpand={expand} />
@@ -314,7 +318,9 @@ export function CompactHead({ item }: { item: ApprovalItem }): ReactElement {
           : ` · ${d.who.trim() === '' ? S.aContact : d.who}`}
         {d === undefined ? null : <span className="al-muted">{` · ${d.cost}`}</span>}
       </p>
-      {d?.terms !== undefined && d.terms.length > 0 ? <TermsSummary lines={d.terms} /> : null}
+      {d?.terms !== undefined && d.terms.length > 0 ? (
+        <TermsSummary lines={d.terms} {...(isAsk(item) ? { label: S.fromAi } : {})} />
+      ) : null}
     </>
   );
 }
@@ -842,6 +848,13 @@ export function SingleApproval({
               setOutcome('approved');
               say(S.approved);
               onDecided?.();
+              // D-160 (AGREE-E2E f): an ask the AI prepared is sent by the app once the owner
+              // approved it; the AI never needs to call again.
+              if (isAsk(item) && client.sendAsk !== undefined) {
+                void client.sendAsk(item.approvalId).then((sent) => {
+                  if (sent !== 'sent') say(S.askNotSent);
+                });
+              }
             }}
             onClose={() => setPaying(false)}
           />

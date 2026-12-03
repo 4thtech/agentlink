@@ -114,6 +114,9 @@ export const TERMS_TEXT = Object.freeze({
   // D-160: asking and confirming are the owner's, in the app (I-4); the AI only prepares them.
   askPrepared: (name: string): string =>
     `Ready to ask ${name} to confirm. Nothing is sent yet: only the owner can send it, in the AgentLink app. A proof of the agreement costs $0.10, paid by you only after ${name} confirms; nothing is charged if they decline or do not answer.`,
+  // D-160 (AGREE-E2E f): once the owner approves an ask in the app, the app sends it.
+  askAfterApproval:
+    'When the owner approves the ask in the AgentLink app, the app sends it; you cannot send it. Calling again with approvalId only reports that ask, it never sends a second one.',
   askSent: (version: number, name: string, date: string): string =>
     `Asked ${name} to confirm (version ${String(version)}), valid until ${date}. The proof is recorded only after they confirm, and nothing is charged if they decline or do not answer.`,
   askConfirmStatement: (name: string): string =>

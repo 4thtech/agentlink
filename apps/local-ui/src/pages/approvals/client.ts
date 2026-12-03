@@ -108,7 +108,16 @@ export interface ApprovalsClient {
    * Optional so a page or test without it simply offers no Dismiss.
    */
   dismissAsk?(approvalId: string): Promise<DismissAnswer>;
+  /**
+   * D-160 (AGREE-E2E f): after the owner approved an ask the AI prepared, the app sends it, `POST
+   * /api/ui/terms/send {approvalId}`. Core runs only a request the owner already approved with
+   * presence and core applied, once (I-4); nothing here approves anything. Optional like Dismiss.
+   */
+  sendAsk?(approvalId: string): Promise<SendAskAnswer>;
 }
+
+/** The answer to sending an approved ask: `sent`, `failed` or `offline`. */
+export type SendAskAnswer = 'sent' | 'failed' | 'offline';
 
 /** The answer to Dismiss: `cancelled`, `not_pending` (already gone), `failed` or `offline`. */
 export type DismissAnswer = 'cancelled' | 'not_pending' | 'failed' | 'offline';
@@ -384,6 +393,32 @@ export function createApprovalsClient(options: ApprovalsClientOptions = {}): App
         )
         .join(',');
       return post('/api/approvals/review', { 'X-AgentLink-Items': items }, presence);
+    },
+
+    async sendAsk(approvalId) {
+      if (!APPROVAL_ID.test(approvalId)) return 'failed';
+      let res: Response;
+      try {
+        res = await doFetch('/api/ui/terms/send', {
+          method: 'POST',
+          headers: new Headers({
+            [CSRF_HEADER]: token(),
+            'Content-Type': 'application/octet-stream',
+          }),
+          body: new TextEncoder().encode(JSON.stringify({ approvalId })),
+          credentials: 'same-origin',
+          cache: 'no-store',
+        });
+      } catch {
+        return 'offline';
+      }
+      let json: unknown;
+      try {
+        json = await res.json();
+      } catch {
+        json = undefined;
+      }
+      return res.ok && isObject(json) && json['status'] === 'sent' ? 'sent' : 'failed';
     },
 
     async dismissAsk(approvalId) {

@@ -37,6 +37,7 @@ import {
   type PageQuery,
 } from '@4thtech-io/core';
 import type { JsonObject, JsonValue } from '@4thtech-io/crypto';
+import { RECEIPT_TYPE_NAMES, type ReceiptTypeName } from '@4thtech-io/types';
 import type { LocalUiContext, LocalUiReadClient } from '../context.js';
 import { UI_NOT_SET_UP, type LocalUiReadRoute, type LocalUiResult } from '../route-types.js';
 import { statementFits } from './terms.js';
@@ -196,6 +197,9 @@ const CONFIRMER_STATES: Readonly<Record<string, string>> = Object.freeze({
   agreed: 'agreed',
 });
 
+/** getProof's receipt type of the confirmer's acceptance (05 §3.1 names, as core returns them). */
+const ACCEPTED: ReceiptTypeName = RECEIPT_TYPE_NAMES[2];
+
 /** Whether the confirmer's ACCEPTED receipt of my recorded offer is known; false when unsure. */
 async function acceptedReceiptKnown(
   client: LocalUiReadClient,
@@ -215,7 +219,7 @@ async function acceptedReceiptKnown(
     const receipts = (view as { receipts?: unknown } | undefined)?.receipts;
     return (
       Array.isArray(receipts) &&
-      receipts.some((r) => typeof r === 'object' && r !== null && r.type === 'accepted')
+      receipts.some((r) => typeof r === 'object' && r !== null && r.type === ACCEPTED)
     );
   } catch {
     return false;

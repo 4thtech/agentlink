@@ -252,7 +252,18 @@ export async function proposeTermsHandler(
       if (isAsk) {
         // D-160 (I-4): the AI only prepares an ask; the owner sends it, in the app.
         logger.info('terms approval requested', { requests: 1 });
-        return pendingApproval(context, result.approvalId, TERMS_TEXT.askPrepared(nameOf(ref)));
+        const prepared = pendingApproval(
+          context,
+          result.approvalId,
+          TERMS_TEXT.askPrepared(nameOf(ref)),
+        );
+        return {
+          ...prepared,
+          result: {
+            ...prepared.result,
+            nextStep: `${String(prepared.result.nextStep)} ${TERMS_TEXT.askAfterApproval}`,
+          },
+        };
       }
       // A firm offer (M1-9d-3): one approval for the offer and its proof.
       logger.info('terms approval requested', { requests: 1 });

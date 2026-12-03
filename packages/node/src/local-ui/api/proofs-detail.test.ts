@@ -13,7 +13,7 @@
 //   Answers are fixed: never a path, a pack, a reason text or an error's text.
 import { encodeBase64url, decodeHex0x } from '@4thtech-io/crypto';
 import type { ContactView, ExportProofPackInput, Page, ProofListItem } from '@4thtech-io/core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { LocalUiContext, LocalUiProofPackPort, LocalUiReadClient } from '../context.js';
 import { MARK_PATHS, type LocalUiMarkRoute, type LocalUiReadRoute } from '../route-types.js';
 import { createLocalUiRoutes } from '../routes.js';
@@ -59,12 +59,13 @@ function fakeClient(
   extra: {
     contacts?: readonly ContactView[];
     asks?: LocalUiReadClient['asks'];
+    getProof?: LocalUiReadClient['getProof'];
   } = {},
 ): LocalUiReadClient {
   const no = () => Promise.reject(new Error('not used'));
   return {
     agentId: AGENT,
-    getProof: no,
+    getProof: extra.getProof ?? no,
     listActivity: no,
     messages: { conversations: no, list: no, pulseTimes: no, flowEvents: no },
     filesIo: { received: no, sent: no, savedName: no },
@@ -297,6 +298,46 @@ describe('GET /api/ui/proofs: detail fields', () => {
       [undefined, undefined, undefined],
     ]);
     expect(JSON.stringify(rows)).not.toContain('TERMS-ID');
+  });
+
+  it("my own recorded agreement: the contact's receipts from the chain (getProof's 05 §3.1 names)", async () => {
+    const getProof = vi.fn(() =>
+      Promise.resolve({
+        receipts: [
+          { type: 'DELIVERED', at: '2026-12-03T10:00:00Z' },
+          { type: 'ACCEPTED', at: '2026-12-03T10:00:05Z' },
+          { type: 'REJECTED', at: '2026-12-03T10:00:06Z' },
+          { type: 'accepted', at: '2026-12-03T10:00:07Z' },
+        ],
+      }),
+    ) as unknown as LocalUiReadClient['getProof'];
+    const client = fakeClient(
+      () =>
+        Promise.resolve({
+          items: [
+            item({ kind: 3, envelopeId: 'mine' }),
+            item({ kind: 3, envelopeId: 'theirs', direction: 'received', status: 'received' }),
+            item({ kind: 1, envelopeId: 'message' }),
+            item({ kind: 3, envelopeId: 'stored', receipts: [{ type: 3, at: 9 }] }),
+          ],
+        }),
+      { getProof },
+    );
+    const rows = (await list(client)).items;
+    expect(rows.map((r) => r.receipts)).toEqual([
+      [
+        { kind: 'delivered', at: 1_796_292_000 },
+        { kind: 'accepted', at: 1_796_292_005 },
+      ],
+      undefined,
+      undefined,
+      [{ kind: 'accepted', at: 9 }],
+    ]);
+    // Only my own recorded agreement without stored receipts reads the chain.
+    expect(getProof).toHaveBeenCalledTimes(1);
+    expect(getProof).toHaveBeenCalledWith({ envelopeId: 'mine' });
+    // An agreement with receipts on the chain carries no "no receipt yet" note.
+    expect(rows[0]).not.toHaveProperty('receiptNote');
   });
 
   it('a failing contacts or ask read still lists the rows, without those fields', async () => {

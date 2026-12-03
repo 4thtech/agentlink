@@ -468,6 +468,20 @@ describe('In the conversation', () => {
     expect(host.textContent).toContain(A.waitingFor('Bob'));
   });
 
+  it('your own standalone ask shows its statement, only in the untrusted frame', async () => {
+    const standalone = msg({
+      id: ENV,
+      at: 1_800_000_050,
+      text: '',
+      status: 'sent',
+      ask: ask({ untrusted: { statement: `${CANARY} mine` } }),
+    });
+    await render([standalone]);
+    expect(host.textContent).toContain(`${CANARY} mine`);
+    expect(host.textContent).toContain(A.waitingFor('Bob'));
+    onlyInUntrusted(`${CANARY} mine`);
+  });
+
   it('a removed connection: states only, no actions', async () => {
     await render([mine], true);
     expect(button(A.askAction)).toBeUndefined();

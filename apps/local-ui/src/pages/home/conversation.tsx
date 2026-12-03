@@ -537,6 +537,13 @@ export function Conversation({
                         {item.text}
                       </div>
                     )}
+                    {/* A standalone ask (no message text): its stored statement, in the untrusted
+                        frame like every statement (an AI may have prepared it; I-5). */}
+                    {item.text === '' && myAsk?.untrusted?.statement !== undefined ? (
+                      <UntrustedContent from={ours} kind="offer">
+                        {myAsk.untrusted.statement}
+                      </UntrustedContent>
+                    ) : null}
                   </>
                 ) : (
                   <>

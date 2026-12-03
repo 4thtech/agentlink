@@ -29,7 +29,7 @@
 //
 // Frozen response shape for the page (WP-A2): `{items: Item[], nextCursor?: string}`, each Item
 // `{kind, at}` plus, by kind:
-//   approval_decided   decision; action?, contactId?, files?, costUsd?
+//   approval_decided   decision; action?, contactId?, files?, costUsd?, ask? (true: an ask to confirm)
 //   proof              direction, state; contactId?, costUsd?
 //   sender_blocked     senderCode
 //   contact_blocked    contactId?   (QA2: none for a block listed from its owner action)
@@ -137,7 +137,7 @@ function fileView(file: unknown): JsonObject | undefined {
 /** WP-A1: an approval's action fields, or undefined to send none of them. */
 function actionView(action: unknown): JsonObject | undefined {
   if (!isRecord(action)) return undefined;
-  const { type, contactId, files, feeUsd } = action;
+  const { type, contactId, files, feeUsd, ask } = action;
   if (typeof type !== 'string' || !ACTION_TYPES.has(type)) return undefined;
   if (contactId !== null && !isContactRef(contactId)) return undefined;
   if (feeUsd !== null && !isUsdAmount(feeUsd)) return undefined;
@@ -153,6 +153,8 @@ function actionView(action: unknown): JsonObject | undefined {
     ...(contactId === null ? {} : { contactId }),
     ...(shownFiles.length === 0 ? {} : { files: shownFiles }),
     ...(feeUsd === null ? {} : { costUsd: feeUsd }),
+    // D-160: an ask to confirm (a fixed flag; never its statement, I-5).
+    ...(type === 'offer_terms' && ask === true ? { ask: true } : {}),
   };
 }
 

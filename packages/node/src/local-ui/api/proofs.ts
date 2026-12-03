@@ -62,6 +62,7 @@ import {
   type JsonValue,
 } from '@4thtech-io/crypto';
 import type { CreditsMoveResult, TopUpChain, TopUpView } from '@4thtech-io/core';
+import { RECEIPT_TYPE_NAMES, type ReceiptTypeName } from '@4thtech-io/types';
 import type { LocalUiContext } from '../context.js';
 import {
   UI_INVALID_QUERY,
@@ -139,6 +140,21 @@ const RECEIPT: Readonly<Record<number, 'delivered' | 'opened' | 'accepted'>> = O
   2: 'opened',
   3: 'accepted',
 });
+/**
+ * The contact's receipts on my own record come from the chain (getProof, 05 §3.1 names), not from
+ * the store, which holds only the receipts this agent signed. REJECTED is not a receipt line.
+ */
+const CHAIN_RECEIPT: Readonly<Record<string, 'delivered' | 'opened' | 'accepted'>> = Object.freeze(
+  Object.fromEntries(
+    (RECEIPT_TYPE_NAMES as readonly ReceiptTypeName[])
+      .filter((name) => name !== 'REJECTED')
+      .map((name) => [name, name.toLowerCase() as 'delivered' | 'opened' | 'accepted']),
+  ),
+);
+/** How long one chain read of an own agreement's receipts may take. */
+const RECEIPT_READ_MS = 3_000;
+/** All such reads of one list page share this budget (they run one after another). */
+export const PROOF_RECEIPTS_BUDGET_MS = 4_000;
 /** What an own proof costs, by core status: reserved, charged, or nothing taken. */
 const COST: Readonly<Record<string, 'held' | 'paid' | 'not-charged'>> = Object.freeze({
   signed: 'held',
@@ -238,10 +254,56 @@ async function askOf(
   }
 }
 
+const ISO_SECONDS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
+
+/**
+ * The contact's receipts on my own recorded agreement, read from the chain through getProof
+ * (bounded by the page's budget); empty when unknown. Only kinds and times leave.
+ */
+async function chainReceipts(
+  client: NonNullable<LocalUiContext['client']>,
+  envelopeId: string,
+  budget: { readonly until: number },
+): Promise<JsonObject[]> {
+  const left = Math.min(RECEIPT_READ_MS, budget.until - Date.now());
+  if (left <= 0) return [];
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const view = await Promise.race([
+      client.getProof({ envelopeId }),
+      new Promise<undefined>((resolve) => {
+        timer = setTimeout(() => resolve(undefined), left);
+      }),
+    ]);
+    const receipts = (view as { receipts?: unknown } | undefined)?.receipts;
+    if (!Array.isArray(receipts)) return [];
+    const out: JsonObject[] = [];
+    const seen = new Set<string>();
+    for (const r of receipts as unknown[]) {
+      if (typeof r !== 'object' || r === null) continue;
+      const { type, at } = r as { type?: unknown; at?: unknown };
+      if (typeof type !== 'string') continue;
+      const word = fromTable(CHAIN_RECEIPT, type);
+      if (word === undefined || seen.has(word)) continue;
+      seen.add(word);
+      const ms = typeof at === 'string' && ISO_SECONDS.test(at) ? Date.parse(at) : Number.NaN;
+      out.push(
+        Number.isFinite(ms) && ms >= 0 ? { kind: word, at: Math.floor(ms / 1000) } : { kind: word },
+      );
+    }
+    return out;
+  } catch {
+    return [];
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
 async function row(
   client: NonNullable<LocalUiContext['client']>,
   item: ProofListItem,
   names: Names,
+  budget: { readonly until: number } = { until: 0 },
 ): Promise<JsonObject | undefined> {
   const state = Object.hasOwn(STATE, item.status) ? STATE[item.status] : undefined;
   if (state === undefined) return undefined;
@@ -269,6 +331,15 @@ async function row(
     receipts.push(
       Number.isSafeInteger(r.at) && r.at >= 0 ? { kind: word, at: r.at } : { kind: word },
     );
+  }
+  // My own recorded agreement: the confirmer's receipts are on the chain, not in the store.
+  if (
+    receipts.length === 0 &&
+    kind === 'agreement' &&
+    item.direction === 'sent' &&
+    (item.status === 'recorded' || item.status === 'announced')
+  ) {
+    receipts.push(...(await chainReceipts(client, item.envelopeId, budget)));
   }
   if (receipts.length > 0) out.receipts = receipts;
   if (kind === 'agreement') {
@@ -379,8 +450,9 @@ async function listProofs(
     const page = await client.proofs.list(query);
     const names = await contactNames(client, page.items);
     const items: JsonObject[] = [];
+    const budget = { until: Date.now() + PROOF_RECEIPTS_BUDGET_MS };
     for (const item of page.items) {
-      const r = await row(client, item, names);
+      const r = await row(client, item, names, budget);
       if (r !== undefined) items.push(r);
     }
     const next = page.nextCursor;

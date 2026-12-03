@@ -41,6 +41,8 @@ export interface ActionView {
   readonly contactId?: string;
   readonly files: readonly { readonly name: string; readonly size: number }[];
   readonly costUsd?: string;
+  /** D-160: an `offer_terms` that is an ask to confirm (its own card shows its state). */
+  readonly ask?: true;
 }
 
 /** One feed entry as the page shows it. */
@@ -187,7 +189,13 @@ function parseAction(raw: Record<string, unknown>): ActionView | undefined {
       }
     }
   }
-  return { type: type as ActionType, ...ref(raw['contactId']), files, ...usd(raw['costUsd']) };
+  return {
+    type: type as ActionType,
+    ...ref(raw['contactId']),
+    files,
+    ...usd(raw['costUsd']),
+    ...(type === 'offer_terms' && raw['ask'] === true ? { ask: true as const } : {}),
+  };
 }
 
 /** One entry, or undefined when it is not one this page knows (skipped, never guessed). */

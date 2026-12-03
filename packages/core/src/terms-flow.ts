@@ -2999,7 +2999,21 @@ export class TermsService {
         a.validUntil === input.validUntil &&
         a.revises === input.revises
       ) {
-        return this.#runOfferScope(input.approvalId, run, self.agentId);
+        const r = await this.#runOfferScope(input.approvalId, run, self.agentId);
+        // D-160 (AGREE-E2E f): the owner's app sends an approved ask itself (/api/ui/terms/send).
+        // The same request again, by its approval ID, reports that one ask; nothing is sent twice.
+        if (r.status === 'rejected' && r.code === 'APPROVAL_USED' && r.envelopeId !== undefined) {
+          return {
+            status: 'ok',
+            envelopeId: r.envelopeId,
+            thread: stored.scope.thread,
+            termsId: stored.scope.termsId,
+            version: stored.scope.version,
+            termsHash: stored.scope.termsHash,
+            validUntil: stored.terms.validUntil,
+          };
+        }
+        return r;
       }
     }
     const to = input.to;
