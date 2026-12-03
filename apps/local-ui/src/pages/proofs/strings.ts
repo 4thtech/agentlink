@@ -15,8 +15,8 @@ export const PROOFS_STRINGS = {
   notSetUp: "AgentLink isn't set up on this computer yet. Create your first ID on Home.",
   creditsLabel: 'Credits',
   testCreditsLabel: 'Test credits',
-  testCredits: 'During the beta, proofs use free test credits.',
-  firstProofFree: 'Free test credits arrive automatically with your first proof.',
+  testCredits: 'Proofs are free during the beta.',
+  firstProofFree: 'Your first proof adds free test credits automatically.',
   addCreditsNotAvailable: 'Adding credits is not available yet in this version of AgentLink.',
   creditsUnavailable: "Credits can't be checked right now. Try again in a minute.",
   creditsPartial: "Some credits couldn't be checked just now, so you may have more.",
@@ -25,21 +25,26 @@ export const PROOFS_STRINGS = {
   // them (topup-ux.md 3c, D-117 B); the default view stays plain.
   addCredits: 'Add credits',
   addCreditsTitle: 'Add credits',
-  addCreditsIntro: 'Send test xDAI to this ID, then turn it into credits here.',
+  addCreditsIntro:
+    'Send test xDAI from the Gnosis test network to the account below, then turn it into credits here.',
+  sendMoreIsFine: 'Anything above that becomes credits too.',
+  appearAfter: 'Credits appear here about a minute after your funds arrive.',
+  amountsUnknown: 'A very small amount is not added.',
   networkLabel: 'Network',
   coinLabel: 'Coin',
   coin: 'xDAI (test)',
   addressLabel: 'ID number',
   qrLabel: 'QR code of your ID number',
-  copyAddress: 'Copy ID number',
+  copyAddress: 'Copy account',
   copied: 'Copied',
-  copyFailed: 'Copy did not work. Select the ID number and copy it.',
+  copyFailed: 'Copy did not work. Select the account and copy it.',
   // 11 §5.6 "Top-up (each method, once)", verbatim.
   privacy:
     'The account you add credits from is publicly linked to your AgentLink ID. For more privacy, use free test credits or a separate account only for AgentLink.',
   checkAgain: 'Check again',
   reserveNote: 'A little stays with this ID to cover network costs.',
-  advanced: 'Advanced',
+  advancedShort: 'Advanced',
+  advanced: 'Under the hood · Add test credits manually',
   withdraw: 'Withdraw credits',
   withdrawNote:
     "Credits go back to this ID's own account. Sending them to another account comes in a later update.",
@@ -126,4 +131,38 @@ export function priceLine(price: string): string {
 
 export function inCredits(balance: string): string {
   return `${balance} in credits`;
+}
+
+const proofsWord = (n: number): string => (n === 1 ? '1 proof' : `${String(n)} proofs`);
+
+/** `$N.NN` as whole cents (the parsers check the shape). */
+export const centsOf = (usd: string): bigint => BigInt(usd.slice(1).replace('.', ''));
+export const usdOf = (c: bigint): string =>
+  `$${String(c / 100n)}.${String(c % 100n).padStart(2, '0')}`;
+
+/** "One proof costs $0.10." from the server's price. */
+export function oneProofCosts(price: string): string {
+  return `One proof costs ${price}.`;
+}
+
+/** A suggested amount: n proofs, the price times n plus what stays with the ID (when known). */
+export function sendForProofs(n: number, usd: string): string {
+  return `For ${proofsWord(n)}, send ${usd}`;
+}
+
+export function sendAtLeast(usd: string): string {
+  return `Send at least ${usd}.`;
+}
+
+export function reserveStays(usd: string): string {
+  return `About ${usd} of that stays with this ID to cover network costs.`;
+}
+
+/** Live feedback under the Arrived step: what the funds are worth in proofs. */
+export function aboutProofs(n: number): string {
+  return `That is about ${proofsWord(n)}.`;
+}
+
+export function sendMoreToAdd(usd: string, received: string): string {
+  return `Received ${received}. Send at least ${usd} more to turn it into credits.`;
 }

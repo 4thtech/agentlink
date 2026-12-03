@@ -206,6 +206,7 @@ describe('new proofs and waiting for credits', () => {
         button(label)?.click();
         await vi.advanceTimersByTimeAsync(0);
       });
+    await press(PROOFS_STRINGS.advanced);
     await press(PROOFS_STRINGS.addCredits);
     await press('Add $4.99 to your credits');
     await act(async () => {

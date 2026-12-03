@@ -122,7 +122,8 @@ describe('ProofsPage', () => {
     expect(card?.textContent).toContain(PROOFS_STRINGS.testCredits);
     // M1-PAY-CONFIRM-b (b11 §19.4): the trust line under the credits.
     expect(card?.textContent).toContain('Your credits stay yours; 4thTech never holds them.');
-    expect(card?.textContent).toContain(PROOFS_STRINGS.addCreditsNotAvailable);
+    // CREDITS-UX: on test credits no dead-end line, only the beta line.
+    expect(card?.textContent).not.toContain(PROOFS_STRINGS.addCreditsNotAvailable);
     // The price comes from the server (core's schedule), never a literal in the page.
     expect(text()).toContain(priceLine('$0.25'));
     expect(text()).not.toContain('$0.10');
@@ -135,9 +136,7 @@ describe('ProofsPage', () => {
       [TOP_UP]: NO_TOP_UP,
     });
     const card = host.querySelector('section[aria-label="Credits"]');
-    expect(card?.textContent).toContain(
-      'Free test credits arrive automatically with your first proof.',
-    );
+    expect(card?.textContent).toContain('Your first proof adds free test credits automatically.');
   });
 
   it('UX-031-QUICKWINS: the first-proof line is absent once there are credits', async () => {
@@ -173,7 +172,7 @@ describe('ProofsPage', () => {
   it('an empty network list (no chain takes funds by QR): the not-available line, no dead button', async () => {
     await mount({
       [LIST]: { status: 'ok', items: [] },
-      [CREDITS]: OK_CREDITS,
+      [CREDITS]: { ...OK_CREDITS, test: false },
       [TOP_UP]: { status: 'ok', networks: [] },
     });
     const card = host.querySelector('section[aria-label="Credits"]');
@@ -372,6 +371,17 @@ describe('Add credits and Withdraw credits (M1-11c-a4c)', () => {
   const button = (label: string): HTMLButtonElement | undefined =>
     [...host.querySelectorAll('button')].find((b) => b.textContent === label);
   const click = async (label: string): Promise<void> => {
+    // CREDITS-UX: on test credits Add credits sits in the collapsed "Under the hood" group.
+    if (
+      button(label) === undefined &&
+      (label === PROOFS_STRINGS.addCredits || label === PROOFS_STRINGS.withdraw) &&
+      button(PROOFS_STRINGS.advanced)?.getAttribute('aria-expanded') === 'false'
+    ) {
+      await act(async () => {
+        button(PROOFS_STRINGS.advanced)?.click();
+        await new Promise((r) => setTimeout(r, 0));
+      });
+    }
     const b = button(label);
     expect(b, label).toBeDefined();
     await act(async () => {
@@ -394,10 +404,10 @@ describe('Add credits and Withdraw credits (M1-11c-a4c)', () => {
     return JSON.parse(atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4)));
   };
 
-  it('the default view stays plain: an Add credits button, no address, QR or network yet', async () => {
+  it('the default view stays plain: Add credits sits behind Under the hood, no address, QR or network', async () => {
     await mount(base());
-    expect(button(PROOFS_STRINGS.addCredits)).toBeDefined();
-    // IR-M1-11c-a4c-1 L-1: Withdraw credits is under Advanced, not in the default view.
+    // CREDITS-UX: on test credits the manual top-up and Withdraw are collapsed, not in the default view.
+    expect(button(PROOFS_STRINGS.addCredits)).toBeUndefined();
     expect(button(PROOFS_STRINGS.withdraw)).toBeUndefined();
     expect(button(PROOFS_STRINGS.advanced)?.getAttribute('aria-expanded')).toBe('false');
     expect(text()).not.toMatch(/wallet|\bgas\b|seed phrase|transaction|address|network|0x/i);
@@ -433,6 +443,44 @@ describe('Add credits and Withdraw credits (M1-11c-a4c)', () => {
     await click(PROOFS_STRINGS.copyAddress);
     expect(copied).toEqual([AGENT]);
     expect(text()).toContain(PROOFS_STRINGS.copied);
+  });
+
+  it('CREDITS-UX: the Copy button sits next to the address, and the panel says how much to send', async () => {
+    await mount(
+      base({
+        [TOP_UP]: {
+          ...TOP,
+          networks: [
+            {
+              ...GNOSIS,
+              minimum: { usd: '$0.10', amount: '1' },
+              reserve: { usd: '$0.01', amount: '1' },
+            },
+          ],
+        },
+      }),
+    );
+    await click(PROOFS_STRINGS.addCredits);
+    const panel = host.querySelector('section[aria-label="Add credits"]');
+    const row = panel?.querySelector('.pf-address-row');
+    expect(row?.textContent).toContain(AGENT);
+    expect(row?.textContent).toContain('Copy account');
+    // Price from the server ($0.25), reserve and least from the answer; nothing hard-coded.
+    expect(panel?.textContent).toContain('One proof costs $0.25.');
+    expect(panel?.textContent).toContain('For 10 proofs, send $2.51');
+    expect(panel?.textContent).toContain('For 100 proofs, send $25.01');
+    expect(panel?.textContent).toContain('Send at least $0.11.');
+    expect(panel?.textContent).toContain('Anything above that becomes credits too.');
+    // The arrived step says what the funds are worth in proofs ($4.99 / $0.25).
+    expect(panel?.textContent).toContain('That is about 19 proofs.');
+  });
+
+  it('CREDITS-UX: without a minimum from the server no number is invented', async () => {
+    await mount(base());
+    await click(PROOFS_STRINGS.addCredits);
+    const panel = host.querySelector('section[aria-label="Add credits"]');
+    expect(panel?.textContent).not.toContain('Send at least');
+    expect(panel?.textContent).toContain(PROOFS_STRINGS.amountsUnknown);
   });
 
   it('no QR without a way to turn funds into credits: only Base test network, coming soon', async () => {

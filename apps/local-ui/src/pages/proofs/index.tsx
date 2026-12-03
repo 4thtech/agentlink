@@ -250,7 +250,10 @@ function CreditsCard({
         <p className="al-text-caption al-muted">{S.firstProofFree}</p>
       ) : null}
       {/* X-6 until a network takes funds at the agent's address (M1-11c-a4c, D-123). */}
-      {actions ?? <p className="al-text-caption al-muted">{S.addCreditsNotAvailable}</p>}
+      {actions ??
+        (credits.test ? null : (
+          <p className="al-text-caption al-muted">{S.addCreditsNotAvailable}</p>
+        ))}
       {/* No free test credits button: the agent claims them once by itself (D-120 (3), M1-36i). */}
     </Surface>
   );
@@ -437,23 +440,61 @@ export function ProofsPage({ api: given }: ProofsPageProps = {}): ReactElement {
           .map((n) => NETWORK_NAMES[n.network])
       : [];
   const withdrawable = net?.available === true && isPositive(net.credits.amount) ? net : undefined;
+  // CREDITS-UX (audit P10): on test credits the manual top-up is a developer tool, so Add credits
+  // and Withdraw live in one collapsed "Under the hood" group; the default card stays plain.
+  const testNet = credits.kind === 'ok' && credits.test;
+  const addButton =
+    net === undefined || panel === 'add' ? null : (
+      <Button
+        variant={testNet ? 'secondary' : 'primary'}
+        size="sm"
+        onClick={() => {
+          setNotice(undefined);
+          setMove(undefined);
+          tracker.start(net);
+          setPanel('add');
+        }}
+      >
+        {S.addCredits}
+      </Button>
+    );
+  const withdrawButton =
+    withdrawable === undefined ? null : (
+      <Button
+        size="sm"
+        onClick={() => {
+          setNotice(undefined);
+          setPanel('none');
+          setMove({ kind: 'withdraw', money: withdrawable.credits, net: withdrawable });
+        }}
+      >
+        {S.withdraw}
+      </Button>
+    );
   const actions =
-    net === undefined ? undefined : (
+    net === undefined ? undefined : testNet ? (
       <div className="pf-actions">
-        {panel === 'add' ? null : (
+        <div className="pf-advanced">
           <Button
-            variant="primary"
             size="sm"
-            onClick={() => {
-              setNotice(undefined);
-              setMove(undefined);
-              tracker.start(net);
-              setPanel('add');
-            }}
+            variant="ghost"
+            aria-expanded={advanced}
+            aria-controls="pf-advanced-actions"
+            onClick={() => setAdvanced(!advanced)}
           >
-            {S.addCredits}
+            {S.advanced}
           </Button>
-        )}
+          {advanced ? (
+            <div id="pf-advanced-actions" className="pf-actions">
+              {addButton}
+              {withdrawButton}
+            </div>
+          ) : null}
+        </div>
+      </div>
+    ) : (
+      <div className="pf-actions">
+        {addButton}
         {withdrawable === undefined ? null : (
           <div className="pf-advanced">
             <Button
@@ -463,20 +504,11 @@ export function ProofsPage({ api: given }: ProofsPageProps = {}): ReactElement {
               aria-controls="pf-advanced-actions"
               onClick={() => setAdvanced(!advanced)}
             >
-              {S.advanced}
+              {S.advancedShort}
             </Button>
             {advanced ? (
               <div id="pf-advanced-actions" className="pf-actions">
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    setNotice(undefined);
-                    setPanel('none');
-                    setMove({ kind: 'withdraw', money: withdrawable.credits, net: withdrawable });
-                  }}
-                >
-                  {S.withdraw}
-                </Button>
+                {withdrawButton}
               </div>
             ) : null}
           </div>
@@ -557,6 +589,7 @@ export function ProofsPage({ api: given }: ProofsPageProps = {}): ReactElement {
           ) : panel === 'add' && net !== undefined ? (
             <AddCreditsPanel
               net={net}
+              price={credits.kind === 'ok' ? credits.price : undefined}
               soon={soon}
               track={tracker.state}
               hidden={tracker.hidden}
