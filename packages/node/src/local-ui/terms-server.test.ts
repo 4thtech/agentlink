@@ -113,6 +113,12 @@ describe('AGREE-NODE: the terms-answer gate', () => {
       expect(res.status).toBe(409);
       expect(JSON.parse(res.body)).toEqual({ error: 'not_set_up' });
     }
+    // Wave B audit F1: Cancel is the same kind, behind the same session, CSRF and Origin checks.
+    {
+      const res = await h.post(TERMS_PATHS.cancel, json({ approvalId: `apr_${'A'.repeat(22)}` }));
+      expect(res.status).toBe(409);
+      expect(JSON.parse(res.body)).toEqual({ error: 'not_set_up' });
+    }
   });
 
   it.each([
@@ -127,6 +133,14 @@ describe('AGREE-NODE: the terms-answer gate', () => {
     const res = await h.post(TERMS_PATHS.withdraw, json({ envelopeId: OFFER }), extra, omit);
     expect(res.status).toBeGreaterThanOrEqual(400);
     expect(res.body).not.toContain('not_set_up');
+    const cancel = await h.post(
+      TERMS_PATHS.cancel,
+      json({ approvalId: `apr_${'A'.repeat(22)}` }),
+      extra,
+      omit,
+    );
+    expect(cancel.status).toBeGreaterThanOrEqual(400);
+    expect(cancel.body).not.toContain('not_set_up');
   });
 
   it('refuses a query, a body over its cap and a body that is not one JSON object', async () => {

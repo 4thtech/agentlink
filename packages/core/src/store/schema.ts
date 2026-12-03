@@ -736,6 +736,23 @@ export const TABLES = {
     columns: { envelope_id: id, contact_id: id, by: oneOf('owner', 'ai'), at: int },
     primaryKey: ['envelope_id'],
   },
+  // Wave B audit F1 (same version; 04 §3.4 "Caps"): who prepared a pending statement ask, and its
+  // dismissal. A row is written with the request when the owner prepares it in the app (`owner`,
+  // `dismissed` `no`); an ask without a row was prepared by the AI. The owner's ask at a cap
+  // dismisses AI-prepared pending asks first (`replaced`), then the owner's own oldest; the app's
+  // Cancel dismisses one (`cancelled`). A dismissal sets `dismissed` and `at` (inserting an `ai`
+  // row when there was none), for Activity. Undismissed rows go once their request is no longer
+  // pending. IDs, enums and a time only, never the statement (I-5); no MCP tool writes `owner` (I-4).
+  ask_requests: {
+    columns: {
+      approval_id: id,
+      contact_id: id,
+      prepared_by: oneOf('owner', 'ai'),
+      dismissed: oneOf('no', 'cancelled', 'replaced'),
+      at: int,
+    },
+    primaryKey: ['approval_id'],
+  },
 } as const satisfies Readonly<Record<string, TableSpec>>;
 
 export type Tables = typeof TABLES;

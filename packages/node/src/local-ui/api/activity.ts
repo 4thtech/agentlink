@@ -46,6 +46,8 @@
 //   app_connected, app_disconnected   app?
 //   restore_guard      reason ('restore' | 'update'); until?   (RESTORE-TRACES, D-156: no amount)
 //   ask_withdrawn      contactId, by ('you' | 'ai')   (AGREE-NODE, D-160: who withdrew an ask)
+//   ask_dismissed      contactId, preparedBy ('you' | 'ai'), reason ('cancelled' | 'replaced')
+//                      (Wave B audit F1: you dismissed a pending ask before it was sent)
 import {
   CoreError,
   type ActivityEntry,
@@ -257,6 +259,22 @@ function view(entry: ActivityEntry): JsonObject | undefined {
         at,
         contactId: entry.contactId,
         by: by === 'owner' ? 'you' : 'ai',
+      };
+    }
+    case 'ask_dismissed': {
+      // Wave B audit F1: you dismissed a pending ask (Cancel, or your new ask at a cap replaced
+      // it); who prepared it: you (the app) or your AI (the tool). A contact reference only.
+      const preparedBy: unknown = entry.preparedBy;
+      const reason: unknown = entry.reason;
+      if (!isContactRef(entry.contactId)) return undefined;
+      if (preparedBy !== 'owner' && preparedBy !== 'ai') return undefined;
+      if (reason !== 'cancelled' && reason !== 'replaced') return undefined;
+      return {
+        kind: entry.kind,
+        at,
+        contactId: entry.contactId,
+        preparedBy: preparedBy === 'owner' ? 'you' : 'ai',
+        reason,
       };
     }
     case 'restore_guard': {

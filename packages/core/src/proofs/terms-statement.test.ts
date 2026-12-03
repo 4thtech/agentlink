@@ -1177,3 +1177,172 @@ describe('AGREE-NODE: persisted ask state', () => {
     expect(await b.store.transaction((tx) => tx.count('ask_withdrawals'))).toBe(0);
   });
 });
+
+// Wave B audit F1 (DoS/UX): a prompt-injected AI (or abandoned sheets) filling the ask caps never
+// blocks the owner's own ask: the app's ask (`by: 'owner'`) evicts AI-prepared pending asks first
+// (that contact's, then the oldest), then the owner's own abandoned ones; Cancel dismisses one.
+// Each dismissal is in Activity: who prepared it and why, never the text (I-5). F6: no residue.
+describe('Wave B audit F1: the owner can always ask', () => {
+  const statementOf = (n: number) => `${STATEMENT} ${String(n)}`;
+  const aiAsk = (a: Agent, to: Agent, n: number) =>
+    a.client.proposeTerms({ to: to.id, statement: statementOf(n), recordWhenAccepted: true });
+  const ownerAsk = (a: Agent, to: Agent, n: number) =>
+    a.client.proposeTerms(
+      { to: to.id, statement: statementOf(n), recordWhenAccepted: true },
+      { by: 'owner' },
+    );
+  const pendingIds = async (a: Agent) =>
+    (await approvals(a)).filter((r) => r.status === 'pending').map((r) => r.approval_id);
+
+  it('a prompt-injected AI fills the per-contact cap: the owner still asks, the oldest AI ask goes', async () => {
+    const { a, b } = await twoAgents();
+    const ai: string[] = [];
+    for (let n = 0; n < ASK_LIMIT_PER_CONTACT; n += 1) {
+      clock.t += 1;
+      ai.push(field<string>(await aiAsk(a, b, n), 'approvalId'));
+    }
+    // The AI cannot go over the cap, nor evict anything.
+    expect(await aiAsk(a, b, 9)).toMatchObject({ status: 'rejected', code: 'ASK_LIMIT' });
+    expect(await pendingIds(a)).toHaveLength(ASK_LIMIT_PER_CONTACT);
+    clock.t += 1;
+    const mine = await ownerAsk(a, b, 10);
+    expect(mine.status).toBe('pending_approval');
+    const pending = await pendingIds(a);
+    expect(pending).toHaveLength(ASK_LIMIT_PER_CONTACT);
+    expect(pending).toContain(field<string>(mine, 'approvalId'));
+    expect(pending).not.toContain(ai[0]);
+    expect(await a.client.approvalService.read(ai[0]!)).toMatchObject({ status: 'void' });
+    // Now the AI is at the cap again and still cannot evict the owner's ask.
+    expect(await aiAsk(a, b, 11)).toMatchObject({ status: 'rejected', code: 'ASK_LIMIT' });
+    expect(await pendingIds(a)).toContain(field<string>(mine, 'approvalId'));
+    const page = await a.client.activity.list({ limit: 50 });
+    const dismissed = page.items.filter((e) => e.kind === 'ask_dismissed');
+    expect(dismissed).toEqual([
+      expect.objectContaining({
+        kind: 'ask_dismissed',
+        contactId: b.id,
+        preparedBy: 'ai',
+        reason: 'replaced',
+      }),
+    ]);
+    noStatementText(page.items, withoutCardTerms(mine));
+  });
+
+  it("the owner's own abandoned asks never block a new one (oldest replaced)", async () => {
+    const { a, b } = await twoAgents();
+    const own: string[] = [];
+    for (let n = 0; n < ASK_LIMIT_PER_CONTACT; n += 1) {
+      clock.t += 1;
+      own.push(field<string>(await ownerAsk(a, b, n), 'approvalId'));
+    }
+    clock.t += 1;
+    const again = await ownerAsk(a, b, 7);
+    expect(again.status).toBe('pending_approval');
+    expect(await pendingIds(a)).not.toContain(own[0]);
+    const page = await a.client.activity.list({ limit: 50 });
+    expect(page.items.filter((e) => e.kind === 'ask_dismissed')).toEqual([
+      expect.objectContaining({ preparedBy: 'owner', reason: 'replaced' }),
+    ]);
+  });
+
+  it('AI asks filling the total cap across contacts: the owner still asks', async () => {
+    const a = await openAgent(nextSeed++, ownerA, 'alice');
+    chain.fund(a.id, 10n * FEE_UNITS);
+    const peers: Agent[] = [];
+    for (let i = 0; i < 4; i += 1) {
+      const p = await openAgent(
+        nextSeed++,
+        new MemoryOwnerKeyStore(seed(270 + i), passphrase()),
+        `peer${String(i)}`,
+      );
+      await pairWith(clock, a, p);
+      await pairWith(clock, p, a);
+      peers.push(p);
+    }
+    let made = 0;
+    for (const p of peers.slice(0, 3)) {
+      for (let n = 0; n < ASK_LIMIT_PER_CONTACT && made < ASK_LIMIT_TOTAL; n += 1) {
+        clock.t += 1;
+        expect((await aiAsk(a, p, n)).status).toBe('pending_approval');
+        made += 1;
+      }
+    }
+    clock.t += 1;
+    expect((await aiAsk(a, peers[3]!, 0)).status).toBe('pending_approval');
+    made += 1;
+    expect(made).toBe(ASK_LIMIT_TOTAL);
+    expect(await aiAsk(a, peers[3]!, 1)).toMatchObject({ code: 'ASK_LIMIT' });
+    clock.t += 1;
+    expect((await ownerAsk(a, peers[3]!, 2)).status).toBe('pending_approval');
+    expect(await pendingIds(a)).toHaveLength(ASK_LIMIT_TOTAL);
+  });
+
+  it('Cancel (dismissAsk) dismisses a pending ask, AI-prepared or mine; Activity says who prepared it', async () => {
+    const { a, b } = await twoAgents();
+    const ai = field<string>(await aiAsk(a, b, 1), 'approvalId');
+    clock.t += 1;
+    const mine = field<string>(await ownerAsk(a, b, 2), 'approvalId');
+    expect(await a.client.terms.dismissAsk(ai)).toBe('dismissed');
+    expect(await a.client.terms.dismissAsk(ai)).toBe('not_pending');
+    clock.t += 1;
+    expect(await a.client.terms.dismissAsk(mine)).toBe('dismissed');
+    expect(await pendingIds(a)).toEqual([]);
+    expect(await a.client.approvalService.read(ai)).toMatchObject({ status: 'void' });
+    // Its parts are void: approving it later runs nothing.
+    expect(await part(a, ai, 'envelope')).toMatchObject({ state: 'void' });
+    const page = await a.client.activity.list({ limit: 50 });
+    expect(
+      page.items
+        .filter((e) => e.kind === 'ask_dismissed')
+        .map((e) => [field<string>(e, 'preparedBy'), field<string>(e, 'reason')]),
+    ).toEqual([
+      ['owner', 'cancelled'],
+      ['ai', 'cancelled'],
+    ]);
+    noStatementText(page.items);
+    // Not an ask: a confirm request is refused, untouched.
+    const { offerId } = await asked(a, b);
+    await deliver(a, b);
+    const confirm = await b.client.respondToTerms({ envelopeId: offerId, decision: 'accept' });
+    const confirmId = field<string>(confirm, 'approvalId');
+    expect(await b.client.terms.dismissAsk(confirmId)).toBe('not_an_ask');
+    expect(await b.client.approvalService.read(confirmId)).toMatchObject({ status: 'pending' });
+  });
+});
+
+describe('Wave B audit F6: no residue', () => {
+  it('a waiting-for-credits mark goes when the scope expires (expireDue), not only on a pass', async () => {
+    const { a, b } = await twoAgents();
+    const { offerId } = await asked(a, b);
+    await deliver(a, b);
+    await confirmed(b, offerId);
+    chain.fund(a.id, 0n);
+    await deliver(b, a);
+    expect(await a.store.transaction((tx) => tx.count('ask_credit_waits'))).toBe(1);
+    clock.t += 30 * DAY;
+    await a.client.terms.expireDue();
+    expect(await a.store.transaction((tx) => tx.count('ask_credit_waits'))).toBe(0);
+  });
+
+  it('Delete history: a withdrawal row goes with its message; a kept ask keeps it', async () => {
+    const { a, b } = await twoAgents();
+    const { offerId } = await asked(a, b);
+    await a.client.respondToTerms({ envelopeId: offerId, decision: 'reject' }, { by: 'owner' });
+    expect(await a.store.transaction((tx) => tx.count('ask_withdrawals'))).toBe(1);
+    // The terms messages are kept by Delete history (04 §4.2 'terms'): the row stays with them.
+    await a.client.history.delete({ contactId: b.id, include: 'messages' });
+    expect(await a.store.transaction((tx) => tx.count('ask_withdrawals'))).toBe(1);
+    // A row whose message is deleted goes in the same transaction.
+    const sent = await a.client.sendMessage({ to: b.id, text: 'hello' } as never);
+    const id = field<string>(sent, 'envelopeId');
+    await a.store.transaction((tx) =>
+      tx.insert('ask_withdrawals', { envelope_id: id, contact_id: b.id, by: 'ai', at: clock.t }),
+    );
+    clock.t += 1;
+    await a.client.history.delete({ envelopeIds: [id], include: 'messages' });
+    expect(
+      await a.store.transaction((tx) => tx.get('ask_withdrawals', { envelope_id: id })),
+    ).toBeUndefined();
+    expect(await a.store.transaction((tx) => tx.count('ask_withdrawals'))).toBe(1);
+  });
+});

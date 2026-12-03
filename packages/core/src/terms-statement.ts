@@ -229,3 +229,137 @@ export function pendingAsksTx(
   }
   return { contact, total };
 }
+
+// --- Wave B audit F1: the owner can always ask (07 §3.5 `ask_requests`) ----------------------------
+
+/** Why a pending ask was dismissed: the app's Cancel, or the owner's new ask at a cap. */
+export type AskDismissReason = 'cancelled' | 'replaced';
+
+/** A pending statement ask of this agent: its contact, who prepared it, and when. */
+interface PendingAsk {
+  readonly approvalId: string;
+  readonly contactId: string;
+  readonly preparedBy: 'owner' | 'ai';
+  readonly createdAt: number;
+}
+
+/** The contact of this agent's own statement ask scope (an offer with `recordWhenAccepted`). */
+export function askContactOf(scopeJson: string | null): string | undefined {
+  const head = scopeHead(scopeJson);
+  if (head?.recordWhenAccepted !== true || head.decision !== 'offer') return undefined;
+  const contact = head.counterparty?.agentId;
+  return typeof contact === 'string' ? contact : undefined;
+}
+
+function pendingAskRowsTx(tx: StoreTx): PendingAsk[] {
+  const out: PendingAsk[] = [];
+  for (const row of tx.select('approvals', { status: 'pending' })) {
+    const contactId = askContactOf(row.scope_json);
+    if (contactId === undefined) continue;
+    const mark = tx.get('ask_requests', { approval_id: row.approval_id });
+    out.push({
+      approvalId: row.approval_id,
+      contactId,
+      preparedBy: mark?.prepared_by === 'owner' ? 'owner' : 'ai',
+      createdAt: row.created_at,
+    });
+  }
+  return out;
+}
+
+/**
+ * Dismisses one pending statement ask in the caller's transaction: the request is void with its
+ * open parts (approving it later runs nothing), and `ask_requests` says who prepared it and why,
+ * for Activity. False when it is not pending (nothing written).
+ */
+export function dismissAskTx(
+  tx: StoreTx,
+  approvalId: string,
+  contactId: string,
+  reason: AskDismissReason,
+  now: number,
+): boolean {
+  const changed = tx.update(
+    'approvals',
+    { approval_id: approvalId, status: 'pending' },
+    { status: 'void', decided_at: now },
+  );
+  if (changed !== 1) return false;
+  tx.update(
+    'commitment_parts',
+    { approval_id: approvalId, state: { in: ['unclaimed', 'claimed'] } },
+    { state: 'void', void_reason: 'void', updated_at: now },
+  );
+  const mark = tx.get('ask_requests', { approval_id: approvalId });
+  if (mark === undefined) {
+    tx.insert('ask_requests', {
+      approval_id: approvalId,
+      contact_id: contactId,
+      prepared_by: 'ai',
+      dismissed: reason,
+      at: now,
+    });
+  } else {
+    tx.update('ask_requests', { approval_id: approvalId }, { dismissed: reason, at: now });
+  }
+  return true;
+}
+
+const preparedRank = (p: PendingAsk): number => (p.preparedBy === 'owner' ? 1 : 0);
+
+/**
+ * The owner's ask (the app, never an MCP tool) at a cap: dismisses pending asks until it fits, in
+ * the transaction that writes the owner's request. AI-prepared ones first, then the owner's own
+ * abandoned ones; over the per-contact cap only that contact's, over the total that contact's
+ * first; oldest first. So neither a prompt-injected AI nor closed sheets block the owner's ask.
+ */
+export function admitOwnerAskTx(tx: StoreTx, contactId: string, now: number): boolean {
+  pruneAskRequestsTx(tx);
+  for (let guard = 0; guard <= ASK_LIMIT_TOTAL; guard += 1) {
+    const w = pendingAsksTx(tx, contactId);
+    const overContact = w.contact >= ASK_LIMIT_PER_CONTACT;
+    if (!overContact && w.total < ASK_LIMIT_TOTAL) return true;
+    const victim = pendingAskRowsTx(tx)
+      .filter((p) => !overContact || p.contactId === contactId)
+      .sort(
+        (x, y) =>
+          preparedRank(x) - preparedRank(y) ||
+          Number(x.contactId !== contactId) - Number(y.contactId !== contactId) ||
+          x.createdAt - y.createdAt ||
+          (x.approvalId < y.approvalId ? -1 : x.approvalId > y.approvalId ? 1 : 0),
+      )[0];
+    if (victim === undefined) return false;
+    dismissAskTx(tx, victim.approvalId, victim.contactId, 'replaced', now);
+  }
+  return false;
+}
+
+/** Wave B audit F6 (07 §3.5): undismissed `ask_requests` rows whose request is no longer pending. */
+export function pruneAskRequestsTx(tx: StoreTx): number {
+  let n = 0;
+  for (const row of tx.select('ask_requests', { dismissed: 'no' })) {
+    const a = tx.get('approvals', { approval_id: row.approval_id });
+    if (a?.status !== 'pending') n += tx.delete('ask_requests', { approval_id: row.approval_id });
+  }
+  return n;
+}
+
+/**
+ * Wave B audit F6 (07 §3.5 `ask_credit_waits`): a mark whose ask can no longer record goes (not
+ * approved, or its Record part no longer unclaimed: void on expiry, decline or withdraw, or claimed).
+ */
+export function pruneCreditWaitsTx(tx: StoreTx): number {
+  let n = 0;
+  for (const row of tx.select('ask_credit_waits')) {
+    const a = tx.get('approvals', { approval_id: row.approval_id });
+    const live =
+      a?.status === 'approved' &&
+      tx.count('commitment_parts', {
+        approval_id: row.approval_id,
+        part: 'record',
+        state: 'unclaimed',
+      }) === 1;
+    if (!live) n += tx.delete('ask_credit_waits', { approval_id: row.approval_id });
+  }
+  return n;
+}

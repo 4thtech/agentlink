@@ -716,3 +716,66 @@ describe('AGREE-NODE: the ask state per message', () => {
     expect(JSON.stringify(shown)).not.toContain('TTTT');
   });
 });
+
+// Wave B audit F5: the receipt reads of one Messages page share one time budget (3 s in all), so a
+// page with many recorded asks never waits 3 s per ask.
+describe('Wave B audit F5: one receipt budget per page', () => {
+  it('five recorded asks whose receipt read hangs: the page answers after about 3 s in all', async () => {
+    vi.useFakeTimers();
+    try {
+      const VALID = 1_800_600_000;
+      const items: MessageItem[] = [1, 2, 3, 4, 5].map((n) => ({
+        id: `env_${String(n).repeat(22)}`,
+        at: 1_800_000_000 + n,
+        type: 'offer',
+        text: '',
+        files: [],
+        proof: false,
+        size: 30,
+        status: 'sent',
+        receipt: false,
+      }));
+      const getProof = vi.fn(() => new Promise<never>(() => undefined));
+      const client = {
+        agentId: 'a',
+        getProof,
+        messages: {
+          conversations: () => Promise.reject(new Error('unused')),
+          list: () => Promise.resolve({ items }),
+        },
+        asks: {
+          state: () =>
+            Promise.resolve({
+              side: 'asker',
+              state: 'recorded',
+              contactId: BOB,
+              termsId: 'T'.repeat(22),
+              version: 1,
+              validUntil: VALID,
+              receiptDueBy: VALID + 259_200,
+            }),
+        },
+      } as unknown as LocalUiReadClient;
+      const context: LocalUiContext = {
+        client,
+        ownerContext: () => Promise.resolve(undefined),
+        applyOwnerAction: () => Promise.reject(new Error('no')),
+        now: () => 1_800_000_000_000,
+      };
+      let done: LocalUiResult | undefined;
+      void callBox(context, BOB, 'box=out').then((r) => {
+        done = r;
+      });
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(done).toBeDefined();
+      // Only the first read ran; the rest had no time left and show as still recording.
+      expect(getProof).toHaveBeenCalledTimes(1);
+      const shown = (bodyOf(done!)['items'] as Record<string, unknown>[]).map(
+        (i) => (i['ask'] as Record<string, unknown>)['state'],
+      );
+      expect(shown).toEqual(Array(5).fill('confirmed_recording'));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

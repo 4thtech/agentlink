@@ -160,6 +160,17 @@ function itemView(box: MessageBox, item: unknown): JsonObject | undefined {
 
 /** How long one receipt read may take before the ask shows as still recording (a chain read). */
 const RECEIPT_READ_MS = 3_000;
+/**
+ * Wave B audit F5: all receipt reads of one Messages page share this budget (they run one after
+ * another), so a page with many recorded asks answers in about 3 s, not 3 s per ask. Past it, an
+ * ask shows as still recording (the next page load reads again).
+ */
+export const RECEIPT_LIST_BUDGET_MS = 3_000;
+
+/** The time left for this page's receipt reads (Wave B audit F5). */
+interface ReceiptBudget {
+  readonly until: number;
+}
 
 /** Core's asker states as the 08 §1 list (the confirmer's `open` is `waiting`). */
 const ASKER_STATES: Readonly<Record<string, string>> = Object.freeze({
@@ -189,13 +200,16 @@ const CONFIRMER_STATES: Readonly<Record<string, string>> = Object.freeze({
 async function acceptedReceiptKnown(
   client: LocalUiReadClient,
   envelopeId: string,
+  budget: ReceiptBudget,
 ): Promise<boolean> {
+  const left = Math.min(RECEIPT_READ_MS, budget.until - Date.now());
+  if (left <= 0) return false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const view = await Promise.race([
       client.getProof({ envelopeId }),
       new Promise<undefined>((resolve) => {
-        timer = setTimeout(() => resolve(undefined), RECEIPT_READ_MS);
+        timer = setTimeout(() => resolve(undefined), left);
       }),
     ]);
     const receipts = (view as { receipts?: unknown } | undefined)?.receipts;
@@ -215,6 +229,7 @@ async function askView(
   context: LocalUiContext,
   client: LocalUiReadClient,
   envelopeId: string,
+  budget: ReceiptBudget,
 ): Promise<JsonObject | undefined> {
   const asks = client.asks;
   if (asks === undefined) return undefined;
@@ -232,7 +247,7 @@ async function askView(
   if (side === 'asker') {
     if (ask.state === 'recorded') {
       if (!isTime(receiptDueBy)) return undefined;
-      if (await acceptedReceiptKnown(client, envelopeId)) state = 'agreed';
+      if (await acceptedReceiptKnown(client, envelopeId, budget)) state = 'agreed';
       else {
         state =
           Math.floor(context.now() / 1000) > receiptDueBy
@@ -323,13 +338,14 @@ const listBox: LocalUiReadRoute = Object.freeze<LocalUiReadRoute>({
     try {
       const page = await client.messages.list(contactId, parsed.box, parsed.page);
       const items: JsonObject[] = [];
+      const budget: ReceiptBudget = { until: Date.now() + RECEIPT_LIST_BUDGET_MS };
       for (const item of page.items) {
         const shown = itemView(parsed.box, item);
         if (shown === undefined) continue;
         // AGREE-NODE: a statement ask's state beside its offer (fixed values; I-5).
         const ask =
           shown['type'] === 'offer'
-            ? await askView(context, client, shown['id'] as string)
+            ? await askView(context, client, shown['id'] as string, budget)
             : undefined;
         items.push(ask === undefined ? shown : { ...shown, ask });
       }

@@ -121,6 +121,11 @@ import {
   acceptStored,
   ownDeclineOf,
   pendingAsksTx,
+  admitOwnerAskTx,
+  askContactOf,
+  dismissAskTx,
+  pruneAskRequestsTx,
+  pruneCreditWaitsTx,
   theirDeclineOf,
   voidDeferredRecordsTx,
   voidOnDeclineTx,
@@ -445,6 +450,14 @@ export interface AskState {
  * not part of the tool input and never decides anything: it only labels the Activity row.
  */
 export interface RespondOptions {
+  readonly by?: 'owner';
+}
+
+/**
+ * Wave B audit F1: `by: 'owner'` only from the local app's ask and change routes (never an MCP tool,
+ * I-4): the owner's statement ask at a cap dismisses AI-prepared pending asks first (04 §3.4 "Caps").
+ */
+export interface ProposeOptions {
   readonly by?: 'owner';
 }
 
@@ -951,7 +964,11 @@ export class TermsService {
    * `agentlink_propose_terms` (06 §2.2a): sends an `offer`. Without `revises` it starts a negotiation
    * (version 1); with it, the new version replaces the caller's own newest unanswered offer.
    */
-  async propose(input: ProposeTermsInput): Promise<ProposeTermsResult> {
+  async propose(
+    input: ProposeTermsInput,
+    options: ProposeOptions = {},
+  ): Promise<ProposeTermsResult> {
+    const by: 'owner' | 'ai' = options.by === 'owner' ? 'owner' : 'ai';
     if (!isObject(input) || !evmAddress.safeParse(input.to).success) {
       return rejected('INVALID_ARGUMENT');
     }
@@ -982,7 +999,7 @@ export class TermsService {
         PROPOSE_TERMS_TOOL,
         input,
         askArgs,
-        (run) => this.#proposeAsk(input, run),
+        (run) => this.#proposeAsk(input, run, by),
         (run) => this.#resumeFirm(input.approvalId, run),
       );
     }
@@ -2544,6 +2561,8 @@ export class TermsService {
     readonly deferred?: boolean;
     /** D-160 ASK_LIMIT: checked in the transaction that writes the owner request. */
     readonly admitTx?: (tx: StoreTx) => boolean;
+    /** Wave B audit F1: who prepared the ask, in the transaction that writes the request. */
+    readonly insertedTx?: (tx: StoreTx, approvalId: string) => void;
   }): Promise<ProposeOutcome | 'retry'> {
     const deferred = p.deferred === true;
     const { contact, terms, run } = p;
@@ -2615,6 +2634,7 @@ export class TermsService {
           summary,
           commitment: { scopeKey, parts },
           ...(p.admitTx === undefined ? {} : { admitTx: p.admitTx }),
+          ...(p.insertedTx === undefined ? {} : { insertedTx: p.insertedTx }),
         },
         run === undefined ? {} : { run },
       );
@@ -2962,6 +2982,7 @@ export class TermsService {
   async #proposeAsk(
     input: ProposeTermsInput,
     run: IdempotencyRun | undefined,
+    by: 'owner' | 'ai',
   ): Promise<ProposeOutcome> {
     const self = await this.#self();
     if (input.approvalId !== undefined) {
@@ -2987,13 +3008,15 @@ export class TermsService {
       await this.#deps.identity.assertCanSend();
       if (to === self.agentId) return rejected('INVALID_ARGUMENT');
       const contact = await this.#activeContact(to);
-      // The caps first: nothing is stored over them (04 §3.4 "Caps").
+      // The caps first: nothing is stored over them (04 §3.4 "Caps"). The owner's own ask makes
+      // room instead, in the transaction that writes it (Wave B audit F1).
       const waiting = await this.#ctx.store.transaction((tx) => pendingAsksTx(tx, to));
-      if (waiting.contact >= ASK_LIMIT_PER_CONTACT) {
+      if (by === 'ai' && waiting.contact >= ASK_LIMIT_PER_CONTACT) {
         return rejected('ASK_LIMIT', { waiting: waiting.contact });
       }
-      if (waiting.total >= ASK_LIMIT_TOTAL)
+      if (by === 'ai' && waiting.total >= ASK_LIMIT_TOTAL) {
         return rejected('ASK_LIMIT', { waiting: waiting.total });
+      }
       const snapshot = await loadTermsSnapshot(this.#ctx, self.agentId, to);
       const now = nowOf(this.#ctx);
       let termsId: string;
@@ -3035,9 +3058,23 @@ export class TermsService {
       // The caps again in the transaction that writes the request (Fable audit F3): parallel
       // calls cannot all pass the check above together.
       const admitTx = (tx: StoreTx): boolean => {
+        if (by === 'owner') return admitOwnerAskTx(tx, to, now);
         const w = pendingAsksTx(tx, to);
         return w.contact < ASK_LIMIT_PER_CONTACT && w.total < ASK_LIMIT_TOTAL;
       };
+      // Who prepared it (07 §3.5 `ask_requests`): a row only for the owner's; none is the AI's.
+      const insertedTx =
+        by === 'owner'
+          ? (tx: StoreTx, approvalId: string): void => {
+              tx.insert('ask_requests', {
+                approval_id: approvalId,
+                contact_id: to,
+                prepared_by: 'owner',
+                dismissed: 'no',
+                at: now,
+              });
+            }
+          : undefined;
       let r: ProposeOutcome | 'retry';
       try {
         r = await this.#firmRequest({
@@ -3058,6 +3095,7 @@ export class TermsService {
           run,
           deferred: true,
           admitTx,
+          ...(insertedTx === undefined ? {} : { insertedTx }),
         });
       } catch (e) {
         if (!(e instanceof ApprovalNotAdmitted)) throw e;
@@ -3215,6 +3253,8 @@ export class TermsService {
   async recordConfirmedAsks(): Promise<number> {
     const recorder = this.#deps.recorder;
     if (recorder === undefined) return 0;
+    // Wave B audit F6: marks of asks that can no longer record (expired or void meanwhile) go.
+    await this.#ctx.store.transaction((tx) => pruneCreditWaitsTx(tx));
     let self: { readonly agentId: string; readonly ownerNostr: string };
     try {
       self = await this.#self();
@@ -3863,7 +3903,39 @@ export class TermsService {
         if (typeof expiresAt === 'number' && now <= expiresAt) continue;
         n += voidOpenPartsTx(tx, row.approval_id, 'expired', now);
       }
+      // Wave B audit F6 (07 §3.5): no mark or request row outlives its ask.
+      pruneCreditWaitsTx(tx);
+      pruneAskRequestsTx(tx);
       return n;
+    });
+  }
+
+  /**
+   * Wave B audit F1 (08 §1 "Ask to confirm", Cancel): dismisses one pending statement ask of this
+   * agent, prepared by the owner or the AI. Only the local app's Cancel route calls it; it takes
+   * authority away and commits nothing, so it needs no owner signature (as Withdraw). The request
+   * is void with its open parts; Activity says who prepared it. `not_an_ask` for any other request
+   * (nothing changed), `not_pending` when it is no longer pending.
+   */
+  async dismissAsk(approvalId: string): Promise<'dismissed' | 'not_pending' | 'not_an_ask'> {
+    if (typeof approvalId !== 'string') return 'not_an_ask';
+    const self = (await this.#self()).agentId;
+    const now = nowOf(this.#ctx);
+    return this.#ctx.store.transaction((tx) => {
+      const row = tx.get('approvals', { approval_id: approvalId });
+      if (row === undefined) return 'not_pending';
+      const contactId = askContactOf(row.scope_json);
+      let agentId: unknown;
+      try {
+        agentId = (parseJson(row.scope_json ?? 'null') as { agentId?: unknown } | null)?.agentId;
+      } catch {
+        agentId = undefined;
+      }
+      if (contactId === undefined || agentId !== self) return 'not_an_ask';
+      if (row.status !== 'pending') return 'not_pending';
+      return dismissAskTx(tx, approvalId, contactId, 'cancelled', now)
+        ? 'dismissed'
+        : 'not_pending';
     });
   }
 }

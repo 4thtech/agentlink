@@ -427,6 +427,9 @@ export const TERMS_PATHS = Object.freeze({
   send: '/api/ui/terms/send',
   decline: '/api/ui/terms/decline',
   withdraw: '/api/ui/terms/withdraw',
+  // Wave B audit F1: dismiss a pending ask or change request (the sheet's close, or Dismiss on an
+  // AI-prepared one). No presence: it only takes authority away.
+  cancel: '/api/ui/terms/cancel',
 } as const);
 
 export type LocalUiTermsStep = keyof typeof TERMS_PATHS;

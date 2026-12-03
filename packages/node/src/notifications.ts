@@ -22,7 +22,8 @@
 //   (`asks`: contact ID, the ask's opaque envelope ID and a fixed state; never the statement) and the
 //   record keeps which ask was already told in which state (`asks`, `<o|a|d|w>:<id>`, IDs only), so
 //   each is told once. A record without that memory (new, or kept from before) only notes the asks
-//   of its first look (no backfill). A contact's `confirm` item is coalesced: asks within
+//   of its first look (no backfill). A contact's ask item of each kind (Wave B audit F3: `confirm`,
+//   `agreed`, `declined` and `withdrawn` alike) is coalesced: asks within
 //   NOTIFICATION_CONFIRM_COALESCE_SECONDS of its time add to its count and keep its time (no new
 //   alert); an ask beyond the 5 shown per contact (`shown: false`) is noted and never told; a
 //   withdraw is told only for an ask that was told.
@@ -58,6 +59,37 @@ export interface NotificationRecord {
  * items and 2,000 seen events.
  */
 const MAX_ASK_KEYS = 500;
+
+/** Wave B audit F3: the keys of the asks in this look (each ask's open key and its state's key). */
+function liveAskKeys(asks: readonly NotificationAsk[]): Set<string> {
+  const LETTER = { open: 'o', agreed: 'a', declined: 'd', withdrawn: 'w' } as const;
+  const live = new Set<string>();
+  for (const a of asks) {
+    if (!plainObject(a) || typeof a.askId !== 'string' || !Object.hasOwn(LETTER, a.state)) continue;
+    live.add(`o:${a.askId}`);
+    live.add(`${LETTER[a.state]}:${a.askId}`);
+  }
+  return live;
+}
+
+/**
+ * Wave B audit F3: at most MAX_ASK_KEYS, dropping the oldest keys of asks no longer in the look
+ * first, so an ask still open is never told again because its key was evicted. Only when the asks
+ * in the look alone are over the bound are the oldest of them dropped.
+ */
+function trimAskKeys(keys: readonly string[], live: ReadonlySet<string>): string[] {
+  let over = keys.length - MAX_ASK_KEYS;
+  if (over <= 0) return [...keys];
+  const out: string[] = [];
+  for (const k of keys) {
+    if (over > 0 && !live.has(k)) {
+      over -= 1;
+      continue;
+    }
+    out.push(k);
+  }
+  return out.slice(-MAX_ASK_KEYS);
+}
 const ASK_ID = /^[A-Za-z0-9_-]{16,64}$/;
 const ASK_KEY = /^[oadw]:[A-Za-z0-9_-]{16,64}$/;
 
@@ -362,24 +394,22 @@ export function createNotificationStore(
             // Told only for an ask the confirmer was told about (noted counts).
             if (a.state === 'withdrawn' && !told.has(`o:${a.askId}`)) continue;
             if (!note(`${letter}:${a.askId}`)) continue;
-            if (a.state === 'open') {
-              if (a.shown === false) continue;
-              const id = notificationId('confirm', a.contactId);
-              const before = byId.get(id);
-              const inWindow =
-                before !== undefined && t - before.at < NOTIFICATION_CONFIRM_COALESCE_SECONDS;
-              const count = before === undefined || before.read ? 1 : before.count + 1;
-              byId.set(id, item('confirm', count, inWindow ? before.at : t, false, a.contactId));
-            } else {
-              const kind = a.state;
-              const id = notificationId(kind, a.contactId);
-              const before = byId.get(id);
-              const count = before === undefined || before.read ? 1 : before.count + 1;
-              byId.set(id, item(kind, count, t, false, a.contactId));
-            }
+            if (a.state === 'open' && a.shown === false) continue;
+            const kind: NotificationKind = a.state === 'open' ? 'confirm' : a.state;
+            // Wave B audit F3: every ask kind is coalesced per contact over the window, so a
+            // contact cycling ask and withdraw raises one alert per 10 minutes, not one per pass.
+            // Wave B audit F4 (accepted as designed): an item read and then counted again inside
+            // the window keeps its time, so it is unread with no new alert. Nothing commits
+            // without the presence sheet, so a quieter re-count is the safe side.
+            const id = notificationId(kind, a.contactId);
+            const before = byId.get(id);
+            const inWindow =
+              before !== undefined && t - before.at < NOTIFICATION_CONFIRM_COALESCE_SECONDS;
+            const count = before === undefined || before.read ? 1 : before.count + 1;
+            byId.set(id, item(kind, count, inWindow ? before.at : t, false, a.contactId));
           }
           if (noting || added.length > 0) {
-            askKeys = [...(askKeys ?? []), ...added].slice(-MAX_ASK_KEYS);
+            askKeys = trimAskKeys([...(askKeys ?? []), ...added], liveAskKeys(signals.asks));
           }
         }
         const until = signals.scannedUntil;

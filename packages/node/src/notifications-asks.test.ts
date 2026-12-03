@@ -324,3 +324,57 @@ describe('gatherAsks (core ask states to signals)', () => {
     expect(await gather()).toBeDefined();
   });
 });
+
+// Wave B audit F3: every ask kind is coalesced over 10 minutes, and the keys of asks still in the
+// look are never evicted past 500 (so an open ask is never told twice).
+describe('Wave B audit F3', () => {
+  it('a contact cycling ask and withdraw: one withdrawn alert per 10 minutes, not one per pass', async () => {
+    const { store, c } = await started();
+    await store.observe({ asks: [open(A, 1)] });
+    await store.observe({ asks: [ended(A, 1, 'withdrawn')] });
+    const first = c.now();
+    for (let i = 2; i <= 6; i += 1) {
+      c.advance(30);
+      await store.observe({ asks: [open(A, i)] });
+      c.advance(30);
+      await store.observe({ asks: [ended(A, i, 'withdrawn')] });
+    }
+    let withdrawn = (await store.list()).find((i) => i.kind === 'withdrawn');
+    expect(withdrawn).toMatchObject({ ref: A, count: 6, at: first });
+    // Agreed and declined alike.
+    await store.observe({ asks: [ended(B, 20, 'declined')] });
+    const declinedAt = c.now();
+    c.advance(60);
+    await store.observe({ asks: [ended(B, 21, 'declined')] });
+    expect((await store.list()).find((i) => i.kind === 'declined')).toMatchObject({
+      count: 2,
+      at: declinedAt,
+    });
+    // Past the window the next one is news again.
+    c.advance(NOTIFICATION_CONFIRM_COALESCE_SECONDS);
+    await store.observe({ asks: [open(A, 7)] });
+    await store.observe({ asks: [ended(A, 7, 'withdrawn')] });
+    withdrawn = (await store.list()).find((i) => i.kind === 'withdrawn');
+    expect(withdrawn).toMatchObject({ count: 7, at: c.now() });
+  });
+
+  it('over 500 keys: closed asks go first, an ask still open is never told again', async () => {
+    const { store, persistence } = await started();
+    await store.observe({ asks: [open(A, 1)] });
+    await store.markRead(`confirm-${A}`);
+    // 600 other asks end (agreed) while A's first ask stays open in every look.
+    for (let i = 0; i < 600; i += 50) {
+      const batch = Array.from({ length: 50 }, (_, j) => ended(B, 1000 + i + j, 'agreed'));
+      await store.observe({ asks: [open(A, 1), ...batch] });
+    }
+    const keys = (persistence.last() as { asks: string[] }).asks;
+    expect(keys.length).toBeLessThanOrEqual(500);
+    expect(keys).toContain(`o:${env(1)}`);
+    // Seen again: still read, count unchanged (no second alert).
+    await store.observe({ asks: [open(A, 1)] });
+    expect((await store.list()).find((i) => i.kind === 'confirm')).toMatchObject({
+      count: 1,
+      read: true,
+    });
+  });
+});

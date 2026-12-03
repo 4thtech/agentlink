@@ -681,12 +681,13 @@ describe(
       // Version 24 (M1-7j, D-158): two nullable identity columns appended
       // (sqlite-store-v24.test.ts). Versions 1 to 23 keep their statements.
       expect(MIGRATIONS[23]?.statements).toHaveLength(2);
-      // Version 25 (AGREE-NODE, D-160): two new tables only (sqlite-store-v25.test.ts). Versions 1
-      // to 24 keep their statements.
+      // Version 25 (AGREE-NODE, D-160): three new tables only (sqlite-store-v25.test.ts; the third,
+      // `ask_requests`, Wave B audit F1). Versions 1 to 24 keep their statements.
       const v25 = MIGRATIONS[24]?.statements ?? [];
       expect(v25.filter((s) => s.startsWith('CREATE TABLE')).map((s) => s.split('"')[1])).toEqual([
         'ask_credit_waits',
         'ask_withdrawals',
+        'ask_requests',
       ]);
       expect(v25.every((s) => !s.startsWith('ALTER TABLE'))).toBe(true);
     });
