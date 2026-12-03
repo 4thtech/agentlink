@@ -1,5 +1,5 @@
 # AgentLink — sync board
-_Updated 2026-11-23 by @talirezun_
+_Updated 2026-12-03 by @talirezun_
 
 ## Area ownership
 | Area | Repo / paths | Lead | Review |
@@ -18,6 +18,7 @@ _Updated 2026-11-23 by @talirezun_
 | 0.5.17 (nostr.data.haus replaces offchain.pub; first Windows in-app update) | @talirezun (agents) | done 22 Nov | LIVE: npm latest 0.5.17, GitHub release v0.5.17, signed desktop update; release PR #863, version PR #864, docs PR #865, wiki #44. Owner confirmed Windows in-app update 0.5.16 → 0.5.17 and Mac. Next: 0.5.18 shared server connection (off by default) | 2026-11-22 |
 | 0.5.18 (shared server connection, off by default; D-159) | @talirezun (agents) | done 23 Nov | LIVE: npm latest 0.5.18, GitHub release v0.5.18, signed desktop update; release PR #866, version PR #867, docs PR #868, wiki #45. Next: 0.5.19 polish (copy, test stability, shared-link hardening, terminal app hosts the link, knowledge trim, wiki sync from main) | 2026-11-23 |
 | 0.5.19 (Message network wording, shared-connection hardening, steadier tests, wiki sync from main) | @talirezun (agents) | done 23 Nov | LIVE: npm latest 0.5.19, GitHub release v0.5.19, signed desktop update; release PR #869, version PR #870, docs PR #871, wiki #46. Next: shared connection on by default after field use; mainnet items (on-chain spending allowance, signed Mac helper) | 2026-11-23 |
+| 0.5.20 (campaign-2 contracts, testnet reset, fresh free credits, Base Sepolia proofs) | @talirezun (agents) | done 3 Dec | LIVE: npm latest 0.5.20, signed desktop update; docs PR #875, wiki #47. occ-v2-contracts #33/#34 merged; Chiado campaign-2 smoke passed. Next: agreement flow "Ask to confirm" (D-160, #873), Wave A: agree/core, agree/ai-copy (done), agree/credits-ux, agree/chiado-on | 2026-12-03 |
 | Cloud agent as 0.6.0 | @talirezun (agents) | ready | groundwork merged (D-131 spec #541, core M2-3a #548); starts after the visual refresh | 2026-10-27 |
 | Desktop apps (Mac/Windows, unsigned early builds, D-145) | @talirezun (agents) | in-progress | Touch ID in the app now works on a real Mac (owner tested 12 Nov); next: bring onto the 0.5.0 redesign, release as 0.5.1 | 2026-11-12 |
 | UX redesign (design-1112: My IDs, People, Settings, Activity, restore in the app D-147) | @talirezun (agents) | done 12 Nov | merged #802; released as 0.5.0 (npm latest pending owner click); docs #805 | 2026-11-12 |
