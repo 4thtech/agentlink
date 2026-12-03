@@ -187,6 +187,31 @@ describe('ask notifications in the store', () => {
     expect(JSON.stringify(persistence.last())).not.toContain(CANARY);
   });
 
+  it('the ask memory is bounded, so the record fits the ID folder file (192 KiB)', async () => {
+    const { store, persistence } = await started();
+    const many = Array.from({ length: 700 }, (_, i) => ended(A, i, 'declined'));
+    await store.observe({ asks: many });
+    const record = persistence.last() as { asks: string[] };
+    expect(record.asks.length).toBe(500);
+    // Worst case: 200 items, 2,000 seen events and the full ask memory.
+    const item = {
+      id: `messages-${A}`,
+      kind: 'messages',
+      ref: A,
+      count: 9999,
+      at: T0,
+      read: false,
+    };
+    const worst = {
+      v: 1,
+      cursor: T0,
+      items: Array.from({ length: 200 }, () => item),
+      seen: Array.from({ length: 2000 }, (_, i) => `m${A}:${String(T0 + i)}:9999`),
+      asks: record.asks,
+    };
+    expect(Buffer.byteLength(`${JSON.stringify(worst)}\n`)).toBeLessThan(192 * 1024);
+  });
+
   it('an ask with a malformed contact or ID is ignored', async () => {
     const { store } = await started();
     await store.observe({

@@ -23,6 +23,14 @@ export const NOTIFY_STRINGS = {
   files: (n: number): string =>
     n === 1 ? 'A file arrived from ' : `${String(n)} files arrived from `,
   personLine: 'Open Home',
+  // AGREE-NOTIFY (D-160; 11 §5.16): the asks. Only the contact and a fixed phrase, never the text.
+  aContactStart: 'A contact',
+  confirm: (n: number): string =>
+    n === 1 ? ' asks you to confirm' : ` asks you to confirm ${String(n)} things`,
+  agreed: ' confirmed · Proof recorded',
+  declined: ' declined',
+  withdrawn: ' withdrew their ask',
+  askLine: 'Open the conversation',
   update: 'A new version of AgentLink is ready',
   updateLine: 'Settings › Updates',
   network: "Can't reach the message network",

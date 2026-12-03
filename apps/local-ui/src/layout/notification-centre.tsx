@@ -10,6 +10,10 @@
 //   (`nameSource: 'owner'`, as Start here and the connections map do), as bold React text. A name
 //   the contact chose for themselves, or an unknown ref, is "a contact". Items never carry text, a
 //   file name or a link (N4).
+// - AGREE-NOTIFY (D-160; 11 §5.16): the ask rows, "{name} asks you to confirm" (with the coalesced
+//   count), "{name} confirmed · Proof recorded", "{name} declined", "{name} withdrew their ask". Only
+//   the contact and a fixed phrase, never the statement (I-5). A row opens the person on Home (the
+//   conversation and its card); nothing confirms from here.
 // - On a phone the centre is a sheet across the width (shell.css).
 // - It also keeps the tab title's number and the favicon dot in step (attention.ts).
 import { useCallback, useEffect, useRef, useState, type ReactElement, type RefObject } from 'react';
@@ -41,6 +45,10 @@ export function targetOf(item: NotificationItem): string {
       return '/advanced/network';
     case 'messages':
     case 'files':
+    case 'confirm':
+    case 'agreed':
+    case 'declined':
+    case 'withdrawn':
       // The person's conversation opens on Home (Home checks the ID against its own people).
       return item.ref !== undefined && /^0x[0-9a-f]{40}$/.test(item.ref)
         ? `${HOME_PATH}#person=${item.ref}`
@@ -77,6 +85,10 @@ const ICON: Readonly<Record<NotificationItem['kind'], ShellIconName>> = {
   update: 'rocket',
   network: 'relays',
   devices: 'idcard',
+  confirm: 'check',
+  agreed: 'proofs',
+  declined: 'stream',
+  withdrawn: 'stream',
 };
 
 const TONE: Readonly<Record<NotificationItem['kind'], string>> = {
@@ -86,6 +98,10 @@ const TONE: Readonly<Record<NotificationItem['kind'], string>> = {
   update: 'accent',
   network: 'neutral',
   devices: 'warning',
+  confirm: 'accent',
+  agreed: 'accent',
+  declined: 'neutral',
+  withdrawn: 'neutral',
 };
 
 /** Groups (PLAN-NOTIFY §4.1): approvals waiting first, then unread, then read. */
@@ -133,6 +149,27 @@ function Sentence({
       return <>{S.network}</>;
     case 'devices':
       return <>{S.devices}</>;
+    // AGREE-NOTIFY: the person first ("A contact" when the owner gave no name).
+    case 'confirm':
+    case 'agreed':
+    case 'declined':
+    case 'withdrawn': {
+      const first = who === undefined ? S.aContactStart : <b>{who}</b>;
+      const phrase =
+        item.kind === 'confirm'
+          ? S.confirm(item.count)
+          : item.kind === 'agreed'
+            ? S.agreed
+            : item.kind === 'declined'
+              ? S.declined
+              : S.withdrawn;
+      return (
+        <>
+          {first}
+          {phrase}
+        </>
+      );
+    }
   }
 }
 
@@ -143,6 +180,10 @@ const SECOND_LINE: Readonly<Record<NotificationItem['kind'], string>> = {
   update: S.updateLine,
   network: S.networkLine,
   devices: S.devicesLine,
+  confirm: S.askLine,
+  agreed: S.askLine,
+  declined: S.askLine,
+  withdrawn: S.askLine,
 };
 
 function Row({

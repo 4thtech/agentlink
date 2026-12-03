@@ -272,7 +272,9 @@ describe('AGREE-NOTIFY: ask notifications (D-160; 11 §5.16; I-5)', () => {
         ).toBeUndefined();
       }
       expect(
-        parseCoreMessage(line({ v: 1, type: 'notify', kind, count: 1, name: 'Deliver 15 Dec: €500' })),
+        parseCoreMessage(
+          line({ v: 1, type: 'notify', kind, count: 1, name: 'Deliver 15 Dec: €500' }),
+        ),
       ).toBeUndefined();
       expect(
         parseCoreMessage(line({ v: 1, type: 'notify', kind, count: 1, name: '', target: 'apr_x' })),

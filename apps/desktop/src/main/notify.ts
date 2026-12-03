@@ -16,6 +16,10 @@
 //   messages and files add up; a name stays only while it is the same person.
 // - NOTIFY-FOCUS: while the AgentLink window is focused, no alert is shown at all (the in-app notification
 //   centre, the tray and the dock badge still update from the core).
+// - AGREE-NOTIFY (D-160; 11 §5.16): the ask kinds `confirm` ("{name} asks you to confirm", "… {n}
+//   things"), `agreed` ("{name} confirmed · Proof recorded"), `declined` and `withdrawn`. Only the
+//   contact (an owner-given name, else "A contact") and a fixed phrase: never the statement. A click
+//   opens that person's conversation (the card); nothing confirms from a notification.
 // - Electron drops a notification's click handler once the object is collected, so each shown one
 //   is held until it is clicked or closed (at most MAX_HELD).
 import {
@@ -39,6 +43,10 @@ export const NOTIFY_TITLES: Readonly<Record<NotifyKind, string>> = Object.freeze
   messages: 'New message',
   files: 'File received',
   update: 'Update ready',
+  confirm: 'Ask to confirm',
+  agreed: 'Agreed',
+  declined: 'Ask declined',
+  withdrawn: 'Ask withdrawn',
 });
 /** The title of an update that is only available (count 1; count 2 is ready to install). */
 export const UPDATE_AVAILABLE_TITLE = 'Update available';
@@ -49,6 +57,10 @@ export const NOTIFY_ROUTES: Readonly<Record<NotifyKind, ShowRoute>> = Object.fre
   messages: 'inbox',
   files: 'files',
   update: 'updates',
+  confirm: 'inbox',
+  agreed: 'inbox',
+  declined: 'inbox',
+  withdrawn: 'inbox',
 });
 
 /** Shown notifications held for their click handler. */
@@ -62,7 +74,9 @@ export function notificationText(
 ): { readonly title: string; readonly body: string } {
   const title = NOTIFY_TITLES[kind];
   const n = String(count);
-  const named = name !== '' && (kind === 'messages' || kind === 'files');
+  const named = name !== '' && kind !== 'approvals' && kind !== 'update';
+  // AGREE-NOTIFY: who, for the ask kinds (an owner-given name, else "A contact").
+  const who = named ? name : 'A contact';
   switch (kind) {
     case 'approvals':
       return {
@@ -84,6 +98,24 @@ export function notificationText(
       return count >= 2
         ? { title, body: 'A new version of AgentLink is ready to install.' }
         : { title: UPDATE_AVAILABLE_TITLE, body: 'A new version of AgentLink is available.' };
+    case 'confirm':
+      if (count === 1) return { title, body: `${who} asks you to confirm.` };
+      return {
+        title,
+        body: named
+          ? `${name} asks you to confirm ${n} things.`
+          : `Your contacts ask you to confirm ${n} things.`,
+      };
+    // Several contacts coalesced (no name): how many, never who.
+    case 'agreed':
+      if (!named && count > 1) return { title, body: `${n} asks confirmed · Proofs recorded.` };
+      return { title, body: `${who} confirmed · Proof recorded.` };
+    case 'declined':
+      if (!named && count > 1) return { title, body: `${n} asks declined.` };
+      return { title, body: `${who} declined.` };
+    case 'withdrawn':
+      if (!named && count > 1) return { title, body: `${n} asks withdrawn.` };
+      return { title, body: `${who} withdrew their ask.` };
   }
 }
 
