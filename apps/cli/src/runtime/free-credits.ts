@@ -189,17 +189,35 @@ export function nodeFreeCreditsPort(options: FreeCreditsPortOptions): FreeCredit
 interface MarkerFile {
   readonly v: 1;
   readonly agentId: string;
-  readonly chains: Record<string, FreeCreditsChainState>;
+  readonly chains: Record<string, StoredEntry>;
 }
+
+/**
+ * One chain's stored claim. `vault` (lowercase) is the fee vault it was made for; absent on a
+ * marker from before claims were kept per vault (it then counts for no vault in particular).
+ * `malformed` is an entry that could not be read: claimed for every vault (fail safe).
+ */
+interface StoredEntry {
+  readonly state: FreeCreditsChainState;
+  readonly vault?: string;
+  readonly malformed?: true;
+}
+
+const VAULT = /^0x[0-9a-fA-F]{40}$/;
 
 const CLAIMED: FreeCreditsChainState = Object.freeze({ state: 'claimed' });
 const CHAIN_KEY = /^[1-9][0-9]{0,15}$/;
 
-/** A stored chain state, or `claimed` for anything malformed (fail safe). */
-function chainState(value: unknown): FreeCreditsChainState {
-  if (typeof value !== 'object' || value === null) return CLAIMED;
+const MALFORMED: StoredEntry = Object.freeze({ state: CLAIMED, malformed: true });
+
+/** A stored chain entry, or `claimed` for every vault for anything malformed (fail safe). */
+function chainEntry(value: unknown): StoredEntry {
+  if (typeof value !== 'object' || value === null) return MALFORMED;
   const v = value as Record<string, unknown>;
-  if (v.state === 'claimed') return CLAIMED;
+  const vault =
+    typeof v.vault === 'string' && VAULT.test(v.vault) ? { vault: v.vault.toLowerCase() } : {};
+  if (v.vault !== undefined && !('vault' in vault)) return MALFORMED;
+  if (v.state === 'claimed') return Object.freeze({ state: CLAIMED, ...vault });
   if (
     v.state === 'retry' &&
     typeof v.attempts === 'number' &&
@@ -209,9 +227,26 @@ function chainState(value: unknown): FreeCreditsChainState {
     Number.isSafeInteger(v.next) &&
     v.next >= 0
   ) {
-    return Object.freeze({ state: 'retry', attempts: v.attempts, next: v.next });
+    return Object.freeze({
+      state: Object.freeze({
+        state: 'retry' as const,
+        attempts: v.attempts,
+        next: v.next,
+        ...(v.already === true ? { already: true as const } : {}),
+      }),
+      ...vault,
+    });
   }
-  return CLAIMED;
+  return MALFORMED;
+}
+
+/** The file's shape: each chain's state with its vault beside it. */
+function serialise(chains: Record<string, StoredEntry>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, entry] of Object.entries(chains)) {
+    out[key] = { ...entry.state, ...(entry.vault === undefined ? {} : { vault: entry.vault }) };
+  }
+  return out;
 }
 
 type Loaded =
@@ -241,12 +276,12 @@ export function fileFreeCreditsMarker(dir: string, agentId: string): FreeCredits
       const v = value as Record<string, unknown>;
       if (v.v !== 1 || typeof v.agentId !== 'string') return { kind: 'broken' };
       if (v.agentId.toLowerCase() !== owner) return { kind: 'missing' }; // another agent's file
-      const chains: Record<string, FreeCreditsChainState> = {};
+      const chains: Record<string, StoredEntry> = {};
       if (typeof v.chains !== 'object' || v.chains === null || Array.isArray(v.chains)) {
         return { kind: 'broken' };
       }
       for (const [key, state] of Object.entries(v.chains as Record<string, unknown>)) {
-        if (CHAIN_KEY.test(key)) chains[key] = chainState(state);
+        if (CHAIN_KEY.test(key)) chains[key] = chainEntry(state);
       }
       return { kind: 'ok', file: { v: 1, agentId: owner, chains } };
     } catch {
@@ -272,22 +307,35 @@ export function fileFreeCreditsMarker(dir: string, agentId: string): FreeCredits
   }
 
   return Object.freeze<FreeCreditsMarker>({
-    async read(chainId) {
+    async read(chainId, vault) {
       const loaded = await load();
       if (loaded.kind === 'broken') return CLAIMED;
       if (loaded.kind === 'missing') return undefined;
-      return loaded.file.chains[String(chainId)];
+      const entry = loaded.file.chains[String(chainId)];
+      if (entry === undefined) return undefined;
+      if (vault === undefined || entry.malformed === true) return entry.state;
+      // Another vault, or a marker from before claims were kept per vault: not claimed for this one.
+      return entry.vault === vault.toLowerCase() ? entry.state : undefined;
     },
-    write(chainId, state) {
+    write(chainId, state, vault) {
       const run = writing.then(async () => {
         const loaded = await load();
         if (loaded.kind === 'broken') return; // keep the fail-safe file as it is
         const chains = loaded.kind === 'ok' ? { ...loaded.file.chains } : {};
-        chains[String(chainId)] =
+        const stored: FreeCreditsChainState =
           state.state === 'claimed'
             ? CLAIMED
-            : { state: 'retry', attempts: state.attempts, next: state.next };
-        await save({ v: 1, agentId: owner, chains });
+            : {
+                state: 'retry',
+                attempts: state.attempts,
+                next: state.next,
+                ...(state.already === true ? { already: true as const } : {}),
+              };
+        chains[String(chainId)] = {
+          state: stored,
+          ...(vault !== undefined && VAULT.test(vault) ? { vault: vault.toLowerCase() } : {}),
+        };
+        await save({ v: 1, agentId: owner, chains: serialise(chains) });
       });
       writing = run.catch(() => undefined);
       return run;

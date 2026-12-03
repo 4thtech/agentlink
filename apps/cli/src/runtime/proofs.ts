@@ -287,6 +287,8 @@ export function nodeProofs(options: NodeProofsOptions = {}): NodeProofs | undefi
   const tools = Object.freeze<ProofPlatformTools>({
     ...packs,
     isFreeCreditsChain: freeCreditsChain,
+    vaultOf: (chainId: number): string | undefined =>
+      configs.find((c) => c.chainId === chainId)?.contracts.vault,
     async verify(pack: Uint8Array | Readonly<Record<string, unknown>>): Promise<PackCheck> {
       const result = await verifyPack(pack);
       if (!result.valid) return { valid: false, verdict: 'failed', reason: result.reason };

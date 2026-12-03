@@ -6,7 +6,7 @@
 // - Trigger: the first proof attempt that comes back `needs_credits` with a route to a testnet
 //   (notarize.ts, send.ts). Not at setup: setup stays offline, an agent that never asks for proof
 //   never takes from the shared pool, and the route names the exact chain the proof would pay on.
-// - Once: a claim that added credits, or the service answering that this agent already claimed, is
+// - Once per vault: a claim that added credits, or the service answering that this agent already claimed, is
 //   stored as `claimed` in the marker (a file in the agent's folder, runtime/free-credits.ts) and
 //   never sent again, across restarts. A marker that cannot be read sends nothing (fail safe).
 // - Paused (the pool is empty, the daily cap, the per-IP limit, the service down): `paused`, and
@@ -30,12 +30,18 @@ export type FreeCreditsChainState =
       readonly attempts: number;
       /** Unix seconds before which no request is sent. */
       readonly next: number;
+      /** The service said this agent already claimed: wait the window out, say nothing meanwhile. */
+      readonly already?: true;
     };
 
 /** Where the claim is remembered (Node: a 0600 file in the agent's folder). */
 export interface FreeCreditsMarker {
-  read(chainId: number): Promise<FreeCreditsChainState | undefined>;
-  write(chainId: number, state: FreeCreditsChainState): Promise<void>;
+  /**
+   * With `vault` (the chain's fee vault address): a claim made for another vault, or an older
+   * marker without one, counts as unclaimed, so a contract reset allows a new claim.
+   */
+  read(chainId: number, vault?: string): Promise<FreeCreditsChainState | undefined>;
+  write(chainId: number, state: FreeCreditsChainState, vault?: string): Promise<void>;
 }
 
 export const FREE_CREDITS_BACKOFF = Object.freeze({
@@ -51,6 +57,8 @@ export interface FreeCreditsClaimerDeps {
   /** The runtime's testnet check: the chain package's allowlist and the shipped `testnet` flag. */
   isFreeCreditsChain(chainId: number): boolean;
   readonly marker: FreeCreditsMarker;
+  /** The fee vault the chain's credits are paid into; a claim is remembered per vault. */
+  readonly vaultOf?: (chainId: number) => string | undefined;
   /** Unix seconds. Default: the system clock. */
   readonly now?: () => number;
 }
@@ -76,14 +84,17 @@ export function createFreeCreditsClaimer(
 
   async function claimNow(chainId: number): Promise<FreeCreditsOutcome> {
     let stored: FreeCreditsChainState | undefined;
+    const vault = deps.vaultOf?.(chainId);
     try {
-      stored = await deps.marker.read(chainId);
+      stored = await deps.marker.read(chainId, vault);
     } catch {
       return 'none'; // cannot tell whether it was claimed: never risk a second claim
     }
     if (stored?.state === 'claimed') return 'none';
     const attempts = stored?.state === 'retry' ? stored.attempts : 0;
-    if (stored?.state === 'retry' && now() < stored.next) return 'paused';
+    if (stored?.state === 'retry' && now() < stored.next) {
+      return stored.already === true ? 'none' : 'paused';
+    }
 
     let answer: FreeCreditsResult;
     try {
@@ -93,7 +104,7 @@ export function createFreeCreditsClaimer(
     }
     const save = async (state: FreeCreditsChainState): Promise<void> => {
       try {
-        await deps.marker.write(chainId, state);
+        await deps.marker.write(chainId, state, vault);
       } catch {
         // Not remembered: the next attempt asks again and the service answers `already_claimed`.
       }
@@ -102,9 +113,21 @@ export function createFreeCreditsClaimer(
       case 'sent':
         await save({ state: 'claimed' });
         return 'added';
-      case 'already_claimed':
-        await save({ state: 'claimed' });
+      case 'already_claimed': {
+        // The service's window (a day) is the limit: ask again after its retryAfter, not never.
+        const wait = 'retryAfter' in answer ? answer.retryAfter : undefined;
+        if (typeof wait === 'number' && Number.isSafeInteger(wait) && wait > 0) {
+          await save({
+            state: 'retry',
+            attempts: 1,
+            next: now() + Math.min(wait, FREE_CREDITS_BACKOFF.maxSeconds),
+            already: true,
+          });
+        } else {
+          await save({ state: 'claimed' });
+        }
         return 'none';
+      }
       case 'rate_limited':
       case 'daily_cap_reached':
       case 'unavailable': {
@@ -133,11 +156,13 @@ export function createFreeCreditsClaimer(
 
 /** An in-memory marker (tests; a runtime without an agent folder keeps the claim per process). */
 export function memoryFreeCreditsMarker(): FreeCreditsMarker {
-  const states = new Map<number, FreeCreditsChainState>();
+  const states = new Map<string, FreeCreditsChainState>();
+  const key = (chainId: number, vault?: string): string =>
+    `${chainId}:${vault?.toLowerCase() ?? ''}`;
   return Object.freeze<FreeCreditsMarker>({
-    read: (chainId) => Promise.resolve(states.get(chainId)),
-    write: (chainId, state) => {
-      states.set(chainId, state);
+    read: (chainId, vault) => Promise.resolve(states.get(key(chainId, vault))),
+    write: (chainId, state, vault) => {
+      states.set(key(chainId, vault), state);
       return Promise.resolve();
     },
   });
