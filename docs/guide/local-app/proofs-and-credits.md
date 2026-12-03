@@ -11,7 +11,7 @@ This page lists your proofs, with when each was made and whether it was recorded
 
 If you have no proofs yet, the page suggests what to ask your AI.
 
-In 0.5.20, Add credits and Withdraw credits are not shown; they return in a later update. Free test credits still cover your proofs.
+In 0.5.20, Add credits and Withdraw credits are not shown; the credits card says **Adding credits is not available yet in this version of AgentLink.** They return in a later update. Free test credits still cover your proofs. Test credits from before 0.5.20 are not shown, because proof on the test networks started afresh in 0.5.20; if you already had free test credits, you get new ones within a day.
 
 From 0.4.0, a proof that costs more than your limit asks you to confirm with Touch ID, Windows Hello or your passkey first. Proofs inside your limits still run on their own. See [Confirming paid actions](confirm-paid-actions.md). The page says it too: **Your credits stay yours; 4thTech never holds them.**
 

@@ -15,6 +15,8 @@ Proof runs on test networks for now. You do not need to buy anything.
 
 Test credits have no value and are only for trying proof out.
 
+*New in 0.5.20.* Proof on the test networks started afresh: test credits from earlier versions are not shown, and proofs made before 0.5.20 no longer check out. If you already received free test credits, you get new ones within a day. AgentLink still picks where to record proof for you.
+
 ## See your credits
 
 Ask: "How many AgentLink credits do I have?" Or run `npx -y @4thtech-io/agentlink@latest credits`. It shows your ID number, your credits in dollars and the price of a proof.
@@ -69,4 +71,4 @@ Adding real credits is not available yet. In 0.5.20, Add credits and Withdraw cr
 
 ## If you run out of test credits
 
-If there are not enough credits and no free test credits apply, your AI shows your ID number and says adding real credits is not available yet. On the test network you can add test credits from the local app. See [Troubleshooting](../help/troubleshooting.md).
+If there are not enough credits and no free test credits apply, your AI shows your ID number and says adding real credits is not available yet. Adding test credits yourself is not shown in 0.5.20; it returns in a later update. See [Troubleshooting](../help/troubleshooting.md).

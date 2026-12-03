@@ -67,7 +67,7 @@ A proof of agreement combines the final terms, their proof and the other side's 
 3. To check one, ask your AI: "Check this proof file." It can read a file from your proofs or inbox folder (never another folder) or one pasted into the chat. Or run this in a terminal:
    `npx -y @4thtech-io/agentlink@latest verify ~/AgentLink/Proofs/<file>.json`
 
-The first line says whether the proof checks out. "Record only" means the record is real, but the proof does not show who wrote the content. A proof on a test network is labelled "Test network" and is not a live proof.
+The first line says whether the proof checks out. "Record only" means the record is real, but the proof does not show who wrote the content. A proof on a test network is labelled "Test network" and is not a live proof. A proof file made before 0.5.20 no longer checks out: proof on the test networks started afresh in 0.5.20.
 
 Exit codes, if you script it: 0 verified, 3 record only, 1 does not check out, 4 not checked.
 
