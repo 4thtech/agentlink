@@ -944,6 +944,35 @@ describe('fix round (Fable audit of AGREE-CORE)', () => {
     expect(await a.client.terms.askState(offerId)).toMatchObject({ state: 'confirmed_no_proof' });
   });
 
+  it('R1: a refused Record whose ID now holds another record settles as conflict, once', async () => {
+    const { a, b } = await twoAgents();
+    const { approvalId, offerId } = await asked(a, b);
+    await deliver(a, b);
+    await confirmed(b, offerId);
+    chain.refuseRecords = 'InvalidSignature';
+    await deliver(b, a);
+    const [row] = await a.store.transaction((tx) => tx.select('proofs', { status: 'failed' }));
+    expect(row).toBeDefined();
+    expect(await part(a, approvalId, 'record')).toMatchObject({ state: 'claimed' });
+    // The Record's ID now holds a different record: this item can never land.
+    const item = parseJson(row!.record_json) as unknown as { record: Record<string, unknown> };
+    chain.put({ ...item.record, maxFee: '1' } as never);
+    chain.refuseRecords = undefined;
+    clock.t += RECORD_DEADLINE_SECONDS + 60;
+    await a.client.proofs.resubmitPending();
+    expect(
+      await a.store.transaction((tx) => tx.get('proofs', { record_id: row!.record_id })),
+    ).toMatchObject({ status: 'conflict' });
+    expect(await part(a, approvalId, 'record')).toMatchObject({ state: 'void' });
+    expect(await a.client.terms.askState(offerId)).toMatchObject({ state: 'confirmed_no_proof' });
+    const entries = (await ledger(a)).filter((e) => e.record_id === row!.record_id);
+    expect(entries).toMatchObject([{ state: 'released' }]);
+    // Settled: the next pass sends nothing for it.
+    const sent = chain.calls.notarize;
+    await a.client.proofs.resubmitPending();
+    expect(chain.calls.notarize).toBe(sent);
+  });
+
   it('N2: a Record part voided as never landing is done again when the item lands late, charged once', async () => {
     const { a, b } = await twoAgents();
     const { approvalId, offerId } = await asked(a, b);
