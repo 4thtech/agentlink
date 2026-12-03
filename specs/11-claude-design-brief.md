@@ -656,7 +656,8 @@ D-160 (decided by Tali in chat, 3 Dec 2026: the flow, withdraw in the first vers
 | Proofs list row | "Agreement with {name}" |
 | Too many asks waiting | (sender, AI-prepared) "You have {n} asks waiting for you. Answer them before your AI prepares more." · (recipient, beyond 5 per contact) "{n} more asks from {name}" (no **Confirm** until earlier ones are answered) |
 | Policy screens | "Rules don't apply to Ask to confirm: you always confirm in the app." (D-160; Owner decision, 2026-12-03) |
-| Notifications | "{name} asks you to confirm" · "{name} asks you to confirm {n} things" (coalesced, 08 §1) · "{name} confirmed · Proof recorded" · "{name} declined" |
+| Notifications (in-app list; D-160) | "{name} asks you to confirm" · "{name} asks you to confirm {n} things" (coalesced, 08 §1) · "{name} confirmed · Proof recorded" · "{name} declined" · "{name} withdrew their ask" · line: "Open the conversation"; {name} is the owner-given name, else "A contact" |
+| Desktop notifications (D-160) | Titles: "Ask to confirm" · "Agreed" · "Ask declined" · "Ask withdrawn". Bodies: "{name} asks you to confirm." · "{name} asks you to confirm {n} things." · "{name} confirmed · Proof recorded." · "{name} declined." · "{name} withdrew their ask."; when names are hidden or several contacts coalesce: "A contact …" or "Your contacts ask you to confirm {n} things." · "{n} asks confirmed · Proofs recorded." · "{n} asks declined." · "{n} asks withdrawn." |
 | AI-facing (`agentlink_status`, summaries) | "{name} asks you to confirm something. Only the owner can confirm it, in the AgentLink app." |
 
 **Rules.**
