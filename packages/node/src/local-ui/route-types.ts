@@ -432,6 +432,12 @@ export const TERMS_PATHS = Object.freeze({
   cancel: '/api/ui/terms/cancel',
   // Fable 0.5.21 L1: the approved asks the app could not send, listed with Try again and Discard.
   unsent: '/api/ui/terms/unsent',
+  // PROOF-ADD-OWN-a (08 §1 "Add proof"; 04 §2.5.3): Add proof on the owner's own sent message
+  // reuses this gate. `proofAdd` prepares one pending request (commits nothing), `proofAddSend`
+  // runs only a request the owner approved in the pay sheet, `proofAddCancel` takes it away.
+  proofAdd: '/api/ui/proofs/add',
+  proofAddSend: '/api/ui/proofs/add/send',
+  proofAddCancel: '/api/ui/proofs/add/cancel',
 } as const);
 
 export type LocalUiTermsStep = keyof typeof TERMS_PATHS;
@@ -743,6 +749,10 @@ export const MARK_PATHS: readonly string[] = Object.freeze([
   '/api/ui/notifications/:id/read',
   '/api/ui/notifications/read-all',
   '/api/ui/notifications/refresh',
+  // PROOF-ADD-OWN-a (0.5.22 T4-d): Get free test credits, the same free test credits claim the AI's
+  // first proof makes (testnets only, once per agent and vault, the faucet's own limits). It moves
+  // none of the owner's money and changes no rules.
+  '/api/ui/proofs/free-credits',
   // UPD-5: "Update now" and "Restart now" in Settings › Updates (api/app-update.ts). They pass no
   // value; the desktop shell installs only the update it verified itself.
   '/api/ui/app-update/install',

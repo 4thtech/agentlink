@@ -23,6 +23,7 @@ import {
   PROOFS_STRINGS as S,
   RECEIPT_WORDS,
   contactWords,
+  noReceiptsWords,
   whatLabel,
 } from './strings.js';
 
@@ -113,6 +114,9 @@ export function ProofDetail({ row, api, onBack }: ProofDetailProps): ReactElemen
             <Moment seconds={row.createdAt} />
             {name === undefined || agreement ? null : ` · ${name}`}
           </p>
+          {row.contact?.selfDeclared === true ? (
+            <p className="al-text-body-sm al-muted pf-unchecked">{S.notCheckedYet}</p>
+          ) : null}
           {agreement && name !== undefined ? (
             <p className="al-text-body-sm al-muted pf-parties">{`You · ${name}`}</p>
           ) : null}
@@ -124,7 +128,7 @@ export function ProofDetail({ row, api, onBack }: ProofDetailProps): ReactElemen
           <h3 className="al-text-label al-muted">{S.receiptsHeading}</h3>
           {receipts.length === 0 ? (
             <p className="al-text-body-sm al-muted">
-              {row.receiptNote === undefined ? S.noReceipts : NOTE_WORDS[row.receiptNote]}
+              {row.receiptNote === undefined ? noReceiptsWords(name) : NOTE_WORDS[row.receiptNote]}
             </p>
           ) : (
             <ol className="pf-timeline">
@@ -165,7 +169,7 @@ export function ProofDetail({ row, api, onBack }: ProofDetailProps): ReactElemen
           {save.kind === 'working' ? S.saving : S.saveProof}
         </Button>
         {row.contact?.id === undefined ? null : (
-          <a className="al-link" href={conversationHref(row.contact.id)}>
+          <a className="al-link pf-link" href={conversationHref(row.contact.id)}>
             {S.openConversation}
           </a>
         )}

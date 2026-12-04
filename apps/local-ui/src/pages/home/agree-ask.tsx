@@ -26,6 +26,9 @@ import { withFreeCredits, type AgreeApi, type AgreeReview } from './agree-api.js
 import { AGREE_STRINGS as A } from './agree-strings.js';
 import { canAskAgain, newRequestId, statementFits, type AskInfo } from './agree-state.js';
 import { AskBadge } from './ask-badge.js';
+import { ADD_PROOF_STRINGS as P } from './strings.js';
+import { useHoldSheetApproval } from './sheet-approvals.js';
+import { useSheetFocus } from './sheet-focus.js';
 import '../history/history.css';
 
 /** What the conversation hands the ask and confirm parts (absent: a removed connection). */
@@ -76,7 +79,7 @@ function errorWords(error: string, waiting?: number, freeCredits?: 'added' | 'pa
   }
 }
 
-function defaultPay(sheet: SheetOptions | undefined) {
+export function defaultPay(sheet: SheetOptions | undefined) {
   return (approvalId: string, onDone: () => void, onClose: () => void): ReactElement => (
     <PayConfirm
       {...(sheet?.payConfirm === undefined ? {} : { client: sheet.payConfirm })}
@@ -118,6 +121,7 @@ export function AskSheet({
   const [phase, setPhase] = useState<Phase>(
     mode.kind === 'message' ? { kind: 'preparing' } : { kind: 'compose' },
   );
+  const sheetRef = useSheetFocus(phase.kind);
   // A prepared ask that was not sent is cancelled when the sheet goes (Discard or unmount).
   const prepared = useRef<string | undefined>(undefined);
   const live = useRef(true);
@@ -215,11 +219,19 @@ export function AskSheet({
     phase.kind === 'credits'
       ? phase.review
       : undefined;
+  // The sheet owns its prepared ask: Home shows no second approval card for it.
+  useHoldSheetApproval(review?.approvalId);
   const waitingWords =
     phase.kind === 'credits' ? A.gettingCredits : phase.kind === 'sending' ? A.sending : undefined;
 
   return (
-    <div role="dialog" aria-labelledby={titleId} className="hs-sheet hm-ask-sheet al-reveal">
+    <div
+      ref={sheetRef}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      className="hs-sheet hm-ask-sheet al-reveal"
+    >
       <h3 id={titleId} className="al-text-h3">
         {mode.kind === 'change' ? A.changeTitle : A.sheetTitle}
       </h3>
@@ -333,10 +345,11 @@ export function AskButton({
   return (
     <>
       <Button
-        variant="ghost"
+        variant="secondary"
         size="sm"
         icon="commitment"
         className="hm-ask-action"
+        title={P.askHelper(name)}
         aria-label={A.askLabel(name)}
         aria-expanded={open}
         onClick={() => setOpen(true)}
@@ -374,7 +387,13 @@ export function ComposerAsk({
           onClose={() => setOpen(false)}
         />
       ) : (
-        <Button variant="ghost" size="sm" icon="commitment" onClick={() => setOpen(true)}>
+        <Button
+          variant="secondary"
+          size="sm"
+          icon="commitment"
+          title={P.askHelper(name)}
+          onClick={() => setOpen(true)}
+        >
           {A.askComposer}
         </Button>
       )}

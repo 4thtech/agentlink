@@ -3,7 +3,8 @@
 // submitter URLs only and maps the answer to a fixed outcome:
 // - Only the submitter URLs of the shipped config, through the address-checked fetch; a URL that
 //   breaks the 04 §4 rule, or a plain fetch, is refused when the port is built.
-// - Nothing is sent while the client-side kill switch is off (the real chain kit), for a chain
+// - Nothing is sent while the client-side kill switch is off (the real chain kit given the
+//   registry composed with the switch off; the shipped switch is on since M3-4b-t-T4-e), for a chain
 //   that is not a gasless testnet, or for an authorization that does not pay the shipped vault.
 // - 501 or 503 on every URL is `unavailable`, 429 is `rate_limited` with the Retry-After seconds
 //   (and no failover: the limit is honoured), 409 `already_used` is `already_used`, a fixed refusal
@@ -144,16 +145,29 @@ describe('nodeDepositAuthPort: what is sent (M3-4b-t-T4-b)', () => {
     expect(DEPOSIT_AUTH_TIMEOUT_MS).toBeLessThanOrEqual(30_000);
   });
 
-  it('the shipped kill switch (real chain kit, GASLESS_TOPUP_ENABLED false) sends nothing', async () => {
+  it('the kill switch (real chain kit, registry composed with GASLESS_TOPUP_ENABLED false) sends nothing', async () => {
     const { fetchFn, sent } = checkedFetch(() =>
       json(200, { status: 'submitted', txHash: TX_HASH }),
     );
-    const p = nodeDepositAuthPort({ fetchFn, urls: [URL_A] });
+    const off = chain.chainRegistry().map((c) => ({
+      ...c,
+      feeTokens: c.feeTokens.map((t) => ({ ...t, eip3009: false })),
+    }));
+    const p = nodeDepositAuthPort({ fetchFn, urls: [URL_A], configs: off });
     expect(await p.submit(request())).toEqual({
       status: 'refused',
       code: 'gasless_unavailable',
     });
     expect(sent).toEqual([]);
+  });
+
+  it('M3-4b-t-T4-e: the shipped switch is on, so the real chain kit sends Base Sepolia USDC', async () => {
+    const { fetchFn, sent } = checkedFetch(() =>
+      json(200, { status: 'submitted', txHash: TX_HASH }),
+    );
+    const p = nodeDepositAuthPort({ fetchFn, urls: [URL_A] });
+    expect(await p.submit(request())).toEqual({ status: 'submitted' });
+    expect(sent.map((s) => s.url)).toEqual([`${URL_A}${DEPOSIT_AUTH_PATH}`]);
   });
 
   it('a chain that is not a gasless testnet sends nothing', async () => {
@@ -234,10 +248,16 @@ describe('nodeDepositAuthPort: only the shipped URLs, through the checked fetch 
     expect(typeof platform.depositAuth?.submit).toBe('function');
     expect(Object.isFrozen(platform)).toBe(true);
     expect(Object.keys(proofs.tools)).not.toContain('depositAuth');
-    // The shipped kill switch is off: nothing is sent, whatever the submitter.
+    // M3-4b-t-T4-e: the shipped switch is on, so the request goes to the shipped submitter URLs
+    // only; a submitter with the route off (501) is `unavailable`, never an error with its text.
     const submit = platform.depositAuth!.submit as (r: unknown) => Promise<DepositAuthAnswer>;
-    expect(await submit(request())).toEqual({ status: 'refused', code: 'gasless_unavailable' });
-    expect(sent).toEqual([]);
+    expect(await submit(request())).toEqual({ status: 'unavailable' });
+    expect(sent.length).toBeGreaterThan(0);
+    for (const s of sent) {
+      expect(s.url.endsWith(DEPOSIT_AUTH_PATH)).toBe(true);
+      expect(s.url.startsWith('https://')).toBe(true);
+      expect(s.url).not.toContain('example.com');
+    }
   });
 
   it('nodeProofs with no submitter URL has no port', () => {
@@ -452,6 +472,28 @@ describe('no MCP tool reaches the port (I-4)', () => {
       for (const file of list) {
         const text = await readFile(file, 'utf8');
         if (/deposit-auth|depositAuth|DepositAuthPort/.test(text)) found.push(file);
+      }
+    }
+    expect(found).toEqual([]);
+  });
+
+  it('M3-4b-t-T4-e: with the switch on, no MCP path names the top-up steps of the core or chain', async () => {
+    // The only way in is the owner-signed credits.deposit from the local app (presence gate).
+    const dirs = [
+      fileURLToPath(new URL('../../../../packages/mcp-tools/src', import.meta.url)),
+      path.join(src, 'mcp'),
+    ];
+    const found: string[] = [];
+    for (const dir of dirs) {
+      for (const file of await files(dir)) {
+        const text = await readFile(file, 'utf8');
+        if (
+          /addReceivedFunds|receiveOptions|runGaslessTopUp|credits\.deposit|buildReceiveWithAuthorization|gaslessToken/.test(
+            text,
+          )
+        ) {
+          found.push(file);
+        }
       }
     }
     expect(found).toEqual([]);

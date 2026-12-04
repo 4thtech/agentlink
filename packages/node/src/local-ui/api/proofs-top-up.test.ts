@@ -25,6 +25,9 @@ import {
   type OwnerPresence,
 } from '@4thtech-io/crypto';
 import { MemoryOwnerKeyStore } from '@4thtech-io/crypto/testing';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   readOnlyClient,
@@ -237,6 +240,8 @@ describe('routes (M1-11c-a4c)', () => {
       // PROOF-LIST-DETAIL: Check proof and Save proof file (mark kind, proofs-detail.test.ts).
       ['POST', '/api/ui/proofs/:id/verify', 'mark'],
       ['POST', '/api/ui/proofs/:id/export', 'mark'],
+      // PROOF-ADD-OWN-a: Get free test credits (mark kind, proofs-free-credits.test.ts).
+      ['POST', '/api/ui/proofs/free-credits', 'mark'],
     ]);
     const registry = createLocalUiRoutes();
     for (const [method, path] of [
@@ -563,5 +568,313 @@ describe('POST /api/ui/proofs/withdraw: credits back to the agent account', () =
       owner,
     );
     expect(owner.requests).toHaveLength(0);
+  });
+});
+
+// ---- M3-4b-t-T4-c: Base test USDC, the gasless top-up (frozen answer shape) -------------------
+//
+// GET  /api/ui/proofs/top-up, the Base entry while core lists it as gasless (the page's word is
+//   `sponsored`: AgentLink pays the network cost):
+//   {network: 'base-test', method: 'sponsored', available: false, address}
+//   {network: 'base-test', method: 'sponsored', available: true, address,
+//    received: '$20.00', addable: {usd, amount}, belowMinimum: boolean,
+//    stillNeeded: {usd, amount}, capped: boolean, minimum: {usd, amount}, maximum: {usd, amount},
+//    credits: {usd, amount}, limitLeftThisHour: number}
+//   (`coming_soon` as before while the kill switch is off.)
+// POST /api/ui/proofs/top-up {network: 'base-test', amount} (presence; amount = exactly `addable`):
+//   200 {status: 'done'} | 202 {status: 'pending'} | 429 {status: 'rate_limited', retryAfter?}
+//   | 503 {status: 'unavailable'} | 409 {status: 'refused', code} | 502 {status: 'refused',
+//   code: 'not_credited'}; code one of below_minimum, above_maximum, amount_changed, busy,
+//   not_accepted. Never a hash, a key, a URL or an error's text.
+const USD6 = 1_000_000n;
+
+function baseGasless(over: Partial<Record<string, unknown>> = {}) {
+  return {
+    chainId: 84532,
+    chain: 'base-sepolia',
+    method: 'gasless' as const,
+    available: true as const,
+    token: 'USDC',
+    received: { amount: (20n * USD6).toString(), usd: '20' },
+    addable: { amount: (20n * USD6).toString(), usd: '20' },
+    belowMinimum: false,
+    shortfall: { amount: '0', usd: '0' },
+    minimum: { amount: (5n * USD6).toString(), usd: '5' },
+    maximum: { amount: (50n * USD6).toString(), usd: '50' },
+    credits: { amount: (3n * USD6).toString(), usd: '3' },
+    limitLeftThisHour: 5,
+    ...over,
+  };
+}
+
+describe('GET /api/ui/proofs/top-up: Base test USDC (M3-4b-t-T4-c)', () => {
+  it('the gasless entry: address, what arrived, what one tap adds, the bounds and the limit', async () => {
+    const { context } = ctx(okView([baseGasless(), chiado()]));
+    const res = await readRoute('/api/ui/proofs/top-up').handler(context, req());
+    expect((res.body as { networks: unknown[] }).networks[0]).toEqual({
+      network: 'base-test',
+      method: 'sponsored',
+      available: true,
+      address: AGENT,
+      received: '$20.00',
+      addable: { usd: '$20.00', amount: (20n * USD6).toString() },
+      belowMinimum: false,
+      stillNeeded: { usd: '$0.00', amount: '0' },
+      capped: false,
+      minimum: { usd: '$5.00', amount: (5n * USD6).toString() },
+      maximum: { usd: '$50.00', amount: (50n * USD6).toString() },
+      credits: { usd: '$3.00', amount: (3n * USD6).toString() },
+      limitLeftThisHour: 5,
+    });
+    expect(JSON.stringify(res.body)).not.toMatch(SECRETISH);
+  });
+
+  it('$4.99 arrived: nothing to add, $0.01 still needed', async () => {
+    const { context } = ctx(
+      okView([
+        baseGasless({
+          received: { amount: '4990000', usd: '4.99' },
+          addable: { amount: '0', usd: '0' },
+          belowMinimum: true,
+          shortfall: { amount: '10000', usd: '0.01' },
+        }),
+      ]),
+    );
+    const res = await readRoute('/api/ui/proofs/top-up').handler(context, req());
+    expect((res.body as { networks: unknown[] }).networks[0]).toMatchObject({
+      received: '$4.99',
+      addable: { usd: '$0.00', amount: '0' },
+      belowMinimum: true,
+      stillNeeded: { usd: '$0.01', amount: '10000' },
+      capped: false,
+    });
+  });
+
+  it('$80 arrived: one tap adds $50, capped', async () => {
+    const { context } = ctx(
+      okView([
+        baseGasless({
+          received: { amount: (80n * USD6).toString(), usd: '80' },
+          addable: { amount: (50n * USD6).toString(), usd: '50' },
+        }),
+      ]),
+    );
+    const res = await readRoute('/api/ui/proofs/top-up').handler(context, req());
+    expect((res.body as { networks: unknown[] }).networks[0]).toMatchObject({
+      received: '$80.00',
+      addable: { usd: '$50.00', amount: (50n * USD6).toString() },
+      capped: true,
+    });
+  });
+
+  it('a failed read keeps the address and says not available; a malformed entry is left out', async () => {
+    const failed = ctx(
+      okView([{ chainId: 84532, chain: 'base-sepolia', method: 'gasless', available: false }]),
+    ).context;
+    expect((await readRoute('/api/ui/proofs/top-up').handler(failed, req())).body).toEqual({
+      status: 'ok',
+      networks: [{ network: 'base-test', method: 'sponsored', available: false, address: AGENT }],
+    });
+    for (const over of [
+      { addable: { amount: '12abc', usd: '1' } },
+      { limitLeftThisHour: -1 },
+      { limitLeftThisHour: 'five' },
+      { belowMinimum: 'no' },
+      { maximum: undefined },
+    ]) {
+      const { context } = ctx(okView([baseGasless(over)]));
+      const res = await readRoute('/api/ui/proofs/top-up').handler(context, req());
+      expect(res.body, JSON.stringify(over)).toEqual({ status: 'ok', networks: [] });
+    }
+    // Gasless is the Base network's only; a Gnosis entry calling itself gasless is left out.
+    const wrong = ctx(okView([baseGasless({ chainId: 10200 })])).context;
+    expect((await readRoute('/api/ui/proofs/top-up').handler(wrong, req())).body).toEqual({
+      status: 'ok',
+      networks: [],
+    });
+  });
+});
+
+describe('POST /api/ui/proofs/top-up: Base test USDC (M3-4b-t-T4-c)', () => {
+  const amount = (20n * USD6).toString();
+  const view = () => okView([baseGasless(), chiado()]);
+
+  it('the route stays behind the central presence gate', () => {
+    expect(ownerRoute('/api/ui/proofs/top-up').presence).toBe(true);
+  });
+
+  it('signs exactly one credits.deposit for USDC on Base, the amount the page showed', async () => {
+    const { context, calls } = ctx(view());
+    const owner = ownerOp();
+    const res = await ownerRoute('/api/ui/proofs/top-up').handler(
+      context,
+      req({ network: 'base-test', amount }),
+      owner,
+    );
+    expect(res).toEqual({ status: 200, body: { status: 'done' } });
+    expect(owner.requests).toHaveLength(1);
+    const action = (owner.requests[0] as { action: JsonObject }).action;
+    expect(action).toMatchObject({
+      v: 1,
+      agent: AGENT,
+      op: 'credits.deposit',
+      params: { chainId: 84532, token: 'USDC', amount },
+      issuedAt: 1_800_000_000,
+      expiresAt: 1_800_000_600,
+    });
+    expect(owner.reviews[0]?.lines.join(' ')).toContain('$20.00');
+    expect(owner.reviews[0]?.lines.join(' ')).toContain('Base test network');
+    expect(owner.reviews[0]?.lines.join(' ')).not.toMatch(/wallet|gas|transaction/i);
+    expect(calls.deposit).toHaveLength(1);
+    expect((calls.deposit[0] as { body: JsonObject }).body).toEqual(action);
+  });
+
+  it('signs nothing for another amount, nothing addable, no top-ups left, or not available', async () => {
+    const cases: [TopUpView, unknown][] = [
+      [view(), { network: 'base-test', amount: (19n * USD6).toString() }],
+      [view(), { network: 'base-test', amount: (50n * USD6).toString() }],
+      [view(), { network: 'base-test', amount, extra: 1 }],
+      [
+        okView([baseGasless({ addable: { amount: '0', usd: '0' }, belowMinimum: true })]),
+        { network: 'base-test', amount: '0' },
+      ],
+      [okView([baseGasless({ limitLeftThisHour: 0 })]), { network: 'base-test', amount }],
+      [
+        okView([{ chainId: 84532, chain: 'base-sepolia', method: 'gasless', available: false }]),
+        { network: 'base-test', amount },
+      ],
+      [okView([base]), { network: 'base-test', amount }],
+      [{ status: 'unavailable' } as TopUpView, { network: 'base-test', amount }],
+    ];
+    for (const [v, input] of cases) {
+      const { context, calls } = ctx(v);
+      const owner = ownerOp();
+      await ownerRoute('/api/ui/proofs/top-up').handler(context, req(input), owner);
+      expect(owner.requests, JSON.stringify(input)).toHaveLength(0);
+      expect(calls.deposit).toHaveLength(0);
+    }
+  });
+
+  it('pre-sign refusals answer {status: refused, code}, never the old {error} body (Fable L2)', async () => {
+    const cases: [TopUpView, unknown, string][] = [
+      [view(), { network: 'base-test', amount: (19n * USD6).toString() }, 'amount_changed'],
+      [
+        okView([baseGasless({ addable: { amount: '0', usd: '0' }, belowMinimum: true })]),
+        { network: 'base-test', amount },
+        'amount_changed',
+      ],
+      [
+        okView([{ chainId: 84532, chain: 'base-sepolia', method: 'gasless', available: false }]),
+        { network: 'base-test', amount },
+        'not_accepted',
+      ],
+      [okView([base]), { network: 'base-test', amount }, 'not_accepted'],
+    ];
+    for (const [v, input, code] of cases) {
+      const { context } = ctx(v);
+      const owner = ownerOp();
+      const res = await ownerRoute('/api/ui/proofs/top-up').handler(context, req(input), owner);
+      expect(res, JSON.stringify(input)).toEqual({
+        status: 409,
+        body: { status: 'refused', code },
+      });
+      expect(owner.requests).toHaveLength(0);
+    }
+  });
+
+  it('no top-ups left this hour answers rate_limited before signing', async () => {
+    const { context } = ctx(okView([baseGasless({ limitLeftThisHour: 0 })]));
+    const res = await ownerRoute('/api/ui/proofs/top-up').handler(
+      context,
+      req({ network: 'base-test', amount }),
+      ownerOp(),
+    );
+    expect(res).toEqual({ status: 429, body: { status: 'rate_limited' } });
+  });
+
+  it('a withdrawal on Base is still refused (Gnosis only)', async () => {
+    const { context, calls } = ctx(view());
+    const owner = ownerOp();
+    await ownerRoute('/api/ui/proofs/withdraw').handler(
+      context,
+      req({ network: 'base-test', amount: (3n * USD6).toString() }),
+      owner,
+    );
+    expect(owner.requests).toHaveLength(0);
+    expect(calls.withdraw).toHaveLength(0);
+  });
+
+  it("maps core's outcome to the fixed words, never a hash or anything else", async () => {
+    const cases: [CreditsMoveResult, number, unknown][] = [
+      [{ status: 'done' }, 200, { status: 'done' }],
+      [{ status: 'pending' }, 202, { status: 'pending' }],
+      [
+        { status: 'rate_limited', retryAfter: 3_540 },
+        429,
+        { status: 'rate_limited', retryAfter: 3_540 },
+      ],
+      [{ status: 'rate_limited' }, 429, { status: 'rate_limited' }],
+      [{ status: 'failed', reason: 'unavailable' }, 503, { status: 'unavailable' }],
+      [{ status: 'refused', reason: 'not_available' }, 503, { status: 'unavailable' }],
+      [
+        { status: 'refused', reason: 'below_minimum' },
+        409,
+        { status: 'refused', code: 'below_minimum' },
+      ],
+      [
+        { status: 'refused', reason: 'above_maximum' },
+        409,
+        { status: 'refused', code: 'above_maximum' },
+      ],
+      [
+        { status: 'refused', reason: 'amount_unavailable' },
+        409,
+        { status: 'refused', code: 'amount_changed' },
+      ],
+      [{ status: 'refused', reason: 'busy' }, 409, { status: 'refused', code: 'busy' }],
+      [
+        { status: 'refused', reason: 'nonce_used' },
+        409,
+        { status: 'refused', code: 'not_accepted' },
+      ],
+      [
+        { status: 'refused', reason: 'signature_invalid' },
+        409,
+        { status: 'refused', code: 'not_accepted' },
+      ],
+      [
+        { status: 'failed', reason: 'not_credited' },
+        502,
+        { status: 'refused', code: 'not_credited' },
+      ],
+      [
+        { status: 'pending', txHash: '0x' + 'ab'.repeat(32) } as unknown as CreditsMoveResult,
+        202,
+        { status: 'pending' },
+      ],
+    ];
+    for (const [answer, status, body] of cases) {
+      const { context } = ctx(view(), answer);
+      const res = await ownerRoute('/api/ui/proofs/top-up').handler(
+        context,
+        req({ network: 'base-test', amount }),
+        ownerOp(),
+      );
+      expect(res, JSON.stringify(answer)).toEqual({ status, body });
+      expect(JSON.stringify(res.body)).not.toMatch(SECRETISH);
+    }
+  });
+
+  it('I-4: no MCP tool source reaches the credits moves', () => {
+    const root = fileURLToPath(new URL('../../../../mcp-tools/src', import.meta.url));
+    const files = (readdirSync(root, { recursive: true }) as string[]).filter(
+      (f) => f.endsWith('.ts') && !f.endsWith('.test.ts'),
+    );
+    expect(files.length).toBeGreaterThan(20);
+    const reach =
+      /addReceivedFunds|withdrawCredits|credits\.deposit|credits\.withdraw|proofs\/top-up|proofs\/withdraw/;
+    for (const file of files) {
+      expect(readFileSync(join(root, file), 'utf8'), file).not.toMatch(reach);
+    }
   });
 });

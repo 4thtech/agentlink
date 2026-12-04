@@ -6,10 +6,14 @@
 // test network now, D-123), "Add credits" opens the address, its QR code and the privacy note, and
 // "Withdraw credits" returns credits to the agent's own account; both changes are owner operations
 // behind a confirm screen and the master code (top-up.tsx). Elsewhere the not-available line stays.
+// Owner decision (4 Dec): at $0 the card itself shows the QR code, Copy account, one line on what
+// to send and the privacy note; with credits they stay inside Add credits.
 // UX2-e2: inside Add credits, the three-step tracker (B-11 §23) replaces "Waiting for your credits…".
 // On load the page only reads.
 import {
+  Banner,
   Button,
+  CopyButton,
   EmptyState,
   Icon,
   PAY_CONFIRM_STRINGS,
@@ -20,14 +24,25 @@ import {
   SuccessMoment,
 } from '@4thtech-io/ui';
 import { UnderTheHood } from '../../lazy/hood.js';
+import { useHood } from '@4thtech-io/ui';
+import { PROOF_NETWORK_STRINGS } from '../advanced/proof-network/strings.js';
+import {
+  RULES_PATH,
+  parseProofNetwork,
+  type ProofNetworkRead,
+} from '../advanced/proof-network/data.js';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { createApiClient, type ApiClient, type ApiResult } from '../../api/client.js';
 import { AddCreditsPanel, ConfirmMove, useAddCreditsTracker, type Move } from './top-up.js';
+import { QrCode } from './qr.js';
+import { AddBasePanel } from './top-up-gasless.js';
+import { claimFreeCredits } from './top-up-gasless-api.js';
 import { PAGE_TITLES } from '../../strings.js';
 import {
   CREDITS_PATH,
   TOP_UP_PATH,
   addressNetwork,
+  gaslessNetwork,
   isPositive,
   listPath,
   parseCredits,
@@ -44,6 +59,7 @@ import {
   inCredits,
   priceLine,
   proofsLeft,
+  testCreditsLine,
   contactWords,
   whatLabel,
 } from './strings.js';
@@ -204,7 +220,12 @@ function ProofTable({
               <td>
                 <WhatCell item={item} onOpen={onOpen} />
               </td>
-              <td>{contactWords(item.contact) ?? ''}</td>
+              <td>
+                {contactWords(item.contact) ?? ''}
+                {item.contact?.selfDeclared === true ? (
+                  <span className="al-text-caption al-muted pf-unchecked">{S.notCheckedYet}</span>
+                ) : null}
+              </td>
               <td>
                 <When seconds={item.createdAt} />
               </td>
@@ -266,11 +287,20 @@ function CreditsRing({ proofs, balance }: { proofs: number; balance: string }): 
   );
 }
 
+/** "$0.00" (the checked `$N.NN` balance shape) is no credits at all. */
+const isZeroBalance = (balance: string): boolean => Number(balance.replace(/[^0-9.]/g, '')) === 0;
+
 function CreditsCard({
   credits,
   actions,
+  free,
+  receive,
 }: {
   credits: CreditsState;
+  /** Owner decision (4 Dec): at $0 the account to send to shows on the card, QR code first. */
+  receive?: { readonly address: string; readonly line: string } | undefined;
+  /** 0.5.21 owner feedback: the one clear action at $0 on test credits. */
+  free?: { readonly busy: boolean; readonly line?: string | undefined; readonly onGet: () => void };
   /** Add credits and Withdraw credits, when the agent can be paid (M1-11c-a4c). */
   actions?: ReactElement | undefined;
 }): ReactElement {
@@ -313,12 +343,39 @@ function CreditsCard({
         <CreditsRing proofs={credits.proofsLeft} balance={credits.balance} />
       </div>
       {credits.partial ? <p className="al-text-caption al-muted">{S.creditsPartial}</p> : null}
-      {credits.test ? <p className="al-text-caption al-muted">{S.testCredits}</p> : null}
+      {credits.test ? (
+        <p className="al-text-caption al-muted">{testCreditsLine(credits.price)}</p>
+      ) : null}
       {/* M1-PAY-CONFIRM-b (b11 §19.4; D-132): under the credits, small. */}
       <p className="al-text-caption al-muted">{PAY_CONFIRM_STRINGS.trustCredits}</p>
-      {credits.test && credits.proofsLeft === 0 ? (
-        <p className="al-text-caption al-muted">{S.firstProofFree}</p>
+      {credits.test && credits.proofsLeft === 0 && free !== undefined ? (
+        <Button variant="primary" size="sm" disabled={free.busy} onClick={free.onGet}>
+          {free.busy ? S.gettingFreeCredits : S.getFreeCredits}
+        </Button>
       ) : null}
+      {free?.line === undefined ? null : (
+        <Banner tone="info" compact>
+          {free.line}
+        </Banner>
+      )}
+      {receive === undefined ||
+      credits.proofsLeft !== 0 ||
+      !isZeroBalance(credits.balance) ? null : (
+        <div className="pf-details" role="group" aria-label={S.detailsLabel}>
+          <p className="al-text-body-sm">{receive.line}</p>
+          <QrCode value={receive.address} label={S.qrLabel} exposeValue />
+          <div className="pf-address-row">
+            <CopyButton
+              text={receive.address}
+              variant="secondary"
+              label={S.copyAddress}
+              copiedLabel={S.copied}
+              failedLabel={S.copyFailed}
+            />
+          </div>
+          <p className="al-text-caption al-muted">{S.privacy}</p>
+        </div>
+      )}
       {/* X-6 until a network takes funds at the agent's address (M1-11c-a4c, D-123). */}
       {actions ??
         (credits.test ? null : (
@@ -344,12 +401,31 @@ export function ProofsPage({ api: given }: ProofsPageProps = {}): ReactElement {
   const [list, setList] = useState<ListState>({ phase: 'loading' });
   const [credits, setCredits] = useState<CreditsState>({ kind: 'loading' });
   const [topUp, setTopUp] = useState<TopUpAnswer>({ kind: 'unavailable' });
-  const [panel, setPanel] = useState<'none' | 'add'>('none');
+  const [panel, setPanel] = useState<'none' | 'add' | 'base'>('none');
+  const [free, setFree] = useState<{ busy: boolean; line?: string }>({ busy: false });
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
   const [move, setMove] = useState<Move | undefined>(undefined);
   const [notice, setNotice] = useState<string | undefined>(undefined);
   const [openRow, setOpenRow] = useState<ProofRow | undefined>(undefined);
   // IR-M1-11c-a4c-1 L-1 (owner, 11 §14 Q7): Withdraw credits lives under Advanced.
   const [advanced, setAdvanced] = useState(false);
+  // NET-LINK: the stored proof network, read only, and only while Under the hood is on. It is chosen
+  // on Advanced (D-160 (12)), never here.
+  const hoodOn = useHood();
+  const [netRead, setNetRead] = useState<ProofNetworkRead | undefined>(undefined);
+  useEffect(() => {
+    if (!hoodOn) return;
+    let live = true;
+    void api.get(RULES_PATH).then((res) => {
+      if (live) {
+        setNetRead(res.kind === 'ok' ? parseProofNetwork(res.data) : { kind: 'unavailable' });
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, [api, hoodOn]);
   // UI-REFRESH-l: proofs that just finished (success moment).
   const [moments, setMoments] = useState<ReadonlySet<string>>(new Set());
   const seen = useRef<Map<string, string>>(new Map());
@@ -359,6 +435,14 @@ export function ProofsPage({ api: given }: ProofsPageProps = {}): ReactElement {
   const net = addressNetwork(topUp);
   // Open only while the panel shows: no reads for a panel that is not on screen.
   const tracker = useAddCreditsTracker(api, panel === 'add' && net !== undefined, setCredits);
+  // M3-4b-t-T4-d: Add credits with Base USDC, when the server offers it (not while coming soon).
+  const gnet = gaslessNetwork(topUp);
+  const baseTracker = useAddCreditsTracker(
+    api,
+    panel === 'base' && gnet !== undefined,
+    setCredits,
+    gaslessNetwork,
+  );
 
   const readMoney = useCallback(() => {
     void api.get(CREDITS_PATH).then((res) => {
@@ -418,6 +502,23 @@ export function ProofsPage({ api: given }: ProofsPageProps = {}): ReactElement {
       if (answer?.kind === 'ok') setCredits(answer);
     });
   }, [api]);
+
+  const getFree = useCallback(() => {
+    setFree({ busy: true });
+    void claimFreeCredits(api).then((r) => {
+      setFree({
+        busy: false,
+        line:
+          r === 'added'
+            ? S.freeCreditsAdded
+            : r === 'paused'
+              ? S.freeCreditsPaused
+              : S.freeCreditsFailed,
+      });
+      // The credits show up a little later: look again a few times, politely.
+      if (r === 'added') timers.current = [3_000, 8_000, 15_000].map((ms) => setTimeout(look, ms));
+    });
+  }, [api, look]);
 
   const pending = list.phase === 'ok' && list.items.some((r) => inFlight(r.state));
   useEffect(() => {
@@ -542,9 +643,29 @@ export function ProofsPage({ api: given }: ProofsPageProps = {}): ReactElement {
         {S.withdraw}
       </Button>
     );
+  // Owner feedback (0.5.21): a visible Add credits (Base USDC) on test credits; the manual flow
+  // stays under Advanced.
+  const baseButton =
+    gnet?.available !== true || panel === 'base' ? null : (
+      <Button
+        variant="secondary"
+        size="sm"
+        onClick={() => {
+          setNotice(undefined);
+          setMove(undefined);
+          baseTracker.start(gnet);
+          setPanel('base');
+        }}
+      >
+        {S.addCredits}
+      </Button>
+    );
   const actions =
-    net === undefined ? undefined : testNet ? (
+    net === undefined && !(testNet && baseButton !== null) ? undefined : net === undefined ? (
+      <div className="pf-actions">{baseButton}</div>
+    ) : testNet ? (
       <div className="pf-actions">
+        {baseButton}
         <div className="pf-advanced">
           <Button
             size="sm"
@@ -638,7 +759,20 @@ export function ProofsPage({ api: given }: ProofsPageProps = {}): ReactElement {
           </Skeleton>
         </div>
         <aside className="pf-side">
-          <CreditsCard credits={credits} actions={actions} />
+          <CreditsCard
+            credits={credits}
+            actions={actions}
+            receive={
+              panel !== 'none' || move !== undefined
+                ? undefined
+                : gnet?.available === true
+                  ? { address: gnet.address, line: S.baseIntro }
+                  : net?.available === true
+                    ? { address: net.address, line: S.addCreditsIntro }
+                    : undefined
+            }
+            {...(testNet ? { free: { busy: free.busy, line: free.line, onGet: getFree } } : {})}
+          />
           {notice === undefined ? null : (
             <p className="al-text-body-sm" role="status">
               {notice}
@@ -649,14 +783,21 @@ export function ProofsPage({ api: given }: ProofsPageProps = {}): ReactElement {
               api={api}
               move={move}
               onClose={() => setMove(undefined)}
-              onDone={(line, ok) => {
+              onDone={(line, ok, changed) => {
+                if (changed !== undefined) {
+                  // Nothing was signed and the amount moved: stay on Arrived with the new amount.
+                  baseTracker.changed(changed);
+                  setMove(undefined);
+                  setNotice(line);
+                  return;
+                }
                 if (move.kind === 'deposit' && ok) {
                   // Submitted, not added: the tracker stays open on "Adding to your credits…"
                   // until the credits read shows the new value (B-11 §23.1).
                   // No account re-read here (IR-UX2-e2 M-1): a failed one would unmount the
                   // panel and lose the tracker. The tracker reads the credits itself and hands
                   // each ok answer to the credits card.
-                  tracker.submitted();
+                  (move.net.method === 'sponsored' ? baseTracker : tracker).submitted();
                   setMove(undefined);
                   return;
                 }
@@ -665,6 +806,18 @@ export function ProofsPage({ api: given }: ProofsPageProps = {}): ReactElement {
                 setNotice(line);
                 readMoney();
               }}
+            />
+          ) : panel === 'base' && gnet !== undefined ? (
+            <AddBasePanel
+              net={gnet}
+              track={baseTracker.state}
+              hidden={baseTracker.hidden}
+              onTurn={(m) => {
+                setNotice(undefined);
+                baseTracker.arm();
+                setMove(m);
+              }}
+              onCheckAgain={baseTracker.checkAgain}
             />
           ) : panel === 'add' && net !== undefined ? (
             <AddCreditsPanel
@@ -683,12 +836,34 @@ export function ProofsPage({ api: given }: ProofsPageProps = {}): ReactElement {
               onCheckAgain={tracker.checkAgain}
             />
           ) : null}
-          {credits.kind === 'ok' && credits.price !== undefined ? (
+          {credits.kind === 'ok' && !credits.test && credits.price !== undefined ? (
             <p className="al-text-body-sm al-muted">{priceLine(credits.price)}</p>
           ) : null}
         </aside>
       </div>
       <UnderTheHood fields={hoodFields} />
+      {hoodOn && netRead?.kind === 'ok' ? (
+        <section className="al-hood" aria-label={PROOF_NETWORK_STRINGS.title}>
+          <div className="al-hood-body">
+            <dl className="al-hood-list">
+              <div className="al-hood-row" data-proof-network-row>
+                <dt>{PROOF_NETWORK_STRINGS.title}</dt>
+                <dd>
+                  {netRead.choice === 'custom'
+                    ? PROOF_NETWORK_STRINGS.custom
+                    : PROOF_NETWORK_STRINGS.options[netRead.choice].replace(
+                        ' (recommended)',
+                        '',
+                      )}{' '}
+                  <a className="al-link" href="/advanced/network#proof-network">
+                    Change
+                  </a>
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </section>
+      ) : null}
     </>
   );
 }

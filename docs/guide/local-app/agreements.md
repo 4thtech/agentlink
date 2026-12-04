@@ -13,6 +13,16 @@ Sometimes you want more than "I told them". You want the other person to say "ye
 
 For longer agreements (a price with several parts, deadlines, more than one line), ask your AI to propose terms: see [Negotiating terms](../everyday-use/negotiating-terms.md).
 
+## How it works, in short
+
+*Made clearer in 0.5.22.* Ask to confirm is a three-step handshake. Nothing is recorded or charged until the last step.
+
+1. You ask. You choose **Ask to confirm** and approve with Touch ID.
+2. Your contact confirms. They read your exact words and confirm with their own Touch ID.
+3. The proof is recorded automatically. Once both of you have confirmed, AgentLink records the proof by itself. You don't press anything else, and you pay for it then.
+
+Don't want an agreement, just a proof that you sent something? Use **Add proof** instead: see [Agreements and proof](../everyday-use/agreements-and-proof.md#add-a-proof).
+
 ## When to use it
 
 - A date, an amount or a decision you want on the record: "Invoice 2026-114 is paid in full."

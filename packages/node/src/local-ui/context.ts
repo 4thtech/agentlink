@@ -1090,12 +1090,73 @@ export function termsPort(
   });
 }
 
+type OwnerProof = ReturnType<AgentLinkClient['ownerProof']>;
+
+/**
+ * PROOF-ADD-OWN-a (08 §1 "Add proof"; 04 §2.5.3): what the Add proof routes (api/proofs-add.ts) may
+ * call: core's owner proof flow (prepare always makes one pending request and signs nothing; send
+ * runs only a request the owner approved in the pay sheet, once; cancel takes authority away) and
+ * the contact's shown name. Never the store, the KeyStore or a signer; never an MCP tool (I-4).
+ */
+export interface LocalUiProofAddPort {
+  prepare(input: {
+    readonly envelopeId: string;
+    readonly requestId: string;
+    readonly requestReceipt: boolean;
+  }): ReturnType<OwnerProof['prepare']>;
+  send(approvalId: string): ReturnType<OwnerProof['send']>;
+  cancel(approvalId: string): ReturnType<OwnerProof['cancel']>;
+  /** The contact's shown name by the 11 §5.2 rule (renderContactName); null when not a contact. */
+  contactName(contactId: string): Promise<string | null>;
+}
+
+/** The Add proof port over `client` (a fresh frozen object of bound calls). */
+export function proofAddPort(client: AgentLinkClient): LocalUiProofAddPort {
+  return Object.freeze<LocalUiProofAddPort>({
+    prepare: (input) => client.ownerProof().prepare(input),
+    send: (approvalId) => client.ownerProof().send(approvalId),
+    cancel: (approvalId) => client.ownerProof().cancel(approvalId),
+    async contactName(contactId) {
+      const contact = (await client.contacts.list()).find((c) => c.id === contactId);
+      return contact === undefined ? null : renderContactName(contact.display);
+    },
+  });
+}
+
+/**
+ * PROOF-ADD-OWN-a (0.5.22 T4-d "Get free test credits"): the credits read and the AGREE-CREDITS
+ * free test credits claim (LocalUiOptions `freeCredits`: the same claimer as the AI's first proof;
+ * testnets only, once per agent and vault, the faucet's own limits). No new money path.
+ */
+export interface LocalUiFreeTestCreditsPort {
+  /** Core `proofs.creditsBalance` (read only). */
+  credits(): Promise<CreditsView>;
+  /** The claim for one chain; `none` when there is no claim here. */
+  claim(chainId: number): Promise<'added' | 'paused' | 'none'>;
+}
+
+/** The free test credits port, or undefined without a claim on this machine. */
+export function freeTestCreditsPort(
+  client: AgentLinkClient,
+  claim: ((chainId: number) => Promise<'added' | 'paused' | 'none'>) | undefined,
+): LocalUiFreeTestCreditsPort | undefined {
+  if (claim === undefined) return undefined;
+  return Object.freeze<LocalUiFreeTestCreditsPort>({
+    credits: () => client.proofs.creditsBalance(),
+    claim: (chainId) => claim(chainId),
+  });
+}
+
 export interface LocalUiContext {
   /**
    * AGREE-NODE (D-160; 08 §1 "Ask to confirm"): core's terms calls for the terms routes only
    * (api/terms.ts); absent when not set up.
    */
   readonly terms?: LocalUiTermsPort;
+  /** PROOF-ADD-OWN-a: Add proof on the owner's own sent messages (api/proofs-add.ts only). */
+  readonly proofAdd?: LocalUiProofAddPort;
+  /** PROOF-ADD-OWN-a: Get free test credits (api/proofs.ts free-credits route only). */
+  readonly freeTestCredits?: LocalUiFreeTestCreditsPort;
   /**
    * W4-SHELL-V2 (08 §1, proposed): the app host's UI settings (Under the hood, the section menu),
    * for api/ui-settings.ts only; absent outside the app host. Allowlisted booleans only.

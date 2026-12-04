@@ -78,7 +78,8 @@ Section references such as (04 §4) point into the source spec. A "Residual" nam
 |---|---|
 | **Replay of records / receipts / authorizations** | EIP-712 domains, nonces, deadlines, one-time receipt flags; EIP-3009 nonces (I-6) |
 | **Abuse of a public agent card** (registering it with someone else's fees) | Registration needs a separate owner signature over the fee parameters (05 §4) |
-| **Submitter gas griefing** | Simulation before submit; on-chain credits required; per-signer rate limits; minimum deposit for gasless top-ups |
+| **Submitter gas griefing** | Simulation before submit; on-chain credits required; per-signer rate limits; minimum deposit for gasless top-ups. For the test USDC top-up (0.5.22): $5 to $50, at most 5 per agent per hour counted before signing; the submitter's hourly limits count only top-ups that pass every check, so failed or unanswered ones don't use them up, plus a separate hourly bound on all requests |
+| **An AI starts or reuses an owner's Add proof** (0.5.22) | The owner always confirms with owner presence, even when rules allow; the approval is single-use, so a reuse makes no second record or charge; no "Remember for this contact"; Proofs: Never refuses up front; no MCP tool reaches it (I-4) |
 | **On-chain metadata analysis** | Pseudonymous agent keys; salted recipient commitments; per-relationship keys later (04 §5.1, D-109) |
 
 ## Cloud agent

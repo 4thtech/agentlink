@@ -41,6 +41,8 @@ export interface LocalUiSettingsDesk {
   read(): Promise<UiSettings>;
   /** Merges the change into the stored settings and returns what is stored now. */
   update(change: UiSettings): Promise<UiSettings>;
+  /** Resolves once every change accepted so far has been written (never rejects). */
+  settled(): Promise<void>;
 }
 
 /**
@@ -134,6 +136,14 @@ export function createUiSettingsDesk(store: {
       });
       queue = run.catch(() => undefined);
       return run;
+    },
+    // Shutdown waits on this so no write lands after the app host's folder is gone.
+    settled: async () => {
+      let seen: Promise<unknown>;
+      do {
+        seen = queue;
+        await seen;
+      } while (seen !== queue);
     },
   });
 }

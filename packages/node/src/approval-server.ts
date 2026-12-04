@@ -366,6 +366,8 @@ import {
   serverListPort,
   inviteAcceptPort,
   termsPort,
+  proofAddPort,
+  freeTestCreditsPort,
   inviteDesk,
   pauseDesk,
   readOnlyClient,
@@ -2374,6 +2376,13 @@ export async function startApprovalServerWith(
         ? {}
         : {
             terms: termsPort(agentUi.client, { get: (id) => bound.get(id) }, agentUi.freeCredits),
+            // PROOF-ADD-OWN-a: Add proof (core's owner flow; commits only under a pay-sheet approval).
+            proofAdd: proofAddPort(agentUi.client),
+            // PROOF-ADD-OWN-a: Get free test credits, the same claim as above (none without one).
+            ...(() => {
+              const port = freeTestCreditsPort(agentUi.client, agentUi.freeCredits);
+              return port === undefined ? {} : { freeTestCredits: port };
+            })(),
           }),
       ownerContext: () => bound.context(),
       applyOwnerAction: (signed) => bound.apply(signed),
@@ -9186,6 +9195,8 @@ export async function startApprovalServerWith(
       liveEvents.closing();
       liveEvents.close();
       await Promise.all(listeners.map(closeServer));
+      // No request can arrive now: a UI-settings write still in flight finishes before the host closes.
+      await uiSettingsDesk?.settled();
       // U3-c: the app host closes the agent it has open (whichever the owner switched to).
       await host?.close();
       emit({ kind: 'closed' });

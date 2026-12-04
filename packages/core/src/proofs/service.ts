@@ -83,7 +83,13 @@ import {
   type ReceiptTypeName,
   type RecordJson,
 } from '@4thtech-io/types';
-import { feeContextFromQuote, type ApprovalService, type PendingApproval } from '../approvals.js';
+import {
+  ApprovalNotAdmitted,
+  feeContextFromQuote,
+  type ApprovalService,
+  type PendingApproval,
+} from '../approvals.js';
+import type { IdempotencyRun } from '../idempotency.js';
 import {
   checkAndReserveProof,
   readBudgetLedgerOrBroken,
@@ -646,6 +652,70 @@ export function approvalProofTriggers(triggers: readonly ProofTrigger[]): string
 
 const proofTriggers = approvalProofTriggers;
 
+/**
+ * PROOF-ADD-OWN-a: how `#notarize` runs for the app's Add proof (OwnerProofFlow): `prepare` always
+ * stores one pending request (under the call's idempotency run), `run` requires and claims one.
+ */
+interface OwnerProofCall {
+  readonly mode: 'prepare' | 'run';
+  readonly run?: IdempotencyRun;
+}
+
+/** PROOF-ADD-OWN-a: the envelope already has a live Record; nothing was asked. */
+export interface OwnerProofAlready {
+  readonly status: 'already_recorded';
+}
+const ALREADY_RECORDED: OwnerProofAlready = Object.freeze({ status: 'already_recorded' });
+
+/** PROOF-ADD-OWN-a: the trigger that marks a request as the owner's own Add proof (04 §2.5.3). */
+const OWNER_STARTED = 'proofs.ownerStarted';
+/** How often the owner's Add proof write is tried when other requests keep appearing meanwhile. */
+const OWNER_PREPARE_ATTEMPTS = 5;
+
+/** The open (pending, or approved and not used) approval rows outside any commitment scope. */
+function openUnscopedApprovalsTx(tx: StoreTx): Row<'approvals'>[] {
+  return tx.select('approvals', { status: { in: ['pending', 'approved'] }, scope_json: null });
+}
+
+/** The only args of the owner's Add proof: never a chain or a parent. */
+const OWNER_PROOF_ARGS: ReadonlySet<string> = new Set(['envelopeId', 'requestReceipt']);
+
+/**
+ * The triggers of the owner's Add proof request: the rules' own triggers plus `proofs.ownerStarted`
+ * (alone when the rules say Allowed), sorted. The mark keeps "Remember for this contact" from being
+ * offered for it (rememberContactRules) and is what the app's Cancel requires. The AI's path is
+ * unchanged.
+ */
+function ownerProofTriggers(triggers: string[], owner: OwnerProofCall | undefined): string[] {
+  return owner === undefined ? triggers : [...new Set([...triggers, OWNER_STARTED])].sort();
+}
+
+/** A stored action that is the owner's own Add proof request (tool, args and the owner mark). */
+function isOwnerStartedProof(
+  action: { readonly tool: string; readonly args: object; readonly context: unknown } | undefined,
+): action is { readonly tool: string; readonly args: { readonly envelopeId: string } } & {
+  readonly context: unknown;
+} {
+  if (action === undefined || action.tool !== 'agentlink_notarize') return false;
+  const args = action.args as Record<string, unknown>;
+  if (Object.keys(args).some((k) => !OWNER_PROOF_ARGS.has(k))) return false;
+  if (typeof args['envelopeId'] !== 'string') return false;
+  const context = action.context;
+  if (typeof context !== 'object' || context === null) return false;
+  const triggers = (context as { triggers?: unknown }).triggers;
+  return Array.isArray(triggers) && triggers.includes(OWNER_STARTED);
+}
+
+/**
+ * The stored summary of the owner's Add proof request (core template text, never message text;
+ * I-5). The pay sheet shows its own statement copy (pay-confirm), never this line.
+ */
+function ownerProofSummary(name: string | null, usd: string): string {
+  return name === null
+    ? `Add a proof of a note for ${usd} USD`
+    : `Add a proof of a message to ${name} for ${usd} USD`;
+}
+
 /** A terms Record's outcome (M1-9d-3): as `notarize`, never a separate approval. */
 export type CommitmentRecordResult = Exclude<NotarizeResult, PendingApproval>;
 
@@ -686,6 +756,106 @@ export class ProofService implements RecordLookup, CommitmentRecorder {
   /** Records an envelope this agent sent (06 §2.4 `agentlink_notarize`). */
   async notarize(input: NotarizeInput): Promise<NotarizeResult> {
     const result = await this.#notarize(input);
+    // Only the owner's prepare answers this; never the AI's path.
+    if (result.status === 'already_recorded') return rejected('POLICY_CHANGED');
+    return this.#withReceiptFlag(input, result);
+  }
+
+  /**
+   * PROOF-ADD-OWN-a (04 §2.5.3; 08 §1 "Add proof"): the app's Add proof, for OwnerProofFlow only.
+   * Every notarize pre-check, then ALWAYS one pending `agentlink_notarize` request, whatever the
+   * rules say (no silent charge; a deny or a ceiling still refuses up front). Signs nothing. An
+   * envelope with a live Record is `already_recorded` (no request). Reaching it from elsewhere
+   * grants nothing: a pending request authorises nothing (I-4).
+   */
+  async prepareOwnerProof(
+    input: Pick<NotarizeInput, 'envelopeId' | 'requestReceipt'>,
+    run?: IdempotencyRun,
+  ): Promise<NotarizeResult | OwnerProofAlready> {
+    const own = { envelopeId: input.envelopeId, requestReceipt: input.requestReceipt === true };
+    return this.#notarize(own, { mode: 'prepare', ...(run === undefined ? {} : { run }) });
+  }
+
+  /**
+   * PROOF-ADD-OWN-a: runs the app's Add proof under `approvalId`, which must be an approval the owner
+   * signed (the pay sheet) for exactly this action: required and claimed even when the rules say
+   * Allowed (the AI path ignores an approval then), so it is never reusable. Once the envelope has a
+   * live Record, from this call or any other, the approval is voided too: one Record, one charge
+   * (04 §5), whoever used the ID first.
+   */
+  async runOwnerProof(
+    input: Pick<NotarizeInput, 'envelopeId' | 'requestReceipt'> & { readonly approvalId: string },
+  ): Promise<NotarizeResult> {
+    const own = {
+      envelopeId: input.envelopeId,
+      approvalId: input.approvalId,
+      requestReceipt: input.requestReceipt === true,
+    };
+    let result: NotarizeResult | OwnerProofAlready;
+    try {
+      result = await this.#notarize(own, { mode: 'run' });
+    } finally {
+      if (await this.hasOwnRecord(input.envelopeId))
+        await this.#voidOwnerApproval(input.approvalId);
+    }
+    if (result.status === 'already_recorded') return rejected('POLICY_CHANGED');
+    return this.#withReceiptFlag(own, result);
+  }
+
+  /**
+   * PROOF-ADD-OWN-a: the app's Cancel. Voids only the owner's own Add proof request (stored action
+   * `agentlink_notarize` with the app's args and the `proofs.ownerStarted` mark), while pending, or
+   * approved and not used; never another tool's request or one the AI prepared. An unsigned void
+   * that takes authority away only (I-4; 04 §2.5.3). False: nothing such was open.
+   */
+  async cancelOwnerProof(approvalId: string): Promise<boolean> {
+    return (await this.#voidOwnerApproval(approvalId)) > 0;
+  }
+
+  /**
+   * PROOF-ADD-OWN-a: classifies the open approval rows (pending, or approved and not used) that
+   * `known` has not seen yet: true for an owner-started Add proof request of this envelope. The
+   * stored action is sealed, so this runs before the writing transaction; that transaction checks
+   * the open rows again and refuses when one appeared since (see #openOwnerProofsTx).
+   */
+  async #classifyOpenOwnerProofs(envelopeId: string, known: Map<string, boolean>): Promise<void> {
+    const rows = await this.#ctx.store.transaction((tx) => openUnscopedApprovalsTx(tx));
+    for (const row of rows) {
+      if (known.has(row.approval_id)) continue;
+      const action = await this.#deps.approvals.storedAction(row.approval_id);
+      known.set(
+        row.approval_id,
+        isOwnerStartedProof(action) && action.args.envelopeId === envelopeId,
+      );
+    }
+  }
+
+  /** PROOF-ADD-OWN-a: whether this envelope has a live own Record (stored rows only, no chain read). */
+  async hasOwnRecord(envelopeId: string): Promise<boolean> {
+    return (await this.#ownRows(envelopeId)).some(isLiveOwnRecord);
+  }
+
+  /**
+   * Takes authority away only: voids an open owner-started Add proof request (never a commitment,
+   * another tool's request or one the AI prepared; I-4).
+   */
+  async #voidOwnerApproval(approvalId: string): Promise<number> {
+    if (!isOwnerStartedProof(await this.#deps.approvals.storedAction(approvalId))) return 0;
+    const now = nowOf(this.#ctx);
+    return this.#ctx.store.transaction((tx) => {
+      const where = { approval_id: approvalId, scope_json: null } as const;
+      // An approved one keeps the time the owner decided it.
+      return (
+        tx.update(
+          'approvals',
+          { ...where, status: 'pending' },
+          { status: 'void', decided_at: now },
+        ) + tx.update('approvals', { ...where, status: 'approved' }, { status: 'void' })
+      );
+    });
+  }
+
+  async #withReceiptFlag(input: NotarizeInput, result: NotarizeResult): Promise<NotarizeResult> {
     if (result.status !== 'ok' && result.status !== 'submitted') return result;
     // Says "asked" only when the stored marker is there: a request on an envelope already notarized
     // without one is not claimed (M1-33d), and is reported as not added (M1-33d-b).
@@ -699,7 +869,10 @@ export class ProofService implements RecordLookup, CommitmentRecorder {
     return result;
   }
 
-  async #notarize(input: NotarizeInput): Promise<NotarizeResult> {
+  async #notarize(
+    input: NotarizeInput,
+    owner?: OwnerProofCall,
+  ): Promise<NotarizeResult | OwnerProofAlready> {
     const platform = this.#platform;
     if (platform === undefined) return rejected('PROOFS_UNAVAILABLE');
     const self = await this.#self();
@@ -720,6 +893,8 @@ export class ProofService implements RecordLookup, CommitmentRecorder {
     const existing = await this.#ownRows(input.envelopeId);
     // A refused one stays the answer until the chain shows it can never land (resubmitPending).
     const live = existing.find((r) => r.status !== 'replaced' && r.status !== 'released');
+    // PROOF-ADD-OWN-a: the owner's Add proof never asks for an envelope that has one.
+    if (live !== undefined && owner?.mode === 'prepare') return ALREADY_RECORDED;
     if (live !== undefined) return this.#continue(live);
 
     await this.#deps.identity.assertCanSend();
@@ -797,7 +972,7 @@ export class ProofService implements RecordLookup, CommitmentRecorder {
         ...(input.requestReceipt === true ? { requestReceipt: true } : {}),
       },
       context: {
-        triggers: proofTriggers(pre.triggers),
+        triggers: ownerProofTriggers(proofTriggers(pre.triggers), owner),
         counterparty:
           counterparty === null
             ? null
@@ -809,7 +984,58 @@ export class ProofService implements RecordLookup, CommitmentRecorder {
       },
     };
     let claim: ((tx: StoreTx) => boolean) | undefined;
-    if (pre.decision === 'approval') {
+    if (owner?.mode === 'prepare') {
+      // PROOF-ADD-OWN-a (Q2, recommended): the owner's Add proof always asks, even when Allowed.
+      // One open sheet per envelope: the earlier owner-started requests of this envelope, pending or
+      // approved and not used, are voided in the transaction that writes the new one (they take
+      // authority away only). That transaction reads the open rows itself and is refused when one
+      // appeared that was not classified, so simultaneous sheets cannot both stay open; then the
+      // new rows are classified and it is tried again.
+      const known = new Map<string, boolean>();
+      for (let attempt = 1; ; attempt += 1) {
+        await this.#classifyOpenOwnerProofs(input.envelopeId, known);
+        try {
+          return await this.#deps.approvals.request(
+            {
+              action: approvalAction,
+              summary: ownerProofSummary(counterparty?.name ?? null, fee.usd),
+              admitTx: (tx) => openUnscopedApprovalsTx(tx).every((r) => known.has(r.approval_id)),
+              insertedTx: (tx, newId) => {
+                const at = nowOf(this.#ctx);
+                for (const r of openUnscopedApprovalsTx(tx)) {
+                  if (r.approval_id === newId || known.get(r.approval_id) !== true) continue;
+                  const where = { approval_id: r.approval_id, scope_json: null } as const;
+                  tx.update(
+                    'approvals',
+                    { ...where, status: 'pending' },
+                    { status: 'void', decided_at: at },
+                  );
+                  // An approved one keeps the time the owner decided it.
+                  tx.update('approvals', { ...where, status: 'approved' }, { status: 'void' });
+                }
+              },
+            },
+            owner.run === undefined ? {} : { run: owner.run },
+          );
+        } catch (e) {
+          if (!(e instanceof ApprovalNotAdmitted) || attempt >= OWNER_PREPARE_ATTEMPTS) throw e;
+        }
+      }
+    }
+    if (owner?.mode === 'run') {
+      // Required and claimed whatever the rules say (the AI path below ignores it when Allowed).
+      if (input.approvalId === undefined) return rejected('APPROVAL_INVALID');
+      if (await this.#filesChanged(input.approvalId, input.envelopeId, files)) {
+        return rejected('FILE_CHANGED');
+      }
+      const auth = await this.#deps.approvals.authorize(
+        input.approvalId,
+        approvalAction,
+        pre.decision,
+      );
+      if (auth.status !== 'authorized') return rejected('APPROVAL_INVALID');
+      claim = auth.claim;
+    } else if (pre.decision === 'approval') {
       if (
         input.approvalId !== undefined &&
         (await this.#filesChanged(input.approvalId, input.envelopeId, files))
@@ -825,11 +1051,20 @@ export class ProofService implements RecordLookup, CommitmentRecorder {
               : `Record a message to ${counterparty.name} on-chain for ${fee.usd} USD`,
         });
       }
-      const auth = await this.#deps.approvals.authorize(
-        input.approvalId,
-        approvalAction,
-        'approval',
-      );
+      let auth = await this.#deps.approvals.authorize(input.approvalId, approvalAction, 'approval');
+      if (auth.status !== 'authorized') {
+        // PROOF-ADD-OWN-a (04 §2.5.3): under Ask rules the AI may use the owner's approved Add proof
+        // request for exactly this action (the same action plus the owner mark): one Record.
+        const owned = {
+          ...approvalAction,
+          context: {
+            ...approvalAction.context,
+            triggers: ownerProofTriggers(approvalAction.context.triggers, { mode: 'run' }),
+          },
+        };
+        const asOwner = await this.#deps.approvals.authorize(input.approvalId, owned, 'approval');
+        if (asOwner.status === 'authorized') auth = asOwner;
+      }
       if (auth.status !== 'authorized') return rejected('APPROVAL_INVALID');
       claim = auth.claim;
     }
@@ -2958,16 +3193,18 @@ export class ProofService implements RecordLookup, CommitmentRecorder {
 
   /**
    * Where funds can be sent to add credits, and what can be added or withdrawn (M1-11c-a4c; D-123:
-   * Chiado only for now). Reads only; `unavailable` without the proofs platform or before init.
+   * Chiado by QR; M3-4b-t-T4-c: Base Sepolia test USDC once the kill switch allows it). Reads only;
+   * `unavailable` without the proofs platform or before init.
    */
   async receiveOptions(): Promise<TopUpView> {
-    return readTopUp(this.#platform, await this.#deps.identity.agentAddress());
+    return readTopUp(this.#platform, await this.#deps.identity.agentAddress(), this.#ctx);
   }
 
   /**
    * Turns funds the agent's account received into its own credits, with the agent's own `deposit`
    * signed by its KeyStore (M1-11c-a4c). Only for a fresh owner-signed `credits.deposit` (owner
-   * presence, 04 §2.5) on a top-up chain, keeping the gas reserve. Never throws for a refusal.
+   * presence, 04 §2.5) on a top-up chain, keeping the gas reserve; for Base Sepolia USDC, the
+   * gasless top-up (M3-4b-t-T4-c, credits-move.ts). Never throws for a refusal.
    */
   async addReceivedFunds(signed: unknown): Promise<CreditsMoveResult> {
     return addReceivedFunds(this.#creditsDeps(), signed);

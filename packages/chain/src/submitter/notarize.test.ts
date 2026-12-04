@@ -1398,7 +1398,12 @@ describe('deposits: allowance read first, USDT re-approve, minGaslessDeposit, re
   });
 
   it('checkGaslessTopUp: refused before any read while the gasless top-up is off (D-89)', async () => {
-    const ledger = new Ledger();
+    // M3-4b-t-T4-e ships the switch on: the config the registry composes with it off.
+    const off: ChainConfig = {
+      ...config,
+      feeTokens: config.feeTokens.map((t) => ({ ...t, eip3009: false })),
+    };
+    const ledger = new Ledger(off);
     const reads = vi.spyOn(ledger, 'minGaslessDeposit');
     await expect(
       checkGaslessTopUp(ledger, { token: 'USDC', amount: 10_000_000n }),

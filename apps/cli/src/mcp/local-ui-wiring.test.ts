@@ -99,6 +99,19 @@ describe('localUiOptions (M1-11b-6)', () => {
   });
 });
 
+describe('localUiOptions: free test credits (PROOF-ADD-OWN-a, 0.5.22 preview fix)', () => {
+  it("passes the agent's free test credits claim to the server (else 409 not_set_up)", async () => {
+    const claim = vi.fn(() => Promise.resolve('added' as const));
+    const options = await localUiOptions({ name: 'work', client, freeCredits: claim }, deps());
+    expect(options.freeCredits).toBe(claim);
+  });
+
+  it('leaves it out when the agent has no claim', async () => {
+    const options = await localUiOptions({ name: 'work', client }, deps());
+    expect('freeCredits' in options).toBe(false);
+  });
+});
+
 describe('owner setup events (IR-M1-11s-c-1 L-2)', () => {
   const done: ApprovalServerEvent = {
     kind: 'owner_setup',

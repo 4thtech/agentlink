@@ -66,6 +66,8 @@ const RULES: Readonly<Record<string, string>> = Object.freeze({
     'This ID was restored from a backup in the last 24 hours. Until then, AgentLink asks you before anything that costs money.',
   'proofs.updated':
     'AgentLink was updated on this computer in the last 24 hours. Until then, it asks you before anything that costs money.',
+  // PROOF-ADD-OWN-a: a proof the owner started in the app (Add proof).
+  'proofs.ownerStarted': 'You started this proof in the app.',
 });
 const OUTSIDE_RULES = 'This is outside your rules.';
 

@@ -48,7 +48,7 @@
 }
 /* PROOF-LIST-DETAIL: row button, detail sheet (design Proof-detail). */
 /* 0.5.21 owner preview: each row's visible "Details" (the designed ghost button; the row opens too). */
-.pf-details {
+.pf-table .pf-details {
   text-align: right;
   white-space: nowrap;
 }
@@ -334,4 +334,14 @@
   .pf-step-body .al-btn {
     inline-size: 100%;
   }
+}
+
+/* 0.5.22 preview: the plain link beside the detail buttons, and the secondary check-state line. */
+.pf-link {
+  color: var(--al-color-fg-link);
+  text-decoration: underline;
+  font: inherit;
+}
+.pf-unchecked {
+  margin-inline-start: var(--al-space-2);
 }

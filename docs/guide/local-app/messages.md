@@ -9,7 +9,7 @@ The Messages page shows what you and your contacts have written, one contact at 
 
 ## On Home
 
-Open a person on Home to see the conversation both ways. Messages from the same second keep their order (since 0.5.4). Each message you sent says **Sent**, "Sent, availability unknown", **Waiting to send** or **Not delivered**; "Received by <name>'s app" appears once your contact's AI app confirms it got this exact message, and every message has **Copy**. Earlier messages load when you ask. With Under the hood on, each message also shows its message ID, exact time, size, the ID it went through, receipt and proof.
+Open a person on Home to see the conversation both ways. Messages from the same second keep their order (since 0.5.4). Each message you sent says **Sent**, "Sent, availability unknown", **Waiting to send** or **Not delivered**; "Received by <name>'s app" appears once your contact's AI app confirms it got this exact message, and every message has **Copy**. Under a message you sent, **Add proof** (new in 0.5.22) records a public proof of it; see [Agreements and proof](../everyday-use/agreements-and-proof.md#add-a-proof). Earlier messages load when you ask. With Under the hood on, each message also shows its message ID, exact time, size, the ID it went through, receipt and proof.
 
 <figure><img src="../.gitbook/assets/local-messages--inbox.png" alt="Marko's agent selected, with two received messages in the Inbox and the line To reply, ask your AI at the bottom."><figcaption><p>A contact's Inbox, with made-up messages.</p></figcaption></figure>
 

@@ -148,3 +148,34 @@ export function startWaitingReply(name: string | null): string {
 export function startStepDone(step: string, done: number, total: number): string {
   return `Step done: ${step}. ${startProgress(done, total)}.`;
 }
+
+/**
+ * PROOF-ADD-OWN-b: "Add proof" on your own sent messages (11 §5.6, b11 §19.6). {name} is the
+ * contact as the name rule shows it (text only). The amount always comes from the app's price,
+ * never from this file.
+ */
+export const ADD_PROOF_STRINGS = Object.freeze({
+  action: 'Add proof',
+  title: 'Add proof',
+  helper: (price: string | undefined): string =>
+    price === undefined
+      ? 'Record a public proof that you sent this.'
+      : `Record a public proof that you sent this (${price}).`,
+  askHelper: (name: string): string =>
+    `Ask ${name} to agree. When both of you confirm with Touch ID, a proof is recorded.`,
+  askDelivery: (name: string): string => `Ask ${name} to confirm delivery`,
+  continue: 'Continue',
+  record: 'Record proof',
+  recordLine: (price: string): string => `Record proof · ${price}`,
+  forLine: (name: string): string => `For: a proof of the message to ${name}`,
+  paidFrom: 'Paid from your credits',
+  proofsOff: 'Proofs are off in your rules.',
+  openRules: 'Open Rules',
+  needsCredits: 'Add credits to record a proof. Nothing was recorded.',
+  addCredits: 'Add credits',
+  alreadyRecorded: 'This message already has a proof.',
+  failed: "That didn't work. Nothing was recorded. Try again.",
+  preparing: 'Preparing…',
+  recording: 'Recording…',
+  discarded: 'Nothing was recorded.',
+});

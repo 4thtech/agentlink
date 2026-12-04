@@ -10,5 +10,9 @@
   },
   "include": ["src"],
   "exclude": ["src/**/*.test.ts"],
-  "references": [{ "path": "../../packages/chain" }, { "path": "../../packages/crypto" }]
+  "references": [
+    { "path": "../../packages/chain" },
+    { "path": "../../packages/crypto" },
+    { "path": "../../packages/occ-v2-abi" }
+  ]
 }

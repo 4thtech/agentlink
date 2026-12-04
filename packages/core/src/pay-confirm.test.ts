@@ -10,7 +10,7 @@ import {
   type JsonObject,
   type JsonValue,
 } from '@4thtech-io/crypto';
-import { POLICY_DEFAULTS, type Policy } from '@4thtech-io/types';
+import { POLICY_DEFAULTS, PROOF_TRIGGERS, type Policy } from '@4thtech-io/types';
 import { describe, expect, it } from 'vitest';
 import {
   PAY_CONFIRM_DOMAIN,
@@ -204,6 +204,27 @@ describe('a proof approval (rule 2)', () => {
     ).toBe('invalid');
   });
 
+  it('0.5.22 preview: a proof the owner started on a sent message is purpose message', () => {
+    const own = notarize('0.1', ['proofs.notarize', 'proofs.ownerStarted']);
+    expect(
+      buildPayConfirmFlow({ kind: 'proof', pendingAction: own, counterpartyName: 'Marko' })
+        .statement,
+    ).toMatchObject({ purpose: 'message', counterparty: 'Marko' });
+    // The AI's own proof stays "a proof with {name}".
+    expect(
+      buildPayConfirmFlow({
+        kind: 'proof',
+        pendingAction: notarize('0.1', ['proofs.notarize']),
+        counterpartyName: 'Marko',
+      }).statement,
+    ).toMatchObject({ purpose: 'proof' });
+    // A note to self is never "your message to …".
+    const self = notarize('0.1', ['proofs.ownerStarted'], null);
+    expect(
+      buildPayConfirmFlow({ kind: 'proof', pendingAction: self, counterpartyName: null }).statement,
+    ).toMatchObject({ purpose: 'proof', counterparty: null });
+  });
+
   it('keeps no reference to its input', () => {
     const action = notarize();
     const flow = buildPayConfirmFlow({
@@ -294,6 +315,17 @@ describe('"Remember for this contact" (rule 2, 06 §3)', () => {
   it('is not offered when the daily budget triggered it, or for a note to self', () => {
     expect(rememberContactRules(policy(), notarize('0.1', ['proofs.dailyBudgetUSD']))).toBeNull();
     expect(rememberContactRules(policy(), notarize('0.1', ['proofs.notarize'], null))).toBeNull();
+  });
+
+  it('is never offered for a proof the owner started in the app (proofs.ownerStarted, 04 §2.5.3)', () => {
+    expect(PROOF_TRIGGERS as readonly string[]).toContain('proofs.ownerStarted');
+    for (const triggers of [
+      ['proofs.ownerStarted'],
+      ['proofs.notarize', 'proofs.ownerStarted'],
+      ['proofs.notarize', 'proofs.ownerStarted', 'proofs.perActionMaxUSD'],
+    ]) {
+      expect(rememberContactRules(policy(), notarize('0.1', triggers))).toBeNull();
+    }
   });
 
   it('digests both bodies in one challenge and states the fee and the rule', () => {

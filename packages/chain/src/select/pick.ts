@@ -59,6 +59,14 @@ export interface PickOptions {
    * For tests and a later release; never asked of the user.
    */
   readonly startNetwork?: string;
+  /**
+   * Counts a stablecoin balance as funding through a gasless top-up (`payFrom: 'top_up'`, F-46)
+   * and asks for at least `minGaslessDeposit` when routing a top-up. Default false
+   * (M3-4b-t-T4-e): the gasless top-up runs only from the local app with the owner's confirmation
+   * (04 §2.5.1 `credits.deposit`), never inside a paid action, so a balance sitting at the address
+   * must not make a chain look funded or steer the choice. No caller sets it in this release.
+   */
+  readonly topUpFromBalance?: boolean;
 }
 
 /** Where to add credits (06 §2.1 `topUpUrl`, 02 F-46): the tool layer builds the link from it. */
@@ -149,21 +157,25 @@ export function isStartingChain(config: Pick<ChainConfig, 'key'>): boolean {
   return chainFamily(config.key) === STARTING_NETWORK;
 }
 
-function gasless(config: ChainConfig, option: FundingOption): boolean {
+function gasless(config: ChainConfig, option: FundingOption, topUp: boolean): boolean {
+  if (!topUp) return false;
   const fee = config.feeTokens.find((t) => t.symbol === option.quote.token);
   return fee?.eip3009 === true && option.topUpBalance !== null;
 }
 
 /** Base units to add before the action is funded: the shortfall, at least `minGaslessDeposit` when gasless. */
-function topUpUnits(config: ChainConfig, option: FundingOption): bigint {
+function topUpUnits(config: ChainConfig, option: FundingOption, topUp: boolean): bigint {
   const short = option.quote.total > option.credits ? option.quote.total - option.credits : 0n;
-  const min = gasless(config, option) ? (option.minGaslessDeposit ?? 0n) : 0n;
+  const min = gasless(config, option, topUp) ? (option.minGaslessDeposit ?? 0n) : 0n;
   return short > min ? short : min;
 }
 
-function payFromOf(config: ChainConfig, option: FundingOption): PayFrom | null {
+function payFromOf(config: ChainConfig, option: FundingOption, topUp: boolean): PayFrom | null {
   if (option.credits >= option.quote.total) return 'credits';
-  if (gasless(config, option) && (option.topUpBalance as bigint) >= topUpUnits(config, option)) {
+  if (
+    gasless(config, option, topUp) &&
+    (option.topUpBalance as bigint) >= topUpUnits(config, option, topUp)
+  ) {
     return 'top_up';
   }
   return null;
@@ -179,7 +191,7 @@ function compare(a: Ranked, b: Ranked): number {
   return a.tokenIndex - b.tokenIndex;
 }
 
-function rank(chain: ChainFunding): Ranked[] {
+function rank(chain: ChainFunding, topUp: boolean): Ranked[] {
   const out: Ranked[] = [];
   chain.options.forEach((option, i) => {
     const cost = micros(option.quote.usd);
@@ -189,7 +201,7 @@ function rank(chain: ChainFunding): Ranked[] {
       option,
       cost,
       tokenIndex: i,
-      payFrom: payFromOf(chain.config, option),
+      payFrom: payFromOf(chain.config, option, topUp),
     });
   });
   return out.sort(compare);
@@ -206,6 +218,7 @@ function best(ranked: readonly Ranked[], fundedOnly: boolean): Ranked | undefine
 export function pickChain(detection: FundingDetection, options: PickOptions = {}): ChainSelection {
   const unavailable = Object.freeze([...new Set(detection.unavailable)].sort((a, b) => a - b));
   const chains = detection.chains.filter((c) => isSelectableChain(c.config));
+  const topUp = options.topUpFromBalance === true;
   const ok = (r: Ranked, reason: 'override' | 'default' | 'cheapest'): ChainSelection =>
     Object.freeze({
       status: 'ok' as const,
@@ -226,7 +239,7 @@ export function pickChain(detection: FundingDetection, options: PickOptions = {}
         token: r.option.quote.token,
         usd:
           tokenUnitsToUsd(
-            topUpUnits(r.config, r.option),
+            topUpUnits(r.config, r.option, topUp),
             r.config.feeTokens.find((t) => t.symbol === r.option.quote.token)?.decimals ?? 6,
             'up',
           ) ?? r.option.quote.usd,
@@ -246,14 +259,14 @@ export function pickChain(detection: FundingDetection, options: PickOptions = {}
         'that chain is not supported by this release',
       );
     }
-    const ranked = rank(forced);
+    const ranked = rank(forced, topUp);
     const funded = best(ranked, true);
     if (funded) return ok(funded, 'override');
     const cheapest = best(ranked, false);
     return cheapest ? needsCredits(cheapest) : none;
   }
 
-  const all = chains.flatMap(rank);
+  const all = chains.flatMap((c) => rank(c, topUp));
   if (options.defaultChain !== undefined) {
     const funded = best(
       all.filter(

@@ -17,6 +17,7 @@ declare module 'cloudflare:test' {
           get<T>(key: string): Promise<T | undefined>;
           list<T = unknown>(): Promise<Map<string, T>>;
           put(key: string, value: unknown): Promise<void>;
+          setAlarm(scheduledTime: number): Promise<void>;
         };
       },
     ) => R | Promise<R>,

@@ -20,9 +20,9 @@ import type { ChainState } from '../clients/state.js';
 import type { ChainConfig } from '../config/index.js';
 import type { Hex } from '../ids/index.js';
 
-// The shipped registry composes `eip3009` from the token flag AND the vault capability, which is
-// false until the M3-4b-t-0 ABI import. Tests switch the capability on here; the real registry
-// answers whenever `capability.on` is false.
+// The shipped registry composes `eip3009` from the token flag, the vault capability AND the kill
+// switch (on for Base Sepolia since M3-4b-t-T4-e). Tests switch it here: `capability.on` false
+// stands for the registry composed with the switch off (no token `eip3009`).
 const capability = vi.hoisted(() => ({ on: true }));
 vi.mock('../clients/registry.js', async (importOriginal) => {
   const real = await importOriginal<typeof import('../clients/registry.js')>();
@@ -30,7 +30,13 @@ vi.mock('../clients/registry.js', async (importOriginal) => {
     ...real,
     getChainConfig: (chainId: number): ChainConfig | undefined => {
       const c = real.getChainConfig(chainId);
-      if (c === undefined || !capability.on) return c;
+      if (c === undefined) return c;
+      if (!capability.on) {
+        return Object.freeze({
+          ...c,
+          feeTokens: c.feeTokens.map((t) => Object.freeze({ ...t, eip3009: false })),
+        });
+      }
       // Base Sepolia USDC carries the shipped token flag (config/testnets.ts).
       const feeTokens = c.feeTokens.map((t) =>
         Object.freeze({ ...t, eip3009: t.symbol === 'USDC' }),
@@ -290,7 +296,7 @@ describe('gaslessToken: the shipped vault and the eip3009 capability', () => {
     expect(gaslessToken(CONFIG, USDC).token).toBe(USDC);
   });
 
-  it('is unavailable while the shipped registry has no capability (today, before step 0)', () => {
+  it('is unavailable while the shipped registry has it off (the kill switch)', () => {
     capability.on = false;
     const real = getChainConfig(84532) as ChainConfig;
     expect(() => gaslessToken(real, 'USDC')).toThrow(

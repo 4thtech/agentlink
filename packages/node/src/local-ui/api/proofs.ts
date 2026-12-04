@@ -16,7 +16,13 @@
 // status or time this file does not know is left out, so nothing free-form reaches the page. The
 // cursor is core's own opaque value, passed back unchanged.
 //
-// No free test credits route: they are claimed once by the agent itself (D-120 (3), M1-36i).
+// Free test credits (PROOF-ADD-OWN-a, for the 0.5.22 credits card's "Get free test credits"):
+// `POST /api/ui/proofs/free-credits` is the mark kind (session, CSRF, Origin, fetch metadata, no query,
+// input, presence header or body). It makes the same claim the AI's first proof makes (D-120 (3),
+// M1-36i; AGREE-CREDITS): testnets only, once per agent and vault, the faucet's own per-IP and per-ID
+// limits; it moves none of the owner's money. One test network is asked: the owner's preferred one,
+// else the starting one, else the first that offers free credits. Answers 200 `{freeCredits:
+// 'added' | 'paused'}`, else a fixed code; never a chain, an address or an error's text.
 //
 // M1-11c-a4c (D-122, D-123; 12 §4.1, §4.4; 11 §5.6; 04 §2.5): Add credits by QR and Withdraw credits.
 // - `GET /api/ui/proofs/top-up` (no presence): per network one fixed word. On the Gnosis test
@@ -34,6 +40,21 @@
 //   it again and sends the agent's own `deposit` or `withdraw`. A withdrawal always goes to the
 //   agent's own account (the recipient grant is a later card, IR-M1-4c-b-1 M-1). Bad input signs
 //   nothing, and the gate answers 409 `refused`.
+//
+// M3-4b-t-T4-c (12 §4.1; 07 §7; 04 §2.5, §2.5.1; I-3, I-4, I-7): Base test USDC, one tap.
+// - While core lists Base Sepolia as `gasless` (the chain package's kill switch lets it through),
+//   the read gives `{network: 'base-test', method: 'sponsored'}` (AgentLink pays the network cost)
+//   with the address, what arrived, what one tap adds (`addable`: all that arrived, at most $50,
+//   nothing below $5; owner question Q3, the recommended default, not decided), `belowMinimum`,
+//   `stillNeeded`, `capped`, the bounds, the credits and `limitLeftThisHour`.
+// - `POST /api/ui/proofs/top-up {network: 'base-test', amount}` signs one `credits.deposit`
+//   `{chainId: 84532, token: 'USDC', amount}` for exactly the `addable` the page showed, and only
+//   while a top-up is left this hour (else 429 before signing). Core verifies, records the nonce and
+//   has the agent key sign; `done` only once the credits rose on chain. Answers are fixed words:
+//   `{status: done | pending | rate_limited | unavailable | refused, code?, retryAfter?}`; a
+//   refusal before signing is `{status: 'refused', code}` too (`amount_changed` when the amount is
+//   not the `addable` shown, else `not_accepted`). The central presence gate answers any route that
+//   signed nothing with 409 `{status: 'refused'}` (fail closed), so over HTTP those carry no code.
 //
 // PROOF-LIST-DETAIL (08 §1 Proofs; 07 §8; 04 §4; I-5, I-7): the list's detail and its two actions.
 // - A list row also carries: `id`, the record ID's 32 bytes as base64url (an opaque handle for the
@@ -617,13 +638,16 @@ const NETWORKS: Readonly<Record<number, { readonly word: string; readonly name: 
   });
 /** The one network where funds sent to the agent's address become credits (D-123). */
 const ADDRESS_NETWORK = 10200;
+/** M3-4b-t-T4-c: the network where test USDC becomes credits by the gasless top-up. */
+const USDC_NETWORK = 84532;
 const EVM_ADDRESS = /^0x[0-9a-f]{40}$/;
 /** The suggested top-ups, in proofs (`suggestedAmounts`); each also keeps the reserve. */
 const SUGGESTED_PROOFS: readonly number[] = Object.freeze([10, 50, 100]);
 /** A credits move's lifetime: confirmed on the page and sent at once (L(op) = 600 s). */
 const MOVE_LIFETIME_S = 600;
 
-type Ready = Extract<TopUpChain, { available: true }>;
+type Ready = Extract<TopUpChain, { method: 'address'; available: true }>;
+type UsdcReady = Extract<TopUpChain, { method: 'gasless'; available: true }>;
 
 const networkOf = (chainId: number) =>
   Object.hasOwn(NETWORKS, chainId) ? NETWORKS[chainId] : undefined;
@@ -667,11 +691,58 @@ function suggestions(
   });
 }
 
+/** M3-4b-t-T4-c: the Base test USDC entry (`sponsored`), or undefined when malformed. */
+function usdcEntry(chain: UsdcReady, word: string, address: string): JsonObject | undefined {
+  const received = moneyOf(chain.received);
+  const addable = moneyOf(chain.addable);
+  const stillNeeded = moneyOf(chain.shortfall);
+  const minimum = moneyOf(chain.minimum);
+  const maximum = moneyOf(chain.maximum);
+  const credits = moneyOf(chain.credits);
+  const left: unknown = chain.limitLeftThisHour;
+  if (
+    received === undefined ||
+    addable === undefined ||
+    stillNeeded === undefined ||
+    minimum === undefined ||
+    maximum === undefined ||
+    credits === undefined ||
+    typeof chain.belowMinimum !== 'boolean' ||
+    typeof left !== 'number' ||
+    !Number.isSafeInteger(left) ||
+    left < 0
+  ) {
+    return undefined;
+  }
+  return {
+    network: word,
+    method: 'sponsored',
+    available: true,
+    address,
+    received: received.usd,
+    addable,
+    belowMinimum: chain.belowMinimum,
+    stillNeeded,
+    capped: BigInt(received.amount) > BigInt(maximum.amount),
+    minimum,
+    maximum,
+    credits,
+    limitLeftThisHour: left,
+  };
+}
+
 /** One network as the page gets it, or undefined (left out). */
 function networkEntry(chain: TopUpChain, address: string): JsonObject | undefined {
   const network = networkOf(chain.chainId);
   if (network === undefined) return undefined;
   if (chain.method === 'coming_soon') return { network: network.word, method: 'coming_soon' };
+  if (chain.method === 'gasless') {
+    if (chain.chainId !== USDC_NETWORK || !EVM_ADDRESS.test(address)) return undefined;
+    if (chain.available !== true) {
+      return { network: network.word, method: 'sponsored', available: false, address };
+    }
+    return usdcEntry(chain, network.word, address);
+  }
   if (chain.method !== 'address' || chain.chainId !== ADDRESS_NETWORK) return undefined;
   if (!EVM_ADDRESS.test(address)) return undefined;
   if (chain.available !== true) {
@@ -738,15 +809,27 @@ async function topUpRead(context: LocalUiContext): Promise<LocalUiResult> {
   return { status: 200, body: { status: 'ok', networks } };
 }
 
-/** A move's input: exactly `{network, amount}` on the address network, else undefined. */
-function moveInput(input: JsonValue | undefined): { amount: string } | undefined {
+/**
+ * A move's input: exactly `{network, amount}` on the address network (or, for a deposit, the USDC
+ * network, M3-4b-t-T4-c), else undefined.
+ */
+function moveInput(
+  input: JsonValue | undefined,
+  kind: 'deposit' | 'withdraw',
+): { chainId: number; amount: string } | undefined {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) return undefined;
   const keys = Object.keys(input).sort();
   if (keys.length !== 2 || keys[0] !== 'amount' || keys[1] !== 'network') return undefined;
   const { network, amount } = input as { network: unknown; amount: unknown };
-  if (network !== networkOf(ADDRESS_NETWORK)?.word) return undefined;
+  const chainId =
+    network === networkOf(ADDRESS_NETWORK)?.word
+      ? ADDRESS_NETWORK
+      : kind === 'deposit' && network === networkOf(USDC_NETWORK)?.word
+        ? USDC_NETWORK
+        : undefined;
+  if (chainId === undefined) return undefined;
   if (typeof amount !== 'string' || !UNITS.test(amount) || amount === '0') return undefined;
-  return { amount };
+  return { chainId, amount };
 }
 
 const MOVE_REFUSED: LocalUiResult = Object.freeze({
@@ -788,7 +871,7 @@ async function moveCredits(
   request: LocalUiRequest,
   owner: LocalUiOwnerOperation,
 ): Promise<LocalUiResult> {
-  const input = moveInput(request.input);
+  const input = moveInput(request.input, kind);
   if (input === undefined) return MOVE_REFUSED;
   const port = context.credits;
   if (context.client === undefined || port === undefined) return UI_NOT_SET_UP;
@@ -797,6 +880,9 @@ async function moveCredits(
   const read = await readTopUpView(context);
   if ('result' in read) return read.result;
   if (read.view.agentId !== who.agent) return MOVE_REFUSED;
+  if (input.chainId === USDC_NETWORK) {
+    return addUsdc(read.view, input.amount, port, who, context, owner);
+  }
   const chain = read.view.chains.find(
     (c): c is Ready =>
       c.chainId === ADDRESS_NETWORK && c.method === 'address' && c.available === true,
@@ -832,6 +918,132 @@ async function moveCredits(
       ? await port.addReceivedFunds(signature.signed)
       : await port.withdrawCredits(signature.signed);
   return moveAnswer(result);
+}
+
+export const FREE_CREDITS_PATH = '/api/ui/proofs/free-credits';
+
+/** The one test network to ask: preferred, else starting, else the first offering free credits. */
+function freeCreditsChainOf(view: CreditsView): number | undefined {
+  if (view.status !== 'ok') return undefined;
+  const eligible = view.chains.filter((c) => c.testnet && c.freeCredits);
+  const pick =
+    eligible.find((c) => c.preferred === true) ?? eligible.find((c) => c.starting) ?? eligible[0];
+  return pick?.chainId;
+}
+
+async function claimFreeCredits(context: LocalUiContext): Promise<LocalUiResult> {
+  const port = context.freeTestCredits;
+  if (port === undefined) return UI_NOT_SET_UP;
+  try {
+    const view = await port.credits();
+    if (view.status !== 'ok') return Object.freeze({ status: 503, body: { error: 'unavailable' } });
+    const chainId = freeCreditsChainOf(view);
+    const outcome = chainId === undefined ? 'none' : await port.claim(chainId);
+    if (outcome === 'added' || outcome === 'paused') {
+      return Object.freeze({ status: 200, body: Object.freeze({ freeCredits: outcome }) });
+    }
+    return Object.freeze({ status: 409, body: { error: 'not_available' } });
+  } catch {
+    // Never the error's text (it could name an RPC URL or a path, 07 §6.1).
+    return Object.freeze({ status: 500, body: { error: 'failed' } });
+  }
+}
+
+/** PROOF-ADD-OWN-a: Get free test credits, the mark kind (route-types.ts MARK_PATHS). */
+export const proofsFreeCreditsRoute: LocalUiMarkRoute = Object.freeze<LocalUiMarkRoute>({
+  method: 'POST',
+  path: FREE_CREDITS_PATH,
+  presence: 'mark',
+  handler: (context) => claimFreeCredits(context),
+});
+
+// ---- M3-4b-t-T4-c: Base test USDC, one tap -------------------------------------------------------
+
+const usdcAnswer = (status: number, body: JsonObject): LocalUiResult =>
+  Object.freeze({ status, body: Object.freeze(body) });
+const USDC_UNAVAILABLE = usdcAnswer(503, { status: 'unavailable' });
+const usdcRefused = (code: string, status = 409): LocalUiResult =>
+  usdcAnswer(status, { status: 'refused', code });
+
+/** Core's outcome of a USDC top-up as one of the fixed words (never anything core passed along). */
+function usdcMoveAnswer(result: CreditsMoveResult): LocalUiResult {
+  switch (result.status) {
+    case 'done':
+      return usdcAnswer(200, { status: 'done' });
+    case 'pending':
+      return usdcAnswer(202, { status: 'pending' });
+    case 'rate_limited': {
+      const after = result.retryAfter;
+      return typeof after === 'number' && Number.isSafeInteger(after) && after > 0
+        ? usdcAnswer(429, { status: 'rate_limited', retryAfter: after })
+        : usdcAnswer(429, { status: 'rate_limited' });
+    }
+    case 'refused':
+      switch (result.reason) {
+        case 'not_available':
+          return USDC_UNAVAILABLE;
+        case 'below_minimum':
+        case 'above_maximum':
+        case 'busy':
+          return usdcRefused(result.reason);
+        case 'amount_unavailable':
+          return usdcRefused('amount_changed');
+        default:
+          return usdcRefused('not_accepted');
+      }
+    case 'failed':
+      return result.reason === 'not_credited' ? usdcRefused('not_credited', 502) : USDC_UNAVAILABLE;
+    default:
+      return USDC_UNAVAILABLE;
+  }
+}
+
+/**
+ * One tap: the amount must be exactly the `addable` the page showed (the Q3 default: all that
+ * arrived, at most $50; a $5..$50 picker would accept any amount from the minimum to `addable`
+ * here instead), and a top-up must be left this hour. Then one owner signature over exactly that
+ * `credits.deposit`, then core. Returning before `sign` performs no owner operation.
+ */
+async function addUsdc(
+  view: Extract<TopUpView, { status: 'ok' }>,
+  amount: string,
+  port: NonNullable<LocalUiContext['credits']>,
+  who: NonNullable<Awaited<ReturnType<LocalUiContext['ownerContext']>>>,
+  context: LocalUiContext,
+  owner: LocalUiOwnerOperation,
+): Promise<LocalUiResult> {
+  const chain = view.chains.find(
+    (c): c is UsdcReady =>
+      c.chainId === USDC_NETWORK && c.method === 'gasless' && c.available === true,
+  );
+  if (chain === undefined) return usdcRefused('not_accepted');
+  const shown = moneyOf(chain.addable);
+  // Not what the page showed (or nothing to add any more): the page reads again.
+  if (shown === undefined || shown.amount === '0' || shown.amount !== amount) {
+    return usdcRefused('amount_changed');
+  }
+  if (!Number.isSafeInteger(chain.limitLeftThisHour) || chain.limitLeftThisHour <= 0) {
+    return usdcAnswer(429, { status: 'rate_limited' });
+  }
+  const network = (networkOf(USDC_NETWORK) as { name: string }).name;
+  const issuedAt = Math.floor(context.now() / 1000);
+  const action: JsonObject = {
+    v: 1,
+    agent: who.agent,
+    owner: encodeHex(who.owner.ownerNostr),
+    op: 'credits.deposit',
+    params: { chainId: USDC_NETWORK, token: 'USDC', amount },
+    nonce: encodeBase64url(randomBytes(16)),
+    issuedAt,
+    expiresAt: issuedAt + MOVE_LIFETIME_S,
+  };
+  const lines = [
+    `Add ${shown.usd} to your credits from test USDC this ID received on the ${network}.`,
+    'AgentLink pays the network cost of adding it.',
+  ];
+  const [signature] = await owner.sign({ lines }, [{ kind: 'owner-action', action }]);
+  if (signature?.kind !== 'owner-action') return usdcRefused('not_accepted');
+  return usdcMoveAnswer(await port.addReceivedFunds(signature.signed));
 }
 
 export const proofsRoutes: readonly LocalUiRoute[] = Object.freeze([
@@ -878,4 +1090,6 @@ export const proofsRoutes: readonly LocalUiRoute[] = Object.freeze([
     presence: 'mark',
     handler: exportProof,
   }),
+  // PROOF-ADD-OWN-a: Get free test credits (mark kind, proofs-free-credits.test.ts).
+  proofsFreeCreditsRoute,
 ]);

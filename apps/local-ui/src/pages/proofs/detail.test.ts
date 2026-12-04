@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApiClient } from '../../api/client.js';
 import { parseList } from './data.js';
 import { ProofsPage, type ProofsPageProps } from './index.js';
+import proofsCss from './proofs.css?raw';
 import { PROOFS_STRINGS as S, whatLabel } from './strings.js';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -281,5 +282,48 @@ describe('proof detail (P5)', () => {
     await click(host.querySelector('tbody button'));
     await click(button(S.saveProof));
     expect(host.textContent).toContain(S.saveFailed);
+  });
+});
+
+describe('0.5.22 preview polish', () => {
+  const MSG = {
+    id: 'p9',
+    direction: 'sent',
+    state: 'recorded',
+    createdAt: T,
+    kind: 'message',
+    contact: { id: CID, name: 'Marko', selfDeclared: true },
+    receipts: [],
+    cost: 'paid',
+  };
+  const routes = { ...BASE, [LIST]: { status: 'ok', items: [MSG] } };
+
+  it('RED (expected): a message proof is labelled plainly; the check state is its own line', async () => {
+    await mount(routes);
+    expect(host.querySelector('tbody tr')?.textContent).toContain('Message to Marko');
+    expect(host.querySelector('tbody tr')?.textContent).not.toContain('Message to Marko (');
+    await click(button('Details'));
+    expect(host.querySelector('h2')?.textContent).toBe('Message to Marko');
+    expect(host.querySelector('.pf-unchecked')?.textContent).toBe(S.notCheckedYet);
+  });
+
+  it('RED (expected): Open in conversation uses the app link style', async () => {
+    await mount(routes);
+    await click(button('Details'));
+    const a = [...host.querySelectorAll('a')].find((x) => x.textContent === S.openConversation);
+    expect(a?.classList.contains('pf-link')).toBe(true);
+  });
+
+  it('RED (expected): empty receipts say when they appear', async () => {
+    await mount(routes);
+    await click(button('Details'));
+    expect(host.textContent).toContain(
+      "No receipts yet. Receipts appear when Marko's app confirms delivery.",
+    );
+  });
+
+  it('RED (expected): the table cell nowrap is scoped, so the credits box wraps', () => {
+    expect(proofsCss).toMatch(/\.pf-table \.pf-details\s*\{[^}]*nowrap/);
+    expect(proofsCss).not.toMatch(/(^|\n)\.pf-details\s*\{[^}]*nowrap/);
   });
 });

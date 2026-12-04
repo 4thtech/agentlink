@@ -696,10 +696,21 @@ describe('L-1: the credits from before the add come from a fresh read, not the p
     await press('Add $4.99 to your credits');
     await typeCode('7K2M-9QXA');
     await press('Confirm');
-    m.routes[CREDITS] = { ...OK_CREDITS, proofsLeft: 40, balance: '$4.00' };
+    m.routes[CREDITS] = { ...OK_CREDITS, proofsLeft: 50, balance: '$4.99' };
     await tick(5_000);
     expect(states()).toEqual(['done', 'done', 'done']);
-    expect(word(2)).toBe('Added to credits · $4.00 now');
+    expect(word(2)).toBe('Added to credits · $4.99 now');
+  });
+
+  it('a rise smaller than the amount being added (free credits) is not Added', () => {
+    const n = NET5 as unknown as AddressNetwork;
+    let s: Track = openTrack(n, 1000);
+    s = track(s, { type: 'armed', balance: '$4.80' });
+    s = track(s, { type: 'submitted', now: 2000 });
+    s = track(s, { type: 'credits', balance: '$5.80', now: 3000 });
+    expect(s.step).toBe('adding');
+    s = track(s, { type: 'credits', balance: '$9.79', now: 4000 });
+    expect(s.step).toBe('added');
   });
 });
 

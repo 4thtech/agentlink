@@ -8,8 +8,8 @@
 //   `d:<chainId>:<agent address>`      gasless top-ups sent per agent per hour (M3-4b-t-3; only
 //                                      authorizations that passed the relay checks count, and a
 //                                      send that fails gives its count back, M3-4b-t-T3-b);
-//   `dg`                               top-up requests that reach the relay per hour, across every
-//                                      IP, agent and chain (M3-4b-t-T3-b);
+//   `dg`                               gasless top-ups sent per hour, across every IP, agent and
+//                                      chain (M3-4b-t-T3-b; counted like `d:` since M3-4b-t-T3-c);
 //   `metrics`                          the aggregate counters, a fixed set of names.
 // No raw IP, signature or record is stored, and an IP is never stored next to a signer or agent. Counter
 // instances delete their own storage after their window (alarm).

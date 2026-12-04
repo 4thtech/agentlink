@@ -36,6 +36,8 @@ export const PAY_CONFIRM_STRINGS = Object.freeze({
   forSelf: 'A proof of your own note',
   // 0.5.21 owner preview (11 §5.16): the proof of an Ask to confirm.
   forAgreement: 'A proof of your agreement with {name}',
+  // 0.5.22 owner preview: the proof the owner started on a message they sent (Add proof).
+  forMessage: 'A proof of your message to {name}',
   rowPaidFrom: 'Paid from',
   paidFrom: 'Your credits',
   changeProofs: 'Proofs',
@@ -115,7 +117,7 @@ export interface PayStatement {
   readonly v: 1;
   readonly kind: 'proof' | 'proof_remember' | 'limits';
   readonly amountUsd: string | null;
-  readonly purpose: 'proof' | 'agreement' | 'limits_change';
+  readonly purpose: 'proof' | 'agreement' | 'message' | 'limits_change';
   readonly counterparty: string | null;
   readonly changes: readonly PayChange[];
 }
@@ -147,7 +149,8 @@ export function parsePayStatement(value: unknown): PayStatement | undefined {
   } else if (
     typeof amountUsd !== 'string' ||
     !USD.test(amountUsd) ||
-    (purpose !== 'proof' && !(purpose === 'agreement' && typeof counterparty === 'string'))
+    (purpose !== 'proof' &&
+      !((purpose === 'agreement' || purpose === 'message') && typeof counterparty === 'string'))
   ) {
     return undefined;
   }
@@ -268,9 +271,14 @@ export function payConfirmView(s: PayStatement): PayConfirmView {
             value:
               s.counterparty === null
                 ? P.forSelf
-                : fill(s.purpose === 'agreement' ? P.forAgreement : P.forProof, {
-                    name: s.counterparty,
-                  }),
+                : fill(
+                    s.purpose === 'agreement'
+                      ? P.forAgreement
+                      : s.purpose === 'message'
+                        ? P.forMessage
+                        : P.forProof,
+                    { name: s.counterparty },
+                  ),
           },
           { label: P.rowPaidFrom, value: P.paidFrom },
         ],

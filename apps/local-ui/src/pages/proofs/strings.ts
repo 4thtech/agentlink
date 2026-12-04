@@ -14,6 +14,7 @@ export const PROOFS_STRINGS = {
   open: 'Details',
   back: 'Proofs',
   noReceipts: 'No receipts yet',
+  notCheckedYet: 'Not checked yet',
   // PROOF-LIST-DETAIL: the proof detail (design: Proof-detail, PD-2, B-8).
   receiptsHeading: 'Receipts',
   provesHeading: 'What this proves',
@@ -48,8 +49,22 @@ export const PROOFS_STRINGS = {
   notSetUp: "AgentLink isn't set up on this computer yet. Create your first ID on Home.",
   creditsLabel: 'Credits',
   testCreditsLabel: 'Test credits',
-  testCredits: 'Proofs are free during the beta.',
-  firstProofFree: 'Your first proof adds free test credits automatically.',
+  // 0.5.21 owner feedback: one plain sentence (the old two lines read as a contradiction). With the
+  // fee from the server's price when it is known.
+  testCredits: 'Test credits are free.',
+  getFreeCredits: 'Get free test credits',
+  gettingFreeCredits: 'Getting free test credits…',
+  freeCreditsAdded: 'Free test credits are on the way. They show up in a moment.',
+  freeCreditsPaused: 'Free test credits are used up for today. Try again tomorrow, or add credits.',
+  freeCreditsFailed: "Couldn't get free test credits right now. Try again in a minute.",
+  // M3-4b-t-T4-d: Add credits with Base USDC (plain words: account, credits; no network jargon).
+  baseIntro: 'Send test USDC to this account. AgentLink pays the network cost of adding it.',
+  baseRange: 'You can add $5.00 to $50.00 at a time.',
+  gaslessNote: 'AgentLink pays the network cost of adding it.',
+  baseLimit: "You've reached the limit for adding credits this hour. Try again in a little while.",
+  baseUnavailable: "Adding credits this way isn't available right now. Nothing was taken.",
+  baseAmountChanged: 'The amount changed. Check it and add again.',
+  baseRefused: "That didn't go through. Nothing was taken.",
   addCreditsNotAvailable: 'Adding credits is not available yet in this version of AgentLink.',
   creditsUnavailable: "Credits can't be checked right now. Try again in a minute.",
   creditsPartial: "Some credits couldn't be checked just now, so you may have more.",
@@ -123,6 +138,23 @@ export const NETWORK_NAMES = {
 
 export function comingSoon(network: string): string {
   return `${network}: coming soon`;
+}
+
+/** Test credits: one sentence, the fee only when the server gave the price. */
+export function testCreditsLine(price: string | undefined): string {
+  return price === undefined
+    ? 'Test credits are free.'
+    : `Test credits are free. Each proof uses ${price}.`;
+}
+
+/** Under the least that is added ($5.00): how much more to send. */
+export function sendLeast(usd: string): string {
+  return `Send at least ${usd} more to add it.`;
+}
+
+/** Over the most added at once. */
+export function atATime(usd: string): string {
+  return `You can add ${usd} at a time. The rest stays in this account for next time.`;
 }
 
 export function addAmount(usd: string): string {
@@ -219,12 +251,12 @@ export function aboutProofs(n: number): string {
 
 const WHAT = { message: 'Message', file: 'File', agreement: 'Agreement' } as const;
 
-/** Post-final L2: a contact's own (self-declared) name always carries its label. */
+/** 0.5.22: the name stays plain; "Not checked yet" is shown as its own secondary line. */
 export function contactWords(
   contact: { name: string; selfDeclared?: true } | undefined,
 ): string | undefined {
   if (contact === undefined) return undefined;
-  return contact.selfDeclared === true ? `${contact.name} (Not checked yet)` : contact.name;
+  return contact.name;
 }
 
 /** The "What" words: fixed, never inbound text or file names (11 §6.12). */
@@ -256,6 +288,13 @@ export const NOTE_WORDS = {
   asked: 'Asked to confirm',
   waiting: 'Waiting to post',
 } as const;
+
+/** The empty receipts line: says when receipts appear (0.5.22). */
+export function noReceiptsWords(name: string | undefined): string {
+  return name === undefined
+    ? `${PROOFS_STRINGS.noReceipts}. Receipts appear when the other app confirms delivery.`
+    : `${PROOFS_STRINGS.noReceipts}. Receipts appear when ${name}'s app confirms delivery.`;
+}
 
 export const COST_WORDS = { held: 'Held', paid: 'Paid', 'not-charged': 'Not charged' } as const;
 

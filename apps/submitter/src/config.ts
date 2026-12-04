@@ -354,8 +354,8 @@ export function pinnedFaucet(
  * route answers 501 `not_available`, as before. Anything invalid turns it off (null) and leaves
  * the rest of the submitter running.
  *
- * Vars: SUBMITTER_DEPOSIT_AUTH_CHAINS and the bounded overrides below (per agent, per IP and the
- * route's global hourly cap).
+ * Vars: SUBMITTER_DEPOSIT_AUTH_CHAINS and the bounded overrides below (per agent, per IP, the
+ * route's global hourly cap and its hourly bound on requests that reach the relay).
  * Worker secrets (set by the owner with `wrangler secret put`, never in a file):
  *   SUBMITTER_DEPOSIT_GAS_KEY_<chainId>  the relay's own gas key, 0x + 64 hex, never the chain's
  *                                        submitter gas key or faucet key (index.ts): its wallet
@@ -370,10 +370,16 @@ export interface DepositAuthConfig {
   /** Requests per IP (IPv6 /64) per hour, whatever their outcome. */
   readonly ipRequestsPerHour: number;
   /**
-   * Requests per hour across every IP, agent and chain that reach the relay (well-formed, for the
-   * vault, in their window): a backstop on the relay's RPC and gas use (M3-4b-t-T3-b).
+   * Top-ups per hour across every IP, agent and chain; only authorizations that pass every relay
+   * check count (M3-4b-t-T3-b, M3-4b-t-T3-c): a backstop on the relay's gas use.
    */
   readonly requestsPerHour: number;
+  /**
+   * Requests per hour across every IP, agent and chain that reach the relay (well-formed, for the
+   * vault, in their window), whatever their outcome, counted before any chain read: a backstop on
+   * the relay's RPC use (M3-4b-t-T3-c).
+   */
+  readonly checksPerHour: number;
 }
 
 export const DEPOSIT_AUTH_DEFAULTS = Object.freeze({
@@ -381,6 +387,7 @@ export const DEPOSIT_AUTH_DEFAULTS = Object.freeze({
   agentRequestsPerHour: 5,
   ipRequestsPerHour: 20,
   requestsPerHour: 200,
+  checksPerHour: 1_000,
 });
 
 /** Reads and checks the gasless top-up settings; null when the route is off or anything is invalid. */
@@ -418,11 +425,19 @@ export function readDepositAuthConfig(env: Record<string, unknown>): DepositAuth
     1,
     10_000,
   );
-  if (agent === null || ip === null || all === null) return null;
+  const checks = intVar(
+    env,
+    'SUBMITTER_DEPOSIT_AUTH_CHECKS_PER_HOUR',
+    DEPOSIT_AUTH_DEFAULTS.checksPerHour,
+    1,
+    100_000,
+  );
+  if (agent === null || ip === null || all === null || checks === null) return null;
   return Object.freeze({
     chains: Object.freeze(chains),
     agentRequestsPerHour: agent,
     ipRequestsPerHour: ip,
     requestsPerHour: all,
+    checksPerHour: checks,
   });
 }

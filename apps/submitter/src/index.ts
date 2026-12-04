@@ -18,8 +18,8 @@
 // sets:
 //   SUBMITTER_DEPOSIT_GAS_KEY_<chainId> the relay's own gas key, 0x + 64 lowercase hex: never the
 //                                       chain's gas key or faucet key (either equal is refused)
-// A chain without it, or before the relay ABI is wired (DEPOSIT_RELAY_ABI below), answers 503
-// `unavailable` on that route; nothing else is affected.
+// A chain without it answers 503 `unavailable` on that route; nothing else is affected. The relay
+// ABI is the pinned contracts release's (relay-abi.ts; wired in M3-4b-t-T4-e).
 import {
   createDepositRelayChain,
   createFaucetChain,
@@ -37,6 +37,7 @@ import {
   createSubmitterWorker,
   readConfig,
 } from './worker.js';
+import { DEPOSIT_RELAY_ABI } from './relay-abi.js';
 
 // The entry module exports only the fetch handler and the Durable Object classes wrangler.toml
 // binds: Wrangler refuses any other export here (CHORE-SUBMITTER-WRANGLER-DEV). The package name
@@ -96,13 +97,6 @@ function faucetFor(env: unknown, chainId: number): FaucetChain | null {
   faucets.set(chainId, faucet);
   return faucet;
 }
-
-/**
- * The vault's relay ABI (`depositWithAuthorization` only; @4thtech-io/chain checkRelayAbi). Null
- * until M3-4b-t-0 exports `occFeeVaultRelayAbi` (tag `relay`) from @4thtech-io/occ-v2-abi; the
- * wiring PR sets it here. While it is null no relay exists and an enabled route answers 503.
- */
-const DEPOSIT_RELAY_ABI: unknown = null;
 
 /** One gasless top-up relay per chain per isolate; a changed secret starts a new isolate. */
 const relays = new Map<number, DepositRelayChain | null>();

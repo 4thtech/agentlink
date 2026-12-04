@@ -21,6 +21,7 @@ import { AskBadge } from './ask-badge.js';
 import { AGREE_STRINGS as A } from './agree-strings.js';
 import type { AskInfo } from './agree-state.js';
 import { Conversation } from './conversation.js';
+import { sheetApprovals } from './sheet-approvals.js';
 import type { MessageItem } from '../messages/api.js';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -247,7 +248,10 @@ describe('Ask to confirm (your own message)', () => {
     await click(button(A.continue));
     await click(button('PAY-STUB-CLOSE'));
     expect(posts('send')).toHaveLength(0);
+    // 0.5.22 preview: the open sheet owns its prepared ask, so Home shows no second card for it.
+    expect(sheetApprovals().has(APR)).toBe(true);
     await click(button(A.discard));
+    expect(sheetApprovals().has(APR)).toBe(false);
     expect(posts('cancel')).toHaveLength(1);
     expect(posts('cancel')[0]?.body).toEqual({ approvalId: APR });
     expect(posts('send')).toHaveLength(0);
