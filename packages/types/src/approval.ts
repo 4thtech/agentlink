@@ -174,7 +174,18 @@ const triggersOf = <T extends readonly [ApprovalTrigger, ...ApprovalTrigger[]]>(
     .max(allowed.length)
     .refine(isStrictlyAscending, 'triggers must be sorted and unique');
 
-const COMMITMENT_TRIGGERS = ['commitments.accept', ...PROOF_TRIGGERS] as const;
+/**
+ * The proof triggers of a request the AI can prepare (send, terms): every proof trigger except
+ * `proofs.ownerStarted`, which only the owner's own Add proof (a notarize request) carries.
+ */
+const AGENT_PROOF_TRIGGERS = [
+  'proofs.dailyBudgetUSD',
+  'proofs.notarize',
+  'proofs.perActionMaxUSD',
+  'proofs.restored',
+  'proofs.updated',
+] as const satisfies readonly Exclude<(typeof PROOF_TRIGGERS)[number], 'proofs.ownerStarted'>[];
+const COMMITMENT_TRIGGERS = ['commitments.accept', ...AGENT_PROOF_TRIGGERS] as const;
 const isProofTrigger = (t: unknown) => (PROOF_TRIGGERS as readonly unknown[]).includes(t);
 
 // --- per-tool contexts ---------------------------------------------------------------------------
@@ -192,7 +203,7 @@ const acceptInviteContext = z.strictObject({
  * and the fee.
  */
 const sendContext = z.strictObject({
-  triggers: triggersOf(PROOF_TRIGGERS),
+  triggers: triggersOf(AGENT_PROOF_TRIGGERS),
   counterparty: counterpartySchema,
   file: z.strictObject({ plaintextSha256: sha256Hex, size: uint53 }).nullable(),
   fee: approvalFeeSchema,

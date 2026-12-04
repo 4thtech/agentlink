@@ -639,8 +639,12 @@ describe('owner-started mark: no "Remember for this contact", cancel only voids 
       .ownerProof()
       .prepare({ envelopeId, requestId: 'req_l1_newer_000001' });
     expect(review).toMatchObject({ status: 'review' });
-    expect(await a.client.approvalService.read(older)).toMatchObject({ status: 'void' });
+    // The stored row is void (the read view reports an unscoped void row as `used`).
+    const rows = await approvalRows(a);
+    expect(rows.find((r) => r.approval_id === older)).toMatchObject({ status: 'void' });
+    expect(await a.client.approvalService.read(older)).not.toMatchObject({ status: 'approved' });
     // Another envelope's approved sheet is untouched.
+    expect(rows.find((r) => r.approval_id === kept)).toMatchObject({ status: 'approved' });
     expect(await a.client.approvalService.read(kept)).toMatchObject({ status: 'approved' });
     // The older approved sheet can no longer be used: nothing signed, nothing charged.
     expect(await a.client.ownerProof().send(older)).toEqual({ status: 'not_approved' });
