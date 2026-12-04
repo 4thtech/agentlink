@@ -16,7 +16,13 @@
 // status or time this file does not know is left out, so nothing free-form reaches the page. The
 // cursor is core's own opaque value, passed back unchanged.
 //
-// No free test credits route: they are claimed once by the agent itself (D-120 (3), M1-36i).
+// Free test credits (PROOF-ADD-OWN-a, for the 0.5.22 credits card's "Get free test credits"):
+// `POST /api/ui/proofs/free-credits` is the mark kind (session, CSRF, Origin, fetch metadata, no query,
+// input, presence header or body). It makes the same claim the AI's first proof makes (D-120 (3),
+// M1-36i; AGREE-CREDITS): testnets only, once per agent and vault, the faucet's own per-IP and per-ID
+// limits; it moves none of the owner's money. One test network is asked: the owner's preferred one,
+// else the starting one, else the first that offers free credits. Answers 200 `{freeCredits:
+// 'added' | 'paused'}`, else a fixed code; never a chain, an address or an error's text.
 //
 // M1-11c-a4c (D-122, D-123; 12 §4.1, §4.4; 11 §5.6; 04 §2.5): Add credits by QR and Withdraw credits.
 // - `GET /api/ui/proofs/top-up` (no presence): per network one fixed word. On the Gnosis test
@@ -834,6 +840,43 @@ async function moveCredits(
   return moveAnswer(result);
 }
 
+export const FREE_CREDITS_PATH = '/api/ui/proofs/free-credits';
+
+/** The one test network to ask: preferred, else starting, else the first offering free credits. */
+function freeCreditsChainOf(view: CreditsView): number | undefined {
+  if (view.status !== 'ok') return undefined;
+  const eligible = view.chains.filter((c) => c.testnet && c.freeCredits);
+  const pick =
+    eligible.find((c) => c.preferred === true) ?? eligible.find((c) => c.starting) ?? eligible[0];
+  return pick?.chainId;
+}
+
+async function claimFreeCredits(context: LocalUiContext): Promise<LocalUiResult> {
+  const port = context.freeTestCredits;
+  if (port === undefined) return UI_NOT_SET_UP;
+  try {
+    const view = await port.credits();
+    if (view.status !== 'ok') return Object.freeze({ status: 503, body: { error: 'unavailable' } });
+    const chainId = freeCreditsChainOf(view);
+    const outcome = chainId === undefined ? 'none' : await port.claim(chainId);
+    if (outcome === 'added' || outcome === 'paused') {
+      return Object.freeze({ status: 200, body: Object.freeze({ freeCredits: outcome }) });
+    }
+    return Object.freeze({ status: 409, body: { error: 'not_available' } });
+  } catch {
+    // Never the error's text (it could name an RPC URL or a path, 07 §6.1).
+    return Object.freeze({ status: 500, body: { error: 'failed' } });
+  }
+}
+
+/** PROOF-ADD-OWN-a: Get free test credits, the mark kind (route-types.ts MARK_PATHS). */
+export const proofsFreeCreditsRoute: LocalUiMarkRoute = Object.freeze<LocalUiMarkRoute>({
+  method: 'POST',
+  path: FREE_CREDITS_PATH,
+  presence: 'mark',
+  handler: (context) => claimFreeCredits(context),
+});
+
 export const proofsRoutes: readonly LocalUiRoute[] = Object.freeze([
   Object.freeze<LocalUiReadRoute>({
     method: 'GET',
@@ -878,4 +921,6 @@ export const proofsRoutes: readonly LocalUiRoute[] = Object.freeze([
     presence: 'mark',
     handler: exportProof,
   }),
+  // PROOF-ADD-OWN-a: Get free test credits (mark kind, proofs-free-credits.test.ts).
+  proofsFreeCreditsRoute,
 ]);

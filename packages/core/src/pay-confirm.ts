@@ -334,9 +334,10 @@ function triggersOf(action: Record<string, unknown>): readonly string[] {
 /**
  * 06 §3 "Remember for this contact": the contact rules after remembering this proof for its
  * counterparty, or null when it is not offered (the daily budget triggered it, it is a commitment,
- * a note to self, or neither step 2 nor step 3 triggered it). Built only from the verified policy
- * and the stored action: step 2 gives `notarize: "allow"`, step 3 `perActionMaxUSD` = the fee
- * rounded up to whole cents; any other field of an existing rule stays as it is.
+ * a note to self, a proof the owner started in the app, or neither step 2 nor step 3 triggered
+ * it). Built only from the verified policy and the stored action: step 2 gives
+ * `notarize: "allow"`, step 3 `perActionMaxUSD` = the fee rounded up to whole cents; any other
+ * field of an existing rule stays as it is.
  */
 export function rememberContactRules(
   policy: Policy,
@@ -358,6 +359,9 @@ export function rememberContactRules(
   const contact = counterparty['agentId'];
   const triggers = triggersOf(action);
   if (triggers.length === 0 || triggers.includes('proofs.dailyBudgetUSD')) return null;
+  // PROOF-ADD-OWN-a (04 §2.5.3): never for a proof the owner started in the app. Approving it in the
+  // sheet is about this one proof, never a standing `notarize: allow` for the AI.
+  if (triggers.includes('proofs.ownerStarted')) return null;
   if (triggers.some((t) => t !== 'proofs.notarize' && t !== 'proofs.perActionMaxUSD')) return null;
   const existing = policy.contactRules.find((r) => r.contact === contact);
   const proofs: { notarize?: ProofRule['notarize']; perActionMaxUSD?: string } = {

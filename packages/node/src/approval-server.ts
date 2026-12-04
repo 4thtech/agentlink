@@ -366,6 +366,8 @@ import {
   serverListPort,
   inviteAcceptPort,
   termsPort,
+  proofAddPort,
+  freeTestCreditsPort,
   inviteDesk,
   pauseDesk,
   readOnlyClient,
@@ -2374,6 +2376,13 @@ export async function startApprovalServerWith(
         ? {}
         : {
             terms: termsPort(agentUi.client, { get: (id) => bound.get(id) }, agentUi.freeCredits),
+            // PROOF-ADD-OWN-a: Add proof (core's owner flow; commits only under a pay-sheet approval).
+            proofAdd: proofAddPort(agentUi.client),
+            // PROOF-ADD-OWN-a: Get free test credits, the same claim as above (none without one).
+            ...(() => {
+              const port = freeTestCreditsPort(agentUi.client, agentUi.freeCredits);
+              return port === undefined ? {} : { freeTestCredits: port };
+            })(),
           }),
       ownerContext: () => bound.context(),
       applyOwnerAction: (signed) => bound.apply(signed),

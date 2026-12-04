@@ -89,6 +89,7 @@ import {
   type RespondToTermsResult,
 } from './terms-flow.js';
 import { TermsInbound } from './terms-store.js';
+import { OwnerProofFlow } from './proofs/owner-proof.js';
 import type { ProofsPlatform } from './proofs/platform.js';
 import {
   ProofService,
@@ -826,6 +827,21 @@ export class AgentLinkClient {
       return Object.freeze({ status: 'rejected', code: 'CONTACT_WAITING_OWNER' });
     }
     return this.proofs.notarize(input);
+  }
+
+  /**
+   * PROOF-ADD-OWN-a (04 §2.5.3; 08 §1 "Add proof"): the app's Add proof on the owner's own sent
+   * messages, for the local app's routes only (never an MCP tool, I-4). It prepares one pending
+   * request and runs only a request the owner approved in the pay sheet, once.
+   */
+  ownerProof(): OwnerProofFlow {
+    return new OwnerProofFlow({
+      proofs: this.proofs,
+      approvals: this.approvalService,
+      idempotency: this.idempotency,
+      assertRunning: () => this.pause.assertRunning(),
+      waitingOwnerOf: (envelopeId) => this.#waitingOwnerOf(envelopeId),
+    });
   }
 
   /**

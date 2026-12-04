@@ -147,6 +147,10 @@ export const PROOF_TRIGGERS = freeze([
   // the same guard (`updated`). Not policy keys: the reason a paid action asks, for the card copy.
   'proofs.restored',
   'proofs.updated',
+  // PROOF-ADD-OWN-a (04 §2.5.3): a proof the owner started in the app (Add proof). Not a policy key:
+  // it marks the request as the owner's own, so "Remember for this contact" is never offered for it
+  // and only such a request can be voided by the app's Cancel.
+  'proofs.ownerStarted',
 ] as const);
 
 /**

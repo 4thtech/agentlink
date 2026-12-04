@@ -10,7 +10,7 @@ import {
   type JsonObject,
   type JsonValue,
 } from '@4thtech-io/crypto';
-import { POLICY_DEFAULTS, type Policy } from '@4thtech-io/types';
+import { POLICY_DEFAULTS, PROOF_TRIGGERS, type Policy } from '@4thtech-io/types';
 import { describe, expect, it } from 'vitest';
 import {
   PAY_CONFIRM_DOMAIN,
@@ -294,6 +294,17 @@ describe('"Remember for this contact" (rule 2, 06 §3)', () => {
   it('is not offered when the daily budget triggered it, or for a note to self', () => {
     expect(rememberContactRules(policy(), notarize('0.1', ['proofs.dailyBudgetUSD']))).toBeNull();
     expect(rememberContactRules(policy(), notarize('0.1', ['proofs.notarize'], null))).toBeNull();
+  });
+
+  it('is never offered for a proof the owner started in the app (proofs.ownerStarted, 04 §2.5.3)', () => {
+    expect(PROOF_TRIGGERS as readonly string[]).toContain('proofs.ownerStarted');
+    for (const triggers of [
+      ['proofs.ownerStarted'],
+      ['proofs.notarize', 'proofs.ownerStarted'],
+      ['proofs.notarize', 'proofs.ownerStarted', 'proofs.perActionMaxUSD'],
+    ]) {
+      expect(rememberContactRules(policy(), notarize('0.1', triggers))).toBeNull();
+    }
   });
 
   it('digests both bodies in one challenge and states the fee and the rule', () => {

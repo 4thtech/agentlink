@@ -267,6 +267,10 @@ describe('routes (08 §1 "Ask to confirm")', () => {
       withdraw: '/api/ui/terms/withdraw',
       cancel: '/api/ui/terms/cancel',
       unsent: '/api/ui/terms/unsent',
+      // PROOF-ADD-OWN-a: Add proof reuses this gate (proofs-add.test.ts).
+      proofAdd: '/api/ui/proofs/add',
+      proofAddSend: '/api/ui/proofs/add/send',
+      proofAddCancel: '/api/ui/proofs/add/cancel',
     });
     for (const [route, step] of [
       [termsAskRoute, 'ask'],

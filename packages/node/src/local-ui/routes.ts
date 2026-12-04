@@ -127,6 +127,7 @@ import {
 } from './route-types.js';
 // AGREE-NODE (D-160): Ask to confirm.
 import { termsRoutes } from './api/terms.js';
+import { proofsAddRoutes } from './api/proofs-add.js';
 // W4-SHELL-V2: the app's own UI settings (read, and the ui-settings kind).
 import { uiSettingsRoutes } from './api/ui-settings.js';
 // The fixed path lives in reveal-path.ts so api/files-io.ts uses it without importing this file.
@@ -636,6 +637,8 @@ export function createLocalUiRoutes(): LocalUiRouteRegistry {
     [widgetRoute],
     // AGREE-NODE (D-160): Ask to confirm (the terms-answer kind) and Confirm (owner presence).
     termsRoutes,
+    // PROOF-ADD-OWN-a: Add proof on own sent messages (the terms-answer kind; no presence).
+    proofsAddRoutes,
   ]) {
     for (const route of routes) registry.register(route);
   }
