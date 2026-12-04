@@ -427,9 +427,9 @@ describe('deploy-submitter.yml structure', () => {
       resolve(import.meta.dirname, '../../apps/submitter/src/config.ts'),
       'utf8',
     );
-    expect(
-      [...new Set(config.match(/SUBMITTER_DEPOSIT_AUTH_[A-Z_]+_PER_HOUR/g))].sort(),
-    ).toEqual([...overrides].sort());
+    expect([...new Set(config.match(/SUBMITTER_DEPOSIT_AUTH_[A-Z_]+_PER_HOUR/g))].sort()).toEqual(
+      [...overrides].sort(),
+    );
     expect(listed('SUBMITTER_SHADOW_VARS')).toEqual([...allVars, ...overrides].sort());
   });
 
