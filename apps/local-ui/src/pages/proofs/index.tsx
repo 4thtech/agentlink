@@ -717,7 +717,14 @@ export function ProofsPage({ api: given }: ProofsPageProps = {}): ReactElement {
               api={api}
               move={move}
               onClose={() => setMove(undefined)}
-              onDone={(line, ok) => {
+              onDone={(line, ok, changed) => {
+                if (changed !== undefined) {
+                  // Nothing was signed and the amount moved: stay on Arrived with the new amount.
+                  baseTracker.changed(changed);
+                  setMove(undefined);
+                  setNotice(line);
+                  return;
+                }
                 if (move.kind === 'deposit' && ok) {
                   // Submitted, not added: the tracker stays open on "Adding to your credits…"
                   // until the credits read shows the new value (B-11 §23.1).
