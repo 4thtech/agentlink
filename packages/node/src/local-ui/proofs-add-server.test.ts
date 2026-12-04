@@ -179,7 +179,7 @@ describe('free test credits: the server wires the claim it is given (0.5.22 prev
       },
     };
     const h = await harness({
-      client: client as unknown as LocalUiOptions['client'],
+      client: client as unknown as NonNullable<LocalUiOptions['client']>,
       freeCredits: (chainId: number) => {
         claimed.push(chainId);
         return Promise.resolve('added' as const);
