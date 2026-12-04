@@ -502,11 +502,11 @@ describe('0.5.22 preview: a request the owner is deciding in an open sheet is no
   // The owner started it in the app (Add proof, Ask to confirm): the sheet and its pay sheet own it.
   // A second approval card on Home ("Deny with Touch ID", Review) was a confusing duplicate path.
   it('hides a request held by an open sheet and shows it again once the sheet lets go', async () => {
-    const owned = item('S', { paid: true, summary: 'Record a proof' });
+    const owned = item('S', { paid: true });
     const release = holdSheetApproval(owned.approvalId);
     try {
       await mount([owned]);
-      expect(host.textContent).not.toContain('Record a proof');
+      expect(host.textContent).not.toContain('Send a message to Ana S');
       expect(buttons()).toHaveLength(0);
     } finally {
       await act(async () => {
@@ -514,16 +514,16 @@ describe('0.5.22 preview: a request the owner is deciding in an open sheet is no
       });
     }
     await settle();
-    expect(host.textContent).toContain('Record a proof');
+    expect(host.textContent).toContain('Send a message to Ana S');
   });
 
   it('other requests still show while a sheet holds one', async () => {
-    const owned = item('S', { paid: true, summary: 'Record a proof' });
+    const owned = item('S', { paid: true });
     const release = holdSheetApproval(owned.approvalId);
     try {
       await mount([owned, item('B')]);
-      expect(host.textContent).toContain('Send a message to Ana (B)');
-      expect(host.textContent).not.toContain('Record a proof');
+      expect(host.textContent).toContain('Send a message to Ana B');
+      expect(host.textContent).not.toContain('Send a message to Ana S');
     } finally {
       await act(async () => {
         release();

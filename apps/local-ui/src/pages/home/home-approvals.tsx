@@ -28,6 +28,7 @@ import {
 import type { ApprovalItem, ApprovalsClient, DecideAnswer, Presence } from '../approvals/client.js';
 import { APPROVAL_STRINGS as A } from '../approvals/strings.js';
 import { HOME_STRINGS as S, fmt } from './people-strings.js';
+import { useSheetApprovals } from './sheet-approvals.js';
 
 const EXACT = new Intl.DateTimeFormat(undefined, {
   weekday: 'short',
@@ -154,10 +155,13 @@ export function HomeApprovals({
   // A decided card stays (its Approved moment, the pay sheet's Done) until it has collapsed out,
   // even when the list read meanwhile no longer holds it; then the list is read again.
   const [held, setHeld] = useState<ReadonlyMap<string, ApprovalItem>>(new Map());
+  // 0.5.22: a request the owner is deciding in an open sheet (Add proof, Ask to confirm) is that
+  // sheet's; no second card here.
+  const owned = useSheetApprovals();
   const listed = new Set(items.map((i) => i.approvalId));
-  const sorted = [...items, ...[...held.values()].filter((i) => !listed.has(i.approvalId))].sort(
-    byExpiry,
-  );
+  const sorted = [...items, ...[...held.values()].filter((i) => !listed.has(i.approvalId))]
+    .filter((i) => !owned.has(i.approvalId))
+    .sort(byExpiry);
   const ids = sorted.map((i) => i.approvalId).join(' ');
 
   useEffect(() => {
