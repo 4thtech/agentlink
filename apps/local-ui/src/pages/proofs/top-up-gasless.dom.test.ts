@@ -402,3 +402,28 @@ describe('axe', () => {
     expect(r.violations).toEqual([]);
   });
 });
+
+// Owner feedback (4 Dec): every view that shows the account to send funds to also shows its QR code
+// next to Copy, so people can scan it. The address and QR stay inside the add-credits views.
+describe('the QR code of the account, in every add-credits view', () => {
+  const expectQr = (): void => {
+    const qr = host.querySelector('.pf-topup svg[aria-label]');
+    expect(qr?.getAttribute('aria-label')).toBe('QR code of your ID number');
+    expect(qr?.getAttribute('data-value')).toBe(AGENT);
+    expect(qr?.querySelectorAll('rect').length).toBeGreaterThan(50);
+    expect(button('Copy account')).toBeDefined();
+  };
+  it('Base USDC panel', async () => {
+    await mount();
+    expect(host.querySelector('svg[aria-label]')).toBeNull();
+    await press('Add credits');
+    expectQr();
+  });
+  it('manual test-credits view (Under the hood)', async () => {
+    await mount({ [TOP_UP]: topUp(GNOSIS) });
+    expect(host.querySelector('svg[aria-label]')).toBeNull();
+    await press('Under the hood · Add test credits manually');
+    await press('Add credits');
+    expectQr();
+  });
+});
