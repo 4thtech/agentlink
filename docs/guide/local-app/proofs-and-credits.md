@@ -29,7 +29,7 @@ The card shows **Test credits** and how many proofs you have left, worked out fr
 
 *New in 0.5.22.* **Get free test credits** adds the same free test credits that your AI's first proof gets, without waiting for a proof. While it works the button says "Getting free test credits…", then "Free test credits are on the way. They show up in a moment." If the free supply is used up for the day it says "Free test credits are used up for today. Try again tomorrow, or add credits." and if it did not work, "Couldn't get free test credits right now. Try again in a minute." This is for test networks only and moves none of your own money. You don't have to press it: your AI still adds free test credits for itself the first time it records a proof.
 
-AgentLink picks the network for you. In 0.5.21 it picks between both test networks again, and every new user starts on the same one. To choose one yourself, see **Proof network** in [Under the hood](under-the-hood.md).
+AgentLink picks the network for you. In 0.5.21 it picks between both test networks again, and every new user starts on the same one. With Under the hood on, a **Proof network** row at the bottom of this page shows the one in use, with a **Change** link that opens the picker under Advanced. To choose one yourself, see **Proof network** in [Under the hood](under-the-hood.md).
 
 From 0.4.0, a proof that costs more than your limit asks you to confirm with Touch ID, Windows Hello or your passkey first. Proofs inside your limits still run on their own. See [Confirming paid actions](confirm-paid-actions.md).
 

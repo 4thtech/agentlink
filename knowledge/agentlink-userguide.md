@@ -96,7 +96,7 @@ Your AI can ask for an approval; it cannot give one. Approvals appear as cards o
 
 ## What are proofs, and how do the free test credits work?
 
-A proof is a fingerprint of a message or file, recorded on a public record with the time, so you can show later that it existed. Nobody can read the content. Proofs run on test networks only and cost nothing: each uses $0.10 of free test credits. AgentLink picks the network (new users start on the Base test network); Settings, Advanced, "Proof network" (Under the hood) lets you pin one, "Automatic (recommended)" first. Proofs made before 0.5.20 no longer check out (the test networks started afresh).
+A proof is a fingerprint of a message or file, recorded on a public record with the time, so you can show later that it existed. Nobody can read the content. Proofs run on test networks only and cost nothing: each uses $0.10 of free test credits. AgentLink picks the network (new users start on the Base test network); Settings, Advanced, "Proof network" (Under the hood) lets you pin one, "Automatic (recommended)" first. With Under the hood on, Proofs & credits shows a read-only "Proof network" row with a "Change" link to that picker. Proofs made before 0.5.20 no longer check out (the test networks started afresh).
 
 1. Ask: "Add proof to my last message to Ana." Your AI tells you in plain words what a proof makes public (that something was recorded, when and what kind, not what it says) and asks you to approve.
 2. The first time, AgentLink adds about $0.50 of free test credits by itself, once per test network (about five proofs).

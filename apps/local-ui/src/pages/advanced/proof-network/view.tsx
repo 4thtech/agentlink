@@ -67,6 +67,13 @@ export function ProofNetwork({
     };
   }, [load]);
 
+  // NET-LINK: arriving from Proofs & credits (`#proof-network`), bring the picker into view.
+  useEffect(() => {
+    if (read.kind === 'ok' && location.hash === '#proof-network') {
+      document.getElementById('proof-network')?.scrollIntoView?.({ block: 'start' });
+    }
+  }, [read.kind]);
+
   const close = (): void => {
     setPending(undefined);
     setReview(undefined);
@@ -129,7 +136,7 @@ export function ProofNetwork({
   };
 
   return (
-    <section className="ad-proof-network" aria-labelledby="ad-proof-network-h" data-proof-network>
+    <section id="proof-network" className="ad-proof-network" aria-labelledby="ad-proof-network-h" data-proof-network>
       <h2 id="ad-proof-network-h" className="al-text-title-2">
         {S.title}
       </h2>

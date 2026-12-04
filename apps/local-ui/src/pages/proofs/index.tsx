@@ -20,6 +20,13 @@ import {
   SuccessMoment,
 } from '@4thtech-io/ui';
 import { UnderTheHood } from '../../lazy/hood.js';
+import { useHood } from '@4thtech-io/ui';
+import { PROOF_NETWORK_STRINGS } from '../advanced/proof-network/strings.js';
+import {
+  RULES_PATH,
+  parseProofNetwork,
+  type ProofNetworkRead,
+} from '../advanced/proof-network/data.js';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { createApiClient, type ApiClient, type ApiResult } from '../../api/client.js';
 import { AddCreditsPanel, ConfirmMove, useAddCreditsTracker, type Move } from './top-up.js';
@@ -369,6 +376,22 @@ export function ProofsPage({ api: given }: ProofsPageProps = {}): ReactElement {
   const [openRow, setOpenRow] = useState<ProofRow | undefined>(undefined);
   // IR-M1-11c-a4c-1 L-1 (owner, 11 §14 Q7): Withdraw credits lives under Advanced.
   const [advanced, setAdvanced] = useState(false);
+  // NET-LINK: the stored proof network, read only, and only while Under the hood is on. It is chosen
+  // on Advanced (D-160 (12)), never here.
+  const hoodOn = useHood();
+  const [netRead, setNetRead] = useState<ProofNetworkRead | undefined>(undefined);
+  useEffect(() => {
+    if (!hoodOn) return;
+    let live = true;
+    void api.get(RULES_PATH).then((res) => {
+      if (live) {
+        setNetRead(res.kind === 'ok' ? parseProofNetwork(res.data) : { kind: 'unavailable' });
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, [api, hoodOn]);
   // UI-REFRESH-l: proofs that just finished (success moment).
   const [moments, setMoments] = useState<ReadonlySet<string>>(new Set());
   const seen = useRef<Map<string, string>>(new Map());
@@ -776,6 +799,25 @@ export function ProofsPage({ api: given }: ProofsPageProps = {}): ReactElement {
         </aside>
       </div>
       <UnderTheHood fields={hoodFields} />
+      {hoodOn && netRead?.kind === 'ok' ? (
+        <section className="al-hood" aria-label={PROOF_NETWORK_STRINGS.title}>
+          <div className="al-hood-body">
+            <dl className="al-hood-list">
+              <div className="al-hood-row" data-proof-network-row>
+                <dt>{PROOF_NETWORK_STRINGS.title}</dt>
+                <dd>
+                  {netRead.choice === 'custom'
+                    ? PROOF_NETWORK_STRINGS.custom
+                    : PROOF_NETWORK_STRINGS.options[netRead.choice].replace(' (recommended)', '')}{' '}
+                  <a className="al-link" href="/advanced/network#proof-network">
+                    Change
+                  </a>
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </section>
+      ) : null}
     </>
   );
 }
