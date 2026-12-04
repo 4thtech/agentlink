@@ -1,5 +1,12 @@
 # @4thtech-io/submitter
 
+## 0.1.39
+
+### Patch Changes
+
+- @4thtech-io/chain@0.5.21
+  - @4thtech-io/crypto@0.5.21
+
 ## 0.1.38
 
 ### Patch Changes

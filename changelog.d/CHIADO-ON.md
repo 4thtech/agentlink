@@ -1,5 +1,0 @@
----
-section: Changed
----
-
-- Gnosis Chiado is back in automatic proof network selection (CHIADO-ON, S2, D-160 (12), 07 §6.3): its campaign-2 live smoke test passed on 3 Dec 2026, so `AUTO_SELECT_HELD_BACK` is empty again. New users start on the Base test network: with nothing funded anywhere, the top-up and the free test credits claim go to the starting network (`STARTING_NETWORK`, the Base family) even when another chain quotes less, with the cheapest chain as the fallback when no Base chain answered; once a chain holds credits, the 07 §6.3 order applies unchanged. Proofs left and the price of one proof on the Proofs and credits page come from each network's on-chain NOTARIZE quote (0.001 xDAI on Gnosis Chiado, $0.10 on Base Sepolia), not a fixed price; the least turned into credits by QR is one proof at the chain quote (it was a fixed 0.1 xDAI). The local-ui top-up answer adds `pricePerProof`, `minimum`, `reserve` and `suggestedAmounts`; the credits answer adds `pricePerProof`. Add credits by QR code and Withdraw credits are available again on Gnosis Chiado.

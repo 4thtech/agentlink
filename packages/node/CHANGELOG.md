@@ -1,5 +1,14 @@
 # @4thtech-io/node
 
+## 0.5.21
+
+### Patch Changes
+
+- ae2a34c: Ask to confirm: Dismiss on an ask your AI prepared (Approvals), Activity rows for withdrawn and dismissed asks, and ask notifications (in the app and on the desktop) open the conversation at the ask card. (AGREE-UI-CARD)
+- @4thtech-io/core@0.5.21
+  - @4thtech-io/crypto@0.5.21
+  - @4thtech-io/transport-nostr@0.5.21
+
 ## 0.5.20
 
 ### Patch Changes
