@@ -16,7 +16,7 @@
 // parts (Button, the own message bubble, StatusChip); the sheet follows the delete sheet's layout.
 // AGREE-CREDITS: an ask that needs credits on a test network waits while the server's free test
 // credits claim lands ("Getting free test credits…"), then goes on (agree-api withFreeCredits).
-import { Button, InlineError, UntrustedContent, formatUsd } from '@4thtech-io/ui';
+import { Button, InlineError, ProgressBar, UntrustedContent, formatUsd } from '@4thtech-io/ui';
 import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
 import { notify } from '../../notices/index.js';
 import { PayConfirm } from '../../pay-confirm/index.js';
@@ -251,9 +251,7 @@ export function AskSheet({
         </>
       ) : null}
       {phase.kind === 'preparing' || (phase.kind === 'credits' && review === undefined) ? (
-        <p className="al-text-body-sm al-muted" aria-busy="true" aria-live="polite">
-          {phase.kind === 'credits' ? A.gettingCredits : A.preparing}
-        </p>
+        <ProgressBar indeterminate label={phase.kind === 'credits' ? A.gettingCredits : A.preparing} />
       ) : null}
       {phase.kind === 'failed' ? (
         <>
@@ -288,9 +286,7 @@ export function AskSheet({
           <p className="al-text-caption al-muted">{A.publicSecond(name)}</p>
           {phase.kind === 'unsent' ? <InlineError>{phase.error}</InlineError> : null}
           {waitingWords !== undefined ? (
-            <p className="al-text-body-sm al-muted" aria-busy="true" aria-live="polite">
-              {waitingWords}
-            </p>
+            <ProgressBar indeterminate label={waitingWords} />
           ) : (
             <div className="hs-actions">
               <Button
