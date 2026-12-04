@@ -15,7 +15,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApiClient } from '../../api/client.js';
 import { ProofsPage, type ProofsPageProps } from './index.js';
-import { PROOFS_STRINGS } from './strings.js';
+import { PROOFS_STRINGS, priceLine } from './strings.js';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -363,6 +363,14 @@ describe('ProofsPage', () => {
     await mount({ [LIST]: new Error('offline'), [CREDITS]: OK_CREDITS });
     expect(text()).toContain(PROOFS_STRINGS.listUnavailable);
     expect(host.querySelector('.al-credits-bal')?.textContent).toBe('48 proofs left');
+  });
+
+  it('real credits (not test credits) show the price line from the server', async () => {
+    await mount({
+      [LIST]: { status: 'ok', items: [] },
+      [CREDITS]: { ...OK_CREDITS, test: false },
+    });
+    expect(text()).toContain(priceLine('$0.25'));
   });
 
   it('keeps the page title', async () => {

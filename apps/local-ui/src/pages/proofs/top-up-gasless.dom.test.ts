@@ -219,6 +219,34 @@ describe('Add credits with Base USDC', () => {
     expect(text()).toContain('Send at least $2.00 more to add it.');
     expect(text()).not.toMatch(/Add \$[0-9.]+ to your credits/);
   });
+  it('under $5: keeps reading the account, so more funds sent later are seen', async () => {
+    const m = await mount({
+      [TOP_UP]: topUp(
+        base({
+          received: '$3.00',
+          belowMinimum: true,
+          stillNeeded: { usd: '$2.00', amount: '2000000' },
+        }),
+      ),
+    });
+    await press('Add credits');
+    expect(text()).toContain('Send at least $2.00 more to add it.');
+    m.routes[TOP_UP] = topUp(
+      base({ received: '$7.00', addable: { usd: '$7.00', amount: '7000000' } }),
+    );
+    await tick(5000);
+    expect(text()).toContain('Arrived · $7.00');
+    expect(button('Add $7.00 to your credits')).toBeDefined();
+  });
+  it('nothing addable and nothing more needed: a neutral line, not "Nothing was taken"', async () => {
+    const m = await mount();
+    await press('Add credits');
+    m.routes[TOP_UP] = topUp(base({ received: '$6.00' }));
+    await tick(5000);
+    expect(text()).toContain('Arrived · $6.00');
+    expect(text()).not.toContain('Nothing was taken');
+    expect(text()).not.toContain("isn't available right now");
+  });
   it('over $50 adds $50.00 and says the rest stays', async () => {
     await mount({
       [TOP_UP]: topUp(

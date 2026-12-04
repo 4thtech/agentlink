@@ -220,12 +220,12 @@ describe('new proofs and waiting for credits', () => {
     expect(owner).toHaveBeenCalledTimes(1);
     expect(host.textContent).toContain('Adding to your credits…');
     expect(host.textContent).not.toContain('Waiting for your credits…');
-    routes[CREDITS] = { ...OK_CREDITS, proofsLeft: 68, balance: '$6.80' };
+    routes[CREDITS] = { ...OK_CREDITS, proofsLeft: 98, balance: '$9.79' };
     await tick(11_000);
     await tick(100);
     expect(host.textContent).not.toContain('Adding to your credits…');
-    expect(host.textContent).toContain('Added to credits · $6.80 now');
-    expect(meter()).toBe('68');
+    expect(host.textContent).toContain('Added to credits · $9.79 now');
+    expect(meter()).toBe('98');
   });
 });
 
