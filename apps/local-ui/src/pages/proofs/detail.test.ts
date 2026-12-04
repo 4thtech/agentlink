@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // PROOF-LIST-DETAIL: the designed proofs list and the proof detail (audit P4, P5; 11 §5; I-5).
 // No network: a fake fetch answers; Check and Save are mocked routes.
+import { readFileSync } from 'node:fs';
 import { act, createElement as h } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -281,5 +282,49 @@ describe('proof detail (P5)', () => {
     await click(host.querySelector('tbody button'));
     await click(button(S.saveProof));
     expect(host.textContent).toContain(S.saveFailed);
+  });
+});
+
+describe('0.5.22 preview polish', () => {
+  const MSG = {
+    id: 'p9',
+    direction: 'sent',
+    state: 'recorded',
+    createdAt: T,
+    kind: 'message',
+    contact: { id: CID, name: 'Marko', selfDeclared: true },
+    receipts: [],
+    cost: 'paid',
+  };
+  const routes = { ...BASE, [LIST]: { status: 'ok', items: [MSG] } };
+
+  it('RED (expected): a message proof is labelled plainly; the check state is its own line', async () => {
+    await mount(routes);
+    expect(host.querySelector('tbody tr')?.textContent).toContain('Message to Marko');
+    expect(host.querySelector('tbody tr')?.textContent).not.toContain('Message to Marko (');
+    await click(button('Details'));
+    expect(host.querySelector('h2')?.textContent).toBe('Message to Marko');
+    expect(host.querySelector('.pf-unchecked')?.textContent).toBe(S.notCheckedYet);
+  });
+
+  it('RED (expected): Open in conversation uses the app link style', async () => {
+    await mount(routes);
+    await click(button('Details'));
+    const a = [...host.querySelectorAll('a')].find((x) => x.textContent === S.openConversation);
+    expect(a?.classList.contains('pf-link')).toBe(true);
+  });
+
+  it('RED (expected): empty receipts say when they appear', async () => {
+    await mount(routes);
+    await click(button('Details'));
+    expect(host.textContent).toContain(
+      "No receipts yet. Receipts appear when Marko's app confirms delivery.",
+    );
+  });
+
+  it('RED (expected): the table cell nowrap is scoped, so the credits box wraps', () => {
+    const css = readFileSync(`${process.cwd()}/src/pages/proofs/proofs.css`, 'utf8');
+    expect(css).toMatch(/\.pf-table \.pf-details\s*\{[^}]*nowrap/);
+    expect(css).not.toMatch(/(^|\n)\.pf-details\s*\{[^}]*nowrap/);
   });
 });

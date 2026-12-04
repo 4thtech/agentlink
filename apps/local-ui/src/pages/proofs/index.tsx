@@ -219,7 +219,12 @@ function ProofTable({
               <td>
                 <WhatCell item={item} onOpen={onOpen} />
               </td>
-              <td>{contactWords(item.contact) ?? ''}</td>
+              <td>
+                {contactWords(item.contact) ?? ''}
+                {item.contact?.selfDeclared === true ? (
+                  <span className="al-text-caption al-muted pf-unchecked">{S.notCheckedYet}</span>
+                ) : null}
+              </td>
               <td>
                 <When seconds={item.createdAt} />
               </td>

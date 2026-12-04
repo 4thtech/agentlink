@@ -14,6 +14,7 @@ export const PROOFS_STRINGS = {
   open: 'Details',
   back: 'Proofs',
   noReceipts: 'No receipts yet',
+  notCheckedYet: 'Not checked yet',
   // PROOF-LIST-DETAIL: the proof detail (design: Proof-detail, PD-2, B-8).
   receiptsHeading: 'Receipts',
   provesHeading: 'What this proves',
@@ -250,12 +251,12 @@ export function aboutProofs(n: number): string {
 
 const WHAT = { message: 'Message', file: 'File', agreement: 'Agreement' } as const;
 
-/** Post-final L2: a contact's own (self-declared) name always carries its label. */
+/** 0.5.22: the name stays plain; "Not checked yet" is shown as its own secondary line. */
 export function contactWords(
   contact: { name: string; selfDeclared?: true } | undefined,
 ): string | undefined {
   if (contact === undefined) return undefined;
-  return contact.selfDeclared === true ? `${contact.name} (Not checked yet)` : contact.name;
+  return contact.name;
 }
 
 /** The "What" words: fixed, never inbound text or file names (11 §6.12). */
@@ -287,6 +288,13 @@ export const NOTE_WORDS = {
   asked: 'Asked to confirm',
   waiting: 'Waiting to post',
 } as const;
+
+/** The empty receipts line: says when receipts appear (0.5.22). */
+export function noReceiptsWords(name: string | undefined): string {
+  return name === undefined
+    ? `${PROOFS_STRINGS.noReceipts}. Receipts appear when the other app confirms delivery.`
+    : `${PROOFS_STRINGS.noReceipts}. Receipts appear when ${name}'s app confirms delivery.`;
+}
 
 export const COST_WORDS = { held: 'Held', paid: 'Paid', 'not-charged': 'Not charged' } as const;
 
