@@ -21,8 +21,7 @@ export interface AddProofReview {
 }
 
 export type AddProofAnswer<T> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly error: string };
+  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: string };
 
 export interface AddProofApi {
   add(
