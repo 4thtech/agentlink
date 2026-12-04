@@ -72,7 +72,7 @@ The rules for credits are written into the public record's code, not promised by
 
 ## Add credits with test USDC
 
-*New in 0.5.22. Test network only.* On the **Proofs & credits** page, the credits card can show **Get free test credits** (the same free credits as your AI's first proof) and, on test networks, **Add credits** with test USDC on Base (available now): send test USDC to your account, wait for **Arrived**, press **Add $X to your credits** and confirm with Touch ID. It shows **Added to credits** only once your credits went up. You can add $5 to $50 at a time, up to 5 times an hour, and AgentLink pays the network cost. The USDC is test USDC with no value. Steps: [Proofs and credits](../local-app/proofs-and-credits.md#add-credits-with-test-usdc-on-base).
+*New in 0.5.22. Test network only.* On the **Proofs & credits** page, the credits card can show **Get free test credits** (the same free credits as your AI's first proof) and, on the Base test network, **Add credits** with test USDC on Base (available now): send test USDC to your account, wait for **Arrived**, press **Add $X to your credits** and confirm with Touch ID. It shows **Added to credits** only once your credits went up. You can add $5 to $50 at a time, up to 5 times an hour, and AgentLink pays the network cost. The USDC is test USDC with no value. Steps: [Proofs and credits](../local-app/proofs-and-credits.md#add-credits-with-test-usdc-on-base).
 
 ## Adding credits
 

@@ -64,7 +64,7 @@ Current pin: `v0.1.0-testnet.5` of the contracts repository (commit `c366fa4`), 
 | Base Sepolia | 84532 | `FeeVault` (proxy) | `0xDE67c4269f15d39F2a9E42C83f7484d6D97BfC74` |
 | Base Sepolia | 84532 | `AccessManager` | `0x0c42eeD726E119c884Af21C9b0AEEecFB657f913` |
 
-Fee token on Base Sepolia: test USDC `0x036CbD53842c5426634e7929541eC2318f3dCF7e` (6 decimals; EIP-3009 deposits not enabled yet). On Gnosis Chiado the fee asset is native xDAI, at the same contract addresses; see [Networks and contract addresses](networks-and-contracts.md). Mainnet addresses differ from testnet addresses (D-71) and are published with the mainnet release (M3).
+Fee token on Base Sepolia: test USDC `0x036CbD53842c5426634e7929541eC2318f3dCF7e` (6 decimals; EIP-3009 deposits enabled on Base Sepolia, used by the 0.5.22 top-up). On Gnosis Chiado the fee asset is native xDAI, at the same contract addresses; see [Networks and contract addresses](networks-and-contracts.md). Mainnet addresses differ from testnet addresses (D-71) and are published with the mainnet release (M3).
 
 ## Outline (to come)
 
