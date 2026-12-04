@@ -44,4 +44,6 @@ overrides:
   # the ^10 pins of eslint, config-array, typescript-estree and @electron/asar (all dev-only) move to the
   # 11.x already in the lockfile. Remove once those dependents ship 11.x ranges.
   'minimatch@^10': 11.0.8
+  # glob 14.0.6 still resolves an older minimatch, so pin it to the same 11.x as above. Remove once glob's own
+  # range resolves minimatch 11.0.8 or newer.
   'glob>minimatch': 11.0.8
