@@ -1,5 +1,0 @@
----
-section: Changed
----
-
-- Docs for 0.5.21 (DOCS-AGREE-GUIDE, DOCS-AGREE-TECH, DOCS-AGREE-REPO, S1): a new user guide page, "Get something agreed: Ask to confirm" (both sides, states, limits, who pays, asking through your AI); Proofs and credits, Credits, Approvals, Notifications and Under the hood describe proof details with Check proof and Save proof file, the plainer credits card, Add test credits manually with Copy account and suggested amounts, the Proof network choice, Gnosis Chiado back in automatic choice and new users starting on Base Sepolia. The technical docs explain statement asks (D-160: the deferred record, its 48-hour and 72-hour windows, void rules, withdraw, caps and codes) on the proof and threat-model pages, so the D-160 allowlist entry in `tools/security-docs.json` is removed; the networks page, MCP tools reference, README, status, `llms.txt` and the knowledge files are updated. `check-ui-labels` now also reads `*-strings.ts` files, so guide labels for asks and notifications are checked against the app, and its allowlist shrank by 21 entries.

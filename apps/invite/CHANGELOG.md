@@ -1,5 +1,13 @@
 # @4thtech-io/invite
 
+## 0.0.41
+
+### Patch Changes
+
+- @4thtech-io/core@0.5.21
+  - @4thtech-io/crypto@0.5.21
+  - @4thtech-io/types@0.5.21
+
 ## 0.0.40
 
 ### Patch Changes

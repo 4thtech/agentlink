@@ -1,5 +1,16 @@
 # @4thtech-io/core
 
+## 0.5.21
+
+### Patch Changes
+
+- @4thtech-io/chain@0.5.21
+  - @4thtech-io/crypto@0.5.21
+  - @4thtech-io/log@0.5.21
+  - @4thtech-io/storage@0.5.21
+  - @4thtech-io/transport-nostr@0.5.21
+  - @4thtech-io/types@0.5.21
+
 ## 0.5.20
 
 ### Patch Changes
