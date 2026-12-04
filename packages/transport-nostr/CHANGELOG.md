@@ -1,5 +1,13 @@
 # @4thtech-io/transport-nostr
 
+## 0.5.22
+
+### Patch Changes
+
+- @4thtech-io/crypto@0.5.22
+  - @4thtech-io/log@0.5.22
+  - @4thtech-io/types@0.5.22
+
 ## 0.5.21
 
 ### Patch Changes

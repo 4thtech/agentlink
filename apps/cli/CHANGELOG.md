@@ -1,5 +1,13 @@
 # @4thtech-io/agentlink
 
+## 0.5.22
+
+### Patch Changes
+
+- 15fdae9: Dependency updates: ws, cross-spawn, minimatch, glob (REL0522-DEPS).
+- 15fdae9: The app's routes for "Add proof" on your own sent messages (PROOF-ADD-OWN-a): a proof you start in the app always shows the payment sheet and takes your Touch ID or master code, even when your rules would let your AI add it on its own, so nothing is charged without you. The approval is used once; your AI reusing it never makes a second proof or charge. Also a "Get free test credits" route for the credits card, the same free test credits your AI's first proof asks for.
+- 15fdae9: Add proof and Ask to confirm: Home shows no second approval card for a request you are deciding in the sheet, and the payment sheet for a proof of your own message says "A proof of your message to {name}".
+
 ## 0.5.21
 
 ### Patch Changes
