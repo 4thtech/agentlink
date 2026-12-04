@@ -54,9 +54,12 @@ import {
   parseCredits,
   parseTopUp,
   type CreditsAnswer,
+  type GaslessNetwork,
   type Money,
+  type TopUpAnswer,
   type TopUpNetwork,
 } from './data.js';
+import { gaslessOutcome } from './top-up-gasless-api.js';
 import { QrCode } from './qr.js';
 import {
   NETWORK_NAMES,
@@ -80,16 +83,43 @@ import {
 } from './strings.js';
 
 export type AddressNetwork = Extract<TopUpNetwork, { method: 'address' }>;
-type Ready = Extract<TopUpNetwork, { available: true }>;
+type Ready = Extract<AddressNetwork, { available: true }>;
+export type GaslessReady = Extract<GaslessNetwork, { available: true }>;
+/** The Base USDC option, in either form (the tracker reads both the same way). */
+export type AnyNetwork = AddressNetwork | GaslessNetwork;
+
+/** What the tracker needs from a read that shows funds: the same for both ways of adding. */
+export interface Funds {
+  readonly received: string;
+  readonly addable: Money;
+  readonly pricePerProof?: Money;
+  readonly minimum?: Money;
+  readonly reserve?: Money;
+  /** Base USDC only. */
+  readonly belowMinimum?: boolean;
+  readonly limitLeftThisHour?: number;
+  readonly stillNeeded?: Money;
+  readonly capped?: boolean;
+  readonly maximum?: Money;
+}
 
 export interface Move {
   readonly kind: 'deposit' | 'withdraw';
   readonly money: Money;
-  readonly net: Ready;
+  readonly net: Ready | GaslessReady;
 }
 
-/** The owner's next step after a move, as one fixed line. */
-function outcomeLine(res: OwnerApiResult): { text: string; done: boolean } {
+/** The owner's next step after a move, as one fixed line. `ok`: submitted (the tracker then waits). */
+function outcomeLine(
+  res: OwnerApiResult,
+  gasless: boolean,
+): { text: string; done: boolean; ok: boolean } {
+  if (gasless) return gaslessOutcome(res);
+  const out = plainOutcome(res);
+  return { ...out, ok: res.kind === 'ok' };
+}
+
+function plainOutcome(res: OwnerApiResult): { text: string; done: boolean } {
   switch (res.kind) {
     case 'ok':
       return res.status === 202 ? { text: S.pending, done: true } : { text: S.done, done: true };
@@ -135,7 +165,7 @@ export interface Track {
   /** `received` when the panel opened; unknown until a read gives it. */
   readonly baseline?: string;
   /** The read that proved the funds arrived: its `received` and `addable` are what step 2 shows. */
-  readonly arrived?: Ready;
+  readonly arrived?: Funds;
   readonly arrivedAt?: number;
   /** The credits balance when the owner pressed Add (before the owner operation). */
   readonly creditsBefore?: string | undefined;
@@ -150,7 +180,7 @@ export interface Track {
 
 export type TrackEvent =
   /** A top-up read: the address network of an ok answer, or `undefined` for a failed read. */
-  | { readonly type: 'topup'; readonly net: AddressNetwork | undefined; readonly now: number }
+  | { readonly type: 'topup'; readonly net: AnyNetwork | undefined; readonly now: number }
   /** A credits read: the balance of an ok answer, or `undefined` for a failed read. */
   | { readonly type: 'credits'; readonly balance: string | undefined; readonly now: number }
   /** The owner pressed Add: the credits balance the page knows from its last read. */
@@ -163,11 +193,18 @@ export type TrackEvent =
 /** `$N.NN` (checked by the parsers) as whole cents, so amounts compare exactly. */
 const cents = (usd: string): bigint => BigInt(usd.slice(1).replace('.', ''));
 
+/** Funds to act on: something to add, or (Base USDC) funds that are still under the least. */
+function hasFunds(net: AnyNetwork): boolean {
+  if (!net.available) return false;
+  if (isPositive(net.addable.amount)) return true;
+  return net.method === 'sponsored' && net.belowMinimum && cents(net.received) > 0n;
+}
+
 /** The tracker as the panel opens, from the top-up read the page holds. */
-export function openTrack(net: AddressNetwork, now: number): Track {
+export function openTrack(net: AnyNetwork, now: number): Track {
   const base = { openedAt: now, since: now, lastAt: now, stopped: false };
   if (!net.available) return { ...base, step: 'waiting', failed: true };
-  if (isPositive(net.addable.amount)) {
+  if (hasFunds(net)) {
     return {
       ...base,
       step: 'arrived',
@@ -184,13 +221,19 @@ export function openTrack(net: AddressNetwork, now: number): Track {
 export function track(s: Track, e: TrackEvent): Track {
   switch (e.type) {
     case 'topup': {
+      // Still reading on Arrived only while the funds are under the least (Base USDC): more sent
+      // later is seen and the amount updates.
+      if (s.step === 'arrived' && s.arrived?.belowMinimum === true) {
+        if (e.net === undefined || !e.net.available) return { ...s, failed: true, lastAt: e.now };
+        return { ...s, arrived: e.net, failed: false, lastAt: e.now };
+      }
       if (s.step !== 'waiting') return s;
       if (e.net === undefined || !e.net.available) return { ...s, failed: true, lastAt: e.now };
       const net = e.net;
       const rose = s.baseline !== undefined && cents(net.received) > cents(s.baseline);
       // No baseline (the account could not be read when the panel opened): funds count as arrived
       // only when the read itself shows something to add.
-      const there = s.baseline === undefined && isPositive(net.addable.amount);
+      const there = s.baseline === undefined && hasFunds(net);
       if (rose || there) {
         return {
           ...s,
@@ -215,7 +258,13 @@ export function track(s: Track, e: TrackEvent): Track {
       if (e.balance === undefined) return { ...s, failed: true, lastAt: e.now };
       // Added only when the credits read shows more than before the owner operation. Without a value
       // from before, it cannot be proved: the step stays (never early).
-      if (s.creditsBefore !== undefined && cents(e.balance) > cents(s.creditsBefore)) {
+      // The rise must be at least the amount being added, so other credits arriving (free test
+      // credits) never count; the network cost is paid by AgentLink, so no fee comes off.
+      const need = s.arrived === undefined ? 1n : cents(s.arrived.addable.usd);
+      if (
+        s.creditsBefore !== undefined &&
+        cents(e.balance) - cents(s.creditsBefore) >= (need > 0n ? need : 1n)
+      ) {
         return {
           ...s,
           step: 'added',
@@ -240,6 +289,7 @@ export function track(s: Track, e: TrackEvent): Track {
 function readFor(s: Track | undefined): 'topup' | 'credits' | undefined {
   if (s === undefined || s.stopped) return undefined;
   if (s.step === 'waiting') return 'topup';
+  if (s.step === 'arrived' && s.arrived?.belowMinimum === true) return 'topup';
   if (s.step === 'adding') return 'credits';
   return undefined;
 }
@@ -249,7 +299,7 @@ export interface AddCreditsTracker {
   /** True while the tab is hidden: no reads, the mark pauses. */
   readonly hidden: boolean;
   /** The owner opened Add credits: start from the top-up read the page holds. */
-  start(net: AddressNetwork): void;
+  start(net: AnyNetwork): void;
   /**
    * The owner pressed Add: forget any older value and take one fresh credits read, the balance from
    * before the owner operation. It counts only while still on Arrived (before the submit).
@@ -270,6 +320,7 @@ export function useAddCreditsTracker(
   api: ApiClient,
   open: boolean,
   onCredits: (answer: Extract<CreditsAnswer, { kind: 'ok' }>) => void,
+  pick: (answer: TopUpAnswer) => AnyNetwork | undefined = addressNetwork,
 ): AddCreditsTracker {
   const [state, setState] = useState<Track | undefined>(undefined);
   const hidden = useVisibilityPause();
@@ -298,9 +349,7 @@ export function useAddCreditsTracker(
       if (reading === 'topup') {
         void api.get(TOP_UP_PATH).then(
           (res) => {
-            const net = addressNetwork(
-              res.kind === 'ok' ? parseTopUp(res.data) : { kind: 'unavailable' },
-            );
+            const net = pick(res.kind === 'ok' ? parseTopUp(res.data) : { kind: 'unavailable' });
             apply({ type: 'topup', net, now: Date.now() });
           },
           () => apply({ type: 'topup', net: undefined, now: Date.now() }),
@@ -339,9 +388,9 @@ export function useAddCreditsTracker(
       live = false;
       if (timer !== undefined) clearTimeout(timer);
     };
-  }, [api, reading, since, hidden]);
+  }, [api, reading, since, hidden, pick]);
 
-  const start = useCallback((net: AddressNetwork) => {
+  const start = useCallback((net: AnyNetwork) => {
     session.current += 1;
     setState(openTrack(net, Date.now()));
   }, []);
@@ -555,7 +604,10 @@ export function AddCreditsTrack({
   onAdd,
   onCheckAgain,
   onShowDetails,
+  arrivedBody,
 }: {
+  /** Base USDC: what step 2 says and offers once funds arrived (limits, the least, the most). */
+  readonly arrivedBody?: (funds: Funds, onAdd: (move: Move) => void) => ReactNode;
   readonly s: Track;
   readonly hidden: boolean;
   readonly onAdd: (move: Move) => void;
@@ -616,12 +668,16 @@ export function AddCreditsTrack({
           word={funds === undefined ? S.stepArrived : arrivedAmount(funds.received)}
           at={s.arrivedAt}
         >
-          {arrived && funds !== undefined ? (
+          {arrived && funds !== undefined && arrivedBody !== undefined ? (
+            arrivedBody(funds, onAdd)
+          ) : arrived && funds !== undefined ? (
             isPositive(funds.addable.amount) ? (
               <>
                 <Button
                   variant="primary"
-                  onClick={() => onAdd({ kind: 'deposit', money: funds.addable, net: funds })}
+                  onClick={() =>
+                    onAdd({ kind: 'deposit', money: funds.addable, net: funds as Ready })
+                  }
                 >
                   {addAmount(funds.addable.usd)}
                 </Button>
@@ -837,8 +893,8 @@ export function ConfirmMove({
           : { passkey: proof.gesture };
     void api.owner(deposit ? TOP_UP_PATH : WITHDRAW_PATH, input, presence).then((res) => {
       setBusy(false);
-      const out = outcomeLine(res);
-      if (out.done) onDone(out.text, res.kind === 'ok');
+      const out = outcomeLine(res, move.net.method === 'sponsored');
+      if (out.done) onDone(out.text, out.ok);
       else if (proof.kind === 'passkey' && res.kind === 'presence_rejected') {
         setLine(C.presenceRejected);
       } else setLine(out.text);
@@ -890,7 +946,13 @@ export function ConfirmMove({
         <dt className="al-muted">{S.networkLabel}</dt>
         <dd>{name}</dd>
       </dl>
-      <p className="al-text-caption al-muted">{deposit ? S.reserveNote : S.withdrawNote}</p>
+      <p className="al-text-caption al-muted">
+        {deposit
+          ? move.net.method === 'sponsored'
+            ? S.gaslessNote
+            : S.reserveNote
+          : S.withdrawNote}
+      </p>
       {withPasskey ? (
         <div className="pf-confirm-form">
           {line === undefined ? null : <InlineError>{line}</InlineError>}
