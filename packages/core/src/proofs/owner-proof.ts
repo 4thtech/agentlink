@@ -12,7 +12,9 @@
 // - send: runs only a request the owner approved with presence in the pay sheet, and uses it once,
 //   whatever the rules say. An AI that reuses the same approval ID gets no second Record or charge:
 //   one live Record per envelope (04 §5), and the approval is void once the envelope has its Record.
-// - cancel: voids a pending request, or an approved one never used. Takes authority away only.
+// - cancel: voids the owner's own pending request, or an approved one never used (never a request
+//   the AI prepared). Takes authority away only. A new sheet for the same envelope voids the earlier
+//   pending ones (core, one transaction), so open requests per envelope stay bounded.
 //
 // Nothing here signs, approves or logs (I-4, I-7).
 import { IDEMPOTENCY_KEY_REUSED } from '../constants.js';
@@ -34,6 +36,8 @@ export const OWNER_PROOF_CHOICES = Object.freeze({
 });
 
 const NOTARIZE_TOOL = 'agentlink_notarize';
+/** The trigger core sets on the owner's own Add proof request (04 §2.5.3; never one the AI made). */
+const OWNER_STARTED = 'proofs.ownerStarted';
 /** Only these args: the owner's Add proof never sets a chain or a parent. */
 const OWN_ARGS: ReadonlySet<string> = new Set(['envelopeId', 'requestReceipt']);
 
@@ -103,11 +107,22 @@ const WAITING: OwnerProofPrepareResult = Object.freeze({
   code: 'CONTACT_WAITING_OWNER',
 });
 
-/** The owner's own proof request: `agentlink_notarize` with only the args the app sets. */
+/**
+ * The owner's own proof request: `agentlink_notarize` with only the args the app sets and the
+ * `proofs.ownerStarted` mark core gives it. A request the AI prepared is never one.
+ */
 function ownProofArgs(
-  action: { readonly tool: string; readonly args: Readonly<Record<string, unknown>> } | undefined,
+  action:
+    | {
+        readonly tool: string;
+        readonly args: Readonly<Record<string, unknown>>;
+        readonly context: unknown;
+      }
+    | undefined,
 ): { readonly envelopeId: string; readonly requestReceipt: boolean } | undefined {
   if (action === undefined || action.tool !== NOTARIZE_TOOL) return undefined;
+  const triggers = isObject(action.context) ? action.context['triggers'] : undefined;
+  if (!Array.isArray(triggers) || !triggers.includes(OWNER_STARTED)) return undefined;
   const { args } = action;
   if (Object.keys(args).some((k) => !OWN_ARGS.has(k))) return undefined;
   if (typeof args['envelopeId'] !== 'string') return undefined;
@@ -185,8 +200,10 @@ export class OwnerProofFlow {
   }
 
   async cancel(approvalId: string): Promise<OwnerProofCancelResult> {
-    const action = await this.#deps.approvals.storedAction(approvalId);
-    if (action === undefined || action.tool !== NOTARIZE_TOOL) return 'not_a_proof';
+    // Only the owner's own Add proof request: never one the AI prepared (with or without a chain).
+    if (ownProofArgs(await this.#deps.approvals.storedAction(approvalId)) === undefined) {
+      return 'not_a_proof';
+    }
     const state = await this.#deps.approvals.read(approvalId);
     if (state.status !== 'pending' && state.status !== 'approved') return 'not_pending';
     return (await this.#deps.proofs.cancelOwnerProof(approvalId)) ? 'cancelled' : 'not_pending';
