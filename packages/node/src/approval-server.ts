@@ -9186,6 +9186,8 @@ export async function startApprovalServerWith(
       liveEvents.closing();
       liveEvents.close();
       await Promise.all(listeners.map(closeServer));
+      // No request can arrive now: a UI-settings write still in flight finishes before the host closes.
+      await uiSettingsDesk?.settled();
       // U3-c: the app host closes the agent it has open (whichever the owner switched to).
       await host?.close();
       emit({ kind: 'closed' });
