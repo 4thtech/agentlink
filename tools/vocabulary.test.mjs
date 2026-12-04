@@ -102,6 +102,18 @@ const ALLOWED = [
     reason: 'an IP (connection) address, not an agent address',
   },
   {
+    page: 'everyday-use/credits.md',
+    terms: ['token'],
+    reason:
+      'names the test USDC a test-network top-up uses; the card and the page say "test USDC" (11 §5.1 D-111)',
+  },
+  {
+    page: 'local-app/proofs-and-credits.md',
+    terms: ['token'],
+    reason:
+      'the Add credits page and its steps say "test USDC on Base" in the app; the guide quotes it (11 §5.1 D-111)',
+  },
+  {
     page: 'pricing.md',
     terms: ['network name', 'token'],
     reason:

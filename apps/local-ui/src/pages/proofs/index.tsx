@@ -11,6 +11,7 @@
 // UX2-e2: inside Add credits, the three-step tracker (B-11 §23) replaces "Waiting for your credits…".
 // On load the page only reads.
 import {
+  Banner,
   Button,
   CopyButton,
   EmptyState,
@@ -353,9 +354,9 @@ function CreditsCard({
         </Button>
       ) : null}
       {free?.line === undefined ? null : (
-        <p className="al-text-body-sm" role="status">
+        <Banner tone="info" compact>
           {free.line}
-        </p>
+        </Banner>
       )}
       {receive === undefined ||
       credits.proofsLeft !== 0 ||

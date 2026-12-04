@@ -31,7 +31,7 @@ function arrivedBody(
           ? microsOf(leastUsd) - received
           : microsOf(funds.stillNeeded.usd);
       return (
-        <p className="pf-step-note al-text-caption al-muted">
+        <p className="al-text-caption al-muted">
           {need > 0n ? sendLeast(usdOfMicros(need)) : S.stepWaitingHint}
         </p>
       );
@@ -39,7 +39,7 @@ function arrivedBody(
     return (
       <>
         {limited ? (
-          <p className="pf-step-note al-text-caption al-muted">{S.baseLimit}</p>
+          <p className="al-text-caption al-muted">{S.baseLimit}</p>
         ) : (
           <Button
             variant="primary"
@@ -55,9 +55,7 @@ function arrivedBody(
           </Button>
         )}
         {(funds.capped ?? (received > addable && addable >= microsOf(mostUsd))) ? (
-          <p className="pf-step-note al-text-caption al-muted">
-            {atATime(funds.maximum?.usd ?? mostUsd)}
-          </p>
+          <p className="al-text-caption al-muted">{atATime(funds.maximum?.usd ?? mostUsd)}</p>
         ) : null}
       </>
     );
