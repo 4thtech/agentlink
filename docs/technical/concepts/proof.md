@@ -53,6 +53,10 @@ Nothing is held or charged before the record is claimed. At claim time the spend
 
 Security notes (owner presence, no policy or MCP path, untrusted text) are in the [threat model](threat-model.md#counterparties-and-content).
 
+## Proof the owner starts in the app (0.5.22)
+
+On a message or file the owner's agent sent (delivered, not a terms ask or confirm, no proof yet), the app offers **Add proof**. It prepares one `agentlink_notarize` request through the same checks the tool runs, and the owner always confirms it in the paid-action sheet with owner presence ([04 §2.5.3](https://github.com/4thtech/agentlink/blob/main/specs/04-security-and-crypto.md)), even when the rules would let the AI add the same proof on its own. The approval is single-use: if the AI reuses its ID, no second record is signed or charged. The request is marked `proofs.ownerStarted`, so no "Remember for this contact" is offered for it. If the rules say Proofs: Never, the app does not offer it and points to Rules. Closing the sheet voids only that request, never one the AI prepared (I-4).
+
 ## Proof packs
 
 A proof pack (v1) is a JSON bundle with the chain ID, notary address, record ID and fields, the signature, the signer's address and optional agent card, the envelope hash, optionally the envelope and a disclosed content key (only with owner approval), optionally the recipient address and salt, and the receipts. See [Proof pack format](../reference/proof-pack-format.md).
