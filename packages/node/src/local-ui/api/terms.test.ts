@@ -984,6 +984,16 @@ describe('cancel and the owner label (Wave B audit F1)', () => {
     expect(w.seen.proposeOptions).toEqual([{ by: 'owner' }, { by: 'owner' }]);
   });
 
+  it("message mode: owner ask for caps, recorded as the AI's words (preparedBy ai)", async () => {
+    const w = world();
+    await termsAskRoute.handler(w.context, {
+      contactId: CONTACT,
+      messageId: MESSAGE,
+      requestId: REQUEST,
+    });
+    expect(w.seen.proposeOptions).toEqual([{ by: 'owner', preparedBy: 'ai' }]);
+  });
+
   it('cancel dismisses a pending ask request (mine or AI-prepared): nothing signed', async () => {
     const w = world();
     const result = await termsCancelRoute.handler(w.context, { approvalId: APPROVAL });

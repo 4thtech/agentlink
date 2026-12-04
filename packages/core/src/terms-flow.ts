@@ -471,6 +471,12 @@ export interface RespondOptions {
  */
 export interface ProposeOptions {
   readonly by?: 'owner';
+  /**
+   * With `by: 'owner'` (caps and approval stay the owner's): `'ai'` records the ask as AI-prepared
+   * (07 §3.5 `ask_requests`), for an ask whose words are the AI's own sent message (message mode),
+   * so the conversation shows it in the untrusted "written by your AI" frame. Default: `owner`.
+   */
+  readonly preparedBy?: 'ai';
 }
 
 /** One run of a respond call: what is kept for its clientRequestId. */
@@ -1011,7 +1017,7 @@ export class TermsService {
         PROPOSE_TERMS_TOOL,
         input,
         askArgs,
-        (run) => this.#proposeAsk(input, run, by),
+        (run) => this.#proposeAsk(input, run, by, options.preparedBy === 'ai' ? 'ai' : by),
         (run) => this.#resumeFirm(input.approvalId, run),
       );
     }
@@ -3001,6 +3007,7 @@ export class TermsService {
     input: ProposeTermsInput,
     run: IdempotencyRun | undefined,
     by: 'owner' | 'ai',
+    preparedBy: 'owner' | 'ai' = by,
   ): Promise<ProposeOutcome> {
     const self = await this.#self();
     if (input.approvalId !== undefined) {
@@ -3104,7 +3111,7 @@ export class TermsService {
               tx.insert('ask_requests', {
                 approval_id: approvalId,
                 contact_id: to,
-                prepared_by: 'owner',
+                prepared_by: preparedBy,
                 dismissed: 'no',
                 at: now,
               });

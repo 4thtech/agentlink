@@ -634,6 +634,20 @@ describe('In the conversation', () => {
     }
   });
 
+  it("message mode: a sent ask made from your AI's message keeps the untrusted frame", async () => {
+    const standalone = msg({
+      id: ENV,
+      at: 1_800_000_050,
+      text: '',
+      status: 'sent',
+      ask: ask({ preparedBy: 'ai', untrusted: { statement: `${CANARY} from message` } }),
+    });
+    await render([standalone]);
+    expect(host.querySelector('.hm-own-ask')).toBeNull();
+    expect(host.textContent).toContain(A.waitingFor('Bob'));
+    onlyInUntrusted(`${CANARY} from message`);
+  });
+
   it('a removed connection: states only, no actions', async () => {
     await render([mine], true);
     expect(button(A.askAction)).toBeUndefined();

@@ -93,6 +93,7 @@ const NOT_ONE_LINE = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/u;
 const PROPOSE_TOOL = 'agentlink_propose_terms';
 /** Wave B audit F1: the app's ask and change are the owner's (core evicts AI-prepared asks first). */
 const OWNER = Object.freeze({ by: 'owner' as const });
+const OWNER_AI_WORDS = Object.freeze({ by: 'owner' as const, preparedBy: 'ai' as const });
 const RESPOND_TOOL = 'agentlink_respond_to_terms';
 
 const answer = (status: number, body: JsonObject): LocalUiResult =>
@@ -456,6 +457,9 @@ const ask = withPort(async (port, body) => {
   let contactId: unknown;
   let statement: unknown;
   let requestId: unknown;
+  // Message mode: the words are the AI's own sent message, so the ask is recorded as AI-prepared
+  // (shown in the untrusted frame); caps and approval stay the owner's.
+  let fromMessage = false;
   if (exactly(body, ['contactId', 'statement', 'requestId'])) {
     ({ contactId, statement, requestId } = body);
     if (typeof contactId !== 'string' || !CONTACT.test(contactId)) return INVALID;
@@ -467,6 +471,7 @@ const ask = withPort(async (port, body) => {
     if (typeof contactId !== 'string' || !CONTACT.test(contactId)) return INVALID;
     if (typeof requestId !== 'string' || !REQUEST_ID.test(requestId)) return INVALID;
     if (typeof messageId !== 'string' || !ENVELOPE_ID.test(messageId)) return INVALID;
+    fromMessage = true;
     statement = await port.sentText(contactId, messageId);
     if (statement === undefined) return NOT_FOUND;
   } else {
@@ -480,7 +485,7 @@ const ask = withPort(async (port, body) => {
       recordWhenAccepted: true,
       clientRequestId: `ui-ask:${requestId}`,
     },
-    OWNER,
+    fromMessage ? OWNER_AI_WORDS : OWNER,
   );
   return reviewOf(port, result);
 });
