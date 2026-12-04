@@ -538,7 +538,8 @@ describe('runGaslessTopUp (M3-4b-t-T4-a)', () => {
       .filter(
         ([path, text]) => !path.endsWith('/gasless-topup.ts') && text.includes('gasless-topup'),
       )
-      .map(([path]) => path.replace(/^\.\.\//, ''));
+      // Vite keys files beside this test as './x.ts' and the rest as '../dir/x.ts'.
+      .map(([path]) => path.replace(/^\.\.\//, '').replace(/^\.\//, 'proofs/'));
     for (const file of importers) expect(file).toBe('proofs/credits-move.ts');
   });
 

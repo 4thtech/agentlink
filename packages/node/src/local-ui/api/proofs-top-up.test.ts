@@ -753,6 +753,33 @@ describe('POST /api/ui/proofs/top-up: Base test USDC (M3-4b-t-T4-c)', () => {
     }
   });
 
+  it('pre-sign refusals answer {status: refused, code}, never the old {error} body (Fable L2)', async () => {
+    const cases: [TopUpView, unknown, string][] = [
+      [view(), { network: 'base-test', amount: (19n * USD6).toString() }, 'amount_changed'],
+      [
+        okView([baseGasless({ addable: { amount: '0', usd: '0' }, belowMinimum: true })]),
+        { network: 'base-test', amount },
+        'amount_changed',
+      ],
+      [
+        okView([{ chainId: 84532, chain: 'base-sepolia', method: 'gasless', available: false }]),
+        { network: 'base-test', amount },
+        'not_accepted',
+      ],
+      [okView([base]), { network: 'base-test', amount }, 'not_accepted'],
+    ];
+    for (const [v, input, code] of cases) {
+      const { context } = ctx(v);
+      const owner = ownerOp();
+      const res = await ownerRoute('/api/ui/proofs/top-up').handler(context, req(input), owner);
+      expect(res, JSON.stringify(input)).toEqual({
+        status: 409,
+        body: { status: 'refused', code },
+      });
+      expect(owner.requests).toHaveLength(0);
+    }
+  });
+
   it('no top-ups left this hour answers rate_limited before signing', async () => {
     const { context } = ctx(okView([baseGasless({ limitLeftThisHour: 0 })]));
     const res = await ownerRoute('/api/ui/proofs/top-up').handler(

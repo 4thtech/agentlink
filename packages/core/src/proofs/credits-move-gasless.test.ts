@@ -69,9 +69,9 @@ const OTHER = `0x${'22'.repeat(20)}`;
 const ADDRESS = /0x[0-9a-fA-F]{40}/;
 const HEX32 = /0x[0-9a-fA-F]{64}/;
 const URL_LIKE = /https?:\/\//;
-/** Anything that must never appear in a result (I-7). */
+/** Anything that must never appear in a result (I-7); `signature_invalid` is a fixed refusal word. */
 const FORBIDDEN =
-  /salt|secret|seed|private|signed|signature|sig\b|url|key\b|tx_?hash|txHash|wallet|gas|0x[0-9a-f]{40}/i;
+  /salt|secret|seed|private|signed|signature(?!_invalid\b)|sig\b|url|key\b|tx_?hash|txHash|wallet|gas|0x[0-9a-f]{40}/i;
 
 function expectClean(value: unknown): void {
   const text = JSON.stringify(value, (_k, v: unknown) =>
@@ -246,6 +246,10 @@ async function world(
           depositAuth: {
             submit: (request) => {
               w.posted.push(request);
+              // A request that times out: the port throws, the authorization may have gone out.
+              if ((w.answer.status as string) === 'timeout') {
+                return Promise.reject(new Error('timeout'));
+              }
               if (w.answer.status === 'submitted' && w.creditOnSubmit) {
                 w.credits += BigInt(request.auth.value);
                 w.balance -= BigInt(request.auth.value);
@@ -273,6 +277,8 @@ async function world(
   });
   w.client = client;
   w.id = client.agentId;
+  // identity.init signs the identity record with the agent key: count only top-up signatures.
+  w.sign712.mockClear();
   return w;
 }
 
@@ -291,7 +297,8 @@ async function approve(
   const body: JsonObject = {
     v: 1,
     agent: w.id,
-    owner: await ownerHex(w.owner),
+    // The signer's own key: an unknown or agent key signs an object naming itself as owner.
+    owner: await ownerHex(signer),
     op: 'credits.deposit',
     params: usdc(amount),
     nonce: newNonce(),
@@ -329,13 +336,21 @@ describe('receiveOptions: Base Sepolia test USDC (M3-4b-t-T4-c)', () => {
   it('coming soon with the real shipped kit (GASLESS_TOPUP_ENABLED false), port or not', async () => {
     const w = await world(70, { flag: false });
     w.balance = 20n * DOLLAR;
-    expect(await baseView(w)).toEqual({ chainId: 84532, chain: BASE_SEPOLIA.key, method: 'coming_soon' });
+    expect(await baseView(w)).toEqual({
+      chainId: 84532,
+      chain: BASE_SEPOLIA.key,
+      method: 'coming_soon',
+    });
     expect(w.sign712).not.toHaveBeenCalled();
   });
 
   it('coming soon without the submitter port, even with the switch on', async () => {
     const w = await world(71, { flag: true, port: false });
-    expect(await baseView(w)).toEqual({ chainId: 84532, chain: BASE_SEPOLIA.key, method: 'coming_soon' });
+    expect(await baseView(w)).toEqual({
+      chainId: 84532,
+      chain: BASE_SEPOLIA.key,
+      method: 'coming_soon',
+    });
   });
 
   it('switch on: what arrived, what one tap adds, the bounds, the credits and the hour limit', async () => {
@@ -559,6 +574,48 @@ describe('addReceivedFunds: Base Sepolia test USDC becomes credits (owner presen
     expect(await w.client.proofs.addReceivedFunds(await approve(w, 5n * DOLLAR))).toEqual({
       status: 'rate_limited',
     });
+  });
+
+  it('a signed top-up the submitter did not confirm stays held until it expires (Fable L1)', async () => {
+    for (const [n, setup, outcome] of [
+      [
+        91,
+        (w: World) =>
+          (w.answer = { status: 'refused', code: 'invalid_signature' } as DepositAuthAnswer),
+        'not_credited',
+      ],
+      [92, (w: World) => (w.answer = { status: 'already_used' }), 'not_credited'],
+      [93, (w: World) => (w.answer = { status: 'unavailable' }), 'unavailable'],
+    ] as const) {
+      const w = await world(n);
+      w.balance = 30n * DOLLAR;
+      setup(w);
+      expect(await w.client.proofs.addReceivedFunds(await approve(w, 20n * DOLLAR))).toEqual({
+        status: 'failed',
+        reason: outcome,
+      });
+      // The authorization may still be redeemed for 15 minutes: one tap now adds only the rest.
+      expect(await baseView(w)).toMatchObject({ addable: { amount: (10n * DOLLAR).toString() } });
+      expect(await w.client.proofs.addReceivedFunds(await approve(w, 20n * DOLLAR))).toEqual({
+        status: 'refused',
+        reason: 'amount_unavailable',
+      });
+      expect(w.sign712).toHaveBeenCalledTimes(1);
+      // Once it has expired, nothing is held any more.
+      clock.t += 901;
+      expect(await baseView(w)).toMatchObject({ addable: { amount: (30n * DOLLAR).toString() } });
+    }
+  });
+
+  it('a submitter that never answers: the signed top-up is held as well (Fable L1)', async () => {
+    const w = await world(94);
+    w.balance = 30n * DOLLAR;
+    w.answer = { status: 'timeout' } as unknown as DepositAuthAnswer;
+    expect(await w.client.proofs.addReceivedFunds(await approve(w, 20n * DOLLAR))).toEqual({
+      status: 'failed',
+      reason: 'unavailable',
+    });
+    expect(await baseView(w)).toMatchObject({ addable: { amount: (10n * DOLLAR).toString() } });
   });
 
   it('at most 5 approved top-ups an hour: the 6th signs nothing and says when', async () => {
