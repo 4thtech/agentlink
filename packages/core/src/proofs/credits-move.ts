@@ -49,6 +49,20 @@ export function topUpMinimum(proofFee: bigint): bigint {
   return proofFee;
 }
 
+/**
+ * What one confirmation adds of the test USDC that arrived (owner question Q3, open: this is the
+ * recommended default, not a decision). One tap adds all that arrived, at most `max`; below `min`,
+ * nothing. Switching to a $5..$50 picker changes only this rule (and the node's exact-amount check).
+ */
+export function usdcTopUpAddable(
+  balance: bigint,
+  bounds: { readonly min: bigint; readonly max: bigint },
+): bigint {
+  void balance;
+  void bounds;
+  throw new Error('not implemented (T4-c RED)');
+}
+
 /** How long a send waits for inclusion before it answers `pending` (within one HTTP request). */
 const DEFAULT_POLL: PollOptions = Object.freeze({ pollMs: 2_000, waitMs: 20_000 });
 
@@ -86,6 +100,44 @@ export type TopUpChain =
       readonly minimum: TopUpAmount;
       /** What always stays in the account for later network fees (`TOP_UP_GAS_RESERVE_WEI`). */
       readonly reserve: TopUpAmount;
+    }
+  | TopUpGaslessChain;
+
+/**
+ * M3-4b-t-T4-c: Base Sepolia test USDC that arrived at the agent's address, turned into credits by
+ * the gasless top-up (12 §4.1; 07 §7): the agent's key signs an authorization, a shipped submitter
+ * pays the network cost. Listed only while the chain package's kill switch lets the token through
+ * (GASLESS_TOPUP_ENABLED) and the runtime has the submitter port; otherwise `coming_soon`.
+ */
+export type TopUpGaslessChain =
+  | {
+      readonly chainId: number;
+      readonly chain: string;
+      readonly method: 'gasless';
+      /** False when the chain could not be read just now. */
+      readonly available: false;
+    }
+  | {
+      readonly chainId: number;
+      readonly chain: string;
+      readonly method: 'gasless';
+      readonly available: true;
+      readonly token: 'USDC';
+      /** The test USDC the agent's account holds. */
+      readonly received: TopUpAmount;
+      /** What one confirmation adds (`usdcTopUpAddable`): 0 below the minimum, at most the maximum. */
+      readonly addable: TopUpAmount;
+      /** Something arrived, but less than the minimum. */
+      readonly belowMinimum: boolean;
+      /** How much more must arrive to reach the minimum (0 unless `belowMinimum`). */
+      readonly shortfall: TopUpAmount;
+      /** The least one top-up adds ($5) and the most ($50), from the chain package's bounds. */
+      readonly minimum: TopUpAmount;
+      readonly maximum: TopUpAmount;
+      /** The agent's credits in that token. */
+      readonly credits: TopUpAmount;
+      /** Approved top-ups left in the rolling hour (at most 5 an hour, every approved attempt). */
+      readonly limitLeftThisHour: number;
     };
 
 export type TopUpView =
@@ -107,7 +159,13 @@ export type CreditsMoveRefusal =
   /** The account or the credits do not hold the amount (with the reserve kept), just now. */
   | 'amount_unavailable'
   /** A withdrawal to anyone but the agent's own account (the recipient grant is a later card). */
-  | 'recipient_not_allowed';
+  | 'recipient_not_allowed'
+  /** T4-c: above the most one gasless top-up adds ($50). */
+  | 'above_maximum'
+  /** T4-c: another gasless top-up of this agent is in progress. */
+  | 'busy'
+  /** T4-c: the approval passed the object checks but not the gasless step's own (e.g. a restore). */
+  | 'approval_invalid';
 
 export type CreditsMoveResult =
   /** Included on-chain. */
@@ -118,8 +176,13 @@ export type CreditsMoveResult =
   | {
       readonly status: 'failed';
       /** `no_funds_for_fee`: the account cannot pay the network cost; `reverted`: the contract refused. */
-      readonly reason: 'no_funds_for_fee' | 'reverted' | 'unavailable';
-    };
+      readonly reason: 'no_funds_for_fee' | 'reverted' | 'unavailable' | 'not_credited';
+    }
+  /**
+   * T4-c: the gasless top-up limit (5 approved an hour, nothing signed) or the submitter's
+   * (signed, not sent; the approval is used up). `retryAfter`: seconds, when known.
+   */
+  | { readonly status: 'rate_limited'; readonly retryAfter?: number };
 
 const UNAVAILABLE = Object.freeze({ status: 'unavailable' as const });
 const refusedWith = (reason: CreditsMoveRefusal): CreditsMoveResult =>
