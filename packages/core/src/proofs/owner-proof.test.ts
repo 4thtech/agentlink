@@ -12,11 +12,12 @@
 import { parseJson, type JsonObject, type KeyStore } from '@4thtech-io/crypto';
 import { MemoryKeyStore, MemoryOwnerKeyStore } from '@4thtech-io/crypto/testing';
 import { createLogger } from '@4thtech-io/log';
-import { defaultPolicy, type Policy } from '@4thtech-io/types';
+import { defaultPolicy, PROOF_TRIGGERS, type Policy } from '@4thtech-io/types';
 import { wrapEnvelope, type PublishOutcome } from '@4thtech-io/transport-nostr';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AgentLinkClient } from '../client.js';
 import { computeActionDigest } from '../owner-action.js';
+import { rememberContactRules } from '../pay-confirm.js';
 import { MemoryStore } from '../store/memory-store.js';
 import { FakeNotary, FEE_UNITS } from '../testing/chain.js';
 import {
@@ -501,6 +502,131 @@ describe('cancel: takes authority away only', () => {
     const approvalId = (ask as { approvalId: string }).approvalId;
     expect(await a.client.ownerProof().cancel(approvalId)).toBe('not_a_proof');
     expect(await a.client.ownerProof().send(approvalId)).toEqual({ status: 'not_a_proof' });
+  });
+});
+
+// Fable audit of PROOF-ADD-OWN-a (findings 1-4).
+describe('owner-started mark: no "Remember for this contact", cancel only voids owner-started proofs', () => {
+  const ownerStarted = 'proofs.ownerStarted';
+  const triggersOf = (action: { context: unknown } | undefined) =>
+    (action?.context as { triggers?: unknown } | undefined)?.triggers;
+
+  /** An AI-prepared notarize request (rules ask), as the AI's tool makes it. */
+  async function aiRequest(a: Agent, envelopeId: string, chainId?: number) {
+    const r = await a.client.notarize({
+      envelopeId,
+      ...(chainId === undefined ? {} : { chainId }),
+    });
+    expect(r).toMatchObject({ status: 'pending_approval' });
+    return (r as { approvalId: string }).approvalId;
+  }
+
+  it('finding 1: rules Allowed → the request is marked proofs.ownerStarted only; Remember is not offered', async () => {
+    expect(PROOF_TRIGGERS as readonly string[]).toContain(ownerStarted);
+    const { a, b } = await twoAgents();
+    const envelopeId = await sendText(a, b);
+    const review = await a.client.ownerProof().prepare({ envelopeId, requestId: REQ });
+    const approvalId = (review as { approvalId: string }).approvalId;
+    const action = await a.client.approvalService.storedAction(approvalId);
+    expect(triggersOf(action)).toEqual([ownerStarted]);
+    // Never a standing per-contact `notarize: allow` from the owner's own Add proof.
+    expect(rememberContactRules(defaultPolicy(), action)).toBeNull();
+  });
+
+  it('finding 1: rules Ask → marked too (no Remember), and the AI may still use the owner-approved ID once', async () => {
+    const { a, b } = await twoAgents();
+    await setPolicy(a, (p) => {
+      p.proofs.notarize = 'approval';
+    });
+    const envelopeId = await sendText(a, b);
+    const approvalId = await preparedAndApproved(a, envelopeId);
+    const action = await a.client.approvalService.storedAction(approvalId);
+    expect(triggersOf(action)).toEqual(['proofs.notarize', ownerStarted]);
+    const policy = defaultPolicy();
+    policy.proofs.notarize = 'approval';
+    expect(rememberContactRules(policy, action)).toBeNull();
+    // 04 §2.5.3: the AI's own call with that ID for exactly this action: one Record, one charge.
+    expect(await a.client.notarize({ envelopeId, approvalId })).toMatchObject({ status: 'ok' });
+    expect(await a.client.notarize({ envelopeId, approvalId })).toMatchObject({ status: 'ok' });
+    expect(chain.calls.notarize).toBe(1);
+    expect(await ledger(a)).toHaveLength(1);
+  });
+
+  it('finding 2: ProofService.cancelOwnerProof voids no request that is not an owner-started proof', async () => {
+    const { a, b } = await twoAgents();
+    await setPolicy(a, (p) => {
+      p.proofs.notarize = 'approval';
+    });
+    const envelopeId = await sendText(a, b);
+    const aiNotarize = await aiRequest(a, envelopeId);
+    // Another tool's request (a message with a proof), as the AI's agentlink_send stores it.
+    const stored = await a.client.approvalService.storedAction(aiNotarize);
+    const context = stored!.context as { counterparty: unknown; fee: unknown };
+    const other = await a.client.approvalService.request({
+      action: {
+        tool: 'agentlink_send',
+        args: { to: b.id, text: 'x', notarize: true },
+        context: {
+          triggers: ['proofs.notarize'],
+          counterparty: context.counterparty,
+          file: null,
+          fee: context.fee,
+        },
+      },
+      summary: 'Send a message to bob with a proof for 0.1 USD',
+    });
+    for (const id of [aiNotarize, other.approvalId]) {
+      expect(await a.client.proofs.cancelOwnerProof(id)).toBe(false);
+      expect(await a.client.approvalService.read(id)).toMatchObject({ status: 'pending' });
+    }
+  });
+
+  it('finding 3: the app cancel (and send) refuse an AI-prepared notarize request, with or without a chain', async () => {
+    const { a, b } = await twoAgents();
+    await setPolicy(a, (p) => {
+      p.proofs.notarize = 'approval';
+    });
+    const one = await sendText(a, b, 'one');
+    const two = await sendText(a, b, 'two');
+    const plain = await aiRequest(a, one);
+    const withChain = await aiRequest(a, two, chain.config.chainId);
+    expect((await a.client.approvalService.storedAction(withChain))?.args).toHaveProperty('chain');
+    for (const id of [plain, withChain]) {
+      expect(await a.client.ownerProof().cancel(id)).toBe('not_a_proof');
+      expect(await a.client.approvalService.read(id)).toMatchObject({ status: 'pending' });
+      expect(await a.client.ownerProof().send(id)).toEqual({ status: 'not_a_proof' });
+    }
+    expect(chain.calls.notarize).toBe(0);
+  });
+
+  it('finding 4: a new Add proof sheet voids the earlier pending owner-started requests of the envelope', async () => {
+    const { a, b } = await twoAgents();
+    const envelopeId = await sendText(a, b);
+    const other = await sendText(a, b, 'other');
+    const ids: string[] = [];
+    for (let i = 0; i < 4; i += 1) {
+      const review = await a.client
+        .ownerProof()
+        .prepare({ envelopeId, requestId: `req_cap_${String(i).padStart(12, '0')}` });
+      expect(review).toMatchObject({ status: 'review' });
+      ids.push((review as { approvalId: string }).approvalId);
+    }
+    const kept = await a.client
+      .ownerProof()
+      .prepare({ envelopeId: other, requestId: 'req_cap_other_00001' });
+    const open = (await approvalRows(a)).filter((r) => r.status === 'pending');
+    expect(open.map((r) => r.approval_id).sort()).toEqual(
+      [ids[3]!, (kept as { approvalId: string }).approvalId].sort(),
+    );
+    for (const id of ids.slice(0, 3)) {
+      expect(await a.client.ownerProof().send(id)).toEqual({ status: 'not_approved' });
+    }
+    // The page's retry with the same requestId still answers its (open) request.
+    expect(
+      await a.client
+        .ownerProof()
+        .prepare({ envelopeId, requestId: `req_cap_${'3'.padStart(12, '0')}` }),
+    ).toMatchObject({ status: 'review', approvalId: ids[3] });
   });
 });
 
