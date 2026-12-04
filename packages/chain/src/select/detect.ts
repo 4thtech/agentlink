@@ -1,6 +1,6 @@
 // Detection for chain selection (07 §6.3 step 1, D-40): for one payer and one action, read on every
-// selectable chain in parallel the fee quote, `creditsOf` and, where a gasless top-up exists, the
-// stablecoin balance and the vault's `minGaslessDeposit`. Each chain has a short time budget; a chain that fails or does not answer
+// selectable chain in parallel the fee quote, `creditsOf` and, when asked (`topUpFromBalance`) and
+// where a gasless top-up exists, the stablecoin balance and the vault's `minGaslessDeposit`. Each chain has a short time budget; a chain that fails or does not answer
 // in time is listed as unavailable (chain ID only, no error text: it could name an RPC URL) and
 // skipped for this attempt. A mainnet entry is never queried, so its RPC never sees the address.
 import { erc20Abi } from 'viem';
@@ -23,6 +23,12 @@ export interface DetectOptions {
   readonly appId?: Hex;
   /** Per-chain budget in ms, 1 to 30 000; default 4 000. */
   readonly budgetMs?: number;
+  /**
+   * Also reads the stablecoin balance and `minGaslessDeposit` where a gasless top-up exists, for
+   * `pickChain`'s option of the same name. Default false (M3-4b-t-T4-e): the paid path never tops
+   * up by itself, so it reads no balance it would not use.
+   */
+  readonly topUpFromBalance?: boolean;
 }
 
 /** Validates the options before any request: a bad input must not look like a chain outage. */
@@ -51,7 +57,8 @@ async function detectOn(
   const vault = feeVaultReader(client, config);
   const opts = await Promise.all(
     offeredTokens(config).map(async ({ token, vaultAddress }) => {
-      const topUp = token.eip3009 === true && token.address !== null;
+      const topUp =
+        options.topUpFromBalance === true && token.eip3009 === true && token.address !== null;
       const [quote, credits, topUpBalance, minGaslessDeposit] = await Promise.all([
         quoteFee(client, config, {
           feeType: options.feeType,

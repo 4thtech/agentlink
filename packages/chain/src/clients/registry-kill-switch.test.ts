@@ -70,10 +70,12 @@ describe('gasless top-up switch at the registry (real registry, M3-4b-t-T4-e)', 
   });
 
   it('another testnet never composes eip3009, even with the token flag and the vault capability', () => {
-    // The same token and vault under another (hypothetical) testnet chain ID: the switch names
-    // Base Sepolia only, so nothing else is composed gasless.
-    const network: ChainNetwork = { ...BASE_SEPOLIA, key: 'other-testnet', chainId: 11155420 };
-    const contracts: OccV2Contracts = { ...baseContracts(), chainId: 11155420 };
+    // Base Sepolia's USDC and a vault that accepts the top-up, under Chiado's chain ID (the only
+    // other chain this release validates): the switch names Base Sepolia only.
+    const network: ChainNetwork = { ...GNOSIS_CHIADO, feeTokens: BASE_SEPOLIA.feeTokens };
+    const contracts: OccV2Contracts = { ...baseContracts(), chainId: 10200 };
+    expect(contracts.depositWithAuthorization).toBe(true);
+    expect(network.feeTokens.map((t) => t.eip3009)).toEqual([true]);
     const composed = composeChainConfig(network, contracts);
     expect(composed.feeTokens.map((t) => t.eip3009)).toEqual([false]);
   });

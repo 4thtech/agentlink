@@ -33,7 +33,14 @@ vi.mock('../clients/registry.js', async (importOriginal) => {
     ...real,
     getChainConfig: (chainId: number): ChainConfig | undefined => {
       const c = real.getChainConfig(chainId);
-      if (c === undefined || !capability.on) return c;
+      if (c === undefined) return c;
+      // Off: what the registry composes with the kill switch off (M3-4b-t-T4-e ships it on).
+      if (!capability.on) {
+        return Object.freeze({
+          ...c,
+          feeTokens: c.feeTokens.map((t) => Object.freeze({ ...t, eip3009: false })),
+        });
+      }
       const feeTokens = c.feeTokens.map((t) =>
         Object.freeze({ ...t, eip3009: t.symbol === 'USDC' }),
       );

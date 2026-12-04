@@ -31,7 +31,8 @@
   },
   "dependencies": {
     "@4thtech-io/chain": "workspace:*",
-    "@4thtech-io/crypto": "workspace:*"
+    "@4thtech-io/crypto": "workspace:*",
+    "@4thtech-io/occ-v2-abi": "workspace:*"
   },
   "devDependencies": {
     "wrangler": "4.149.0"
