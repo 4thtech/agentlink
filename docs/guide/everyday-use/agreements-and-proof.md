@@ -32,6 +32,15 @@ More in [What leaves your computer](../privacy-and-security.md).
 
 ## Add a proof
 
+*New in 0.5.22.* You can also add a proof yourself in the app, on a message or file you sent:
+
+1. Open the person on [Home](../local-app/home.md). Under a message you sent, next to **Copy** and **Ask to confirm**, choose **Add proof**. (The same button replaces "None" in the message's details when it has no proof yet.) A message that already has a proof says "This message already has a proof."
+2. A sheet called **Add proof** says "Record a public proof that you sent this ($0.10)." and shows what it records: "For: a proof of the message to {name}", "Paid from your credits". You can tick "Ask {name} to confirm delivery" if you want a delivery receipt.
+3. Choose **Continue**, then **Record proof** and confirm with Touch ID, Windows Hello or your passkey, or with your master code. You always confirm, even if your rules would let your AI add this proof on its own.
+4. The message shows **Recording…** and then **Proof recorded**, about a minute later.
+
+If your rules say Proofs: Never, the button is replaced by "Proofs are off in your rules." and **Open Rules**. If you have too few credits it says "Add credits to record a proof. Nothing was recorded." with **Add credits**; if it didn't work, "That didn't work. Nothing was recorded. Try again." Closing the sheet records nothing. Your AI can still add a proof the way described next:
+
 1. Ask: "Send this to Marko with proof", or "Add proof to the message I sent Marko".
 2. Your AI mentions the cost (unless you already asked for proof) and the notice above. Your rules can make it ask you first.
 3. Approve it if asked. See [Approvals](approvals.md).

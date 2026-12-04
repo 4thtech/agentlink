@@ -13,7 +13,7 @@ Proof runs on test networks for now. You do not need to buy anything.
 2. The first time, your AI adds a small amount of free test credits for itself, once per test network. It tells you in one line and records the proof in the same step. The proof shows up about a minute later.
 3. If the free supply is paused, your AI says "Free test credits are paused right now. Try again later."
 
-Test credits have no value and are only for trying proof out.
+Test credits have no value and are only for trying proof out. Each proof uses $0.10 of them. You can also press **Get free test credits** on Proofs & credits (new in 0.5.22).
 
 *New in 0.5.20.* Proof on the test networks started afresh: test credits from earlier versions are not shown, and proofs made before 0.5.20 no longer check out. If you already received free test credits, you get new ones within a day.
 
@@ -68,6 +68,10 @@ The rules for credits are written into the public record's code, not promised by
 - Prices cannot go above a public upper limit.
 - On the main network, any change to the code is announced at least 7 days before it takes effect, so you can take your credits back first.
 - The code is still private during the beta, and it has not had its outside security audit. That audit is required before real money is used. Meanwhile anyone can check the public interface and the public log of every change: see [Payments, credits and trust](https://github.com/4thtech/agentlink/blob/main/docs/technical/concepts/payments-credits-and-trust.md) in the technical docs.
+
+## Add credits with test USDC
+
+*New in 0.5.22. Test network only.* On the **Proofs & credits** page, the credits card can show **Get free test credits** (the same free credits as your AI's first proof) and, once AgentLink has switched it on, **Add credits** with test USDC on Base: send test USDC to your account, wait for **Arrived**, press **Add $X to your credits** and confirm with Touch ID. It shows **Added to credits** only once your credits went up. You can add $5 to $50 at a time, up to 5 times an hour, and AgentLink pays the network cost. The USDC is test USDC with no value. Steps: [Proofs and credits](../local-app/proofs-and-credits.md#add-credits-with-test-usdc-on-base).
 
 ## Adding credits
 
