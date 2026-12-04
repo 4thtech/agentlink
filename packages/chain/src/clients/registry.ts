@@ -33,9 +33,17 @@ export const GASLESS_TOPUP_ENABLED = true as boolean;
 /** The only chains whose fee tokens may be composed `eip3009`: Base Sepolia (M3-4b-t-T4-e). */
 export const GASLESS_TOPUP_CHAIN_IDS: readonly number[] = Object.freeze([84532]);
 
+/**
+ * The effective switch: an injected value can only turn the top-up off, never on over a shipped
+ * false. Exported for tests.
+ */
+export function gaslessTopUpSwitch(shipped: boolean, injected?: boolean): boolean {
+  return shipped && (injected ?? true);
+}
+
 /** Composition options. Tests only: callers use the registry, which takes the shipped switch. */
 export interface ComposeOptions {
-  /** The kill switch; default `GASLESS_TOPUP_ENABLED`. */
+  /** The kill switch; can only turn off what `GASLESS_TOPUP_ENABLED` ships on. */
   readonly gaslessTopUp?: boolean;
 }
 
@@ -101,7 +109,7 @@ export function composeChainConfig(
   const feeTokens = composeTokens(
     network,
     contracts,
-    options.gaslessTopUp ?? GASLESS_TOPUP_ENABLED,
+    gaslessTopUpSwitch(GASLESS_TOPUP_ENABLED, options.gaslessTopUp),
   );
   return Object.freeze({
     key: network.key,
