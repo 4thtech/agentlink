@@ -126,6 +126,22 @@ const stderrLines = (text) =>
     .slice(0, 10)
     .map((l) => l.slice(0, 300));
 
+// A hang detector, not a pass condition: a host that does not exit 1 with its fixed line in time
+// still fails the control. On a cold macOS x64 runner the first run of the bundled node can take
+// over 20 s (the OS scans the binary once), which killed the first control with SIGTERM.
+const PROBE_TIMEOUT_MS = 60_000;
+
+/** Run the bundled node once, so its one-off cold start is not billed to the first control. */
+function warmUpNode(ctx) {
+  spawnSync(nodeBin, ['-e', '0'], {
+    env: ctx.env,
+    cwd: ctx.home,
+    stdio: 'ignore',
+    timeout: PROBE_TIMEOUT_MS,
+    windowsHide: true,
+  });
+}
+
 /**
  * The fd 3 mode the bundled node sees with this stdio slot (printed, octal). Async spawn: spawnSync
  * does not take 'overlapped'.
@@ -141,7 +157,7 @@ function fd3Mode(ctx, label, slot) {
       windowsHide: true,
     });
     let stderr = '';
-    const timer = setTimeout(() => child.kill('SIGKILL'), 20_000);
+    const timer = setTimeout(() => child.kill('SIGKILL'), PROBE_TIMEOUT_MS);
     child.stderr.on('data', (c) => (stderr += c));
     child.on('error', () => undefined);
     child.on('close', () => {
@@ -166,7 +182,7 @@ async function controlRefused(ctx, label, slot) {
     cwd: ctx.home,
     stdio,
     encoding: 'utf8',
-    timeout: 20_000,
+    timeout: PROBE_TIMEOUT_MS,
     windowsHide: true,
   });
   const lines = stderrLines(r.stderr ?? r.output?.[2]);
@@ -268,6 +284,7 @@ async function pipeControls() {
   // Its own throw-away home, so the direct host's ~/.agentlink never reaches the fresh profile
   // appStarts() runs on.
   const ctx = makeHome();
+  warmUpNode(ctx);
   const dir = mkdtempSync(join(ctx.home, 'fd3-'));
   const fileFd = openSync(join(dir, 'f'), 'w');
   let nulFd = null;
