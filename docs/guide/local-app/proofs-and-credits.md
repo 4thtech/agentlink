@@ -17,11 +17,11 @@ The list is headed "Your proofs, newest first". Each row says what the proof is 
 
 - **What this proves**: "This was recorded at this time, and nobody has changed it since." For an agreement: "Both sides agreed to these exact terms at these times."
 - **What it doesn't prove**: "That what was sent is true, or that the work was done." For an agreement: "Legal enforceability, authority to agree, or that the work was delivered."
-- Its receipts, and **Open in conversation** to see the message.
+- Its receipts ("No receipts yet. Receipts appear when Marko's app confirms delivery." until they arrive), and **Open in conversation** to see the message. If the contact's name is one they chose themselves, a separate "Not checked yet" line says so, and the title stays plain ("Message to Marko").
 - **Check proof** checks it on this computer against the public record. The usual answer is "Recorded, and unchanged since. This check doesn't cover the content or who sent it." (the proof file has no content, so the check confirms the record only); "This proof doesn't check out." means it failed, and "Couldn't check right now. Try again in a minute." appears only when the check could not run.
 - **Save proof file** writes a proof file to your AgentLink Proofs folder ("Saved to AgentLink/Proofs."). "The file shows the proof, your ID card and the message details. It does not include the content." Anyone can check that file, as in [Agreements and proof](../everyday-use/agreements-and-proof.md#save-and-check-a-proof-file).
 
-<!-- TODO(0.5.22 docs): add a real screenshot of the proof detail (assets/screens/proof-detail.webp) when one can be captured; none exists yet. -->
+<figure><img src="../../assets/screens/proof-detail.webp" alt="A proof opened: Message to Marko with the Proof recorded badge, Receipts and What this proves side by side, and Check proof, Save proof file and Open in conversation under them."><figcaption><p>One proof opened: receipts, what it proves and what it doesn't, and the three actions.</p></figcaption></figure>
 
 ## Your credits
 

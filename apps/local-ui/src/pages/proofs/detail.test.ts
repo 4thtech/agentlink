@@ -323,7 +323,7 @@ describe('0.5.22 preview polish', () => {
   });
 
   it('RED (expected): the table cell nowrap is scoped, so the credits box wraps', () => {
-    const css = readFileSync(new URL('./proofs.css', import.meta.url), 'utf8');
+    const css = readFileSync(`${process.cwd()}/src/pages/proofs/proofs.css`, 'utf8');
     expect(css).toMatch(/\.pf-table \.pf-details\s*\{[^}]*nowrap/);
     expect(css).not.toMatch(/(^|\n)\.pf-details\s*\{[^}]*nowrap/);
   });
