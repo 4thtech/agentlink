@@ -65,6 +65,8 @@ function errorWords(error: string): string {
       return P.needsCredits;
     case 'already_recorded':
       return P.alreadyRecorded;
+    case 'proofs_off':
+      return P.proofsOff;
     default:
       return P.failed;
   }
@@ -191,6 +193,11 @@ export function AddProofSheet({
             {phase.error === P.needsCredits ? (
               <a className="al-btn al-btn-secondary al-btn-sm" href={CREDITS_HREF}>
                 {P.addCredits}
+              </a>
+            ) : null}
+            {phase.error === P.proofsOff ? (
+              <a className="al-btn al-btn-secondary al-btn-sm" href={RULES_HREF}>
+                {P.openRules}
               </a>
             ) : null}
             <Button variant="ghost" size="sm" onClick={onClose}>
