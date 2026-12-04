@@ -42,6 +42,7 @@ import {
   type SubmitterConfig,
 } from './config.js';
 import {
+  CHECKS_LIMIT,
   MAX_DEPOSIT_AUTH_BODY_BYTES,
   createDepositRelayClass,
   precheckDepositAuthorization,
@@ -470,8 +471,20 @@ async function depositAuthorization(
     count(c, 'deposit_auth_refused');
     return failed(refusalStatus(early), early);
   }
-  // The relay takes the per-agent limit and the route's global hourly cap after its checks
-  // (deposit-auth.ts; M3-4b-t-T3-c).
+  // Every request that reaches the relay counts against the route's hourly bound, whatever its
+  // outcome, before any chain read (M3-4b-t-T3-c). The relay takes the per-agent limit and the
+  // route's global hourly cap after its checks (deposit-auth.ts).
+  const checks = c.env.SUBMITTER_LIMITS.get(c.env.SUBMITTER_LIMITS.idFromName(CHECKS_LIMIT));
+  const bound = await checks.take(
+    1,
+    depositConfig.checksPerHour,
+    3600,
+    Math.floor(Date.now() / 1000),
+  );
+  if (!bound.ok) {
+    count(c, 'rate_limited');
+    return failed(429, 'rate_limited', { 'retry-after': String(Math.max(1, bound.retryAfter)) });
+  }
   const stub = namespace.get(namespace.idFromName(`deposit:${String(parsed.chainId)}`));
   const answer = await stub.relay(parsed.chainId, parsed);
   if (answer.ok) {

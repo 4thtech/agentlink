@@ -14,7 +14,8 @@
 //   the submitter can delay it, never redirect it.
 // - Order: per-IP limit, strict body parse (@4thtech-io/chain parseDepositAuthorizationRequest),
 //   chain on the switch, the cheap checks here (payee is the chain's vault, the validity window),
-//   then one Durable Object per chain (`deposit:<chainId>`), one request at a time: a repeat of a
+//   the route's hourly bound on requests that reach the relay (CHECKS_LIMIT, whatever their
+//   outcome, before any chain read), then one Durable Object per chain (`deposit:<chainId>`), one request at a time: a repeat of a
 //   stored authorization answers from storage; otherwise every relay check of
 //   @4thtech-io/chain `DepositRelayChain.check` (gasless token, $5 to $50, window, signature of an
 //   EOA `from`, unused nonce, vault minGaslessDeposit, simulation and gas cap), then the per-agent
@@ -29,7 +30,10 @@
 //   a hash and a repeat is never sent again: it answers `already_used` once the authorization is
 //   used on chain, `unavailable` before. A send that throws removes the entry; if it had reached
 //   a node after all, a later resend reverts on chain (the token marks the EIP-3009 nonce used),
-//   so it can cost the relay gas, never move funds twice.
+//   so it can cost the relay gas, never move funds twice. A send that has not answered after
+//   SEND_TIMEOUT_MS is given up as a restart would cut it off: its entry stays (never sent again)
+//   and its counts are given back, so a send that never settles cannot hold the queue (or the
+//   alarm behind it); every chain read is bounded by the chain package's RPC timeout.
 // - Counts of a send that did not answer (M3-4b-t-T3-c): a send that throws gives the agent's and
 //   the route's counts back. Until the send answers, its entry marks the counts it holds; a
 //   restart that cuts the send off leaves that mark, and the next request for the entry or the
@@ -38,8 +42,9 @@
 //   so an identical repeat returns the same transaction and anything else under that nonce is
 //   `already_used`; neither is sent again.
 // - Privacy (07 §7, I-7): nothing is logged. Storage keeps `a:<from>:<nonce>` (the request digest,
-//   the transaction hash and the time; all public once redeemed) and `n` (the relay wallet's next
-//   nonce), never an IP, a signature or a body. Entries are deleted after RETENTION_SECONDS.
+//   the transaction hash, the time and, while its send has not answered, `q`, the chain ID; all
+//   public once redeemed) and `n` (the relay wallet's next nonce), never an IP, a signature or a
+//   body. Entries are deleted after RETENTION_SECONDS.
 import { DurableObject } from 'cloudflare:workers';
 import {
   DEPOSIT_AUTH_CLOCK_SKEW_SECONDS,
@@ -75,9 +80,17 @@ export const NONCE_MEMORY_SECONDS = 120;
  */
 export const MAX_PENDING_RELAY_TXS = 3;
 
+/**
+ * How long the relay waits for a send to answer before giving it up (milliseconds). The chain
+ * package bounds each RPC call; this bounds the whole send, so the one-at-a-time queue moves on.
+ */
+export const SEND_TIMEOUT_MS = 30_000;
+
 export interface DepositRelayDeps {
   /** The relay of a gasless chain, or null when its gas key or relay ABI is not configured. */
   relayFor(env: unknown, chainId: number): DepositRelayChain | null;
+  /** SEND_TIMEOUT_MS unless set (1 to SEND_TIMEOUT_MS; the tests use a shorter one). */
+  readonly sendTimeoutMs?: number;
 }
 
 export type RelayAnswer =
@@ -133,6 +146,27 @@ export const SETTLE_SECONDS = 60;
 const GLOBAL_LIMIT = 'dg';
 
 /**
+ * The SubmitterLimits instance of the route's hourly bound on requests that reach the relay,
+ * whatever their outcome (DepositAuthConfig.checksPerHour; worker.ts takes it).
+ */
+export const CHECKS_LIMIT = 'dc';
+
+const TIMED_OUT: unique symbol = Symbol('timed out');
+
+/** `work`'s answer, or TIMED_OUT once `ms` have passed; a later answer or failure is ignored. */
+async function within<T>(work: Promise<T>, ms: number): Promise<T | typeof TIMED_OUT> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<typeof TIMED_OUT>((resolve) => {
+    timer = setTimeout(() => resolve(TIMED_OUT), ms);
+  });
+  try {
+    return await Promise.race([work, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
  * An authorization recorded for sending: request digest, unix seconds when recorded and, once the
  * send answered, its transaction hash (none: a crash mid-send). `q`, the chain, is set only while
  * the send has not answered: the entry then holds one count of the agent's and of the route's
@@ -168,6 +202,13 @@ export type SubmitterDepositRelayClass = new (
 ) => SubmitterDepositRelayApi & { alarm(): Promise<void> };
 
 export function createDepositRelayClass(deps: DepositRelayDeps): SubmitterDepositRelayClass {
+  const sendTimeoutMs =
+    deps.sendTimeoutMs !== undefined &&
+    Number.isSafeInteger(deps.sendTimeoutMs) &&
+    deps.sendTimeoutMs >= 1 &&
+    deps.sendTimeoutMs <= SEND_TIMEOUT_MS
+      ? deps.sendTimeoutMs
+      : SEND_TIMEOUT_MS;
   return class SubmitterDepositRelay
     extends DurableObject<DepositRelayEnv>
     implements SubmitterDepositRelayApi
@@ -263,15 +304,26 @@ export function createDepositRelayClass(deps: DepositRelayDeps): SubmitterDeposi
       if (alarm === null || alarm > (now + SETTLE_SECONDS) * 1000) {
         await storage.setAlarm((now + SETTLE_SECONDS) * 1000);
       }
-      let txHash: Hex;
+      let txHash: Hex | typeof TIMED_OUT;
       try {
-        txHash = await relay.send(request, { gasLimit: checked.gasLimit, nonce });
+        txHash = await within(
+          relay.send(request, { gasLimit: checked.gasLimit, nonce }),
+          sendTimeoutMs,
+        );
       } catch {
         // The nonce may or may not be used: read it from the chain next time. The send did not
         // happen as far as we know: forget the entry and give both counts back.
         await storage.delete([key, 'n']);
         await limiter.give(1, 3600, now);
         await all.give(1, 3600, now);
+        return UNAVAILABLE;
+      }
+      if (txHash === TIMED_OUT) {
+        // No answer in time; the send may still reach a node. As for a send a restart cut off:
+        // keep the entry so it is never sent again, give both counts back once, and read the
+        // nonce from the chain next time.
+        await storage.delete('n');
+        await this.giveBack(key, { d: digest, at: now, q: chainId });
         return UNAVAILABLE;
       }
       await storage.put({
@@ -283,7 +335,7 @@ export function createDepositRelayClass(deps: DepositRelayDeps): SubmitterDeposi
 
     /**
      * Gives back the agent's and the route's counts held by an entry whose send never answered
-     * (a restart cut it off), as a send that throws does. The entry is kept without them first, so
+     * (a restart cut it off, or it timed out), as a send that throws does. The entry is kept without them first, so
      * they are given back at most once and the authorization is still never sent again. A count
      * from an hourly window that is already over is not given back (SubmitterLimits.give).
      */
