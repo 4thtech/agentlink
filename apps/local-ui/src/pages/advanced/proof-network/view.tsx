@@ -136,7 +136,12 @@ export function ProofNetwork({
   };
 
   return (
-    <section id="proof-network" className="ad-proof-network" aria-labelledby="ad-proof-network-h" data-proof-network>
+    <section
+      id="proof-network"
+      className="ad-proof-network"
+      aria-labelledby="ad-proof-network-h"
+      data-proof-network
+    >
       <h2 id="ad-proof-network-h" className="al-text-title-2">
         {S.title}
       </h2>

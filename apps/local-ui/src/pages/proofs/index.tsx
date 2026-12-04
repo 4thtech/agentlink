@@ -808,7 +808,10 @@ export function ProofsPage({ api: given }: ProofsPageProps = {}): ReactElement {
                 <dd>
                   {netRead.choice === 'custom'
                     ? PROOF_NETWORK_STRINGS.custom
-                    : PROOF_NETWORK_STRINGS.options[netRead.choice].replace(' (recommended)', '')}{' '}
+                    : PROOF_NETWORK_STRINGS.options[netRead.choice].replace(
+                        ' (recommended)',
+                        '',
+                      )}{' '}
                   <a className="al-link" href="/advanced/network#proof-network">
                     Change
                   </a>
