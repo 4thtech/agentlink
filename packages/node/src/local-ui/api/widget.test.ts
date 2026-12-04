@@ -145,6 +145,7 @@ function contextOf(w: World = {}) {
           read: () =>
             settings === 'throw' ? Promise.reject(new Error('x')) : Promise.resolve(settings),
           update,
+          settled: () => Promise.resolve(),
         };
   const context = {
     client,
