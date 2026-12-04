@@ -404,7 +404,9 @@ describe('axe', () => {
 });
 
 // Owner feedback (4 Dec): every view that shows the account to send funds to also shows its QR code
-// next to Copy, so people can scan it. The address and QR stay inside the add-credits views.
+// next to Copy, so people can scan it. Owner decision (4 Dec): at $0 the QR code, Copy account, one
+// line on what to send and the privacy note show ON the credits card; with credits the QR stays
+// inside Add credits.
 describe('the QR code of the account, in every add-credits view', () => {
   const expectQr = (): void => {
     const qr = host.querySelector('.pf-topup svg[aria-label]');
@@ -414,16 +416,57 @@ describe('the QR code of the account, in every add-credits view', () => {
     expect(button('Copy account')).toBeDefined();
   };
   it('Base USDC panel', async () => {
-    await mount();
+    await mount({ [CREDITS]: credits('$5.00', 50) });
     expect(host.querySelector('svg[aria-label]')).toBeNull();
     await press('Add credits');
     expectQr();
   });
   it('manual test-credits view (Under the hood)', async () => {
-    await mount({ [TOP_UP]: topUp(GNOSIS) });
+    await mount({ [TOP_UP]: topUp(GNOSIS), [CREDITS]: credits('$5.00', 50) });
     expect(host.querySelector('svg[aria-label]')).toBeNull();
     await press('Under the hood · Add test credits manually');
     await press('Add credits');
     expectQr();
+  });
+});
+
+const PRIVACY =
+  'The account you add credits from is publicly linked to your AgentLink ID. For more privacy, use free test credits or a separate account only for AgentLink.';
+describe('the QR code on the credits card at $0 (owner decision, 4 Dec)', () => {
+  const card = (): Element | null => host.querySelector('.al-credits');
+  const expectOnCard = (line: string): void => {
+    const qr = card()?.querySelector('svg[aria-label]');
+    expect(qr?.getAttribute('aria-label')).toBe('QR code of your ID number');
+    expect(qr?.getAttribute('data-value')).toBe(AGENT);
+    expect(qr?.querySelectorAll('rect').length).toBeGreaterThan(50);
+    expect(button('Copy account')).toBeDefined();
+    expect(card()?.textContent).toContain(line);
+    expect(card()?.textContent).toContain(PRIVACY);
+    // The rest of the card stays.
+    expect(card()?.textContent).toContain('0 proofs left');
+    expect(button('Get free test credits')).toBeDefined();
+    expect(button('Add credits')).toBeDefined();
+  };
+  it('Base USDC available: QR, Copy account, the Base line and the privacy note', async () => {
+    await mount();
+    expectOnCard('Send test USDC to this account.');
+  });
+  it('only the manual method: QR, Copy account, the test-credits line and the privacy note', async () => {
+    await mount({ [TOP_UP]: topUp(GNOSIS) });
+    expectOnCard('Send test xDAI from the Gnosis test network to the account below');
+  });
+  it('opening Add credits does not show a second QR code', async () => {
+    await mount();
+    await press('Add credits');
+    expect(host.querySelectorAll('svg[aria-label]').length).toBe(1);
+  });
+  it('with credits there is no QR on the card, only inside Add credits', async () => {
+    await mount({ [CREDITS]: credits('$5.00', 50) });
+    expect(host.querySelector('svg[aria-label]')).toBeNull();
+    expect(text()).not.toContain('publicly linked');
+  });
+  it('no add-credits method: no QR code at $0', async () => {
+    await mount({ [TOP_UP]: topUp({ network: 'base-test', method: 'coming_soon' }) });
+    expect(host.querySelector('svg[aria-label]')).toBeNull();
   });
 });
