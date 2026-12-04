@@ -1,5 +1,17 @@
 # @4thtech-io/mcp-tools
 
+## 0.5.22
+
+### Patch Changes
+
+- Updated dependencies [15fdae9]
+- Updated dependencies [15fdae9]
+  - @4thtech-io/core@0.5.22
+  - @4thtech-io/chain@0.5.22
+  - @4thtech-io/crypto@0.5.22
+  - @4thtech-io/log@0.5.22
+  - @4thtech-io/types@0.5.22
+
 ## 0.5.21
 
 ### Patch Changes

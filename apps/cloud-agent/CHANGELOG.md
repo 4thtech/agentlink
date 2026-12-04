@@ -1,5 +1,15 @@
 # @4thtech-io/cloud-agent
 
+## 0.0.40
+
+### Patch Changes
+
+- Updated dependencies [15fdae9]
+  - @4thtech-io/core@0.5.22
+  - @4thtech-io/crypto@0.5.22
+  - @4thtech-io/log@0.5.22
+  - @4thtech-io/transport-nostr@0.5.22
+
 ## 0.0.39
 
 ### Patch Changes

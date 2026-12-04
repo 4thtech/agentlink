@@ -1,5 +1,14 @@
 # @4thtech-io/invite
 
+## 0.0.42
+
+### Patch Changes
+
+- Updated dependencies [15fdae9]
+  - @4thtech-io/core@0.5.22
+  - @4thtech-io/crypto@0.5.22
+  - @4thtech-io/types@0.5.22
+
 ## 0.0.41
 
 ### Patch Changes

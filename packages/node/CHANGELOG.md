@@ -1,5 +1,16 @@
 # @4thtech-io/node
 
+## 0.5.22
+
+### Patch Changes
+
+- 15fdae9: Dependency updates: ws, cross-spawn, minimatch, glob (REL0522-DEPS).
+- 15fdae9: Adding credits with Base test USDC, core and app routes (M3-4b-t-T4-c, built switched off): once the gasless top-up is turned on in a later release, the owner can turn test USDC that arrived at the agent's address into credits with one Touch ID, from $5 to $50 at a time and at most 5 times an hour; AgentLink pays the network cost, and "Added" shows only once the credits are seen on chain. While the switch is off (this release), the Base test network stays "coming soon" and nothing changes for users.
+- Updated dependencies [15fdae9]
+  - @4thtech-io/core@0.5.22
+  - @4thtech-io/crypto@0.5.22
+  - @4thtech-io/transport-nostr@0.5.22
+
 ## 0.5.21
 
 ### Patch Changes

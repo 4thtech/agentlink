@@ -1,5 +1,11 @@
 # @4thtech-io/local-ui
 
+## 0.0.41
+
+### Patch Changes
+
+- @4thtech-io/ui@0.5.22
+
 ## 0.0.40
 
 ### Patch Changes

@@ -6,6 +6,27 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+## [0.5.22] - 2026-12-04
+
+### Added
+
+- Base test USDC can become credits with one Touch ID (M3-4b-t-T4-c, S2, 04 §2.5.1, 07 §7): core and app routes for the gasless top-up, $5 to $50 at a time, at most 5 an hour, "Added" only once the credits show on chain. Built switched off: the Base test network stays "coming soon" until the switch is turned on (M3-4b-t-T4-e).
+- Add credits with test USDC: send it to your account, see "Arrived", add it to your credits with Touch ID, and it shows as added only once your credits went up. Not on yet; it switches on in a later release (M3-4b-t-T4-d, S2, 11 §5).
+- "Get free test credits" button on the credits card when you have none (M3-4b-t-T4-d).
+- Add credits with USDC on Base (M3-4b-t-T4-e, S2, 04 §2.5.1, 07 §6.3, §7; owner decision 4 Dec 2026): the Base test network's "coming soon" becomes a working option. Send $5 to $50 of test USDC to the agent's account, tap Add and confirm with Touch ID; AgentLink pays the network cost, at most 5 times an hour, and "Added" shows only once the credits are seen on chain. Gnosis Chiado works as before, and test USDC sitting in the account never changes which network pays for a proof. The submitter's top-up relay is on in staging, and in production after the owner's check.
+- You can add a proof to a message you sent: "Add proof" now sits in the action row under your own sent messages, next to "Ask to confirm" (both as clear buttons), and the "None" in the message details points to it. The sheet shows the price before you pay, you confirm with Touch ID, and the message shows "Recording proof" and then "Proof recorded". If your rules say Proofs: Never, the action is replaced by a link to Rules (PROOF-ADD-OWN-b, S2, 11 §5.6).
+- Add proof on your own sent messages, app side (PROOF-ADD-OWN-a, S2, 08 §1, 04 §2.5.3): the app prepares one proof request, you confirm it in the payment sheet with Touch ID or your master code (always, even inside your AI's limits), and it runs once; your AI reusing that approval never makes a second proof or charge. Approving a proof you started never offers "Remember for this contact", and closing the sheet cancels only that request. If your rules say Proofs: Never, Add proof points you to Rules. Plus "Get free test credits" for the credits card (testnets only, the same free credits your AI's first proof asks for).
+
+### Changed
+
+- Gasless top-ups on the test service: the hourly limit across all agents now counts only top-ups that pass every check, like the per-agent limit, and a top-up the service could not finish sending (or that got no answer within 30 seconds) no longer uses up either limit. A separate, generous hourly bound (1 000 by default) applies to all requests that reach the service's checks. Testnet only and off by default (M3-4b-t-T3-c, S2, 07 §7).
+- The test credits card says one plain thing ("Test credits are free. Each proof uses $0.10.") instead of two lines that read as opposites; Add credits is visible on the card (M3-4b-t-T4-d).
+- Dependency updates: ws, cross-spawn, minimatch, glob (REL0522-DEPS, S1).
+
+### Fixed
+
+- Add proof and Ask to confirm: while you decide in the sheet, Home no longer shows a second approval card for the same request. The payment sheet for a proof you add to your own message now reads "A proof of your message to {name}". "Get free test credits" works in the owner preview too (the app itself was already wired).
+
 ## [0.5.21] - 2026-12-04
 
 ### Added
@@ -1596,7 +1617,8 @@ M0 Foundations: specifications (spec pack v0.3), development and audit process, 
 
 - Audit of the CI and release workflows: actions pinned to full commit SHAs, least-privilege token permissions per job, no untrusted event data in scripts, no long-lived npm token, and publishing only from `main` through GitHub Environments with provenance.
 
-[Unreleased]: https://github.com/4thtech/agentlink/compare/v0.5.21...HEAD
+[Unreleased]: https://github.com/4thtech/agentlink/compare/v0.5.22...HEAD
+[0.5.22]: https://github.com/4thtech/agentlink/compare/v0.5.21...v0.5.22
 [0.5.21]: https://github.com/4thtech/agentlink/compare/v0.5.20...v0.5.21
 [0.5.20]: https://github.com/4thtech/agentlink/compare/v0.5.19...v0.5.20
 [0.5.19]: https://github.com/4thtech/agentlink/compare/v0.5.18...v0.5.19
