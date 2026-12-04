@@ -329,6 +329,51 @@ describe('Add credits with Base USDC', () => {
     expect(text()).not.toContain('amount_changed');
     expect(text()).not.toContain('Adding to your credits…');
   });
+  async function toGenericRefusal(m: Mounted, after: unknown): Promise<void> {
+    vi.spyOn(m.api, 'owner').mockResolvedValue({
+      kind: 'answer',
+      status: 409,
+      data: { status: 'refused' },
+    } as never);
+    await press('Add credits');
+    await press('Add $20.00 to your credits');
+    await typeCode('7K2M-9QXA');
+    // The page is re-read after the refusal: what it shows now is the server's current view.
+    m.routes[TOP_UP] = after;
+    await press('Confirm');
+  }
+  it('a plain refusal with the limit used up says the hourly limit', async () => {
+    const m = await mount({ [TOP_UP]: ARRIVED });
+    await toGenericRefusal(
+      m,
+      topUp(
+        base({
+          received: '$20.00',
+          addable: { usd: '$20.00', amount: '20000000' },
+          limitLeftThisHour: 0,
+        }),
+      ),
+    );
+    expect(text()).toContain('limit for adding credits this hour');
+    expect(text()).not.toContain('Adding to your credits…');
+  });
+  it('a plain refusal after the amount changed shows the new amount to add again', async () => {
+    const m = await mount({ [TOP_UP]: ARRIVED });
+    await toGenericRefusal(
+      m,
+      topUp(base({ received: '$25.00', addable: { usd: '$25.00', amount: '25000000' } })),
+    );
+    expect(text()).toContain('The amount changed. Check it and add again.');
+    expect(text()).toContain('Arrived · $25.00');
+    expect(button('Add $25.00 to your credits')).toBeDefined();
+    expect(text()).not.toContain('Adding to your credits…');
+  });
+  it('a plain refusal with nothing different says the usual sentence', async () => {
+    const m = await mount({ [TOP_UP]: ARRIVED });
+    await toGenericRefusal(m, ARRIVED);
+    expect(text()).toContain("That didn't go through. Nothing was taken.");
+    expect(text()).not.toContain('The amount changed');
+  });
   it('not_credited keeps checking; it is never Added without a credits read', async () => {
     const m = await mount({ [TOP_UP]: ARRIVED });
     await toConfirm(m, { status: 'refused', code: 'not_credited' });
