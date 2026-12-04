@@ -24,7 +24,11 @@ function arrivedBody(
     const received = microsOf(funds.received);
     const limited = funds.limitLeftThisHour === 0;
     if (funds.belowMinimum === true || addable === 0n) {
-      const need = microsOf(leastUsd) - received;
+      // The server's own figure when it sent one; the fixed $5.00 least otherwise.
+      const need =
+        funds.stillNeeded === undefined
+          ? microsOf(leastUsd) - received
+          : microsOf(funds.stillNeeded.usd);
       return (
         <p className="pf-step-note al-text-caption al-muted">
           {need > 0n ? sendLeast(usdOfMicros(need)) : S.baseUnavailable}
@@ -49,8 +53,10 @@ function arrivedBody(
             {`Add ${funds.addable.usd} to your credits`}
           </Button>
         )}
-        {received > addable && addable >= microsOf(mostUsd) ? (
-          <p className="pf-step-note al-text-caption al-muted">{atATime(mostUsd)}</p>
+        {(funds.capped ?? (received > addable && addable >= microsOf(mostUsd))) ? (
+          <p className="pf-step-note al-text-caption al-muted">
+            {atATime(funds.maximum?.usd ?? mostUsd)}
+          </p>
         ) : null}
       </>
     );

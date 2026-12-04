@@ -98,6 +98,9 @@ export interface Funds {
   /** Base USDC only. */
   readonly belowMinimum?: boolean;
   readonly limitLeftThisHour?: number;
+  readonly stillNeeded?: Money;
+  readonly capped?: boolean;
+  readonly maximum?: Money;
 }
 
 export interface Move {
@@ -194,7 +197,7 @@ const cents = (usd: string): bigint => BigInt(usd.slice(1).replace('.', ''));
 function hasFunds(net: AnyNetwork): boolean {
   if (!net.available) return false;
   if (isPositive(net.addable.amount)) return true;
-  return net.method === 'gasless' && net.belowMinimum && cents(net.received) > 0n;
+  return net.method === 'sponsored' && net.belowMinimum && cents(net.received) > 0n;
 }
 
 /** The tracker as the panel opens, from the top-up read the page holds. */
@@ -877,7 +880,7 @@ export function ConfirmMove({
           : { passkey: proof.gesture };
     void api.owner(deposit ? TOP_UP_PATH : WITHDRAW_PATH, input, presence).then((res) => {
       setBusy(false);
-      const out = outcomeLine(res, move.net.method === 'gasless');
+      const out = outcomeLine(res, move.net.method === 'sponsored');
       if (out.done) onDone(out.text, out.ok);
       else if (proof.kind === 'passkey' && res.kind === 'presence_rejected') {
         setLine(C.presenceRejected);
@@ -931,7 +934,11 @@ export function ConfirmMove({
         <dd>{name}</dd>
       </dl>
       <p className="al-text-caption al-muted">
-        {deposit ? (move.net.method === 'gasless' ? S.gaslessNote : S.reserveNote) : S.withdrawNote}
+        {deposit
+          ? move.net.method === 'sponsored'
+            ? S.gaslessNote
+            : S.reserveNote
+          : S.withdrawNote}
       </p>
       {withPasskey ? (
         <div className="pf-confirm-form">

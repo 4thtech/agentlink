@@ -200,26 +200,31 @@ export interface Suggested extends Money {
 }
 
 /**
- * Base USDC, added by AgentLink paying the network cost (M3-4b-t-T4-d; the node's answer from
- * T4-c): what arrived, what one tap adds (clipped to $5..$50 and the balance), and how many adds
+ * Base USDC, added by AgentLink paying the network cost (M3-4b-t-T4-d; the node's answer frozen in
+ * the T4-c RED commit 9ed7944d5; its word for the method is `sponsored`): what arrived, what one tap adds (clipped to $5..$50 and the balance), and how many adds
  * are left this hour. The server's answer is a read, never a promise: credits are what count.
  */
 export type GaslessNetwork =
   | {
       readonly network: 'base-test';
-      readonly method: 'gasless';
+      readonly method: 'sponsored';
       readonly available: false;
       readonly address: string;
     }
   | {
       readonly network: 'base-test';
-      readonly method: 'gasless';
+      readonly method: 'sponsored';
       readonly available: true;
       readonly address: string;
       readonly received: string;
       readonly addable: Money;
       readonly belowMinimum: boolean;
       readonly limitLeftThisHour: number;
+      /** Frozen answer shape (T4-c). Each is left out when the server's value is not well formed. */
+      readonly stillNeeded?: Money;
+      readonly capped?: boolean;
+      readonly minimum?: Money;
+      readonly maximum?: Money;
     };
 
 export type TopUpNetwork =
@@ -283,7 +288,7 @@ function gasless(v: Record<string, unknown>, word: string): GaslessNetwork | und
   if (word !== 'base-test') return undefined;
   const { address, available } = v;
   if (typeof address !== 'string' || !ADDRESS.test(address)) return undefined;
-  if (available === false) return { network: word, method: 'gasless', available, address };
+  if (available === false) return { network: word, method: 'sponsored', available, address };
   if (available !== true) return undefined;
   const { received, belowMinimum, limitLeftThisHour } = v;
   const addable = money(v.addable);
@@ -298,15 +303,22 @@ function gasless(v: Record<string, unknown>, word: string): GaslessNetwork | und
   ) {
     return undefined;
   }
+  const stillNeeded = money(v.stillNeeded);
+  const minimum = money(v.minimum);
+  const maximum = money(v.maximum);
   return {
     network: word,
-    method: 'gasless',
+    method: 'sponsored',
     available,
     address,
     received,
     addable,
     belowMinimum,
     limitLeftThisHour,
+    ...(stillNeeded === undefined ? {} : { stillNeeded }),
+    ...(typeof v.capped === 'boolean' ? { capped: v.capped } : {}),
+    ...(minimum === undefined ? {} : { minimum }),
+    ...(maximum === undefined ? {} : { maximum }),
   };
 }
 
@@ -315,7 +327,7 @@ function network(v: unknown): TopUpNetwork | undefined {
   const { network: word, method } = v;
   if (typeof word !== 'string' || !NETWORK_WORDS.has(word)) return undefined;
   if (method === 'coming_soon') return { network: word as NetworkWord, method };
-  if (method === 'gasless') return gasless(v, word);
+  if (method === 'sponsored') return gasless(v, word);
   // Only the Gnosis test network takes funds at the agent's address (D-123).
   if (method !== 'address' || word !== 'gnosis-test') return undefined;
   const { address, available } = v;
@@ -361,7 +373,7 @@ export function parseTopUp(data: unknown): TopUpAnswer {
 /** The Base USDC option, when the server offers it (not while it says `coming_soon`). */
 export function gaslessNetwork(answer: TopUpAnswer): GaslessNetwork | undefined {
   if (answer.kind !== 'ok') return undefined;
-  return answer.networks.find((n): n is GaslessNetwork => n.method === 'gasless');
+  return answer.networks.find((n): n is GaslessNetwork => n.method === 'sponsored');
 }
 
 /** The one network where funds sent to the agent's address become credits, if offered. */

@@ -2,8 +2,8 @@
 // (M3-4b-t-T4-d). Everything the server says here is a fixed word, never shown as sent.
 //
 // - Adding is the existing owner operation: POST TOP_UP_PATH `{network:'base-test', amount}` under
-//   owner presence (the confirm screen). The node's answer is one fixed word (T4-c, plan 0.5.22 §2):
-//   done | pending | rate_limited | unavailable | refused:<code>. It is untrusted (I-3): `done` and
+//   owner presence (the confirm screen). The node's answer is one fixed word, frozen in the T4-c RED commit
+//   (9ed7944d5): 200 done, 202 pending, 429 rate_limited, 503 unavailable, 409/502 refused + a code. It is untrusted (I-3): `done` and
 //   `pending` both mean "submitted"; the tracker says Added only after the credits balance rose.
 //   An answer that is not one of those words is not "submitted" (nothing early).
 // - Free test credits: the claim the app already makes for the first proof, asked for on its own.
@@ -35,6 +35,12 @@ function wordOf(data: unknown): Word | undefined {
   return raw.startsWith('refused') ? 'refused' : undefined;
 }
 
+function codeOf(data: unknown): unknown {
+  return typeof data === 'object' && data !== null
+    ? (data as Record<string, unknown>)['code']
+    : undefined;
+}
+
 /** The owner's next step after the add, as one fixed line. `ok`: submitted, now wait for credits. */
 export function gaslessOutcome(res: OwnerApiResult): { text: string; done: boolean; ok: boolean } {
   switch (res.kind) {
@@ -48,6 +54,9 @@ export function gaslessOutcome(res: OwnerApiResult): { text: string; done: boole
       const word = wordOf(res.data);
       if (word === 'rate_limited') return { text: S.baseLimit, done: true, ok: false };
       if (word === 'unavailable') return { text: S.baseUnavailable, done: true, ok: false };
+      // 502 refused:not_credited: it went out but the credits did not rise yet. Not "nothing was
+      // taken": keep checking the credits (the tracker still says Added only when they rose).
+      if (codeOf(res.data) === 'not_credited') return { text: S.pending, done: true, ok: true };
       if (word === 'refused') return { text: S.baseRefused, done: true, ok: false };
       // 200 done/pending, or 202: submitted. Nothing here says "Added".
       if (res.kind === 'ok' && (word !== undefined || res.status === 202 || res.status === 200)) {

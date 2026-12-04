@@ -44,12 +44,17 @@ const credits = (balance: string, proofsLeft: number): unknown => ({
 });
 const BASE0 = {
   network: 'base-test',
-  method: 'gasless',
+  method: 'sponsored',
   available: true,
   address: AGENT,
   received: '$0.00',
   addable: { usd: '$0.00', amount: '0' },
   belowMinimum: false,
+  stillNeeded: { usd: '$0.00', amount: '0' },
+  capped: false,
+  minimum: { usd: '$5.00', amount: '5000000' },
+  maximum: { usd: '$50.00', amount: '50000000' },
+  credits: { usd: '$0.00', amount: '0' },
   limitLeftThisHour: 5,
 } as const;
 const base = (over: Record<string, unknown>): unknown => ({ ...BASE0, ...over });
@@ -128,7 +133,7 @@ describe('the Base answer is checked before use', () => {
   it('reads the gasless network; ignores odd shapes', () => {
     const ok = parseTopUp(topUp(base({ received: '$20.00' })));
     expect(ok.kind === 'ok' && ok.networks[0]).toMatchObject({
-      method: 'gasless',
+      method: 'sponsored',
       received: '$20.00',
       belowMinimum: false,
       limitLeftThisHour: 5,
@@ -201,14 +206,24 @@ describe('Add credits with Base USDC', () => {
     expect(button('Add $20.00 to your credits')?.disabled).toBe(false);
   });
   it('under $5 no button is offered and the rest to send is said', async () => {
-    await mount({ [TOP_UP]: topUp(base({ received: '$3.00', belowMinimum: true })) });
+    await mount({
+      [TOP_UP]: topUp(
+        base({
+          received: '$3.00',
+          belowMinimum: true,
+          stillNeeded: { usd: '$2.00', amount: '2000000' },
+        }),
+      ),
+    });
     await press('Add credits');
     expect(text()).toContain('Send at least $2.00 more to add it.');
     expect(text()).not.toMatch(/Add \$[0-9.]+ to your credits/);
   });
   it('over $50 adds $50.00 and says the rest stays', async () => {
     await mount({
-      [TOP_UP]: topUp(base({ received: '$80.00', addable: { usd: '$50.00', amount: '50000000' } })),
+      [TOP_UP]: topUp(
+        base({ received: '$80.00', capped: true, addable: { usd: '$50.00', amount: '50000000' } }),
+      ),
     });
     await press('Add credits');
     expect(button('Add $50.00 to your credits')).toBeDefined();
@@ -282,9 +297,15 @@ describe('Add credits with Base USDC', () => {
   });
   it('a refused answer is plain, with no code shown', async () => {
     const m = await mount({ [TOP_UP]: ARRIVED });
-    await toConfirm(m, { status: 'refused:amount_changed' });
+    await toConfirm(m, { status: 'refused', code: 'amount_changed' });
     expect(text()).not.toContain('amount_changed');
     expect(text()).not.toContain('Adding to your credits…');
+  });
+  it('not_credited keeps checking; it is never Added without a credits read', async () => {
+    const m = await mount({ [TOP_UP]: ARRIVED });
+    await toConfirm(m, { status: 'refused', code: 'not_credited' });
+    expect(text()).toContain('Adding to your credits…');
+    expect(text()).not.toContain('Added to credits ·');
   });
   it('puts no account in a title or in the page address', async () => {
     await mount();

@@ -724,7 +724,7 @@ export function ProofsPage({ api: given }: ProofsPageProps = {}): ReactElement {
                   // No account re-read here (IR-UX2-e2 M-1): a failed one would unmount the
                   // panel and lose the tracker. The tracker reads the credits itself and hands
                   // each ok answer to the credits card.
-                  (move.net.method === 'gasless' ? baseTracker : tracker).submitted();
+                  (move.net.method === 'sponsored' ? baseTracker : tracker).submitted();
                   setMove(undefined);
                   return;
                 }
