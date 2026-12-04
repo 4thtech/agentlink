@@ -293,6 +293,7 @@ export function createDepositRelayClass(deps: DepositRelayDeps): SubmitterDeposi
       await this.ctx.storage.put(key, { d: sent.d, at: sent.at } satisfies Sent);
       if (
         !Number.isSafeInteger(chainId) ||
+        !Number.isSafeInteger(sent.at) ||
         typeof from !== 'string' ||
         !/^0x[0-9a-f]{40}$/.test(from)
       ) {
