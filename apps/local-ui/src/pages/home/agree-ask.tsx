@@ -26,6 +26,7 @@ import { withFreeCredits, type AgreeApi, type AgreeReview } from './agree-api.js
 import { AGREE_STRINGS as A } from './agree-strings.js';
 import { canAskAgain, newRequestId, statementFits, type AskInfo } from './agree-state.js';
 import { AskBadge } from './ask-badge.js';
+import { ADD_PROOF_STRINGS as P } from './strings.js';
 import '../history/history.css';
 
 /** What the conversation hands the ask and confirm parts (absent: a removed connection). */
@@ -76,7 +77,7 @@ function errorWords(error: string, waiting?: number, freeCredits?: 'added' | 'pa
   }
 }
 
-function defaultPay(sheet: SheetOptions | undefined) {
+export function defaultPay(sheet: SheetOptions | undefined) {
   return (approvalId: string, onDone: () => void, onClose: () => void): ReactElement => (
     <PayConfirm
       {...(sheet?.payConfirm === undefined ? {} : { client: sheet.payConfirm })}
@@ -333,10 +334,11 @@ export function AskButton({
   return (
     <>
       <Button
-        variant="ghost"
+        variant="secondary"
         size="sm"
         icon="commitment"
         className="hm-ask-action"
+        title={P.askHelper(name)}
         aria-label={A.askLabel(name)}
         aria-expanded={open}
         onClick={() => setOpen(true)}
@@ -374,7 +376,13 @@ export function ComposerAsk({
           onClose={() => setOpen(false)}
         />
       ) : (
-        <Button variant="ghost" size="sm" icon="commitment" onClick={() => setOpen(true)}>
+        <Button
+          variant="secondary"
+          size="sm"
+          icon="commitment"
+          title={P.askHelper(name)}
+          onClick={() => setOpen(true)}
+        >
           {A.askComposer}
         </Button>
       )}

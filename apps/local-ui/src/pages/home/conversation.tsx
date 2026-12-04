@@ -41,6 +41,7 @@ import { AgreeCard } from './agree-card.js';
 import { askLive, statementFits } from './agree-state.js';
 import { AGREE_STRINGS as AG } from './agree-strings.js';
 import { MessageProof } from './ask-badge.js';
+import { AddProofAction, type AddProofContext } from './add-proof.js';
 
 /** AGREE-UI-CARD (04 §3.4 "Caps"): a contact's open asks shown with Confirm, oldest first. */
 export const ASKS_SHOWN = 5;
@@ -237,16 +238,23 @@ function CopyText({ text }: { readonly text: string }): ReactElement {
   );
 }
 
+/** PROOF-ADD-OWN-b: only your own, delivered-to-the-network messages without a proof. */
+const ownProofable = (item: MessageItem, out: boolean): boolean =>
+  out && item.status === 'sent' && !item.proof;
+
 function Details({
   item,
   out,
   agent,
   name,
+  addProof,
 }: {
   readonly item: MessageItem;
   readonly out: boolean;
   readonly agent: string;
   readonly name: string;
+  /** PROOF-ADD-OWN-b: "None" leads to Add proof (own sent message without a proof). */
+  readonly addProof?: AddProofContext | undefined;
 }): ReactElement {
   const receipt = !out ? S.receiptTheirs : receiptWord(item, name);
   const relays = out ? relaysWord(item) : undefined;
@@ -269,6 +277,12 @@ function Details({
         <span className={item.proof ? 'hm-v is-proof' : 'hm-v'}>
           {item.proof ? S.proofYes : S.proofNo}
         </span>
+        {addProof !== undefined && ownProofable(item, out) ? (
+          <>
+            {' '}
+            <AddProofAction envelopeId={item.id} name={name} ctx={addProof} inDetails />
+          </>
+        ) : null}
       </span>
     </p>
   );
@@ -298,7 +312,10 @@ export function Conversation({
   onDelete,
   attach,
   agree,
+  addProof,
 }: {
+  /** PROOF-ADD-OWN-b: "Add proof" on your own sent messages (absent, or removed: none). */
+  readonly addProof?: AddProofContext | undefined;
   /**
    * AGREE-UI-ASK / AGREE-UI-CARD (D-160): Ask to confirm, Confirm, Decline, Change and Withdraw
    * (absent, or a removed connection: the states show, the actions don't).
@@ -570,6 +587,12 @@ export function Conversation({
                   <ReceivedAgain item={item} out={out} />
                   {item.proof && myAsk === undefined ? <MessageProof /> : null}
                   {item.text === '' ? null : <CopyText text={item.text} />}
+                  {removed ||
+                  addProof === undefined ||
+                  myAsk !== undefined ||
+                  !ownProofable(item, out) ? null : (
+                    <AddProofAction envelopeId={item.id} name={name} ctx={addProof} />
+                  )}
                   {canAsk && actions !== undefined ? (
                     <AskButton messageId={item.id} name={name} agree={actions} />
                   ) : null}
@@ -583,7 +606,15 @@ export function Conversation({
                     agree={actions}
                   />
                 )}
-                {pro ? <Details item={item} out={out} agent={agent} name={name} /> : null}
+                {pro ? (
+                  <Details
+                    item={item}
+                    out={out}
+                    agent={agent}
+                    name={name}
+                    addProof={removed ? undefined : addProof}
+                  />
+                ) : null}
               </li>
             );
           })}
