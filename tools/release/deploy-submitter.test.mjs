@@ -415,7 +415,22 @@ describe('deploy-submitter.yml structure', () => {
         allVars.add(name);
       }
     }
-    expect(listed('SUBMITTER_SHADOW_VARS')).toEqual([...allVars].sort());
+    // Plus the bounded overrides apps/submitter/src/config.ts reads (not in wrangler.toml), so an
+    // override can never be set as a Worker secret either.
+    const overrides = [
+      'SUBMITTER_DEPOSIT_AUTH_AGENT_REQUESTS_PER_HOUR',
+      'SUBMITTER_DEPOSIT_AUTH_IP_REQUESTS_PER_HOUR',
+      'SUBMITTER_DEPOSIT_AUTH_REQUESTS_PER_HOUR',
+      'SUBMITTER_DEPOSIT_AUTH_CHECKS_PER_HOUR',
+    ];
+    const config = readFileSync(
+      resolve(import.meta.dirname, '../../apps/submitter/src/config.ts'),
+      'utf8',
+    );
+    expect(
+      [...new Set(config.match(/SUBMITTER_DEPOSIT_AUTH_[A-Z_]+_PER_HOUR/g))].sort(),
+    ).toEqual([...overrides].sort());
+    expect(listed('SUBMITTER_SHADOW_VARS')).toEqual([...allVars, ...overrides].sort());
   });
 
   it('names the production hostname of release §1.1 (D-28)', () => {

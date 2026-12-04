@@ -12,6 +12,7 @@ import {
   GASLESS_TOPUP_ENABLED,
   chainRegistry,
   composeChainConfig,
+  gaslessTopUpSwitch,
   getChainConfig,
 } from './registry.js';
 
@@ -86,5 +87,18 @@ describe('gasless top-up switch at the registry (real registry, M3-4b-t-T4-e)', 
     expect(contracts.depositWithAuthorization).toBe(false);
     const composed = composeChainConfig(GNOSIS_CHIADO, contracts);
     expect(composed.feeTokens.every((t) => t.eip3009 !== true)).toBe(true);
+  });
+  it('an injected switch can only turn the top-up off, never on over a shipped false', () => {
+    // Shipped off: an injected true (or nothing) stays off.
+    expect(gaslessTopUpSwitch(false, true)).toBe(false);
+    expect(gaslessTopUpSwitch(false, undefined)).toBe(false);
+    expect(gaslessTopUpSwitch(false, false)).toBe(false);
+    // Shipped on: the default is on, an injected false turns it off.
+    expect(gaslessTopUpSwitch(true, undefined)).toBe(true);
+    expect(gaslessTopUpSwitch(true, true)).toBe(true);
+    expect(gaslessTopUpSwitch(true, false)).toBe(false);
+    // composeChainConfig follows the shipped switch for an injected true.
+    const injected = composeChainConfig(BASE_SEPOLIA, baseContracts(), { gaslessTopUp: true });
+    expect(injected.feeTokens.map((t) => t.eip3009)).toEqual([GASLESS_TOPUP_ENABLED]);
   });
 });
