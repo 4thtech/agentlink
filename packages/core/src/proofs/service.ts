@@ -3161,16 +3161,18 @@ export class ProofService implements RecordLookup, CommitmentRecorder {
 
   /**
    * Where funds can be sent to add credits, and what can be added or withdrawn (M1-11c-a4c; D-123:
-   * Chiado only for now). Reads only; `unavailable` without the proofs platform or before init.
+   * Chiado by QR; M3-4b-t-T4-c: Base Sepolia test USDC once the kill switch allows it). Reads only;
+   * `unavailable` without the proofs platform or before init.
    */
   async receiveOptions(): Promise<TopUpView> {
-    return readTopUp(this.#platform, await this.#deps.identity.agentAddress());
+    return readTopUp(this.#platform, await this.#deps.identity.agentAddress(), this.#ctx);
   }
 
   /**
    * Turns funds the agent's account received into its own credits, with the agent's own `deposit`
    * signed by its KeyStore (M1-11c-a4c). Only for a fresh owner-signed `credits.deposit` (owner
-   * presence, 04 §2.5) on a top-up chain, keeping the gas reserve. Never throws for a refusal.
+   * presence, 04 §2.5) on a top-up chain, keeping the gas reserve; for Base Sepolia USDC, the
+   * gasless top-up (M3-4b-t-T4-c, credits-move.ts). Never throws for a refusal.
    */
   async addReceivedFunds(signed: unknown): Promise<CreditsMoveResult> {
     return addReceivedFunds(this.#creditsDeps(), signed);

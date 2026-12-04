@@ -9,6 +9,10 @@
 //   never a fixed amount: the campaign-2 Chiado fee is 0.001 xDAI). Any other testnet is
 //   "coming soon" (Base Sepolia waits for the gasless top-up, M1-3c). A mainnet is never listed.
 //   Reads only: no key is used and direct mode is never asked for.
+// - M3-4b-t-T4-c: Base Sepolia test USDC is `gasless` while the chain package's kill switch lets the
+//   token through (`kit.gaslessToken`; GASLESS_TOPUP_ENABLED, compile-time) and the runtime has the
+//   submitter port; otherwise it stays "coming soon". The view reads the agent's USDC and credits
+//   and counts the approved top-ups of the rolling hour (the same rows the step counts).
 // - `addReceivedFunds`: after a fresh owner-signed `credits.deposit` (owner presence, 04 §2.5), the
 //   agent's own `deposit{value}(address(0), amount)` on that chain, signed by its KeyStore (M1-4c-b)
 //   and paid for from the same account. The amount is exactly the signed one, at least the minimum
@@ -21,12 +25,24 @@
 //   amount and recipient rules against a fresh read, then the nonce is recorded (each object applies
 //   once), then direct mode is built and the call sent. A refusal before the nonce record writes
 //   nothing; a failure after it needs a new owner confirmation.
+// - M3-4b-t-T4-c: an owner-signed `credits.deposit` for Base Sepolia USDC passes the same object
+//   checks (`verifyCredits`, writes nothing), then goes to `runGaslessTopUp`, which re-checks the
+//   object through the same verifier, records the nonce together with the hourly count, and only
+//   then has the agent KeyStore sign. The amount is only the signed one. `done` only once
+//   `creditsOf` rose (I-3). No other caller reaches the step (I-4).
 // - Results are fixed words. Never a transaction hash, address, key, URL or error text (I-7);
 //   failures are logged as fixed codes only.
 import type { ChainState, Hex, PollOptions } from '@4thtech-io/chain';
-import type { CoreContext } from '../context.js';
+import { nowOf, type CoreContext } from '../context.js';
 import type { OwnerActionRefusal } from '../owner-action.js';
 import type { OwnerActions } from '../owner-actions.js';
+import {
+  GASLESS_TOPUP_LIMIT_PER_HOUR,
+  heldByUnconfirmed,
+  runGaslessTopUp,
+  type GaslessApprovalPort,
+  type GaslessTopUpResult,
+} from './gasless-topup.js';
 import type { ProofChain, ProofsPlatform } from './platform.js';
 
 /** The chains where funds sent to the agent's address can become credits (D-123: Chiado now). */
@@ -48,6 +64,25 @@ export const TOP_UP_GAS_RESERVE_WEI = 10n ** 16n;
 export function topUpMinimum(proofFee: bigint): bigint {
   return proofFee;
 }
+
+/**
+ * What one confirmation adds of the test USDC that arrived (owner question Q3, open: this is the
+ * recommended default, not a decision). One tap adds all that arrived, at most `max`; below `min`,
+ * nothing. Switching to a $5..$50 picker changes only this rule (and the node's exact-amount check).
+ */
+export function usdcTopUpAddable(
+  balance: bigint,
+  bounds: { readonly min: bigint; readonly max: bigint },
+): bigint {
+  if (balance < bounds.min) return 0n;
+  return balance > bounds.max ? bounds.max : balance;
+}
+
+/** The gasless top-up's chain and token (12 §4.1; the step checks the same again). */
+const USDC_TOP_UP_CHAIN_ID = 84532;
+const USDC_TOP_UP_TOKEN = 'USDC';
+/** The rolling window of the approved top-ups limit (gasless-topup.ts counts the same rows). */
+const LIMIT_WINDOW_SECONDS = 3_600;
 
 /** How long a send waits for inclusion before it answers `pending` (within one HTTP request). */
 const DEFAULT_POLL: PollOptions = Object.freeze({ pollMs: 2_000, waitMs: 20_000 });
@@ -86,6 +121,44 @@ export type TopUpChain =
       readonly minimum: TopUpAmount;
       /** What always stays in the account for later network fees (`TOP_UP_GAS_RESERVE_WEI`). */
       readonly reserve: TopUpAmount;
+    }
+  | TopUpGaslessChain;
+
+/**
+ * M3-4b-t-T4-c: Base Sepolia test USDC that arrived at the agent's address, turned into credits by
+ * the gasless top-up (12 §4.1; 07 §7): the agent's key signs an authorization, a shipped submitter
+ * pays the network cost. Listed only while the chain package's kill switch lets the token through
+ * (GASLESS_TOPUP_ENABLED) and the runtime has the submitter port; otherwise `coming_soon`.
+ */
+export type TopUpGaslessChain =
+  | {
+      readonly chainId: number;
+      readonly chain: string;
+      readonly method: 'gasless';
+      /** False when the chain could not be read just now. */
+      readonly available: false;
+    }
+  | {
+      readonly chainId: number;
+      readonly chain: string;
+      readonly method: 'gasless';
+      readonly available: true;
+      readonly token: 'USDC';
+      /** The test USDC the agent's account holds. */
+      readonly received: TopUpAmount;
+      /** What one confirmation adds (`usdcTopUpAddable`): 0 below the minimum, at most the maximum. */
+      readonly addable: TopUpAmount;
+      /** Something arrived, but less than the minimum. */
+      readonly belowMinimum: boolean;
+      /** How much more must arrive to reach the minimum (0 unless `belowMinimum`). */
+      readonly shortfall: TopUpAmount;
+      /** The least one top-up adds ($5) and the most ($50), from the chain package's bounds. */
+      readonly minimum: TopUpAmount;
+      readonly maximum: TopUpAmount;
+      /** The agent's credits in that token. */
+      readonly credits: TopUpAmount;
+      /** Approved top-ups left in the rolling hour (at most 5 an hour, every approved attempt). */
+      readonly limitLeftThisHour: number;
     };
 
 export type TopUpView =
@@ -107,7 +180,13 @@ export type CreditsMoveRefusal =
   /** The account or the credits do not hold the amount (with the reserve kept), just now. */
   | 'amount_unavailable'
   /** A withdrawal to anyone but the agent's own account (the recipient grant is a later card). */
-  | 'recipient_not_allowed';
+  | 'recipient_not_allowed'
+  /** T4-c: above the most one gasless top-up adds ($50). */
+  | 'above_maximum'
+  /** T4-c: another gasless top-up of this agent is in progress. */
+  | 'busy'
+  /** T4-c: the approval passed the object checks but not the gasless step's own (e.g. a restore). */
+  | 'approval_invalid';
 
 export type CreditsMoveResult =
   /** Included on-chain. */
@@ -118,14 +197,20 @@ export type CreditsMoveResult =
   | {
       readonly status: 'failed';
       /** `no_funds_for_fee`: the account cannot pay the network cost; `reverted`: the contract refused. */
-      readonly reason: 'no_funds_for_fee' | 'reverted' | 'unavailable';
-    };
+      readonly reason: 'no_funds_for_fee' | 'reverted' | 'unavailable' | 'not_credited';
+    }
+  /**
+   * T4-c: the gasless top-up limit (5 approved an hour, nothing signed) or the submitter's
+   * (signed, not sent; the approval is used up). `retryAfter`: seconds, when known.
+   */
+  | { readonly status: 'rate_limited'; readonly retryAfter?: number };
 
 const UNAVAILABLE = Object.freeze({ status: 'unavailable' as const });
 const refusedWith = (reason: CreditsMoveRefusal): CreditsMoveResult =>
   Object.freeze({ status: 'refused', reason });
-const failedWith = (reason: 'no_funds_for_fee' | 'reverted' | 'unavailable'): CreditsMoveResult =>
-  Object.freeze({ status: 'failed', reason });
+const failedWith = (
+  reason: 'no_funds_for_fee' | 'reverted' | 'unavailable' | 'not_credited',
+): CreditsMoveResult => Object.freeze({ status: 'failed', reason });
 
 /** A top-up chain of this runtime: listed, a testnet, with direct mode and the native fee token. */
 function topUpChain(platform: ProofsPlatform, chainId: number): ProofChain | undefined {
@@ -168,6 +253,7 @@ const addableOf = (balance: bigint, minimum: bigint): bigint => {
 export async function readTopUp(
   platform: ProofsPlatform | undefined,
   agentId: string | undefined,
+  ctx?: CoreContext,
 ): Promise<TopUpView> {
   if (platform === undefined || agentId === undefined) return UNAVAILABLE;
   const chains = await Promise.all(
@@ -175,6 +261,10 @@ export async function readTopUp(
       .filter((c) => c.config.testnet === true)
       .map(async (chain): Promise<TopUpChain> => {
         const head = { chainId: chain.config.chainId, chain: chain.config.key };
+        const usdc = ctx === undefined ? undefined : usdcTopUpOf(platform, chain);
+        if (usdc !== undefined && ctx !== undefined) {
+          return readUsdcTopUp(ctx, platform, chain, usdc, agentId, head);
+        }
         const top = topUpChain(platform, chain.config.chainId);
         const native = top === undefined ? undefined : nativeToken(platform, top);
         if (top === undefined || native === undefined) {
@@ -207,6 +297,78 @@ export async function readTopUp(
       }),
   );
   return Object.freeze({ status: 'ok' as const, agentId, chains: Object.freeze(chains) });
+}
+
+/** The gasless deployment of `chain`, when the kill switch, the chain and the port allow it. */
+function usdcTopUpOf(platform: ProofsPlatform, chain: ProofChain) {
+  if (
+    chain.config.chainId !== USDC_TOP_UP_CHAIN_ID ||
+    chain.config.testnet !== true ||
+    platform.depositAuth === undefined
+  ) {
+    return undefined;
+  }
+  try {
+    const deployment = platform.kit.gaslessToken(chain.config, USDC_TOP_UP_TOKEN);
+    return { deployment, bounds: platform.kit.gaslessValueBounds(deployment.decimals) };
+  } catch {
+    // The kill switch (GASLESS_TOPUP_ENABLED false) or no deployment: "coming soon".
+    return undefined;
+  }
+}
+
+/** Approved top-ups left in the rolling hour: the rows `runGaslessTopUp` counts. */
+async function limitLeftThisHour(ctx: CoreContext): Promise<number> {
+  const now = nowOf(ctx);
+  const recent = await ctx.store.transaction((tx) =>
+    tx.select('owner_action_nonces', {
+      op: 'credits.deposit',
+      applied_at: { gt: now - LIMIT_WINDOW_SECONDS },
+    }),
+  );
+  return Math.max(0, GASLESS_TOPUP_LIMIT_PER_HOUR - recent.length);
+}
+
+async function readUsdcTopUp(
+  ctx: CoreContext,
+  platform: ProofsPlatform,
+  chain: ProofChain,
+  usdc: NonNullable<ReturnType<typeof usdcTopUpOf>>,
+  agentId: string,
+  head: { readonly chainId: number; readonly chain: string },
+): Promise<TopUpChain> {
+  const { deployment, bounds } = usdc;
+  const agent = agentId.toLowerCase() as Hex;
+  try {
+    const [balance, credits, left] = await Promise.all([
+      chain.state.tokenBalance(deployment.token, agent),
+      chain.state.creditsOf(agent, deployment.token),
+      limitLeftThisHour(ctx),
+    ]);
+    if (typeof balance !== 'bigint' || typeof credits !== 'bigint') throw new Error('bad read');
+    const decimals = deployment.decimals;
+    const below = balance > 0n && balance < bounds.min;
+    // A signed authorization not yet seen credited may still move its amount: never offer it twice.
+    const held = heldByUnconfirmed(platform, agentId, nowOf(ctx));
+    const spendable = balance > held ? balance - held : 0n;
+    return Object.freeze({
+      ...head,
+      method: 'gasless' as const,
+      available: true as const,
+      token: 'USDC' as const,
+      received: amountOf(platform, balance, decimals),
+      addable: amountOf(platform, usdcTopUpAddable(spendable, bounds), decimals),
+      belowMinimum: below,
+      shortfall: amountOf(platform, below ? bounds.min - balance : 0n, decimals, 'up'),
+      minimum: amountOf(platform, bounds.min, decimals, 'up'),
+      maximum: amountOf(platform, bounds.max, decimals),
+      credits: amountOf(platform, credits, decimals),
+      limitLeftThisHour: left,
+    });
+  } catch {
+    // Never the error's text: it could name an RPC URL (07 §6.1).
+    return Object.freeze({ ...head, method: 'gasless' as const, available: false as const });
+  }
 }
 
 export interface CreditsMoveDeps {
@@ -272,6 +434,14 @@ async function prepare(
   if (platform === undefined || agentId === undefined || body.agent !== agentId) {
     return { result: refusedWith('not_available') } as const;
   }
+  if (
+    op === 'credits.deposit' &&
+    body.params.chainId === USDC_TOP_UP_CHAIN_ID &&
+    body.params.token === USDC_TOP_UP_TOKEN
+  ) {
+    // M3-4b-t-T4-c: the gasless top-up records the nonce itself, with the hourly count.
+    return { gasless: true } as const;
+  }
   const chain = topUpChain(platform, body.params.chainId);
   const native = chain === undefined ? undefined : nativeToken(platform, chain);
   if (chain === undefined || native === undefined || body.params.token !== 'NATIVE') {
@@ -288,9 +458,14 @@ async function prepare(
   } as const;
 }
 
+type Prepared = Exclude<
+  Awaited<ReturnType<typeof prepare>>,
+  { result: unknown } | { gasless: true }
+>;
+
 async function sendOnce(
   deps: CreditsMoveDeps,
-  prepared: Exclude<Awaited<ReturnType<typeof prepare>>, { result: unknown }>,
+  prepared: Prepared,
   what: 'deposit' | 'withdraw',
   send: (
     state: ChainState,
@@ -324,6 +499,7 @@ export async function addReceivedFunds(
 ): Promise<CreditsMoveResult> {
   const prepared = await prepare(deps, input, 'credits.deposit');
   if ('result' in prepared) return prepared.result;
+  if ('gasless' in prepared) return addReceivedUsdc(deps, input);
   const { platform, chain, native, agentId, amount } = prepared;
   let balance: bigint;
   let fee: bigint;
@@ -353,6 +529,7 @@ export async function withdrawCredits(
 ): Promise<CreditsMoveResult> {
   const prepared = await prepare(deps, input, 'credits.withdraw');
   if ('result' in prepared) return prepared.result;
+  if ('gasless' in prepared) return refusedWith('not_available');
   const { platform, chain, native, agentId, amount, signed } = prepared;
   if (signed.body.op !== 'credits.withdraw') return refusedWith('malformed');
   // The agent's own account only, until the owner-signed recipient grant (IR-M1-4c-b-1 M-1).
@@ -367,4 +544,87 @@ export async function withdrawCredits(
   return sendOnce(deps, prepared, 'withdraw', async (state, direct) => {
     await platform.kit.sendWithdraw(state, direct, { token: 'NATIVE', amount }, pollOf(platform));
   });
+}
+
+/**
+ * M3-4b-t-T4-c: the gasless step's verifier is OwnerActions' own `credits.deposit` object checks
+ * (04 §2.5.1: encoding, strict schema, agent, owner, signature, freshness, lifetime, nonce unused).
+ * It writes nothing; the step records the nonce.
+ */
+function approvalsOf(deps: CreditsMoveDeps): GaslessApprovalPort {
+  return {
+    verify: async (input) => {
+      const verified = await deps.ownerActions.verifyCredits(input, 'credits.deposit');
+      return verified.ok ? { ok: true, actionHash: verified.actionHash } : { ok: false };
+    },
+  };
+}
+
+/** The gasless step's fixed word as a credits move's. */
+function usdcOutcome(result: GaslessTopUpResult): CreditsMoveResult {
+  switch (result.status) {
+    case 'done':
+    case 'pending':
+      return Object.freeze({ status: result.status });
+    case 'refused':
+      switch (result.reason) {
+        case 'rate_limited':
+          return Object.freeze({
+            status: 'rate_limited',
+            ...('retryAfter' in result ? { retryAfter: result.retryAfter } : {}),
+          });
+        case 'approval_used':
+          return refusedWith('nonce_used');
+        case 'approval_required':
+        case 'approval_invalid':
+          return refusedWith('approval_invalid');
+        case 'below_minimum':
+        case 'above_maximum':
+        case 'amount_unavailable':
+        case 'busy':
+          return refusedWith(result.reason);
+        default:
+          return refusedWith('not_available');
+      }
+    case 'failed':
+      switch (result.reason) {
+        case 'rate_limited':
+          return Object.freeze({ status: 'rate_limited' });
+        case 'unavailable':
+          return failedWith('unavailable');
+        default:
+          // Signed, and the submitter did not confirm taking it. It may still be redeemed until it
+          // expires (at most 15 minutes), so the gasless step keeps its amount held until then.
+          return failedWith('not_credited');
+      }
+    default:
+      return failedWith('unavailable');
+  }
+}
+
+/**
+ * Turns test USDC at the agent's address into its credits through the gasless top-up (owner-signed
+ * `credits.deposit`, already through the object checks). Waits for the credit as long as a Chiado
+ * deposit waits for inclusion, then answers `pending`.
+ */
+async function addReceivedUsdc(deps: CreditsMoveDeps, input: unknown): Promise<CreditsMoveResult> {
+  const platform = deps.platform;
+  const poll = platform === undefined ? DEFAULT_POLL : pollOf(platform);
+  const pollMs = Math.max(1, poll.pollMs ?? 2_000);
+  const result = await runGaslessTopUp(
+    {
+      ctx: deps.ctx,
+      platform,
+      approvals: approvalsOf(deps),
+      agentId: deps.agentId,
+      ...(deps.selector === undefined ? {} : { selector: deps.selector }),
+      poll: {
+        attempts: Math.floor((poll.waitMs ?? 20_000) / pollMs) + 1,
+        intervalMs: pollMs,
+        ...(poll.sleep === undefined ? {} : { sleep: poll.sleep }),
+      },
+    },
+    { approval: input },
+  );
+  return usdcOutcome(result);
 }
