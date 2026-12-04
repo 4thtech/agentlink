@@ -1,17 +1,14 @@
 # @talirezun — sync
-**Headline:** 3 Dec: AgentLink 0.5.20 is live (npm latest, signed desktop update): campaign-2 proof contracts on the test networks, testnet reset, fresh free test credits. Next version in progress: agreement flow "Ask to confirm".
-_Updated 2026-12-03 · claude-code / claude-sonnet-5-5 · orchestrator, post-release_
+**Headline:** 4 Dec: AgentLink 0.5.21 is live (npm latest, signed desktop update): "Ask to confirm" agreements, simpler proofs and credits, Chiado back in automatic selection. Next: 0.5.22.
+_Updated 2026-12-04 · claude-code / claude-sonnet-5-5 · orchestrator, post-release_
 
 ## Now
-- 0.5.20 LIVE: npm latest, GitHub release, signed desktop update. Docs PR #875 and wiki PR #47 (with campaign-2 deployments) merged.
-- Proofs in 0.5.20 run on Base Sepolia only; Chiado returns in the next version (Chiado campaign-2 smoke passed).
-- occ-v2-contracts #33 and #34 merged (Chiado testnet fee override; owner Safe-file tool).
-- Next version in progress: agreement flow "Ask to confirm" (D-160, merged as #873), Wave A on branches agree/core, agree/ai-copy (done), agree/credits-ux, agree/chiado-on.
+- 0.5.21 LIVE: npm latest, GitHub release, signed desktop update. Wiki PR #48 merged. Ask to confirm (D-160) released; contracts unchanged (campaign-2).
+- New users start on Base Sepolia; Chiado is back in automatic selection.
 
 ## Next
-1. Finish Wave A, then the agreement-flow release.
-2. Chiado proofs back on.
-3. Shared connection on by default after field use; mainnet items (on-chain spending allowance, signed Mac helper).
+1. 0.5.22: Base USDC one-tap top-up; Add proof on your own message.
+2. Shared connection on by default after field use; mainnet items (on-chain spending allowance, signed Mac helper).
 
 ## Owner steps
 - Test 0.5.20 on his Mac and Windows PC.
@@ -30,6 +27,7 @@ _Updated 2026-12-03 · claude-code / claude-sonnet-5-5 · orchestrator, post-rel
 - None recorded in this file yet.
 
 ## Release history (short)
+- 0.5.21 (4 Dec): Ask to confirm, proofs and credits polish, Chiado back on. Wiki #48.
 - 0.5.20 (3 Dec): campaign-2 contracts, testnet reset, fresh free credits, Base Sepolia proofs.
 - 0.5.19 (23 Nov): Message network wording, shared-connection hardening. PR #869, #870, #871; wiki #46.
 - 0.5.18 (23 Nov): shared server connection, off by default. 0.5.17 (22 Nov): new automatic message server.
