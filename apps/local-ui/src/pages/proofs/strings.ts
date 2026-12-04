@@ -63,7 +63,7 @@ export const PROOFS_STRINGS = {
   baseLimit: "You've reached the limit for adding credits this hour. Try again in a little while.",
   baseUnavailable: "Adding credits this way isn't available right now. Nothing was taken.",
   baseAmountChanged: 'The amount changed. Check it and add again.',
-  baseRefused:"That didn't go through. Nothing was taken.",
+  baseRefused: "That didn't go through. Nothing was taken.",
   addCreditsNotAvailable: 'Adding credits is not available yet in this version of AgentLink.',
   creditsUnavailable: "Credits can't be checked right now. Try again in a minute.",
   creditsPartial: "Some credits couldn't be checked just now, so you may have more.",

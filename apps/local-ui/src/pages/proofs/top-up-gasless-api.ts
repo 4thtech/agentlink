@@ -101,7 +101,7 @@ export async function explainPlainRefusal(api: ApiClient, sent: string): Promise
   return { text: S.baseRefused };
 }
 
-export type FreeCredits ='added' | 'paused' | 'failed';
+export type FreeCredits = 'added' | 'paused' | 'failed';
 
 /** Asks for the free test credits once; the answer is one fixed word. */
 export async function claimFreeCredits(api: ApiClient): Promise<FreeCredits> {
