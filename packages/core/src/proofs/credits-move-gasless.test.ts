@@ -1,8 +1,8 @@
 // M3-4b-t-T4-c: the gasless branch of the owner-signed `credits.deposit` (12 §4.1 "gasless USDC";
 // 07 §7; 04 §2.5, §2.5.1; D-123; I-1, I-3, I-4, I-7). Written from the card (plan 0.5.22 §2):
 // - `receiveOptions()` lists Base Sepolia as `method: 'gasless'` only while the chain package's
-//   kill switch lets the USDC token through (GASLESS_TOPUP_ENABLED; the shipped registry keeps it
-//   false, so the real kit still gives `coming_soon`). The view carries what arrived, what one tap
+//   kill switch lets the USDC token through (GASLESS_TOPUP_ENABLED; on since M3-4b-t-T4-e, so the
+//   real kit gives `gasless` when the submitter port is there, and `coming_soon` without it). The view carries what arrived, what one tap
 //   adds (all that arrived, at most $50, nothing below $5: owner question Q3, recommended default,
 //   not decided), how far below the minimum it is, the credits and the approved top-ups left in
 //   this hour.
@@ -48,6 +48,11 @@ import type { DepositAuthAnswer, ProofChain, ProofKit, ProofsPlatform } from './
 import { usdcTopUpAddable } from './credits-move.js';
 
 const BASE_SEPOLIA = getChainConfig(84532) as ChainConfig;
+/** What the registry composes with the kill switch off: no token `eip3009` (registry.ts). */
+const switchedOff = (config: ChainConfig): ChainConfig => ({
+  ...config,
+  feeTokens: config.feeTokens.map((t) => ({ ...t, eip3009: false })),
+});
 const CHIADO = getChainConfig(10200) as ChainConfig;
 const USDC = (
   BASE_SEPOLIA.feeTokens.find((t) => t.symbol === 'USDC')?.address as string
@@ -134,11 +139,15 @@ beforeEach(() => {
 
 /**
  * One agent with a Base Sepolia (gasless) chain and Chiado. `flag: true` stands in for the chain
- * package with GASLESS_TOPUP_ENABLED switched on (T4-e); `flag: false` is the real shipped kit.
+ * package's gasless builder; `flag: false` is the real shipped kit (switch on since T4-e);
+ * `off: true` is the real kit behind the kill switch injected off (a config composed with
+ * GASLESS_TOPUP_ENABLED false, so `gaslessToken` refuses as it did before T4-e).
  */
 async function world(
   n: number,
-  options: { readonly flag: boolean; readonly port?: boolean } = { flag: true },
+  options: { readonly flag: boolean; readonly port?: boolean; readonly off?: boolean } = {
+    flag: true,
+  },
 ): Promise<World> {
   const store = new MemoryStore();
   const keyStore = new MemoryKeyStore(seed(n), { nowSeconds: () => clock.now() });
@@ -235,7 +244,13 @@ async function world(
         },
         buildReceiveWithAuthorization: builder as ProofKit['buildReceiveWithAuthorization'],
       } as ProofKit)
-    : chainKit;
+    : options.off === true
+      ? ({
+          ...chainKit,
+          gaslessToken: (config: ChainConfig, token: string) =>
+            chainKit.gaslessToken(switchedOff(config), token),
+        } as ProofKit)
+      : chainKit;
   const platform: ProofsPlatform = {
     kit,
     chains: [base, chiado],
@@ -333,15 +348,57 @@ describe('the amount rule (owner question Q3: recommended default, not decided)'
 });
 
 describe('receiveOptions: Base Sepolia test USDC (M3-4b-t-T4-c)', () => {
-  it('coming soon with the real shipped kit (GASLESS_TOPUP_ENABLED false), port or not', async () => {
+  it('M3-4b-t-T4-e: the real shipped kit (switch on) with the submitter port: gasless', async () => {
+    expect(BASE_SEPOLIA.feeTokens.map((t) => t.eip3009)).toEqual([true]);
     const w = await world(70, { flag: false });
+    w.balance = 20n * DOLLAR;
+    w.credits = 3n * DOLLAR;
+    expect(await baseView(w)).toMatchObject({
+      chainId: 84532,
+      chain: BASE_SEPOLIA.key,
+      method: 'gasless',
+      available: true,
+      token: 'USDC',
+      received: { usd: '20' },
+      addable: { usd: '20' },
+      minimum: { usd: '5' },
+      maximum: { usd: '50' },
+      limitLeftThisHour: 5,
+    });
+    expect(w.sign712).not.toHaveBeenCalled();
+  });
+
+  it('M3-4b-t-T4-e: the real shipped kit without the submitter port: coming soon', async () => {
+    const w = await world(76, { flag: false, port: false });
     w.balance = 20n * DOLLAR;
     expect(await baseView(w)).toEqual({
       chainId: 84532,
       chain: BASE_SEPOLIA.key,
       method: 'coming_soon',
     });
-    expect(w.sign712).not.toHaveBeenCalled();
+  });
+
+  it('coming soon behind the kill switch (injected off), port or not', async () => {
+    for (const [n, port] of [
+      [77, true],
+      [78, false],
+    ] as const) {
+      const w = await world(n, { flag: false, off: true, port });
+      w.balance = 20n * DOLLAR;
+      expect(await baseView(w)).toEqual({
+        chainId: 84532,
+        chain: BASE_SEPOLIA.key,
+        method: 'coming_soon',
+      });
+      expect(w.sign712).not.toHaveBeenCalled();
+    }
+  });
+
+  it('M3-4b-t-T4-e: Chiado keeps its own receive-address flow with the switch on', async () => {
+    const w = await world(79, { flag: false });
+    const view = await w.client.proofs.receiveOptions();
+    if (view.status !== 'ok') throw new Error('no view');
+    expect(view.chains.find((c) => c.chainId === 10200)).toMatchObject({ method: 'address' });
   });
 
   it('coming soon without the submitter port, even with the switch on', async () => {
@@ -491,8 +548,8 @@ describe('addReceivedFunds: Base Sepolia test USDC becomes credits (owner presen
     expect(await nonceRows(w)).toBe(0);
   });
 
-  it('the real shipped kit (switch off) refuses before any signature or nonce', async () => {
-    const w = await world(83, { flag: false });
+  it('behind the kill switch (injected off) it refuses before any signature or nonce', async () => {
+    const w = await world(83, { flag: false, off: true });
     w.balance = 40n * DOLLAR;
     const result = await w.client.proofs.addReceivedFunds(await approve(w, 10n * DOLLAR));
     expect(result).toEqual({ status: 'refused', reason: 'not_available' });

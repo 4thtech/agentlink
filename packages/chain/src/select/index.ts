@@ -80,7 +80,14 @@ export function createChainSelector(options: ChainSelectorOptions = {}): ChainSe
       const who = canonicalAddress(payer, 'payer');
       checkDetectOptions(opts);
       const ids = chains.map((c) => c.config.chainId).sort((a, b) => a - b);
-      const key = [who, opts.feeType, (opts.appId ?? '').toLowerCase(), ids.join(',')].join('|');
+      const key = [
+        who,
+        opts.feeType,
+        (opts.appId ?? '').toLowerCase(),
+        ids.join(','),
+        // A detection without balances never answers a call that counts them (T4-e).
+        opts.topUpFromBalance === true ? 'balance' : '',
+      ].join('|');
       const hit = cache.get(key);
       if (hit && now() - hit.at <= ttl) {
         const cached = pickChain(hit.detection, opts);

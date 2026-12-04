@@ -139,19 +139,24 @@ describe('chain registry: network entry + pinned OCC v2 contracts', () => {
     expect(getChainConfig(10200)).toBeDefined();
   });
 
-  it('keeps the gasless top-up off behind the kill switch, though Base Sepolia accepts it (M3-4b-t-0)', () => {
+  it('switches the gasless top-up on for Base Sepolia USDC only (M3-4b-t-0, M3-4b-t-T4-e)', () => {
     // v0.1.0-testnet.4: the Base Sepolia vault accepts depositWithAuthorization, Chiado does not.
     expect(loadOccV2Contracts(84532)?.depositWithAuthorization).toBe(true);
     expect(loadOccV2Contracts(10200)?.depositWithAuthorization).toBe(false);
     expect(BASE_SEPOLIA.feeTokens.map((t) => [t.symbol, t.eip3009])).toEqual([['USDC', true]]);
-    // Off until M3-4b-t-4 ships the path that executes a top-up: detect, pick, checkGaslessTopUp and
-    // the builder all read the composed flag, so it must stay false on every chain.
-    expect(GASLESS_TOPUP_ENABLED).toBe(false);
+    // T4-e (owner, 4 Dec 2026): on, so detect, checkGaslessTopUp and the builder see Base Sepolia
+    // USDC as gasless; every other chain and token stays off.
+    expect(GASLESS_TOPUP_ENABLED).toBe(true);
     for (const c of chainRegistry()) {
-      expect(c.feeTokens.every((t) => t.eip3009 !== true)).toBe(true);
+      expect(c.feeTokens.every((t) => t.eip3009 === (c.chainId === 84532))).toBe(true);
     }
     const composed = composeChainConfig(BASE_SEPOLIA, loadOccV2Contracts(84532) as OccV2Contracts);
-    expect(composed.feeTokens.map((t) => [t.symbol, t.eip3009])).toEqual([['USDC', false]]);
+    expect(composed.feeTokens.map((t) => [t.symbol, t.eip3009])).toEqual([['USDC', true]]);
+    // The kill switch, injected off, still clears it (registry-kill-switch.test.ts).
+    const off = composeChainConfig(BASE_SEPOLIA, loadOccV2Contracts(84532) as OccV2Contracts, {
+      gaslessTopUp: false,
+    });
+    expect(off.feeTokens.map((t) => [t.symbol, t.eip3009])).toEqual([['USDC', false]]);
   });
 
   it('knows no chain without a deployment, and no mainnet', () => {

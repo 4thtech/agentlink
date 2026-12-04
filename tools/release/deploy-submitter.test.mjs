@@ -394,6 +394,7 @@ describe('deploy-submitter.yml structure', () => {
         .split(' ')
         .filter(Boolean)
         .sort();
+    const allVars = new Set();
     for (const env of ['staging', 'production']) {
       const section = toml.split(`[env.${env}.vars]\n`)[1]?.split('\n\n')[0] ?? '';
       const vars = Object.fromEntries(
@@ -407,8 +408,29 @@ describe('deploy-submitter.yml structure', () => {
       ].sort();
       expect(ids(vars.SUBMITTER_CHAINS).length, env).toBeGreaterThan(0);
       expect(listed('SUBMITTER_REQUIRED_SECRETS'), env).toEqual(required);
-      expect(listed('SUBMITTER_SHADOW_VARS'), env).toEqual(Object.keys(vars).sort());
+      // Every var of this environment is shadow-checked (M3-4b-t-T4-e: one list for both
+      // environments, the union, since staging turns a route on before production does).
+      for (const name of Object.keys(vars)) {
+        expect(listed('SUBMITTER_SHADOW_VARS'), `${env} ${name}`).toContain(name);
+        allVars.add(name);
+      }
     }
+    // Plus the bounded overrides apps/submitter/src/config.ts reads (not in wrangler.toml), so an
+    // override can never be set as a Worker secret either.
+    const overrides = [
+      'SUBMITTER_DEPOSIT_AUTH_AGENT_REQUESTS_PER_HOUR',
+      'SUBMITTER_DEPOSIT_AUTH_IP_REQUESTS_PER_HOUR',
+      'SUBMITTER_DEPOSIT_AUTH_REQUESTS_PER_HOUR',
+      'SUBMITTER_DEPOSIT_AUTH_CHECKS_PER_HOUR',
+    ];
+    const config = readFileSync(
+      resolve(import.meta.dirname, '../../apps/submitter/src/config.ts'),
+      'utf8',
+    );
+    expect(
+      [...new Set(config.match(/SUBMITTER_DEPOSIT_AUTH_[A-Z_]+_PER_HOUR/g))].sort(),
+    ).toEqual([...overrides].sort());
+    expect(listed('SUBMITTER_SHADOW_VARS')).toEqual([...allVars, ...overrides].sort());
   });
 
   it('names the production hostname of release §1.1 (D-28)', () => {

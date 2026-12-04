@@ -355,8 +355,14 @@ describe('runGaslessTopUp (M3-4b-t-T4-a)', () => {
     expect(h.posted).toHaveLength(0);
   });
 
-  it('2. honours the kill switch: the real registry (GASLESS_TOPUP_ENABLED false) refuses with no signing and no network call', async () => {
-    const h = await harness({ real: true });
+  it('2. honours the kill switch: injected off (GASLESS_TOPUP_ENABLED false) the real kit refuses with no signing and no network call', async () => {
+    // M3-4b-t-T4-e ships the switch on; the chain package proves the switch at the registry
+    // (registry-kill-switch.test.ts). Here: the real kit given what the registry composes when off.
+    const off: ChainConfig = {
+      ...BASE_SEPOLIA,
+      feeTokens: BASE_SEPOLIA.feeTokens.map((t) => ({ ...t, eip3009: false })),
+    };
+    const h = await harness({ real: true, config: off });
     const balance = vi.spyOn(h.fake.chain.state, 'tokenBalance');
     const credits = vi.spyOn(h.fake.chain.state, 'creditsOf');
     const result = await runGaslessTopUp(h.deps, { approval: await h.approve(20n * DOLLAR) });

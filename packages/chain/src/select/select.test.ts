@@ -137,6 +137,8 @@ describe('pickChain: the 07 §6.3 order, no user choice (D-40)', () => {
     rows: () => Row[];
     defaultChain?: string;
     unavailable?: number[];
+    /** PickOptions.topUpFromBalance: count a balance through a gasless top-up (off by default). */
+    topUpFromBalance?: boolean;
     want: { status: ChainSelection['status']; chainId?: number; reason?: string; payFrom?: string };
   }[] = [
     {
@@ -170,6 +172,7 @@ describe('pickChain: the 07 §6.3 order, no user choice (D-40)', () => {
     {
       name: 'stablecoin balance only, gasless top-up available: funded through a top-up',
       rows: () => [{ config: baseTopUp(), fee: 10n * CENT, balance: 50n * CENT }],
+      topUpFromBalance: true,
       want: { status: 'ok', chainId: 84532, reason: 'cheapest', payFrom: 'top_up' },
     },
     {
@@ -178,6 +181,7 @@ describe('pickChain: the 07 §6.3 order, no user choice (D-40)', () => {
         { config: baseTopUp(), fee: 10n * CENT, balance: 50n * CENT },
         { config: third(), fee: 10n * CENT, credits: 50n * CENT },
       ],
+      topUpFromBalance: true,
       want: { status: 'ok', chainId: 11155420, reason: 'cheapest', payFrom: 'credits' },
     },
     {
@@ -208,6 +212,7 @@ describe('pickChain: the 07 §6.3 order, no user choice (D-40)', () => {
           minGaslessDeposit: 500n * CENT,
         },
       ],
+      topUpFromBalance: true,
       want: { status: 'needs_credits', chainId: 84532 },
     },
     {
@@ -220,10 +225,13 @@ describe('pickChain: the 07 §6.3 order, no user choice (D-40)', () => {
           minGaslessDeposit: 500n * CENT,
         },
       ],
+      topUpFromBalance: true,
       want: { status: 'ok', chainId: 84532, reason: 'cheapest', payFrom: 'top_up' },
     },
     {
-      name: 'stablecoin balance only, no gasless top-up yet: not funded',
+      // M3-4b-t-T4-e: base() is gasless now, but a paid action never tops up by itself (the top-up
+      // needs the owner, 04 §2.5.1), so by default a balance does not fund it.
+      name: 'stablecoin balance only, the paid path does not top up by itself: not funded',
       rows: () => [{ config: base(), fee: 10n * CENT, balance: 50n * CENT }],
       want: { status: 'needs_credits', chainId: 84532 },
     },
@@ -280,8 +288,11 @@ describe('pickChain: the 07 §6.3 order, no user choice (D-40)', () => {
     },
   ];
 
-  it.each(cases)('$name', ({ rows, defaultChain, unavailable, want }) => {
-    const got = pickChain(funding(rows(), unavailable), defaultChain ? { defaultChain } : {});
+  it.each(cases)('$name', ({ rows, defaultChain, unavailable, topUpFromBalance, want }) => {
+    const got = pickChain(funding(rows(), unavailable), {
+      ...(defaultChain ? { defaultChain } : {}),
+      ...(topUpFromBalance === undefined ? {} : { topUpFromBalance }),
+    });
     expect(got.status).toBe(want.status);
     if (got.status === 'ok') {
       expect(got.chainId).toBe(want.chainId);
@@ -330,8 +341,22 @@ describe('pickChain: the 07 §6.3 order, no user choice (D-40)', () => {
           minGaslessDeposit: 500n * CENT,
         },
       ]),
+      { topUpFromBalance: true },
     );
     expect(withMin).toMatchObject({ topUp: { usd: '5', feeUsd: '0.1' } });
+    // M3-4b-t-T4-e: by default the paid path asks for the shortfall only, as before the switch.
+    const byDefault = pickChain(
+      funding([
+        {
+          config: baseTopUp(),
+          fee: 10n * CENT,
+          credits: 4n * CENT,
+          balance: 0n,
+          minGaslessDeposit: 500n * CENT,
+        },
+      ]),
+    );
+    expect(byDefault).toMatchObject({ topUp: { usd: '0.06', feeUsd: '0.1' } });
   });
 
   it('a non-family default key is ignored (no prefix match)', () => {
@@ -575,7 +600,9 @@ describe('detectFunding: credits, quotes and top-up balances on every chain, in 
     expect(DEFAULT_DETECT_CACHE_MS).toBe(60_000);
   });
 
-  it('reads the quote and creditsOf for every offered token; no balanceOf without a gasless top-up', async () => {
+  it('reads the quote and creditsOf for every offered token; no balanceOf unless asked (T4-e)', async () => {
+    // base() is gasless since M3-4b-t-T4-e; the paid path still reads no balance.
+    expect(base().feeTokens.map((t) => t.eip3009)).toEqual([true]);
     const b = reader(base(), { fee: USDC_FEE, credits: () => 300_000n });
     const d = await detectFunding([b.reader], PAYER_MIXED, { feeType: 'NOTARIZE' });
     expect(d.payer).toBe(PAYER_MIXED.toLowerCase());
@@ -586,14 +613,17 @@ describe('detectFunding: credits, quotes and top-up balances on every chain, in 
     expect(b.calls.map((c) => c.fn).sort()).toEqual(['creditsOf', 'quote']);
   });
 
-  it('reads the stablecoin balance where the gasless top-up exists', async () => {
+  it('reads the stablecoin balance where the gasless top-up exists, when asked', async () => {
     const c = baseTopUp();
     const b = reader(c, {
       fee: USDC_FEE,
       balance: () => 7_000_000n,
       minGaslessDeposit: () => 5_000_000n,
     });
-    const d = await detectFunding([b.reader], PAYER, { feeType: 'NOTARIZE' });
+    const d = await detectFunding([b.reader], PAYER, {
+      feeType: 'NOTARIZE',
+      topUpFromBalance: true,
+    });
     expect(d.chains[0]?.options[0]?.topUpBalance).toBe(7_000_000n);
     expect(d.chains[0]?.options[0]?.minGaslessDeposit).toBe(5_000_000n);
     expect(b.calls.find((x) => x.fn === 'balanceOf')?.args).toEqual([
@@ -752,5 +782,84 @@ describe('createChainSelector: a short detection cache', () => {
     const n = b.fetchFn.mock.calls.length;
     await selector.select([b.reader], PAYER, { feeType: 'NOTARIZE' });
     expect(b.fetchFn.mock.calls.length).toBeGreaterThan(n);
+  });
+});
+
+// --- M3-4b-t-T4-e: switching the gasless top-up on changes no automatic network choice ----------
+
+describe('the gasless top-up switch (T4-e) leaves automatic network choice as it was', () => {
+  it('the real Base Sepolia config is gasless now (the pins below are meaningful)', () => {
+    expect(base().feeTokens.map((t) => [t.symbol, t.eip3009])).toEqual([['USDC', true]]);
+    expect(chiado().feeTokens.every((t) => t.eip3009 !== true)).toBe(true);
+  });
+
+  it('USDC sitting at the address does not steer the choice to Base: funded Chiado credits win', () => {
+    // Base would be the cheaper "funded" chain if the balance counted.
+    const got = pickChain(
+      funding([
+        { config: base(), fee: 10n * CENT, balance: 2_000n * CENT, minGaslessDeposit: 500n * CENT },
+        { config: chiado(), fee: 20n * CENT, credits: 100n * CENT },
+      ]),
+    );
+    expect(got).toMatchObject({ status: 'ok', chainId: 10200, payFrom: 'credits' });
+  });
+
+  it('nothing funded, USDC at the address: needs_credits on Base for the shortfall, as before', () => {
+    const got = pickChain(
+      funding([
+        { config: base(), fee: 10n * CENT, balance: 2_000n * CENT, minGaslessDeposit: 500n * CENT },
+        { config: chiado(), fee: 2n * CENT },
+      ]),
+    );
+    expect(got).toEqual({
+      status: 'needs_credits',
+      topUp: {
+        chainId: 84532,
+        chain: 'base-sepolia',
+        token: 'USDC',
+        usd: '0.1',
+        feeUsd: '0.1',
+        agentAddress: PAYER,
+      },
+      unavailable: [],
+    });
+  });
+
+  it('a new user (nothing anywhere) still starts on Base Sepolia', () => {
+    const got = pickChain(
+      funding([
+        { config: base(), fee: 10n * CENT },
+        { config: chiado(), fee: 2n * CENT },
+      ]),
+    );
+    expect(got).toMatchObject({ status: 'needs_credits', topUp: { chainId: 84532 } });
+  });
+
+  it('Base credits still pay; a policy default still applies only when funded', () => {
+    const got = pickChain(
+      funding([
+        { config: base(), fee: 10n * CENT, credits: 10n * CENT },
+        { config: chiado(), fee: 2n * CENT, credits: 100n * CENT },
+      ]),
+      { defaultChain: 'base' },
+    );
+    expect(got).toMatchObject({
+      status: 'ok',
+      chainId: 84532,
+      payFrom: 'credits',
+      reason: 'default',
+    });
+  });
+
+  it('end to end through the selector: no balanceOf read on Base, Chiado credits picked', async () => {
+    const b = reader(base(), {
+      fee: USDC_FEE,
+      balance: () => 20_000_000n,
+      minGaslessDeposit: () => 5_000_000n,
+    });
+    const c = reader(chiado(), { fee: () => 3n * 10n ** 17n, credits: () => 10n ** 18n });
+    const got = await selectPayingChain([b.reader, c.reader], PAYER, { feeType: 'NOTARIZE' });
+    expect(got).toMatchObject({ status: 'ok', chainId: 10200, payFrom: 'credits' });
+    expect(b.calls.map((x) => x.fn).sort()).toEqual(['creditsOf', 'quote']);
   });
 });

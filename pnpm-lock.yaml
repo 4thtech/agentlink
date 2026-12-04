@@ -399,6 +399,9 @@ importers:
       '@4thtech-io/crypto':
         specifier: workspace:*
         version: link:../../packages/crypto
+      '@4thtech-io/occ-v2-abi':
+        specifier: workspace:*
+        version: link:../../packages/occ-v2-abi
     devDependencies:
       wrangler:
         specifier: 4.149.0
