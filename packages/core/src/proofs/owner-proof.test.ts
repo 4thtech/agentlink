@@ -628,6 +628,46 @@ describe('owner-started mark: no "Remember for this contact", cancel only voids 
         .prepare({ envelopeId, requestId: `req_cap_${'3'.padStart(12, '0')}` }),
     ).toMatchObject({ status: 'review', approvalId: ids[3] });
   });
+
+  it('round 2 L1: a new sheet also voids an earlier APPROVED, unused owner-started request of the envelope', async () => {
+    const { a, b } = await twoAgents();
+    const envelopeId = await sendText(a, b);
+    const other = await sendText(a, b, 'other');
+    const older = await preparedAndApproved(a, envelopeId, 'req_l1_older_000001');
+    const kept = await preparedAndApproved(a, other, 'req_l1_other_000001');
+    const review = await a.client
+      .ownerProof()
+      .prepare({ envelopeId, requestId: 'req_l1_newer_000001' });
+    expect(review).toMatchObject({ status: 'review' });
+    // The stored row is void (the read view reports an unscoped void row as `used`).
+    const rows = await approvalRows(a);
+    expect(rows.find((r) => r.approval_id === older)).toMatchObject({ status: 'void' });
+    expect(await a.client.approvalService.read(older)).not.toMatchObject({ status: 'approved' });
+    // Another envelope's approved sheet is untouched.
+    expect(rows.find((r) => r.approval_id === kept)).toMatchObject({ status: 'approved' });
+    expect(await a.client.approvalService.read(kept)).toMatchObject({ status: 'approved' });
+    // The older approved sheet can no longer be used: nothing signed, nothing charged.
+    expect(await a.client.ownerProof().send(older)).toEqual({ status: 'not_approved' });
+    expect(chain.calls.notarize).toBe(0);
+    expect(await ledger(a)).toHaveLength(0);
+  });
+
+  it('round 2 L2: two simultaneous sheets for one envelope leave exactly one open', async () => {
+    const { a, b } = await twoAgents();
+    const envelopeId = await sendText(a, b);
+    const reviews = await Promise.all(
+      [0, 1, 2].map((i) =>
+        a.client
+          .ownerProof()
+          .prepare({ envelopeId, requestId: `req_l2_race_${String(i).padStart(8, '0')}` }),
+      ),
+    );
+    for (const r of reviews) expect(r).toMatchObject({ status: 'review' });
+    const open = (await approvalRows(a)).filter(
+      (r) => r.status === 'pending' || r.status === 'approved',
+    );
+    expect(open).toHaveLength(1);
+  });
 });
 
 describe('fence (I-4): no MCP tool, tool schema or agent path reaches the owner flow', () => {

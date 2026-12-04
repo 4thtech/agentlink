@@ -83,7 +83,12 @@ import {
   type ReceiptTypeName,
   type RecordJson,
 } from '@4thtech-io/types';
-import { feeContextFromQuote, type ApprovalService, type PendingApproval } from '../approvals.js';
+import {
+  ApprovalNotAdmitted,
+  feeContextFromQuote,
+  type ApprovalService,
+  type PendingApproval,
+} from '../approvals.js';
 import type { IdempotencyRun } from '../idempotency.js';
 import {
   checkAndReserveProof,
@@ -664,6 +669,14 @@ const ALREADY_RECORDED: OwnerProofAlready = Object.freeze({ status: 'already_rec
 
 /** PROOF-ADD-OWN-a: the trigger that marks a request as the owner's own Add proof (04 §2.5.3). */
 const OWNER_STARTED = 'proofs.ownerStarted';
+/** How often the owner's Add proof write is tried when other requests keep appearing meanwhile. */
+const OWNER_PREPARE_ATTEMPTS = 5;
+
+/** The open (pending, or approved and not used) approval rows outside any commitment scope. */
+function openUnscopedApprovalsTx(tx: StoreTx): Row<'approvals'>[] {
+  return tx.select('approvals', { status: { in: ['pending', 'approved'] }, scope_json: null });
+}
+
 /** The only args of the owner's Add proof: never a chain or a parent. */
 const OWNER_PROOF_ARGS: ReadonlySet<string> = new Set(['envelopeId', 'requestReceipt']);
 
@@ -799,19 +812,22 @@ export class ProofService implements RecordLookup, CommitmentRecorder {
     return (await this.#voidOwnerApproval(approvalId)) > 0;
   }
 
-  /** PROOF-ADD-OWN-a: the pending (undecided) owner-started Add proof requests of an envelope. */
-  async #pendingOwnerProofs(envelopeId: string): Promise<string[]> {
-    const rows = await this.#ctx.store.transaction((tx) =>
-      tx.select('approvals', { status: 'pending', scope_json: null, signed_decision: null }),
-    );
-    const out: string[] = [];
+  /**
+   * PROOF-ADD-OWN-a: classifies the open approval rows (pending, or approved and not used) that
+   * `known` has not seen yet: true for an owner-started Add proof request of this envelope. The
+   * stored action is sealed, so this runs before the writing transaction; that transaction checks
+   * the open rows again and refuses when one appeared since (see #openOwnerProofsTx).
+   */
+  async #classifyOpenOwnerProofs(envelopeId: string, known: Map<string, boolean>): Promise<void> {
+    const rows = await this.#ctx.store.transaction((tx) => openUnscopedApprovalsTx(tx));
     for (const row of rows) {
+      if (known.has(row.approval_id)) continue;
       const action = await this.#deps.approvals.storedAction(row.approval_id);
-      if (isOwnerStartedProof(action) && action.args.envelopeId === envelopeId) {
-        out.push(row.approval_id);
-      }
+      known.set(
+        row.approval_id,
+        isOwnerStartedProof(action) && action.args.envelopeId === envelopeId,
+      );
     }
-    return out;
   }
 
   /** PROOF-ADD-OWN-a: whether this envelope has a live own Record (stored rows only, no chain read). */
@@ -970,25 +986,41 @@ export class ProofService implements RecordLookup, CommitmentRecorder {
     let claim: ((tx: StoreTx) => boolean) | undefined;
     if (owner?.mode === 'prepare') {
       // PROOF-ADD-OWN-a (Q2, recommended): the owner's Add proof always asks, even when Allowed.
-      // One open sheet per envelope: the earlier pending owner-started requests of this envelope are
-      // voided in the transaction that writes the new one (they take authority away only).
-      const earlier = await this.#pendingOwnerProofs(input.envelopeId);
-      return this.#deps.approvals.request(
-        {
-          action: approvalAction,
-          summary: ownerProofSummary(counterparty?.name ?? null, fee.usd),
-          insertedTx: (tx) => {
-            for (const id of earlier) {
-              tx.update(
-                'approvals',
-                { approval_id: id, status: 'pending', scope_json: null, signed_decision: null },
-                { status: 'void', decided_at: nowOf(this.#ctx) },
-              );
-            }
-          },
-        },
-        owner.run === undefined ? {} : { run: owner.run },
-      );
+      // One open sheet per envelope: the earlier owner-started requests of this envelope, pending or
+      // approved and not used, are voided in the transaction that writes the new one (they take
+      // authority away only). That transaction reads the open rows itself and is refused when one
+      // appeared that was not classified, so simultaneous sheets cannot both stay open; then the
+      // new rows are classified and it is tried again.
+      const known = new Map<string, boolean>();
+      for (let attempt = 1; ; attempt += 1) {
+        await this.#classifyOpenOwnerProofs(input.envelopeId, known);
+        try {
+          return await this.#deps.approvals.request(
+            {
+              action: approvalAction,
+              summary: ownerProofSummary(counterparty?.name ?? null, fee.usd),
+              admitTx: (tx) => openUnscopedApprovalsTx(tx).every((r) => known.has(r.approval_id)),
+              insertedTx: (tx, newId) => {
+                const at = nowOf(this.#ctx);
+                for (const r of openUnscopedApprovalsTx(tx)) {
+                  if (r.approval_id === newId || known.get(r.approval_id) !== true) continue;
+                  const where = { approval_id: r.approval_id, scope_json: null } as const;
+                  tx.update(
+                    'approvals',
+                    { ...where, status: 'pending' },
+                    { status: 'void', decided_at: at },
+                  );
+                  // An approved one keeps the time the owner decided it.
+                  tx.update('approvals', { ...where, status: 'approved' }, { status: 'void' });
+                }
+              },
+            },
+            owner.run === undefined ? {} : { run: owner.run },
+          );
+        } catch (e) {
+          if (!(e instanceof ApprovalNotAdmitted) || attempt >= OWNER_PREPARE_ATTEMPTS) throw e;
+        }
+      }
     }
     if (owner?.mode === 'run') {
       // Required and claimed whatever the rules say (the AI path below ignores it when Allowed).
