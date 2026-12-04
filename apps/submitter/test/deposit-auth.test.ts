@@ -1,10 +1,17 @@
 // M3-4b-t-3: `POST /v1/deposit-authorization` under Miniflare (07 §7; 05 §2.5; 04 §7; 12 §4.1).
 // Every request goes through the Worker's own fetch handler with its Durable Objects; each chain's
 // relay is the FakeRelay of fake-relay.ts (the relay's own checks are tested in packages/chain).
-// The test settings (vitest.config.ts) enable Base Sepolia and allow 12 requests per IP per hour;
-// the per-agent limit is the default, 5 per hour. Agents, nonces and IPs are distinct per test.
+// The test settings (vitest.config.ts) enable Base Sepolia and allow 12 requests per IP per hour,
+// 150 checked top-ups and 400 requests reaching the relay per hour across all IPs (not the
+// defaults, so the overrides are shown to apply); the per-agent limit is the default, 5 per hour. Agents, nonces and IPs are distinct per test.
 // Nothing here is a real key or signature.
-import { SELF, createExecutionContext, env as testEnv, runInDurableObject } from 'cloudflare:test';
+import {
+  SELF,
+  createExecutionContext,
+  env as testEnv,
+  runDurableObjectAlarm,
+  runInDurableObject,
+} from 'cloudflare:test';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { depositAuthorizationRequestBody, getChainConfig, type Hex } from '@4thtech-io/chain';
 import { encodeHex, encodeUtf8, sha256 } from '@4thtech-io/crypto';
@@ -119,6 +126,24 @@ function post(body: unknown, ip = newIp()): Promise<Response> {
 
 async function answer(res: Response): Promise<{ status: number; body: Record<string, unknown> }> {
   return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+}
+
+/** Sets a rate counter's window (SubmitterLimits) at `at` to `count`. */
+async function fillWindow(name: string, at: number, count: number): Promise<void> {
+  const stub = env.SUBMITTER_LIMITS.get(env.SUBMITTER_LIMITS.idFromName(name));
+  await runInDurableObject(stub, async (_i, state) => {
+    await state.storage.put('w', [Math.floor(at / 3600), count]);
+  });
+}
+
+/** A rate counter's count in the current hourly window (0 when none). */
+async function windowCount(name: string): Promise<number> {
+  const index = Math.floor(Date.now() / 1000 / 3600);
+  const stub = env.SUBMITTER_LIMITS.get(env.SUBMITTER_LIMITS.idFromName(name));
+  const stored = await runInDurableObject(stub, (_i, state) =>
+    state.storage.get<[number, number]>('w'),
+  );
+  return stored && stored[0] === index ? stored[1] : 0;
 }
 
 describe('the switch (SUBMITTER_DEPOSIT_AUTH_CHAINS)', () => {
@@ -414,12 +439,15 @@ describe('hardening (M3-4b-t-T3-b, IR-M3-4b-t-T3-1)', () => {
     expect(relay.sends).toHaveLength(1);
   });
 
-  it('does not use up the agent quota when the send fails', async () => {
+  it('does not use up the agent quota or the global cap when the send fails', async () => {
     const from = newAgent();
+    const global = await windowCount('dg');
     relay.failSend = true;
     for (let i = 0; i < 5; i += 1) {
       expect((await post(request({ from }))).status).toBe(503);
     }
+    expect(await windowCount(`d:${String(CHAIN_ID)}:${from}`)).toBe(0);
+    expect(await windowCount('dg')).toBe(global);
     relay.failSend = false;
     for (let i = 0; i < 5; i += 1) {
       expect((await post(request({ from }))).status).toBe(200);
@@ -450,29 +478,205 @@ describe('hardening (M3-4b-t-T3-b, IR-M3-4b-t-T3-1)', () => {
     expect(relay.checks).toHaveLength(0);
   });
 
-  it('caps the requests that reach the relay per hour across all IPs and agents', async () => {
+  it('caps the top-ups that pass every check per hour across all IPs and agents, at the configured value', async () => {
     const later = NOW + 7 * 86_400; // a fresh hourly window
     vi.setSystemTime(new Date(later * 1000));
-    const capped = { ...env, SUBMITTER_DEPOSIT_AUTH_REQUESTS_PER_HOUR: '3' } as SubmitterEnv;
-    const send = (body: unknown) =>
-      worker.fetch(
-        new Request(`${HOST}/v1/deposit-authorization`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json', 'cf-connecting-ip': newIp() },
-          body: typeof body === 'string' ? body : JSON.stringify(body),
-        }),
-        capped,
-        createExecutionContext(),
-      );
+    // SUBMITTER_DEPOSIT_AUTH_REQUESTS_PER_HOUR is 150 here (the default is 200): three left.
+    await fillWindow('dg', later, 147);
     const fresh = () => request({ validBefore: String(later + 900) });
-    expect((await send('not json')).status).toBe(400); // a malformed body is not counted
-    for (let i = 0; i < 3; i += 1) expect((await send(fresh())).status).toBe(200);
-    const res = await send(fresh());
+    expect((await post('not json')).status).toBe(400); // a malformed body is not counted
+    for (let i = 0; i < 3; i += 1) expect((await post(fresh())).status).toBe(200);
+    const res = await post(fresh());
     expect(res.status).toBe(429);
     expect(await res.json()).toEqual({ status: 'failed', error: 'rate_limited' });
     expect(Number(res.headers.get('retry-after'))).toBeGreaterThan(0);
-    expect(relay.checks).toHaveLength(3);
     expect(relay.sends).toHaveLength(3);
+    expect(await windowCount('dg')).toBe(150);
+  });
+});
+
+describe('cap accounting (M3-4b-t-T3-c)', () => {
+  const relayStub = () =>
+    env.SUBMITTER_DEPOSIT_RELAY!.get(
+      env.SUBMITTER_DEPOSIT_RELAY!.idFromName(`deposit:${String(CHAIN_ID)}`),
+    );
+  const digestOf = (req: ReturnType<typeof request>): string =>
+    encodeHex(sha256(encodeUtf8(JSON.stringify(depositAuthorizationRequestBody(req as never)))));
+
+  it('counts toward the global hourly cap only authorizations that pass every check', async () => {
+    const later = NOW + 14 * 86_400; // a fresh hourly window
+    vi.setSystemTime(new Date(later * 1000));
+    await fillWindow('dg', later, 148); // the cap is 150 here: two left
+    const fresh = (o: AuthOptions = {}) => request({ ...o, validBefore: String(later + 900) });
+    relay.checkAnswer = (r) =>
+      r.auth.r.endsWith('ff')
+        ? { ok: false, error: 'invalid_signature' }
+        : { ok: true, gasLimit: 90_000n };
+    for (let i = 0; i < 4; i += 1) {
+      const refused = fresh({ r: `0x${String(i).padStart(62, '4')}ff` as Hex });
+      expect(await answer(await post(refused))).toEqual({
+        status: 400,
+        body: { status: 'failed', error: 'invalid_signature' },
+      });
+    }
+    // An agent over its own limit is refused without counting either.
+    const busy = newAgent();
+    await fillWindow(`d:${String(CHAIN_ID)}:${busy}`, later, 5);
+    expect((await post(fresh({ from: busy }))).status).toBe(429);
+    expect((await post(fresh())).status).toBe(200);
+    expect((await post(fresh())).status).toBe(200);
+    const res = await post(fresh());
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ status: 'failed', error: 'rate_limited' });
+    expect(Number(res.headers.get('retry-after'))).toBeGreaterThan(0);
+    expect(relay.sends).toHaveLength(2);
+  });
+
+  it('gives an agent its count back when the global cap refuses it', async () => {
+    const later = NOW + 15 * 86_400;
+    vi.setSystemTime(new Date(later * 1000));
+    await fillWindow('dg', later, 150); // the cap here
+    const from = newAgent();
+    const fresh = () => request({ from, validBefore: String(later + 900) });
+    for (let i = 0; i < 6; i += 1) expect((await post(fresh())).status).toBe(429);
+    expect(await windowCount(`d:${String(CHAIN_ID)}:${from}`)).toBe(0);
+    expect(relay.sends).toHaveLength(0);
+  });
+
+  it('gives the counts back for a send cut off by a restart, on a repeat, and never sends it', async () => {
+    const later = NOW + 21 * 86_400;
+    vi.setSystemTime(new Date(later * 1000));
+    const from = newAgent();
+    const agentWindow = `d:${String(CHAIN_ID)}:${from}`;
+    const fresh = () => request({ from, validBefore: String(later + 900) });
+    for (let i = 0; i < 4; i += 1) expect((await post(fresh())).status).toBe(200);
+    const req = fresh();
+    // What a restart between the record and the send's answer leaves behind: the entry, marked as
+    // holding one count of the agent and of the route on this chain, and those counts.
+    await fillWindow(agentWindow, later, 5);
+    const global = (await windowCount('dg')) + 1;
+    await fillWindow('dg', later, global);
+    await runInDurableObject(relayStub(), async (_i, state) => {
+      await state.storage.put(`a:${req.auth.from}:${req.auth.nonce}`, {
+        d: digestOf(req),
+        at: later,
+        q: CHAIN_ID,
+      });
+    });
+    expect(await answer(await post(req))).toEqual({
+      status: 503,
+      body: { status: 'failed', error: 'unavailable' },
+    });
+    expect(await windowCount(agentWindow)).toBe(4);
+    expect(await windowCount('dg')).toBe(global - 1);
+    // Given back once only.
+    expect((await post(req)).status).toBe(503);
+    expect(await windowCount(agentWindow)).toBe(4);
+    expect((await post(fresh())).status).toBe(200);
+    expect((await post(fresh())).status).toBe(429);
+    expect(relay.sends).toHaveLength(5);
+    expect(relay.sends.some((s) => s.request.auth.nonce === req.auth.nonce)).toBe(false);
+  });
+
+  it('gives the counts back for a send cut off by a restart, on the next alarm', async () => {
+    const later = NOW + 28 * 86_400;
+    vi.setSystemTime(new Date(later * 1000));
+    const from = newAgent();
+    const agentWindow = `d:${String(CHAIN_ID)}:${from}`;
+    const fresh = () => request({ from, validBefore: String(later + 900) });
+    const req = fresh();
+    await fillWindow(agentWindow, later, 5);
+    const global = (await windowCount('dg')) + 1;
+    await fillWindow('dg', later, global);
+    await runInDurableObject(relayStub(), async (_i, state) => {
+      await state.storage.put(`a:${req.auth.from}:${req.auth.nonce}`, {
+        d: digestOf(req),
+        at: later,
+        q: CHAIN_ID,
+      });
+      await state.storage.setAlarm((later + 60) * 1000);
+    });
+    expect(await runDurableObjectAlarm(relayStub())).toBe(true);
+    expect(await windowCount(agentWindow)).toBe(4);
+    expect(await windowCount('dg')).toBe(global - 1);
+    // The entry stays, so that authorization is still never sent.
+    expect((await post(req)).status).toBe(503);
+    expect(await windowCount(agentWindow)).toBe(4);
+    expect((await post(fresh())).status).toBe(200);
+    expect(relay.sends).toHaveLength(1);
+    expect(relay.sends[0]?.request.auth.nonce).not.toBe(req.auth.nonce);
+  });
+
+  it('keeps the counts of a send that answered', async () => {
+    const later = NOW + 35 * 86_400;
+    vi.setSystemTime(new Date(later * 1000));
+    const from = newAgent();
+    const before = await windowCount('dg');
+    expect((await post(request({ from, validBefore: String(later + 900) }))).status).toBe(200);
+    await runInDurableObject(relayStub(), async (_i, state) => {
+      await state.storage.setAlarm((later + 60) * 1000);
+    });
+    await runDurableObjectAlarm(relayStub());
+    expect(await windowCount(`d:${String(CHAIN_ID)}:${from}`)).toBe(1);
+    expect(await windowCount('dg')).toBe(before + 1);
+  });
+
+  it('bounds the requests that reach the relay per hour across all IPs, checked or not, at the configured value', async () => {
+    const later = NOW + 42 * 86_400;
+    vi.setSystemTime(new Date(later * 1000));
+    const fresh = (o: AuthOptions = {}) => request({ ...o, validBefore: String(later + 900) });
+    // Refused by the Worker's own checks: never reaches the relay, not counted.
+    expect((await post(fresh({ to: `0x${'0b'.repeat(20)}` as Hex }))).status).toBe(400);
+    expect((await post('not json')).status).toBe(400);
+    expect(await windowCount('dc')).toBe(0);
+    // SUBMITTER_DEPOSIT_AUTH_CHECKS_PER_HOUR is 400 here (the default is 1000): two left.
+    await fillWindow('dc', later, 398);
+    relay.checkAnswer = { ok: false, error: 'invalid_signature' };
+    for (let i = 0; i < 2; i += 1) expect((await post(fresh())).status).toBe(400);
+    expect(relay.checks).toHaveLength(2);
+    relay.checkAnswer = { ok: true, gasLimit: 90_000n };
+    const res = await post(fresh());
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ status: 'failed', error: 'rate_limited' });
+    expect(Number(res.headers.get('retry-after'))).toBeGreaterThan(0);
+    // Refused before any chain read or send.
+    expect(relay.checks).toHaveLength(2);
+    expect(relay.sends).toHaveLength(0);
+    expect(await windowCount('dc')).toBe(400);
+  });
+
+  it('gives up on a send that never answers, keeps its entry and serves the next request', async () => {
+    const later = NOW + 49 * 86_400;
+    vi.setSystemTime(new Date(later * 1000));
+    const from = newAgent();
+    const agentWindow = `d:${String(CHAIN_ID)}:${from}`;
+    const fresh = () => request({ from, validBefore: String(later + 900) });
+    const global = await windowCount('dg');
+    const req = fresh();
+    relay.hangSend = true;
+    expect(await answer(await post(req))).toEqual({
+      status: 503,
+      body: { status: 'failed', error: 'unavailable' },
+    });
+    // Both counts are given back, once.
+    expect(await windowCount(agentWindow)).toBe(0);
+    expect(await windowCount('dg')).toBe(global);
+    relay.hangSend = false;
+    // The entry stays, so that authorization is never sent again (it may still land).
+    expect((await post(req)).status).toBe(503);
+    expect(await windowCount(agentWindow)).toBe(0);
+    relay.used = true;
+    expect((await post(req)).status).toBe(409);
+    relay.used = false;
+    // The queue is not held: the next request is served, and the alarm runs.
+    expect((await post(fresh())).status).toBe(200);
+    expect(relay.sends).toHaveLength(1);
+    expect(relay.sends[0]?.request.auth.nonce).not.toBe(req.auth.nonce);
+    await runInDurableObject(relayStub(), async (_i, state) => {
+      await state.storage.setAlarm((later + 60) * 1000);
+    });
+    expect(await runDurableObjectAlarm(relayStub())).toBe(true);
+    expect(await windowCount(agentWindow)).toBe(1);
   });
 });
 

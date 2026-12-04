@@ -89,6 +89,9 @@ export default defineConfig({
                 // M3-4b-t-3: gasless top-ups on (off by default in every deployed environment).
                 SUBMITTER_DEPOSIT_AUTH_CHAINS: '84532',
                 SUBMITTER_DEPOSIT_AUTH_IP_REQUESTS_PER_HOUR: '12',
+                // Not the defaults (200 and 1000), so the tests show each override is enforced.
+                SUBMITTER_DEPOSIT_AUTH_REQUESTS_PER_HOUR: '150',
+                SUBMITTER_DEPOSIT_AUTH_CHECKS_PER_HOUR: '400',
               },
             },
           }),

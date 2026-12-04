@@ -31,6 +31,8 @@ export class FakeRelay implements DepositRelayChain {
   failCheck = false;
   /** The send throws (an RPC outage while broadcasting). */
   failSend = false;
+  /** The send never answers (a node that accepts the connection and never replies). */
+  hangSend = false;
   /** Milliseconds each send waits before it answers (to overlap concurrent requests). */
   sendDelayMs = 0;
   /** The gas wallet's pending nonce, as the chain reports it. */
@@ -74,6 +76,7 @@ export class FakeRelay implements DepositRelayChain {
   }
 
   async send(request: DepositAuthorizationRequest, options: SendOptions): Promise<Hex> {
+    if (this.hangSend) await new Promise<never>(() => undefined);
     if (this.sendDelayMs > 0) await new Promise((r) => setTimeout(r, this.sendDelayMs));
     if (this.failSend) throw new Error('rpc down');
     this.counter += 1;
