@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 // PROOF-LIST-DETAIL: the designed proofs list and the proof detail (audit P4, P5; 11 §5; I-5).
 // No network: a fake fetch answers; Check and Save are mocked routes.
-import { readFileSync } from 'node:fs';
 import { act, createElement as h } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApiClient } from '../../api/client.js';
 import { parseList } from './data.js';
 import { ProofsPage, type ProofsPageProps } from './index.js';
+import proofsCss from './proofs.css?raw';
 import { PROOFS_STRINGS as S, whatLabel } from './strings.js';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -323,8 +323,7 @@ describe('0.5.22 preview polish', () => {
   });
 
   it('RED (expected): the table cell nowrap is scoped, so the credits box wraps', () => {
-    const css = readFileSync(`${process.cwd()}/src/pages/proofs/proofs.css`, 'utf8');
-    expect(css).toMatch(/\.pf-table \.pf-details\s*\{[^}]*nowrap/);
-    expect(css).not.toMatch(/(^|\n)\.pf-details\s*\{[^}]*nowrap/);
+    expect(proofsCss).toMatch(/\.pf-table \.pf-details\s*\{[^}]*nowrap/);
+    expect(proofsCss).not.toMatch(/(^|\n)\.pf-details\s*\{[^}]*nowrap/);
   });
 });
