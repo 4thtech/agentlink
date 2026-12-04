@@ -2,8 +2,10 @@
 // topup-ux.md 3c; 11 §5.6; 12 §4.4; 04 §2.5).
 //
 // - The default view stays plain (UX north star): "Add credits" and "Withdraw credits" buttons only.
-//   The agent's address, the QR code, the coin and the network appear only inside Add credits, which
-//   the owner opens, because the sender's app asks for them (topup-ux.md 3c; D-117 B).
+//   The agent's address, the coin and the network appear only inside Add credits, which the owner
+//   opens, because the sender's app asks for them (topup-ux.md 3c; D-117 B). The QR code and Copy
+//   account also show on the credits card while credits are $0 (owner decision, 4 Dec); with
+//   credits they stay inside Add credits.
 // - The QR code ships only with crediting: Add credits exists only where the server offers the
 //   agent's address and a way to turn received funds into credits (the Gnosis test network).
 // - Turning funds into credits and withdrawing are owner operations: a confirm screen with the amount

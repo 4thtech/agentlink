@@ -1,5 +1,6 @@
 // Add credits with Base USDC (M3-4b-t-T4-d; 11 §5, §6.7; b11 §19.6, §23 tracker; D-116: the same
-// panel and three-step tracker as Add credits, nothing new drawn).
+// panel and three-step tracker as Add credits, nothing new drawn). At $0 the credits card shows
+// the same QR code, Copy account and privacy note inline (owner decision, 4 Dec).
 //
 // "Send test USDC to this account [Copy]" → "Arrived · $20.00" → [Add $20.00 to your credits] →
 // the existing confirm screen (Touch ID or master code) → "Adding to your credits…" → "Added to

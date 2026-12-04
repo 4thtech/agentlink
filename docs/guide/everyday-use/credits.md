@@ -33,6 +33,7 @@ When AgentLink moves to main networks, credits will be a prepaid balance in US d
 - You set a daily limit. Above it, your AI asks you.
 - Unused credits can be withdrawn. 4thTech cannot move or freeze them. (The companies behind some digital dollars can; see [Pricing](../pricing.md#advanced-what-digital-dollars-means).)
 - AgentLink picks where to record proof. You never need to choose a network.
+- At $0, the credits card shows the QR code of your account and **Copy account** right on the card; with credits, they are inside **Add credits**.
 - Adding credits is public. The account you add credits from is publicly linked to your AgentLink ID. For more privacy, use free test credits or a separate account only for AgentLink.
 
 ## Who holds what

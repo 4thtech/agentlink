@@ -434,7 +434,7 @@ const PRIVACY =
   'The account you add credits from is publicly linked to your AgentLink ID. For more privacy, use free test credits or a separate account only for AgentLink.';
 describe('the QR code on the credits card at $0 (owner decision, 4 Dec)', () => {
   const card = (): Element | null => host.querySelector('.al-credits');
-  const expectOnCard = (line: string): void => {
+  const expectOnCard = (line: string, add = 'Add credits'): void => {
     const qr = card()?.querySelector('svg[aria-label]');
     expect(qr?.getAttribute('aria-label')).toBe('QR code of your ID number');
     expect(qr?.getAttribute('data-value')).toBe(AGENT);
@@ -445,7 +445,7 @@ describe('the QR code on the credits card at $0 (owner decision, 4 Dec)', () => 
     // The rest of the card stays.
     expect(card()?.textContent).toContain('0 proofs left');
     expect(button('Get free test credits')).toBeDefined();
-    expect(button('Add credits')).toBeDefined();
+    expect(button(add)).toBeDefined();
   };
   it('Base USDC available: QR, Copy account, the Base line and the privacy note', async () => {
     await mount();
@@ -453,7 +453,10 @@ describe('the QR code on the credits card at $0 (owner decision, 4 Dec)', () => 
   });
   it('only the manual method: QR, Copy account, the test-credits line and the privacy note', async () => {
     await mount({ [TOP_UP]: topUp(GNOSIS) });
-    expectOnCard('Send test xDAI from the Gnosis test network to the account below');
+    expectOnCard(
+      'Send test xDAI from the Gnosis test network to the account below',
+      'Under the hood · Add test credits manually',
+    );
   });
   it('opening Add credits does not show a second QR code', async () => {
     await mount();

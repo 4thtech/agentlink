@@ -45,6 +45,8 @@ You rarely need this: free test credits cover your proofs. If you want more test
 
 <figure><img src="../../assets/screens/credits-add-manually.webp" alt="Proofs & credits with no proofs yet: the Test credits card with 0 proofs left, "Your first proof adds free test credits automatically.", and Under the hood · Add test credits manually opened, with Add credits."><figcaption><p>Under the hood · Add test credits manually, under the credits card.</p></figcaption></figure>
 
+While you have $0 in credits, the credits card itself shows the QR code of your account, **Copy account**, one line on what to send and the privacy note, so you can scan or copy without opening anything. With credits, they sit inside **Add credits**.
+
 **Add credits** shows the network and the coin to send (test xDAI), your ID number with a QR code, and **Copy account** next to it. It also tells you how much to send:
 
 - "One proof costs …", from the network's current price.
