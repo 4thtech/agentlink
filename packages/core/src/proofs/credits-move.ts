@@ -38,6 +38,7 @@ import type { OwnerActionRefusal } from '../owner-action.js';
 import type { OwnerActions } from '../owner-actions.js';
 import {
   GASLESS_TOPUP_LIMIT_PER_HOUR,
+  heldByUnconfirmed,
   runGaslessTopUp,
   type GaslessApprovalPort,
   type GaslessTopUpResult,
@@ -209,8 +210,7 @@ const refusedWith = (reason: CreditsMoveRefusal): CreditsMoveResult =>
   Object.freeze({ status: 'refused', reason });
 const failedWith = (
   reason: 'no_funds_for_fee' | 'reverted' | 'unavailable' | 'not_credited',
-): CreditsMoveResult =>
-  Object.freeze({ status: 'failed', reason });
+): CreditsMoveResult => Object.freeze({ status: 'failed', reason });
 
 /** A top-up chain of this runtime: listed, a testnet, with direct mode and the native fee token. */
 function topUpChain(platform: ProofsPlatform, chainId: number): ProofChain | undefined {
@@ -348,13 +348,16 @@ async function readUsdcTopUp(
     if (typeof balance !== 'bigint' || typeof credits !== 'bigint') throw new Error('bad read');
     const decimals = deployment.decimals;
     const below = balance > 0n && balance < bounds.min;
+    // A signed authorization not yet seen credited may still move its amount: never offer it twice.
+    const held = heldByUnconfirmed(platform, agentId, nowOf(ctx));
+    const spendable = balance > held ? balance - held : 0n;
     return Object.freeze({
       ...head,
       method: 'gasless' as const,
       available: true as const,
       token: 'USDC' as const,
       received: amountOf(platform, balance, decimals),
-      addable: amountOf(platform, usdcTopUpAddable(balance, bounds), decimals),
+      addable: amountOf(platform, usdcTopUpAddable(spendable, bounds), decimals),
       belowMinimum: below,
       shortfall: amountOf(platform, below ? bounds.min - balance : 0n, decimals, 'up'),
       minimum: amountOf(platform, bounds.min, decimals, 'up'),
@@ -455,7 +458,10 @@ async function prepare(
   } as const;
 }
 
-type Prepared = Exclude<Awaited<ReturnType<typeof prepare>>, { result: unknown } | { gasless: true }>;
+type Prepared = Exclude<
+  Awaited<ReturnType<typeof prepare>>,
+  { result: unknown } | { gasless: true }
+>;
 
 async function sendOnce(
   deps: CreditsMoveDeps,
@@ -587,7 +593,8 @@ function usdcOutcome(result: GaslessTopUpResult): CreditsMoveResult {
         case 'unavailable':
           return failedWith('unavailable');
         default:
-          // Signed, but the submitter would not take it: nothing was credited or taken.
+          // Signed, and the submitter did not confirm taking it. It may still be redeemed until it
+          // expires (at most 15 minutes), so the gasless step keeps its amount held until then.
           return failedWith('not_credited');
       }
     default:

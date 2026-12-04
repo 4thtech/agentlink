@@ -16,7 +16,9 @@
 //    registry has GASLESS_TOPUP_ENABLED false (`gasless_unavailable`), before any chain read;
 // 3. Base Sepolia USDC only, $5 to $50 (owner decision 2026-10-23), checked before signing;
 // 4. one top-up at a time per agent in this process, and never above the agent's USDC balance less
-//    what its unconfirmed authorizations still may move;
+//    what its unconfirmed authorizations still may move. Every authorization is held from the
+//    moment it is signed until `creditsOf` shows it or it expires, whatever the submitter answered:
+//    a refusal, `already_used` on a failover or a timeout does not prove it will never be redeemed;
 // 5. records the approval's nonce in `owner_action_nonces` before signing, in the same store
 //    transaction that counts the agent's approved top-ups of the last hour (at most 5, every
 //    approved attempt counts, owner decision 2026-10-23). One approval gives at most one
@@ -123,7 +125,10 @@ export type GaslessTopUpResult =
   | { readonly status: 'refused'; readonly reason: GaslessTopUpRefusal }
   /** The local limit: seconds until another approved top-up may run. */
   | { readonly status: 'refused'; readonly reason: 'rate_limited'; readonly retryAfter: number }
-  /** Signed, but not credited: the submitter refused it, or it never reached one. */
+  /**
+   * Signed, but not confirmed: the submitter refused it, or it never reached one. It may still be
+   * redeemed until it expires (at most 15 minutes), so its amount stays held until then.
+   */
   | { readonly status: 'failed'; readonly reason: GaslessTopUpFailure };
 
 const refused = (reason: GaslessTopUpRefusal): GaslessTopUpResult =>
@@ -137,6 +142,16 @@ interface Flight {
   readonly reserved: Map<string, { readonly amount: bigint; readonly validBefore: number }[]>;
 }
 const flights = new WeakMap<ProofsPlatform, Flight>();
+
+/**
+ * What the agent's signed, unconfirmed authorizations may still move at `now` (each held from its
+ * signature until it is seen credited or expires). The top-up view subtracts it from what one tap
+ * adds, so a possibly-landing authorization is never offered twice.
+ */
+export function heldByUnconfirmed(platform: ProofsPlatform, agentId: string, now: number): bigint {
+  const list = flights.get(platform)?.reserved.get(agentId) ?? [];
+  return list.reduce((sum, r) => (r.validBefore > now ? sum + r.amount : sum), 0n);
+}
 
 function flightOf(platform: ProofsPlatform): Flight {
   let flight = flights.get(platform);
@@ -455,6 +470,13 @@ async function signAndSend(
   const bad = checkBuilt(request, { chainId: params.chainId, deployment, agentId, amount, now });
   if (bad !== undefined) return failed(bad);
 
+  // Held from here, whatever the submitter answers: a refusal, `already_used` on a failover or a
+  // timeout does not prove the authorization will never be redeemed before it expires.
+  const entry = Object.freeze({ amount, validBefore: Number(request.auth.validBefore) });
+  const held = flight.reserved.get(agentId);
+  if (held === undefined) flight.reserved.set(agentId, [entry]);
+  else held.push(entry);
+
   let answer: DepositAuthAnswer;
   try {
     answer = await port.submit(request);
@@ -478,8 +500,6 @@ async function signAndSend(
   }
 
   // Untrusted answer: the credit counts only once `creditsOf` shows it.
-  const entry = Object.freeze({ amount, validBefore: Number(request.auth.validBefore) });
-  flight.reserved.get(agentId)?.push(entry);
   const poll = deps.poll ?? DEFAULT_POLL;
   const sleep =
     deps.poll?.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));

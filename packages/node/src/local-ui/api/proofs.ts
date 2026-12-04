@@ -45,7 +45,10 @@
 //   `{chainId: 84532, token: 'USDC', amount}` for exactly the `addable` the page showed, and only
 //   while a top-up is left this hour (else 429 before signing). Core verifies, records the nonce and
 //   has the agent key sign; `done` only once the credits rose on chain. Answers are fixed words:
-//   `{status: done | pending | rate_limited | unavailable | refused, code?, retryAfter?}`.
+//   `{status: done | pending | rate_limited | unavailable | refused, code?, retryAfter?}`; a
+//   refusal before signing is `{status: 'refused', code}` too (`amount_changed` when the amount is
+//   not the `addable` shown, else `not_accepted`). The central presence gate answers any route that
+//   signed nothing with 409 `{status: 'refused'}` (fail closed), so over HTTP those carry no code.
 //
 // PROOF-LIST-DETAIL (08 §1 Proofs; 07 §8; 04 §4; I-5, I-7): the list's detail and its two actions.
 // - A list row also carries: `id`, the record ID's 32 bytes as base64url (an opaque handle for the
@@ -946,9 +949,7 @@ function usdcMoveAnswer(result: CreditsMoveResult): LocalUiResult {
           return usdcRefused('not_accepted');
       }
     case 'failed':
-      return result.reason === 'not_credited'
-        ? usdcRefused('not_credited', 502)
-        : USDC_UNAVAILABLE;
+      return result.reason === 'not_credited' ? usdcRefused('not_credited', 502) : USDC_UNAVAILABLE;
     default:
       return USDC_UNAVAILABLE;
   }
@@ -972,9 +973,12 @@ async function addUsdc(
     (c): c is UsdcReady =>
       c.chainId === USDC_NETWORK && c.method === 'gasless' && c.available === true,
   );
-  if (chain === undefined) return MOVE_REFUSED;
+  if (chain === undefined) return usdcRefused('not_accepted');
   const shown = moneyOf(chain.addable);
-  if (shown === undefined || shown.amount === '0' || shown.amount !== amount) return MOVE_REFUSED;
+  // Not what the page showed (or nothing to add any more): the page reads again.
+  if (shown === undefined || shown.amount === '0' || shown.amount !== amount) {
+    return usdcRefused('amount_changed');
+  }
   if (!Number.isSafeInteger(chain.limitLeftThisHour) || chain.limitLeftThisHour <= 0) {
     return usdcAnswer(429, { status: 'rate_limited' });
   }
@@ -995,7 +999,7 @@ async function addUsdc(
     'AgentLink pays the network cost of adding it.',
   ];
   const [signature] = await owner.sign({ lines }, [{ kind: 'owner-action', action }]);
-  if (signature?.kind !== 'owner-action') return MOVE_REFUSED;
+  if (signature?.kind !== 'owner-action') return usdcRefused('not_accepted');
   return usdcMoveAnswer(await port.addReceivedFunds(signature.signed));
 }
 

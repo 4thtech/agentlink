@@ -158,7 +158,7 @@ async function world(
     creditOnSubmit: true,
     failReads: false,
     answer: { status: 'submitted' } as DepositAuthAnswer,
-  } as unknown as World & { -readonly [K in keyof World]: World[K] };
+  } as unknown as { -readonly [K in keyof World]: World[K] };
   w.sign712 = vi.spyOn(keyStore, 'sign712');
 
   const read = <T>(value: () => T) =>
