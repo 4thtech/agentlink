@@ -19,6 +19,7 @@ import { KeychainOwnerKeyStore } from '../owner-keystore.js';
 import type { LocalUiAssets } from './context.js';
 import { LocalUiRouteRegistry } from './routes.js';
 import { PROOF_ADD_PATHS, proofsAddRoutes } from './api/proofs-add.js';
+import { FREE_CREDITS_PATH, proofsFreeCreditsRoute } from './api/proofs.js';
 
 let world: OwnerWorld;
 beforeAll(async () => {
@@ -39,6 +40,7 @@ afterEach(async () => {
 async function harness() {
   const routes = new LocalUiRouteRegistry();
   for (const route of proofsAddRoutes) routes.register(route);
+  routes.register(proofsFreeCreditsRoute);
   const applied: unknown[] = [];
   const source: ApprovalServerSource = {
     context: () => Promise.resolve({ agent: world.agentId, owner: world.owner }),
@@ -150,6 +152,34 @@ describe('PROOF-ADD-OWN-a: the Add proof routes behind the terms-answer gate', (
   });
 });
 
+describe('free test credits: the mark kind behind the page session', () => {
+  it('reaches the handler with an empty body and no presence (here: not set up)', async () => {
+    const h = await harness();
+    const res = await h.post(FREE_CREDITS_PATH, new Uint8Array(0));
+    expect(res.status).toBe(409);
+    expect(JSON.parse(res.body)).toEqual({ error: 'not_set_up' });
+  });
+
+  it.each([
+    ['no CSRF header', {}, ['X-AgentLink-CSRF']],
+    ['no session cookie', {}, ['Cookie']],
+    ['another Origin', { Origin: 'http://evil.example' }, []],
+    ['cross-site fetch', { 'Sec-Fetch-Site': 'cross-site' }, []],
+    ['a presence header', { 'X-AgentLink-Presence': 'passkey' }, []],
+  ] as const)('refuses %s before the handler', async (_name, extra, omit) => {
+    const h = await harness();
+    const res = await h.post(FREE_CREDITS_PATH, new Uint8Array(0), extra, omit);
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(res.body).not.toContain('not_set_up');
+  });
+
+  it('refuses a body and a query', async () => {
+    const h = await harness();
+    expect((await h.post(FREE_CREDITS_PATH, json({}))).status).toBe(400);
+    expect((await h.post(`${FREE_CREDITS_PATH}?chain=1`, new Uint8Array(0))).status).toBe(400);
+  });
+});
+
 describe('PROOF-ADD-OWN-a: no MCP path (I-4)', () => {
   it('no MCP source names the Add proof routes or the owner proof flow', () => {
     const here = path.dirname(fileURLToPath(import.meta.url));
@@ -167,6 +197,7 @@ describe('PROOF-ADD-OWN-a: no MCP path (I-4)', () => {
     for (const file of files) {
       const text = readFileSync(file, 'utf8');
       expect(text).not.toContain('/api/ui/proofs/add');
+      expect(text).not.toContain('/api/ui/proofs/free-credits');
       expect(text).not.toMatch(/ownerProof|OwnerProof|owner-proof|prepareOwnerProof|runOwnerProof/);
     }
   });
