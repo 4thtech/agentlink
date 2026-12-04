@@ -6,10 +6,13 @@
 // test network now, D-123), "Add credits" opens the address, its QR code and the privacy note, and
 // "Withdraw credits" returns credits to the agent's own account; both changes are owner operations
 // behind a confirm screen and the master code (top-up.tsx). Elsewhere the not-available line stays.
+// Owner decision (4 Dec): at $0 the card itself shows the QR code, Copy account, one line on what
+// to send and the privacy note; with credits they stay inside Add credits.
 // UX2-e2: inside Add credits, the three-step tracker (B-11 §23) replaces "Waiting for your credits…".
 // On load the page only reads.
 import {
   Button,
+  CopyButton,
   EmptyState,
   Icon,
   PAY_CONFIRM_STRINGS,
@@ -30,6 +33,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { createApiClient, type ApiClient, type ApiResult } from '../../api/client.js';
 import { AddCreditsPanel, ConfirmMove, useAddCreditsTracker, type Move } from './top-up.js';
+import { QrCode } from './qr.js';
 import { AddBasePanel } from './top-up-gasless.js';
 import { claimFreeCredits } from './top-up-gasless-api.js';
 import { PAGE_TITLES } from '../../strings.js';
@@ -277,12 +281,18 @@ function CreditsRing({ proofs, balance }: { proofs: number; balance: string }): 
   );
 }
 
+/** "$0.00" (the checked `$N.NN` balance shape) is no credits at all. */
+const isZeroBalance = (balance: string): boolean => Number(balance.replace(/[^0-9.]/g, '')) === 0;
+
 function CreditsCard({
   credits,
   actions,
   free,
+  receive,
 }: {
   credits: CreditsState;
+  /** Owner decision (4 Dec): at $0 the account to send to shows on the card, QR code first. */
+  receive?: { readonly address: string; readonly line: string } | undefined;
   /** 0.5.21 owner feedback: the one clear action at $0 on test credits. */
   free?: { readonly busy: boolean; readonly line?: string | undefined; readonly onGet: () => void };
   /** Add credits and Withdraw credits, when the agent can be paid (M1-11c-a4c). */
@@ -341,6 +351,24 @@ function CreditsCard({
         <p className="al-text-body-sm" role="status">
           {free.line}
         </p>
+      )}
+      {receive === undefined ||
+      credits.proofsLeft !== 0 ||
+      !isZeroBalance(credits.balance) ? null : (
+        <div className="pf-details" role="group" aria-label={S.detailsLabel}>
+          <p className="al-text-body-sm">{receive.line}</p>
+          <QrCode value={receive.address} label={S.qrLabel} exposeValue />
+          <div className="pf-address-row">
+            <CopyButton
+              text={receive.address}
+              variant="secondary"
+              label={S.copyAddress}
+              copiedLabel={S.copied}
+              failedLabel={S.copyFailed}
+            />
+          </div>
+          <p className="al-text-caption al-muted">{S.privacy}</p>
+        </div>
       )}
       {/* X-6 until a network takes funds at the agent's address (M1-11c-a4c, D-123). */}
       {actions ??
@@ -728,6 +756,15 @@ export function ProofsPage({ api: given }: ProofsPageProps = {}): ReactElement {
           <CreditsCard
             credits={credits}
             actions={actions}
+            receive={
+              panel !== 'none' || move !== undefined
+                ? undefined
+                : gnet?.available === true
+                  ? { address: gnet.address, line: S.baseIntro }
+                  : net?.available === true
+                    ? { address: net.address, line: S.addCreditsIntro }
+                    : undefined
+            }
             {...(testNet ? { free: { busy: free.busy, line: free.line, onGet: getFree } } : {})}
           />
           {notice === undefined ? null : (
