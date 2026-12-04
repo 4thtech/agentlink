@@ -10,7 +10,9 @@
 //   NOTE: the node route below is not built yet (it is the same `freeCredits` port as terms.ts);
 //   until it exists the button answers "couldn't get free test credits right now".
 import type { ApiClient, OwnerApiResult } from '../../api/client.js';
+import { TOP_UP_PATH, gaslessNetwork, parseTopUp } from './data.js';
 import { PROOFS_STRINGS as S } from './strings.js';
+import type { GaslessReady } from './top-up.js';
 
 /** Where the free test credits claim lives (a node card adds it; see the T4-d report). */
 export const FREE_CREDITS_PATH = '/api/ui/proofs/free-credits';
@@ -69,7 +71,37 @@ export function gaslessOutcome(res: OwnerApiResult): { text: string; done: boole
   }
 }
 
-export type FreeCredits = 'added' | 'paused' | 'failed';
+/**
+ * The app's owner gate answers a route that signed nothing with a plain 409 `{status:'refused'}` and
+ * no code. Only then is the page read again to tell why (the gate itself stays as it is).
+ */
+export function isPlainRefusal(res: OwnerApiResult): boolean {
+  if (res.kind !== 'answer' || res.status !== 409) return false;
+  return wordOf(res.data) === 'refused' && codeOf(res.data) === undefined;
+}
+
+export interface RefusalReason {
+  readonly text: string;
+  /** The page's current view when the amount changed: step 2 shows it again, to add again. */
+  readonly changed?: GaslessReady;
+}
+
+/** Re-reads the page after a plain refusal and picks the matching existing line. */
+export async function explainPlainRefusal(api: ApiClient, sent: string): Promise<RefusalReason> {
+  try {
+    const res = await api.get(TOP_UP_PATH);
+    const net = res.kind === 'ok' ? gaslessNetwork(parseTopUp(res.data)) : undefined;
+    if (net !== undefined && net.available) {
+      if (net.limitLeftThisHour === 0) return { text: S.baseLimit };
+      if (net.addable.amount !== sent) return { text: S.baseAmountChanged, changed: net };
+    }
+  } catch {
+    // The usual sentence below.
+  }
+  return { text: S.baseRefused };
+}
+
+export type FreeCredits ='added' | 'paused' | 'failed';
 
 /** Asks for the free test credits once; the answer is one fixed word. */
 export async function claimFreeCredits(api: ApiClient): Promise<FreeCredits> {

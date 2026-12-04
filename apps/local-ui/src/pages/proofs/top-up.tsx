@@ -59,7 +59,7 @@ import {
   type TopUpAnswer,
   type TopUpNetwork,
 } from './data.js';
-import { gaslessOutcome } from './top-up-gasless-api.js';
+import { explainPlainRefusal, gaslessOutcome, isPlainRefusal } from './top-up-gasless-api.js';
 import { QrCode } from './qr.js';
 import {
   NETWORK_NAMES,
@@ -187,6 +187,8 @@ export type TrackEvent =
   | { readonly type: 'armed'; readonly balance: string | undefined }
   /** The owner operation succeeded (submitted, not added). */
   | { readonly type: 'submitted'; readonly now: number }
+  /** Nothing was signed and the amount to add is now another: Arrived shows the new read. */
+  | { readonly type: 'changed'; readonly net: AnyNetwork; readonly now: number }
   | { readonly type: 'stop' }
   | { readonly type: 'resume'; readonly now: number };
 
@@ -253,6 +255,9 @@ export function track(s: Track, e: TrackEvent): Track {
     case 'submitted':
       if (s.step !== 'arrived') return s;
       return { ...s, step: 'adding', since: e.now, lastAt: e.now, failed: false, stopped: false };
+    case 'changed':
+      if (s.step !== 'arrived' || !e.net.available) return s;
+      return { ...s, arrived: e.net, failed: false, lastAt: e.now };
     case 'credits': {
       if (s.step !== 'adding') return s;
       if (e.balance === undefined) return { ...s, failed: true, lastAt: e.now };
@@ -309,6 +314,8 @@ export interface AddCreditsTracker {
   submitted(): void;
   /** After checking stopped: one read at once, and checking starts over. */
   checkAgain(): void;
+  /** The amount to add changed before anything was signed: show the new read on Arrived. */
+  changed(net: AnyNetwork): void;
 }
 
 /**
@@ -419,7 +426,10 @@ export function useAddCreditsTracker(
   const checkAgain = useCallback(() => {
     setState((s) => (s === undefined ? s : track(s, { type: 'resume', now: Date.now() })));
   }, []);
-  return { state, hidden, start, arm, submitted, checkAgain };
+  const changed = useCallback((net: AnyNetwork) => {
+    setState((s) => (s === undefined ? s : track(s, { type: 'changed', net, now: Date.now() })));
+  }, []);
+  return { state, hidden, start, arm, submitted, checkAgain, changed };
 }
 
 // ---- UX2-e2: the tracker's look -------------------------------------------------------------------
@@ -852,7 +862,7 @@ export function ConfirmMove({
   readonly move: Move;
   readonly onClose: () => void;
   /** `ok`: the owner operation went through (submitted; for credits, not yet added). */
-  readonly onDone: (line: string, ok: boolean) => void;
+  readonly onDone: (line: string, ok: boolean, changed?: GaslessReady) => void;
   /** FB-8 (P-5) seams: the stored passkey on this computer, and the one gesture. */
   readonly passkey?: () => Promise<PasskeyInfo | undefined>;
   readonly gesture?: (info: PasskeyInfo) => Promise<PresenceProof | undefined>;
@@ -892,8 +902,17 @@ export function ConfirmMove({
           ? { native: true as const }
           : { passkey: proof.gesture };
     void api.owner(deposit ? TOP_UP_PATH : WITHDRAW_PATH, input, presence).then((res) => {
+      const gasless = move.net.method === 'sponsored';
+      if (gasless && deposit && isPlainRefusal(res)) {
+        // The gate hides why nothing was signed: read the page again and say the matching line.
+        void explainPlainRefusal(api, move.money.amount).then((why) => {
+          setBusy(false);
+          onDone(why.text, false, why.changed);
+        });
+        return;
+      }
       setBusy(false);
-      const out = outcomeLine(res, move.net.method === 'sponsored');
+      const out = outcomeLine(res, gasless);
       if (out.done) onDone(out.text, out.ok);
       else if (proof.kind === 'passkey' && res.kind === 'presence_rejected') {
         setLine(C.presenceRejected);
