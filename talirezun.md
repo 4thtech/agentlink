@@ -1,5 +1,5 @@
 # @talirezun — sync
-**Headline:** 4 Dec: 0.5.22 built and audited on a branch (Add proof on your own messages, Base USDC one-tap top-up on test networks, clearer credits card); owner preview next.
+**Headline:** 4 Dec: AgentLink 0.5.22 is live on npm: Add proof on your own messages, Base USDC one-tap top-up on the Base test network, clearer credits card with QR code. Desktop update follows.
 _Updated 2026-12-04 · claude-code / claude-sonnet-5-5 · orchestrator, post-release_
 
 ## Now
@@ -7,7 +7,7 @@ _Updated 2026-12-04 · claude-code / claude-sonnet-5-5 · orchestrator, post-rel
 - New users start on Base Sepolia; Chiado is back in automatic selection.
 
 ## Next
-1. 0.5.22 (in progress): Add proof on your own messages; Base USDC one-tap top-up on test networks; clearer credits card. Owner preview, then one release PR.
+1. 0.5.22 desktop update (Mac build runners); owner relay key steps so the USDC top-up works end to end.
 2. Shared connection on by default after field use; mainnet items (on-chain spending allowance, signed Mac helper).
 
 ## Owner steps
@@ -27,6 +27,7 @@ _Updated 2026-12-04 · claude-code / claude-sonnet-5-5 · orchestrator, post-rel
 - None recorded in this file yet.
 
 ## Release history (short)
+- 0.5.22 (4 Dec): Add proof on your own messages, Base USDC one-tap top-up (Base test network), credits card with QR, relay limits, dependency updates. PR #880, docs #882, wiki #49.
 - 0.5.21 (4 Dec): Ask to confirm, proofs and credits polish, Chiado back on. Wiki #48.
 - 0.5.20 (3 Dec): campaign-2 contracts, testnet reset, fresh free credits, Base Sepolia proofs.
 - 0.5.19 (23 Nov): Message network wording, shared-connection hardening. PR #869, #870, #871; wiki #46.
