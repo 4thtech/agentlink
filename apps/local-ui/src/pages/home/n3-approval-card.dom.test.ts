@@ -26,6 +26,7 @@ import { DESKTOP_MARKER } from '../../presence/desktop.js';
 import { SaveFile } from '../inbox/save.js';
 import type { SaveApi, SavePresence } from '../inbox/save-api.js';
 import { HomeApprovals } from './home-approvals.js';
+import { holdSheetApproval } from './sheet-approvals.js';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -494,6 +495,40 @@ describe('OWNERSTEP-LEFT: the Inbox Save is one step', () => {
     await settle();
     await click('Save with Touch ID');
     expect(sent).toEqual([{ kind: 'native' }]);
+  });
+});
+
+describe('0.5.22 preview: a request the owner is deciding in an open sheet is not on Home', () => {
+  // The owner started it in the app (Add proof, Ask to confirm): the sheet and its pay sheet own it.
+  // A second approval card on Home ("Deny with Touch ID", Review) was a confusing duplicate path.
+  it('hides a request held by an open sheet and shows it again once the sheet lets go', async () => {
+    const owned = item('S', { paid: true, summary: 'Record a proof' });
+    const release = holdSheetApproval(owned.approvalId);
+    try {
+      await mount([owned]);
+      expect(host.textContent).not.toContain('Record a proof');
+      expect(buttons()).toHaveLength(0);
+    } finally {
+      await act(async () => {
+        release();
+      });
+    }
+    await settle();
+    expect(host.textContent).toContain('Record a proof');
+  });
+
+  it('other requests still show while a sheet holds one', async () => {
+    const owned = item('S', { paid: true, summary: 'Record a proof' });
+    const release = holdSheetApproval(owned.approvalId);
+    try {
+      await mount([owned, item('B')]);
+      expect(host.textContent).toContain('Send a message to Ana (B)');
+      expect(host.textContent).not.toContain('Record a proof');
+    } finally {
+      await act(async () => {
+        release();
+      });
+    }
   });
 });
 
