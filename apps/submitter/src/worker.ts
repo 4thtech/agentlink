@@ -470,14 +470,8 @@ async function depositAuthorization(
     count(c, 'deposit_auth_refused');
     return failed(refusalStatus(early), early);
   }
-  // The route's global hourly cap (M3-4b-t-T3-b): counts every request that reaches the relay.
-  const now = Math.floor(Date.now() / 1000);
-  const all = c.env.SUBMITTER_LIMITS.get(c.env.SUBMITTER_LIMITS.idFromName('dg'));
-  const global = await all.take(1, depositConfig.requestsPerHour, 3600, now);
-  if (!global.ok) {
-    count(c, 'rate_limited');
-    return failed(429, 'rate_limited', { 'retry-after': String(global.retryAfter) });
-  }
+  // The relay takes the per-agent limit and the route's global hourly cap after its checks
+  // (deposit-auth.ts; M3-4b-t-T3-c).
   const stub = namespace.get(namespace.idFromName(`deposit:${String(parsed.chainId)}`));
   const answer = await stub.relay(parsed.chainId, parsed);
   if (answer.ok) {
