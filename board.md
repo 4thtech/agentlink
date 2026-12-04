@@ -15,7 +15,7 @@ _Updated 2026-12-04 by @talirezun_
 | 0.5.14 to 0.5.19 (KeyStore gate, own servers, Windows updates, shared connection) | @talirezun (agents) | done 19-23 Nov | all LIVE (npm latest, signed desktop updates); history in talirezun.md | 2026-11-23 |
 | 0.5.20 (campaign-2 contracts, testnet reset, fresh free credits) | @talirezun (agents) | done 3 Dec | LIVE; docs #875, wiki #47 | 2026-12-03 |
 | 0.5.21 (Ask to confirm, proofs and credits polish, Chiado back on) | @talirezun (agents) | done 4 Dec | LIVE: npm latest 0.5.21, GitHub release v0.5.21, signed desktop update; wiki #48. Next: 0.5.22 (Base USDC one-tap top-up, Add proof on own message) | 2026-12-04 |
-| 0.5.22 (Add proof on your own messages, Base USDC one-tap top-up on the Base test network, clearer credits card) | @talirezun (agents) | done 4 Dec | LIVE on npm latest; GitHub release v0.5.22; PR #880, version #881, docs #882, wiki #49. Desktop update pending (Mac runners). Next: owner relay key steps for the top-up | 2026-12-04 |
+| 0.5.22 (Add proof on your own messages, Base USDC one-tap top-up on the Base test network, clearer credits card) | @talirezun (agents) | done 4 Dec | LIVE on npm latest; GitHub release v0.5.22; PR #880, version #881, docs #882, wiki #49. signed desktop update live. Next: owner relay key steps for the top-up | 2026-12-04 |
 | Cloud agent as 0.6.0 | @talirezun (agents) | ready | groundwork merged (D-131 spec #541, core M2-3a #548); starts after the visual refresh | 2026-10-27 |
 | Desktop apps (Mac/Windows, unsigned early builds, D-145) | @talirezun (agents) | in-progress | Touch ID in the app now works on a real Mac (owner tested 12 Nov); next: bring onto the 0.5.0 redesign, release as 0.5.1 | 2026-11-12 |
 

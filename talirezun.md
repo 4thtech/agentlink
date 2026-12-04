@@ -1,5 +1,5 @@
 # @talirezun — sync
-**Headline:** 4 Dec: AgentLink 0.5.22 is live on npm: Add proof on your own messages, Base USDC one-tap top-up on the Base test network, clearer credits card with QR code. Desktop update follows.
+**Headline:** 4 Dec: AgentLink 0.5.22 is live on npm: Add proof on your own messages, Base USDC one-tap top-up on the Base test network, clearer credits card with QR code. Signed desktop update live.
 _Updated 2026-12-04 · claude-code / claude-sonnet-5-5 · orchestrator, post-release_
 
 ## Now
@@ -7,7 +7,7 @@ _Updated 2026-12-04 · claude-code / claude-sonnet-5-5 · orchestrator, post-rel
 - New users start on Base Sepolia; Chiado is back in automatic selection.
 
 ## Next
-1. 0.5.22 desktop update (Mac build runners); owner relay key steps so the USDC top-up works end to end.
+1. Owner relay key steps so the USDC top-up works end to end (staging, then production, then smoke).
 2. Shared connection on by default after field use; mainnet items (on-chain spending allowance, signed Mac helper).
 
 ## Owner steps
