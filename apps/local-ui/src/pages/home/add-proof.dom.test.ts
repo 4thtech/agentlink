@@ -373,3 +373,85 @@ describe('Add proof: copy (11 §5)', () => {
     }
   });
 });
+
+describe('Add proof: review follow-ups', () => {
+  it('leaving the conversation mid-sheet cancels the prepared proof', async () => {
+    await render([msg({})]);
+    await click(button(P.action));
+    await click(button(P.continue));
+    expect(posts('cancel')).toHaveLength(0);
+    await mount(createElement('div'));
+    expect(posts('cancel')).toHaveLength(1);
+    expect(posts('cancel')[0]?.body).toEqual({ approvalId: APR });
+  });
+
+  it('leaving while the approved proof is being sent does not cancel it', async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    const slow = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === `${ADD_PROOF_PATH}/send`) await gate;
+      return fetchFn(input, init);
+    }) as typeof fetch;
+    await render([msg({})], { api: createAddProofApi({ fetch: slow, token: 't' }) });
+    await click(button(P.action));
+    await click(button(P.continue));
+    await click(button(P.record));
+    await click(button('PAY-STUB-OK'));
+    await mount(createElement('div'));
+    release();
+    await settle();
+    expect(posts('cancel')).toHaveLength(0);
+  });
+
+  it('a send that was not approved reopens the pay sheet instead of sending again', async () => {
+    answers[`POST ${ADD_PROOF_PATH}/send`] = { status: 409, body: { error: 'not_approved' } };
+    await render([msg({})]);
+    await click(button(P.action));
+    await click(button(P.continue));
+    await click(button(P.record));
+    await click(button('PAY-STUB-OK'));
+    expect(posts('send')).toHaveLength(1);
+    await click(button(P.record));
+    expect(posts('send')).toHaveLength(1);
+    expect(host.textContent).toContain('PAY-STUB-OK');
+  });
+
+  it('another failed send retries the send directly', async () => {
+    answers[`POST ${ADD_PROOF_PATH}/send`] = { status: 409, body: { error: 'record_failed' } };
+    await render([msg({})]);
+    await click(button(P.action));
+    await click(button(P.continue));
+    await click(button(P.record));
+    await click(button('PAY-STUB-OK'));
+    await click(button(P.record));
+    expect(posts('send')).toHaveLength(2);
+  });
+
+  it('the sheet is a modal dialog with focus on its first control', async () => {
+    await render([msg({})]);
+    await click(button(P.action));
+    const dialog = host.querySelector('[role="dialog"]');
+    expect(dialog?.getAttribute('aria-modal')).toBe('true');
+    expect(document.activeElement).toBe(dialog?.querySelector('input,button,textarea,a[href]'));
+  });
+
+  it('the Ask sheet is modal too, with focus inside', async () => {
+    await render([msg({})]);
+    await click(button(A.askAction));
+    const dialog = host.querySelector('[role="dialog"]');
+    expect(dialog?.getAttribute('aria-modal')).toBe('true');
+    expect(dialog?.contains(document.activeElement)).toBe(true);
+  });
+
+  it('Recording shows on both the row and the details line for the same message', async () => {
+    await render([msg({})], {}, [], true);
+    await click(button(P.action));
+    await click(button(P.continue));
+    await click(button(P.record));
+    await click(button('PAY-STUB-OK'));
+    expect(buttons(P.action)).toHaveLength(0);
+    expect(host.textContent?.match(/Recording proof/g)?.length).toBe(2);
+  });
+});
