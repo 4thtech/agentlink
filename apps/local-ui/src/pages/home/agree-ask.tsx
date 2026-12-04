@@ -27,6 +27,7 @@ import { AGREE_STRINGS as A } from './agree-strings.js';
 import { canAskAgain, newRequestId, statementFits, type AskInfo } from './agree-state.js';
 import { AskBadge } from './ask-badge.js';
 import { ADD_PROOF_STRINGS as P } from './strings.js';
+import { useHoldSheetApproval } from './sheet-approvals.js';
 import { useSheetFocus } from './sheet-focus.js';
 import '../history/history.css';
 
@@ -218,6 +219,8 @@ export function AskSheet({
     phase.kind === 'credits'
       ? phase.review
       : undefined;
+  // The sheet owns its prepared ask: Home shows no second approval card for it.
+  useHoldSheetApproval(review?.approvalId);
   const waitingWords =
     phase.kind === 'credits' ? A.gettingCredits : phase.kind === 'sending' ? A.sending : undefined;
 

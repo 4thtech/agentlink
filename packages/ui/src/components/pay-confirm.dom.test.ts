@@ -159,6 +159,17 @@ describe('the statement the server returned, and nothing else', () => {
     expect(parsePayStatement({ ...PROOF, purpose: 'limits_change' })).toBeUndefined();
   });
 
+  it('0.5.22 preview: a proof of your own sent message says "A proof of your message to {name}"', () => {
+    const message = { ...PROOF, purpose: 'message', counterparty: '“Marko” (self-declared)' };
+    expect(parsePayStatement(message)).toEqual(message);
+    expect(payConfirmView(parsePayStatement(message)!).rows[0]).toEqual({
+      label: 'For',
+      value: 'A proof of your message to “Marko” (self-declared)',
+    });
+    // A message proof always names its contact.
+    expect(parsePayStatement({ ...PROOF, purpose: 'message', counterparty: null })).toBeUndefined();
+  });
+
   it('formats dollars with at least two decimals and never rounds', () => {
     expect(formatUsd('0.1')).toBe('$0.10');
     expect(formatUsd('5')).toBe('$5');

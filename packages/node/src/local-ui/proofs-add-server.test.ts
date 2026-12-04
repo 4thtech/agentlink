@@ -16,7 +16,7 @@ import {
 } from '../approval-server.js';
 import { ownerWorld, send, type OwnerWorld } from '../approval-ui.fixture.js';
 import { KeychainOwnerKeyStore } from '../owner-keystore.js';
-import type { LocalUiAssets } from './context.js';
+import type { LocalUiAssets, LocalUiOptions } from './context.js';
 import { LocalUiRouteRegistry } from './routes.js';
 import { PROOF_ADD_PATHS, proofsAddRoutes } from './api/proofs-add.js';
 import { FREE_CREDITS_PATH, proofsFreeCreditsRoute } from './api/proofs.js';
@@ -37,7 +37,7 @@ afterEach(async () => {
   await Promise.all(servers.splice(0).map((s) => s.close()));
 });
 
-async function harness() {
+async function harness(extra: Partial<LocalUiOptions> = {}) {
   const routes = new LocalUiRouteRegistry();
   for (const route of proofsAddRoutes) routes.register(route);
   routes.register(proofsFreeCreditsRoute);
@@ -59,6 +59,7 @@ async function harness() {
         assets: {
           files: new Map([['index.html', encodeUtf8(INDEX_HTML)]]),
         } satisfies LocalUiAssets,
+        ...extra,
       },
     },
     {
@@ -149,6 +150,45 @@ describe('PROOF-ADD-OWN-a: the Add proof routes behind the terms-answer gate', (
     const h = await harness();
     const res = await send(h.port, PROOF_ADD_PATHS.send, { headers: { Cookie: h.cookie } });
     expect(res.status).not.toBe(200);
+  });
+});
+
+describe('free test credits: the server wires the claim it is given (0.5.22 preview)', () => {
+  // The owner's 0.5.22 preview answered 409 not_set_up: the route reads `freeTestCredits`, which the
+  // server builds only from the `localUi.freeCredits` claim the CLI hands it (local-ui-wiring.ts).
+  it('a localUi freeCredits claim reaches the route: 200 added, the claim made once', async () => {
+    const claimed: number[] = [];
+    const client = {
+      agentId: world.agentId,
+      proofs: {
+        creditsBalance: () =>
+          Promise.resolve({
+            status: 'ok',
+            chains: [
+              {
+                chainId: 10200,
+                chain: 'gnosis-chiado',
+                testnet: true,
+                freeCredits: true,
+                starting: true,
+                available: true,
+                credits: [],
+              },
+            ],
+          }),
+      },
+    };
+    const h = await harness({
+      client: client as unknown as LocalUiOptions['client'],
+      freeCredits: (chainId: number) => {
+        claimed.push(chainId);
+        return Promise.resolve('added' as const);
+      },
+    });
+    const res = await h.post(FREE_CREDITS_PATH, new Uint8Array(0));
+    expect(JSON.parse(res.body)).toEqual({ freeCredits: 'added' });
+    expect(res.status).toBe(200);
+    expect(claimed).toEqual([10200]);
   });
 });
 

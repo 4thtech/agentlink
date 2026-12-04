@@ -15,6 +15,7 @@ import type { AddProofApi, AddProofReview } from './add-proof-api.js';
 import { defaultPay } from './agree-ask.js';
 import { AGREE_STRINGS as A } from './agree-strings.js';
 import { newRequestId } from './agree-state.js';
+import { useHoldSheetApproval } from './sheet-approvals.js';
 import { useSheetFocus } from './sheet-focus.js';
 import { ADD_PROOF_STRINGS as P } from './strings.js';
 import '../history/history.css';
@@ -172,6 +173,8 @@ export function AddProofSheet({
     phase.kind === 'unsent'
       ? phase.review
       : undefined;
+  // The sheet owns its prepared request: Home shows no second approval card for it.
+  useHoldSheetApproval(review?.approvalId);
   const price = priceOf(review?.feeUsd ?? ctx.feeUsd);
   const renderPay = ctx.renderPay ?? defaultPay(ctx.sheet);
 

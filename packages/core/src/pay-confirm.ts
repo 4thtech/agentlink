@@ -81,8 +81,10 @@ export interface SpendingChange {
  * The fixed purpose keys a statement names (the sheet maps them to 11 §5 copy). `agreement` (0.5.21
  * owner preview; 11 §5.16 "For: a proof of your agreement with {name}"): the proof of an Ask to
  * confirm (`agentlink_propose_terms` with `recordWhenAccepted`), recorded once the contact confirms.
+ * `message` (0.5.22 owner preview): the proof the owner started on a message they sent (Add proof),
+ * "For: a proof of your message to {name}".
  */
-export type PayConfirmPurpose = 'proof' | 'agreement' | 'limits_change';
+export type PayConfirmPurpose = 'proof' | 'agreement' | 'message' | 'limits_change';
 export type PayConfirmKind = 'proof' | 'proof_remember' | 'limits';
 
 /** What the sheet shows and the challenge binds (04 §2.5.3 rule 2). */
@@ -296,6 +298,23 @@ function isAgreementAsk(action: Record<string, unknown>): boolean {
   );
 }
 
+/**
+ * 0.5.22 owner preview: the proof the owner started on a message they sent (Add proof; the
+ * `proofs.ownerStarted` mark only core gives it), "For: a proof of your message to {name}".
+ */
+function isOwnerMessageProof(action: Record<string, unknown>): boolean {
+  return (
+    action['tool'] === 'agentlink_notarize' && triggersOf(action).includes('proofs.ownerStarted')
+  );
+}
+
+/** The statement's purpose key; a named one only with a counterparty. */
+function purposeOf(action: Record<string, unknown>, name: string | null): PayConfirmPurpose {
+  if (name === null) return 'proof';
+  if (isAgreementAsk(action)) return 'agreement';
+  return isOwnerMessageProof(action) ? 'message' : 'proof';
+}
+
 /** The counterparty name: a printable, bounded string exactly when the action has a counterparty. */
 function counterpartyName(action: Record<string, unknown>, name: unknown): string | null {
   const has = hasPayCounterparty(action);
@@ -452,7 +471,7 @@ export function buildPayConfirmFlow(input: PayConfirmInput): PayConfirmFlow {
       v: PAY_CONFIRM_STATEMENT_VERSION,
       kind: 'proof',
       amountUsd: usd,
-      purpose: isAgreementAsk(action) && name !== null ? 'agreement' : 'proof',
+      purpose: purposeOf(action, name),
       counterparty: name,
       changes: [],
     };

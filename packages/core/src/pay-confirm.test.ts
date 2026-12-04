@@ -204,6 +204,27 @@ describe('a proof approval (rule 2)', () => {
     ).toBe('invalid');
   });
 
+  it('0.5.22 preview: a proof the owner started on a sent message is purpose message', () => {
+    const own = notarize('0.1', ['proofs.notarize', 'proofs.ownerStarted']);
+    expect(
+      buildPayConfirmFlow({ kind: 'proof', pendingAction: own, counterpartyName: 'Marko' })
+        .statement,
+    ).toMatchObject({ purpose: 'message', counterparty: 'Marko' });
+    // The AI's own proof stays "a proof with {name}".
+    expect(
+      buildPayConfirmFlow({
+        kind: 'proof',
+        pendingAction: notarize('0.1', ['proofs.notarize']),
+        counterpartyName: 'Marko',
+      }).statement,
+    ).toMatchObject({ purpose: 'proof' });
+    // A note to self is never "your message to …".
+    const self = notarize('0.1', ['proofs.ownerStarted'], null);
+    expect(
+      buildPayConfirmFlow({ kind: 'proof', pendingAction: self, counterpartyName: null }).statement,
+    ).toMatchObject({ purpose: 'proof', counterparty: null });
+  });
+
   it('keeps no reference to its input', () => {
     const action = notarize();
     const flow = buildPayConfirmFlow({

@@ -12,6 +12,7 @@ import { ADD_PROOF_OWNER_QUESTIONS, type AddProofContext } from './add-proof.js'
 import { createAgreeApi } from './agree-api.js';
 import { AGREE_STRINGS as A } from './agree-strings.js';
 import { Conversation } from './conversation.js';
+import { sheetApprovals } from './sheet-approvals.js';
 import { ADD_PROOF_STRINGS as P } from './strings.js';
 import { createApiClient } from '../../api/client.js';
 import { createOwnerClient } from '../contacts/owner.js';
@@ -299,6 +300,16 @@ describe('Add proof: the sheet', () => {
     await render([msg({ proof: true })]);
     expect(host.textContent).toContain('Proof recorded');
     expect(host.textContent).not.toContain('Recording proof');
+  });
+
+  it('the open sheet owns its prepared request: Home shows no second approval card for it', async () => {
+    await render([msg({})]);
+    await click(button(P.action));
+    expect(sheetApprovals().has(APR)).toBe(false);
+    await click(button(P.continue));
+    expect(sheetApprovals().has(APR)).toBe(true);
+    await click(button(A.discard));
+    expect(sheetApprovals().has(APR)).toBe(false);
   });
 
   it('closing the sheet after the proof was prepared cancels it', async () => {
