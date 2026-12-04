@@ -105,6 +105,9 @@ import { PersonMenu } from './person-menu.js';
 import { PersonName } from './person-name.js';
 import { askFromHash, clearPersonHash, filesFromHash, personFromHash } from './person-link.js';
 import { createAgreeApi, type AgreeApi } from './agree-api.js';
+import { createAddProofApi, type AddProofApi } from './add-proof-api.js';
+import type { AddProofContext } from './add-proof.js';
+import { useAddProofFacts } from './use-add-proof.js';
 import type { AgreeContext } from './agree-ask.js';
 import { markNotificationRead } from '../../api/notifications.js';
 import { notificationId } from '@4thtech-io/types/ui-contract/notifications';
@@ -168,6 +171,8 @@ interface Clients {
   readonly attach: AttachApi;
   /** AGREE-UI-ASK / AGREE-UI-CARD (D-160): the terms routes of Ask to confirm. */
   readonly agree: AgreeApi;
+  /** PROOF-ADD-OWN-b: the Add proof routes. */
+  readonly addProof: AddProofApi;
 }
 
 function useClients(props: HomeScreenProps): Clients {
@@ -196,6 +201,7 @@ function useClients(props: HomeScreenProps): Clients {
       // ATT-APP-ATTACH: attach files in a conversation and send them yourself.
       attach: createAttachApi(opts),
       agree: createAgreeApi({ ...opts, owner: api.owner }),
+      addProof: createAddProofApi(opts),
     };
   }, [givenFetch, token, credentials, approvalsClient]);
 }
@@ -387,6 +393,22 @@ function PersonOpen({
       refresh,
     ],
   );
+  // PROOF-ADD-OWN-b: Add proof on your own sent messages (same conditions as Ask to confirm).
+  const proofFacts = useAddProofFacts(clients.api, agree !== undefined);
+  const addProof = useMemo<AddProofContext | undefined>(
+    () =>
+      agree === undefined
+        ? undefined
+        : {
+            contactId: person.contactId,
+            api: clients.addProof,
+            ...(proofFacts.feeUsd === undefined ? {} : { feeUsd: proofFacts.feeUsd }),
+            proofsOff: proofFacts.proofsOff,
+            ...(agree.sheet === undefined ? {} : { sheet: agree.sheet }),
+            onChanged: refresh,
+          },
+    [agree, person.contactId, clients.addProof, proofFacts, refresh],
+  );
   // WIDGET-POLISH-0511: opening, saving or showing a received file marks this person's new files
   // seen (the bell and the widget's Needs you); "Mark as seen" below does it without a file.
   const { unseen: filesUnseen, markSeen: markFilesSeen } = useFilesSeen(
@@ -540,6 +562,7 @@ function PersonOpen({
         onDelete={contact === undefined ? undefined : (ids) => setChosen(ids)}
         attach={attach}
         agree={agree}
+        addProof={addProof}
       />
       <PersonFiles
         name={person.name}
