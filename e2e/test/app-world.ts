@@ -70,6 +70,7 @@ import {
   writeAgentConfig,
 } from '../../apps/cli/dist/runtime/agent-dir.js';
 import { nodeRuntimeDeps, openAgent, type RuntimeDeps } from '../../apps/cli/dist/runtime/index.js';
+import { freeCreditsClaimOf } from '../../apps/cli/dist/runtime/free-credits.js';
 import { FileKeychain } from '../src/file-keychain.mjs';
 import { memoryRelays } from '../src/memory-relay.mjs';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -340,6 +341,16 @@ export function uiDepsOf(
           // AGREE-E2E: the proof platform, as the CLI's owner open hands it (commands/owner/deps.ts),
           // so Check proof and Save proof file work on a computer that has one.
           ...(result.agent.proofs === undefined ? {} : { proofs: result.agent.proofs }),
+          // PROOF-ADD-OWN-a (0.5.22 preview fix): the free test credits claim, as the CLI's owner
+          // open hands it, so the credits card's "Get free test credits" works in the preview.
+          ...(() => {
+            const claim = freeCreditsClaimOf(
+              result.agent.client,
+              result.agent.proofs,
+              result.agent.freeCredits,
+            );
+            return claim === undefined ? {} : { freeCredits: claim };
+          })(),
           close: () => result.agent.close(),
         }),
       };
