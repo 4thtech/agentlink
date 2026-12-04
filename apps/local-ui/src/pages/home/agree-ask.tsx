@@ -251,7 +251,10 @@ export function AskSheet({
         </>
       ) : null}
       {phase.kind === 'preparing' || (phase.kind === 'credits' && review === undefined) ? (
-        <ProgressBar indeterminate label={phase.kind === 'credits' ? A.gettingCredits : A.preparing} />
+        <ProgressBar
+          indeterminate
+          label={phase.kind === 'credits' ? A.gettingCredits : A.preparing}
+        />
       ) : null}
       {phase.kind === 'failed' ? (
         <>
