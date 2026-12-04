@@ -221,6 +221,12 @@ export function openTrack(net: AnyNetwork, now: number): Track {
 export function track(s: Track, e: TrackEvent): Track {
   switch (e.type) {
     case 'topup': {
+      // Still reading on Arrived only while the funds are under the least (Base USDC): more sent
+      // later is seen and the amount updates.
+      if (s.step === 'arrived' && s.arrived?.belowMinimum === true) {
+        if (e.net === undefined || !e.net.available) return { ...s, failed: true, lastAt: e.now };
+        return { ...s, arrived: e.net, failed: false, lastAt: e.now };
+      }
       if (s.step !== 'waiting') return s;
       if (e.net === undefined || !e.net.available) return { ...s, failed: true, lastAt: e.now };
       const net = e.net;
@@ -252,7 +258,13 @@ export function track(s: Track, e: TrackEvent): Track {
       if (e.balance === undefined) return { ...s, failed: true, lastAt: e.now };
       // Added only when the credits read shows more than before the owner operation. Without a value
       // from before, it cannot be proved: the step stays (never early).
-      if (s.creditsBefore !== undefined && cents(e.balance) > cents(s.creditsBefore)) {
+      // The rise must be at least the amount being added, so other credits arriving (free test
+      // credits) never count; the network cost is paid by AgentLink, so no fee comes off.
+      const need = s.arrived === undefined ? 1n : cents(s.arrived.addable.usd);
+      if (
+        s.creditsBefore !== undefined &&
+        cents(e.balance) - cents(s.creditsBefore) >= (need > 0n ? need : 1n)
+      ) {
         return {
           ...s,
           step: 'added',
@@ -277,6 +289,7 @@ export function track(s: Track, e: TrackEvent): Track {
 function readFor(s: Track | undefined): 'topup' | 'credits' | undefined {
   if (s === undefined || s.stopped) return undefined;
   if (s.step === 'waiting') return 'topup';
+  if (s.step === 'arrived' && s.arrived?.belowMinimum === true) return 'topup';
   if (s.step === 'adding') return 'credits';
   return undefined;
 }

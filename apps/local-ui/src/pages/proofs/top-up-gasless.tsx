@@ -31,7 +31,7 @@ function arrivedBody(
           : microsOf(funds.stillNeeded.usd);
       return (
         <p className="pf-step-note al-text-caption al-muted">
-          {need > 0n ? sendLeast(usdOfMicros(need)) : S.baseUnavailable}
+          {need > 0n ? sendLeast(usdOfMicros(need)) : S.stepWaitingHint}
         </p>
       );
     }
