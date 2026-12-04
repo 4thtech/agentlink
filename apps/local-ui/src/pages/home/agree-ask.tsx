@@ -27,6 +27,7 @@ import { AGREE_STRINGS as A } from './agree-strings.js';
 import { canAskAgain, newRequestId, statementFits, type AskInfo } from './agree-state.js';
 import { AskBadge } from './ask-badge.js';
 import { ADD_PROOF_STRINGS as P } from './strings.js';
+import { useSheetFocus } from './sheet-focus.js';
 import '../history/history.css';
 
 /** What the conversation hands the ask and confirm parts (absent: a removed connection). */
@@ -119,6 +120,7 @@ export function AskSheet({
   const [phase, setPhase] = useState<Phase>(
     mode.kind === 'message' ? { kind: 'preparing' } : { kind: 'compose' },
   );
+  const sheetRef = useSheetFocus(phase.kind);
   // A prepared ask that was not sent is cancelled when the sheet goes (Discard or unmount).
   const prepared = useRef<string | undefined>(undefined);
   const live = useRef(true);
@@ -220,7 +222,13 @@ export function AskSheet({
     phase.kind === 'credits' ? A.gettingCredits : phase.kind === 'sending' ? A.sending : undefined;
 
   return (
-    <div role="dialog" aria-labelledby={titleId} className="hs-sheet hm-ask-sheet al-reveal">
+    <div
+      ref={sheetRef}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      className="hs-sheet hm-ask-sheet al-reveal"
+    >
       <h3 id={titleId} className="al-text-h3">
         {mode.kind === 'change' ? A.changeTitle : A.sheetTitle}
       </h3>

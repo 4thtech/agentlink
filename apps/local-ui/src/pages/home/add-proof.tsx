@@ -15,6 +15,7 @@ import type { AddProofApi, AddProofReview } from './add-proof-api.js';
 import { defaultPay } from './agree-ask.js';
 import { AGREE_STRINGS as A } from './agree-strings.js';
 import { newRequestId } from './agree-state.js';
+import { useSheetFocus } from './sheet-focus.js';
 import { ADD_PROOF_STRINGS as P } from './strings.js';
 import '../history/history.css';
 
@@ -46,6 +47,9 @@ export interface AddProofContext {
     onClose: () => void,
   ) => ReactElement;
   readonly sheet?: SheetOptions | undefined;
+  /** Messages that are being recorded now (shared by every Add proof button of the conversation). */
+  readonly recording?: ReadonlySet<string> | undefined;
+  readonly markRecording?: ((envelopeId: string) => void) | undefined;
   /** Something changed: read the conversation again. */
   readonly onChanged: () => void;
 }
@@ -56,7 +60,12 @@ type Phase =
   | { readonly kind: 'review'; readonly review: AddProofReview }
   | { readonly kind: 'paying'; readonly review: AddProofReview }
   | { readonly kind: 'sending'; readonly review: AddProofReview }
-  | { readonly kind: 'unsent'; readonly review: AddProofReview; readonly error: string }
+  | {
+      readonly kind: 'unsent';
+      readonly review: AddProofReview;
+      readonly code: string;
+      readonly error: string;
+    }
   | { readonly kind: 'failed'; readonly error: string };
 
 function errorWords(error: string): string {
@@ -94,6 +103,7 @@ export function AddProofSheet({
   const [requestId] = useState(newRequestId);
   const [receipt, setReceipt] = useState(false);
   const [phase, setPhase] = useState<Phase>({ kind: 'choose' });
+  const sheetRef = useSheetFocus(phase.kind);
   const prepared = useRef<string | undefined>(undefined);
   const live = useRef(true);
   useEffect(() => {
@@ -123,14 +133,21 @@ export function AddProofSheet({
   };
 
   const send = (review: AddProofReview): void => {
+    // Approved and on its way: leaving now must not cancel it.
+    prepared.current = undefined;
     setPhase({ kind: 'sending', review });
     void ctx.api.send(review.approvalId).then((answer) => {
       if (!live.current) return;
       if (!answer.ok) {
-        setPhase({ kind: 'unsent', review, error: errorWords(answer.error) });
+        prepared.current = review.approvalId;
+        setPhase({
+          kind: 'unsent',
+          review,
+          code: answer.error,
+          error: errorWords(answer.error),
+        });
         return;
       }
-      prepared.current = undefined;
       onRecording();
       ctx.onChanged();
       onClose();
@@ -159,7 +176,13 @@ export function AddProofSheet({
   const renderPay = ctx.renderPay ?? defaultPay(ctx.sheet);
 
   return (
-    <div role="dialog" aria-labelledby={titleId} className="hs-sheet hm-ask-sheet al-reveal">
+    <div
+      ref={sheetRef}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      className="hs-sheet hm-ask-sheet al-reveal"
+    >
       <h3 id={titleId} className="al-text-h3">
         {P.title}
       </h3>
@@ -220,7 +243,9 @@ export function AddProofSheet({
               <Button
                 disabled={phase.kind === 'paying'}
                 onClick={() =>
-                  phase.kind === 'unsent' ? send(review) : setPhase({ kind: 'paying', review })
+                  phase.kind === 'unsent' && phase.code !== 'not_approved'
+                    ? send(review)
+                    : setPhase({ kind: 'paying', review })
                 }
               >
                 {P.record}
@@ -260,7 +285,8 @@ export function AddProofAction({
   readonly inDetails?: boolean;
 }): ReactElement | null {
   const [open, setOpen] = useState(false);
-  const [recording, setRecording] = useState(false);
+  const [localRecording, setLocalRecording] = useState(false);
+  const recording = localRecording || ctx.recording?.has(envelopeId) === true;
   if (recording) return <ProofBadge state="recording" />;
   if (ctx.proofsOff === true) {
     if (inDetails) return null;
@@ -291,7 +317,10 @@ export function AddProofAction({
           envelopeId={envelopeId}
           ctx={ctx}
           onClose={() => setOpen(false)}
-          onRecording={() => setRecording(true)}
+          onRecording={() => {
+            setLocalRecording(true);
+            ctx.markRecording?.(envelopeId);
+          }}
         />
       ) : null}
     </>

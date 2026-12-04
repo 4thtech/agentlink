@@ -186,7 +186,7 @@ describe('Add proof: where it shows', () => {
   it('is not on received messages, failed or queued sends, or messages that already have a proof', async () => {
     await render(
       [
-        msg({ id: 'env_FAILEDAAAAAAAAAAAAAA', status: 'failed', text: 'f' }),
+        msg({ id: 'env_FAILEDAAAAAAAAAAAAAA', status: 'not_delivered', text: 'f' }),
         msg({ id: 'env_QUEUEDAAAAAAAAAAAAAA', status: 'queued', text: 'q' }),
         msg({ id: 'env_PROOFEDAAAAAAAAAAAAA', proof: true, text: 'p' }),
       ],
@@ -327,7 +327,9 @@ describe('Add proof: the sheet', () => {
     await click(button(P.action));
     await click(button(P.continue));
     expect(host.textContent).toContain(P.needsCredits);
-    const link = [...host.querySelectorAll('a')].find((a) => a.textContent?.trim() === P.addCredits);
+    const link = [...host.querySelectorAll('a')].find(
+      (a) => a.textContent?.trim() === P.addCredits,
+    );
     expect(link).toBeTruthy();
     expect(posts('send')).toHaveLength(0);
   });
@@ -359,7 +361,7 @@ describe('Add proof: the sheet', () => {
 describe('Add proof: copy (11 §5)', () => {
   it('says none of the never-say words', () => {
     const all = [
-      ...Object.values(P).filter((v): v is string => typeof v === 'string'),
+      ...Object.values(P).flatMap((v) => (typeof v === 'string' ? [v] : [])),
       P.helper('$0.10'),
       P.askHelper('Bob'),
       P.recordLine('$0.10'),
@@ -367,7 +369,15 @@ describe('Add proof: copy (11 §5)', () => {
       P.askDelivery('Bob'),
     ];
     for (const s of all) {
-      for (const w of ['wallet', 'gas', 'transaction', 'on-chain', 'notarize', 'blockchain', 'token']) {
+      for (const w of [
+        'wallet',
+        'gas',
+        'transaction',
+        'on-chain',
+        'notarize',
+        'blockchain',
+        'token',
+      ]) {
         expect(new RegExp(`\\b${w}\\b`, 'i').test(s), `${s} says ${w}`).toBe(false);
       }
     }

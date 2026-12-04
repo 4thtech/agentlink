@@ -21,7 +21,7 @@ import {
   SkeletonLine,
   UntrustedContent,
 } from '@4thtech-io/ui';
-import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { sizeText } from '../files/io.js';
 import {
   oldestFirst,
@@ -312,7 +312,7 @@ export function Conversation({
   onDelete,
   attach,
   agree,
-  addProof,
+  addProof: addProofProp,
 }: {
   /** PROOF-ADD-OWN-b: "Add proof" on your own sent messages (absent, or removed: none). */
   readonly addProof?: AddProofContext | undefined;
@@ -348,6 +348,18 @@ export function Conversation({
   const [loading, setLoading] = useState(false);
   // RET-4: Select mode (checkboxes, then "Delete {n} messages").
   const [selecting, setSelecting] = useState(false);
+  const [recording, setRecording] = useState<ReadonlySet<string>>(() => new Set());
+  const addProof = useMemo<AddProofContext | undefined>(
+    () =>
+      addProofProp === undefined
+        ? undefined
+        : {
+            ...addProofProp,
+            recording,
+            markRecording: (id: string) => setRecording((prev) => new Set(prev).add(id)),
+          },
+    [addProofProp, recording],
+  );
   const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set());
   const toggle = (id: string): void =>
     setPicked((prev) => {
