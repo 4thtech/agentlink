@@ -1,43 +1,88 @@
-// M3-4b-t-S0-c: the gasless kill switch against the REAL registry (no mock of ./registry.js).
-// While GASLESS_TOPUP_ENABLED is false, composeChainConfig clears `eip3009` on every token even
-// where the shipped token flag and the vault capability are both true, so gaslessToken refuses.
+// M3-4b-t-S0-c and M3-4b-t-T4-e: the gasless kill switch against the REAL registry (no mock of
+// ./registry.js). T4-e ships the switch on (owner decision, 4 Dec 2026), for Base Sepolia (84532)
+// USDC only. The kill switch itself stays proven by injecting it off: composeChainConfig then
+// clears `eip3009` on every token even where the shipped token flag and the vault capability are
+// both true, so gaslessToken refuses. Removing the switch check from the composition fails here.
 import { describe, expect, it } from 'vitest';
-import { BASE_SEPOLIA } from '../config/index.js';
+import { BASE_SEPOLIA, GNOSIS_CHIADO, type ChainNetwork } from '../config/index.js';
 import { gaslessToken } from '../fees/gasless.js';
-import { loadOccV2Contracts } from '../occ-v2.js';
-import { GASLESS_TOPUP_ENABLED, composeChainConfig, getChainConfig } from './registry.js';
+import { loadOccV2Contracts, type OccV2Contracts } from '../occ-v2.js';
+import {
+  GASLESS_TOPUP_CHAIN_IDS,
+  GASLESS_TOPUP_ENABLED,
+  chainRegistry,
+  composeChainConfig,
+  getChainConfig,
+} from './registry.js';
 
-describe('gasless kill switch at the registry (real registry)', () => {
-  it('ships off', () => {
-    expect(GASLESS_TOPUP_ENABLED).toBe(false);
+function baseContracts(): OccV2Contracts {
+  const contracts = loadOccV2Contracts(84532);
+  if (contracts === undefined) throw new Error('test setup: no Base Sepolia deployment');
+  return contracts;
+}
+
+describe('gasless top-up switch at the registry (real registry, M3-4b-t-T4-e)', () => {
+  it('ships on, for Base Sepolia (84532) only', () => {
+    expect(GASLESS_TOPUP_ENABLED).toBe(true);
+    expect([...GASLESS_TOPUP_CHAIN_IDS]).toEqual([84532]);
+    expect(Object.isFrozen(GASLESS_TOPUP_CHAIN_IDS)).toBe(true);
   });
 
-  it('composes eip3009 false on Base Sepolia though the token flag and the vault accept it', () => {
-    const contracts = loadOccV2Contracts(84532);
-    if (contracts === undefined) throw new Error('test setup: no Base Sepolia deployment');
-    expect(contracts.depositWithAuthorization).toBe(true);
-    expect(BASE_SEPOLIA.feeTokens.some((t) => t.eip3009 === true)).toBe(true);
-    const composed = composeChainConfig(BASE_SEPOLIA, contracts);
-    expect(composed.feeTokens.every((t) => t.eip3009 !== true)).toBe(true);
-  });
-
-  it('gaslessToken refuses on 84532 and 10200 with the real registry', () => {
-    for (const chainId of [84532, 10200]) {
-      const config = getChainConfig(chainId);
-      if (config === undefined) throw new Error('test setup: chain missing from the registry');
-      expect(() => gaslessToken(config, 'USDC'), String(chainId)).toThrow();
+  it('the real registry composes eip3009 for Base Sepolia USDC only; Chiado is unchanged', () => {
+    const base = getChainConfig(84532);
+    const chiado = getChainConfig(10200);
+    if (base === undefined || chiado === undefined) throw new Error('test setup: chain missing');
+    expect(base.feeTokens.map((t) => [t.symbol, t.eip3009])).toEqual([['USDC', true]]);
+    expect(chiado.feeTokens.map((t) => [t.symbol, t.eip3009])).toEqual([['NATIVE', false]]);
+    for (const c of chainRegistry()) {
+      const flagged = c.feeTokens.filter((t) => t.eip3009 === true).map((t) => t.symbol);
+      expect(flagged, c.key).toEqual(c.chainId === 84532 ? ['USDC'] : []);
     }
   });
 
-  it('gaslessToken on 84532 refuses as gasless_unavailable, not for another reason', () => {
-    const config = getChainConfig(84532);
-    if (config === undefined) throw new Error('test setup: no Base Sepolia config');
+  it('gaslessToken lets Base Sepolia USDC through and refuses Chiado, with the real registry', () => {
+    const base = getChainConfig(84532);
+    const chiado = getChainConfig(10200);
+    if (base === undefined || chiado === undefined) throw new Error('test setup: chain missing');
+    expect(gaslessToken(base, 'USDC')).toMatchObject({ chainId: 84532, symbol: 'USDC' });
+    expect(() => gaslessToken(chiado, 'USDC')).toThrow();
+    expect(() => gaslessToken(chiado, 'NATIVE')).toThrow();
+  });
+
+  it('kill switch (injected off): eip3009 false on Base Sepolia though the token and vault accept it', () => {
+    const contracts = baseContracts();
+    expect(contracts.depositWithAuthorization).toBe(true);
+    expect(BASE_SEPOLIA.feeTokens.some((t) => t.eip3009 === true)).toBe(true);
+    const off = composeChainConfig(BASE_SEPOLIA, contracts, { gaslessTopUp: false });
+    expect(off.feeTokens.every((t) => t.eip3009 !== true)).toBe(true);
+    // And a config composed with the switch off is refused as gasless_unavailable, not for another
+    // reason, before anything is read or signed.
     let code: unknown;
     try {
-      gaslessToken(config, 'USDC');
+      gaslessToken(off, 'USDC');
     } catch (error) {
       code = (error as { code?: unknown }).code;
     }
     expect(code).toBe('gasless_unavailable');
+    // The default is the shipped switch (on).
+    const on = composeChainConfig(BASE_SEPOLIA, contracts);
+    expect(on.feeTokens.map((t) => t.eip3009)).toEqual([true]);
+  });
+
+  it('another testnet never composes eip3009, even with the token flag and the vault capability', () => {
+    // The same token and vault under another (hypothetical) testnet chain ID: the switch names
+    // Base Sepolia only, so nothing else is composed gasless.
+    const network: ChainNetwork = { ...BASE_SEPOLIA, key: 'other-testnet', chainId: 11155420 };
+    const contracts: OccV2Contracts = { ...baseContracts(), chainId: 11155420 };
+    const composed = composeChainConfig(network, contracts);
+    expect(composed.feeTokens.map((t) => t.eip3009)).toEqual([false]);
+  });
+
+  it('a vault without the capability never composes eip3009 (Chiado shape)', () => {
+    const contracts = loadOccV2Contracts(10200);
+    if (contracts === undefined) throw new Error('test setup: no Chiado deployment');
+    expect(contracts.depositWithAuthorization).toBe(false);
+    const composed = composeChainConfig(GNOSIS_CHIADO, contracts);
+    expect(composed.feeTokens.every((t) => t.eip3009 !== true)).toBe(true);
   });
 });

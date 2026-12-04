@@ -7,6 +7,7 @@
 import { unstable_readConfig } from 'wrangler';
 import { describe, expect, it } from 'vitest';
 import {
+  DEPOSIT_AUTH_DEFAULTS,
   readConfig,
   readDepositAuthConfig,
   readFaucetAddress,
@@ -90,6 +91,8 @@ describe('wrangler.toml', () => {
         const vars = read(env).vars;
         expect(Object.keys(vars).sort()).toEqual([
           'SUBMITTER_CHAINS',
+          // M3-4b-t-T4-e: the gasless top-up route, staging first (production after the smoke).
+          ...(env === 'staging' ? ['SUBMITTER_DEPOSIT_AUTH_CHAINS'] : []),
           'SUBMITTER_FAUCET_ADDRESS_10200',
           'SUBMITTER_FAUCET_ADDRESS_84532',
           'SUBMITTER_FAUCET_CHAINS',
@@ -101,8 +104,17 @@ describe('wrangler.toml', () => {
         const parsed = readConfig({ ...vars, SUBMITTER_IP_KEY: TEST_IP_KEY });
         expect(parsed?.chains).toEqual([84532, 10200]);
         expect(readFaucetConfig(vars)?.chains).toEqual([84532, 10200]);
-        // M3-4b-t-3: gasless top-ups stay off until the owner sets SUBMITTER_DEPOSIT_AUTH_CHAINS.
-        expect(readDepositAuthConfig(vars)).toBeNull();
+        // M3-4b-t-T4-e (owner, 4 Dec 2026): gasless top-ups on in staging for Base Sepolia only,
+        // with the default limits; production stays off until the owner's staging smoke.
+        if (env === 'staging') {
+          expect(vars.SUBMITTER_DEPOSIT_AUTH_CHAINS).toBe('84532');
+          expect(readDepositAuthConfig(vars)).toEqual({
+            chains: [84532],
+            ...DEPOSIT_AUTH_DEFAULTS,
+          });
+        } else {
+          expect(readDepositAuthConfig(vars)).toBeNull();
+        }
         for (const chainId of [84532, 10200]) {
           expect(readFaucetAddress(vars, chainId), `${env} ${String(chainId)}`).not.toBeNull();
         }

@@ -44,6 +44,7 @@ export default defineConfig({
             'test/faucet-claim.test.ts',
             'test/pool.test.ts',
             'test/smoke-config.test.ts',
+            'test/relay-abi.test.ts',
           ],
           // Repository-wide test timeout policy (M0-10e): 20 s, not the 5 s default.
           testTimeout: 20_000,
