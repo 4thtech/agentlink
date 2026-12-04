@@ -406,6 +406,15 @@ describe('Add proof: review follow-ups', () => {
     expect(posts('cancel')[0]?.body).toEqual({ approvalId: APR });
   });
 
+  it('unmounting the sheet in review (no Discard) releases the held approval', async () => {
+    await render([msg({})]);
+    await click(button(P.action));
+    await click(button(P.continue));
+    expect(sheetApprovals().has(APR)).toBe(true);
+    await mount(createElement('div'));
+    expect(sheetApprovals().has(APR)).toBe(false);
+  });
+
   it('leaving while the approved proof is being sent does not cancel it', async () => {
     let release: () => void = () => undefined;
     const gate = new Promise<void>((r) => {
