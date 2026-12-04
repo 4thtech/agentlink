@@ -57,7 +57,7 @@ Send that amount of test xDAI from another account to the account shown. When it
 
 ## Add credits with test USDC on Base
 
-*New in 0.5.22. Test network only: the USDC is test USDC with no value.* The credits card can also show a plain **Add credits** button for test USDC on the Base test network. It appears only when AgentLink has switched it on for your version; until then the card shows only the free test credits and Under the hood · Add test credits manually.
+*New in 0.5.22. Test network only: the USDC is test USDC with no value.* The credits card can also show a plain **Add credits** button for test USDC on the Base test network. On test networks, **Add credits** with USDC on Base is available. If the card does not show it (for example, on a network where it is not offered), it shows only the free test credits and Under the hood · Add test credits manually.
 
 1. Choose **Add credits** on the card. The **Add credits** page says "Send test USDC to this account. AgentLink pays the network cost of adding it." and "You can add $5.00 to $50.00 at a time." It shows your account with a QR code and **Copy account**.
 2. Send test USDC from another account to the account shown.
