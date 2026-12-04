@@ -237,6 +237,8 @@ describe('routes (M1-11c-a4c)', () => {
       // PROOF-LIST-DETAIL: Check proof and Save proof file (mark kind, proofs-detail.test.ts).
       ['POST', '/api/ui/proofs/:id/verify', 'mark'],
       ['POST', '/api/ui/proofs/:id/export', 'mark'],
+      // PROOF-ADD-OWN-a: Get free test credits (mark kind, proofs-free-credits.test.ts).
+      ['POST', '/api/ui/proofs/free-credits', 'mark'],
     ]);
     const registry = createLocalUiRoutes();
     for (const [method, path] of [
