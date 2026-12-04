@@ -26,6 +26,9 @@ const deps = {
   // `/v1/health` reads the fakes' balances afresh on every request (M1-10b-e), so a test that
   // changes a balance sees it on the next read.
   balanceCacheMs: 0,
+  // A gasless top-up send that has not answered after this long is given up (deposit-auth.ts
+  // SEND_TIMEOUT_MS, 30 s in production), short here so a test can wait for it.
+  sendTimeoutMs: 500,
 };
 
 export default createSubmitterWorker(deps);

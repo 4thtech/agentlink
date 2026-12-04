@@ -1,8 +1,9 @@
 // M3-4b-t-3: `POST /v1/deposit-authorization` under Miniflare (07 §7; 05 §2.5; 04 §7; 12 §4.1).
 // Every request goes through the Worker's own fetch handler with its Durable Objects; each chain's
 // relay is the FakeRelay of fake-relay.ts (the relay's own checks are tested in packages/chain).
-// The test settings (vitest.config.ts) enable Base Sepolia and allow 12 requests per IP per hour;
-// the per-agent limit is the default, 5 per hour. Agents, nonces and IPs are distinct per test.
+// The test settings (vitest.config.ts) enable Base Sepolia and allow 12 requests per IP per hour,
+// 150 checked top-ups and 400 requests reaching the relay per hour across all IPs (not the
+// defaults, so the overrides are shown to apply); the per-agent limit is the default, 5 per hour. Agents, nonces and IPs are distinct per test.
 // Nothing here is a real key or signature.
 import {
   SELF,
@@ -438,12 +439,15 @@ describe('hardening (M3-4b-t-T3-b, IR-M3-4b-t-T3-1)', () => {
     expect(relay.sends).toHaveLength(1);
   });
 
-  it('does not use up the agent quota when the send fails', async () => {
+  it('does not use up the agent quota or the global cap when the send fails', async () => {
     const from = newAgent();
+    const global = await windowCount('dg');
     relay.failSend = true;
     for (let i = 0; i < 5; i += 1) {
       expect((await post(request({ from }))).status).toBe(503);
     }
+    expect(await windowCount(`d:${String(CHAIN_ID)}:${from}`)).toBe(0);
+    expect(await windowCount('dg')).toBe(global);
     relay.failSend = false;
     for (let i = 0; i < 5; i += 1) {
       expect((await post(request({ from }))).status).toBe(200);
@@ -474,10 +478,11 @@ describe('hardening (M3-4b-t-T3-b, IR-M3-4b-t-T3-1)', () => {
     expect(relay.checks).toHaveLength(0);
   });
 
-  it('caps the requests that reach the relay per hour across all IPs and agents', async () => {
+  it('caps the top-ups that pass every check per hour across all IPs and agents, at the configured value', async () => {
     const later = NOW + 7 * 86_400; // a fresh hourly window
     vi.setSystemTime(new Date(later * 1000));
-    await fillWindow('dg', later, 197); // the default cap is 200: three left
+    // SUBMITTER_DEPOSIT_AUTH_REQUESTS_PER_HOUR is 150 here (the default is 200): three left.
+    await fillWindow('dg', later, 147);
     const fresh = () => request({ validBefore: String(later + 900) });
     expect((await post('not json')).status).toBe(400); // a malformed body is not counted
     for (let i = 0; i < 3; i += 1) expect((await post(fresh())).status).toBe(200);
@@ -486,6 +491,7 @@ describe('hardening (M3-4b-t-T3-b, IR-M3-4b-t-T3-1)', () => {
     expect(await res.json()).toEqual({ status: 'failed', error: 'rate_limited' });
     expect(Number(res.headers.get('retry-after'))).toBeGreaterThan(0);
     expect(relay.sends).toHaveLength(3);
+    expect(await windowCount('dg')).toBe(150);
   });
 });
 
@@ -500,7 +506,7 @@ describe('cap accounting (M3-4b-t-T3-c)', () => {
   it('counts toward the global hourly cap only authorizations that pass every check', async () => {
     const later = NOW + 14 * 86_400; // a fresh hourly window
     vi.setSystemTime(new Date(later * 1000));
-    await fillWindow('dg', later, 198); // two left
+    await fillWindow('dg', later, 148); // the cap is 150 here: two left
     const fresh = (o: AuthOptions = {}) => request({ ...o, validBefore: String(later + 900) });
     relay.checkAnswer = (r) =>
       r.auth.r.endsWith('ff')
@@ -529,7 +535,7 @@ describe('cap accounting (M3-4b-t-T3-c)', () => {
   it('gives an agent its count back when the global cap refuses it', async () => {
     const later = NOW + 15 * 86_400;
     vi.setSystemTime(new Date(later * 1000));
-    await fillWindow('dg', later, 200);
+    await fillWindow('dg', later, 150); // the cap here
     const from = newAgent();
     const fresh = () => request({ from, validBefore: String(later + 900) });
     for (let i = 0; i < 6; i += 1) expect((await post(fresh())).status).toBe(429);
@@ -613,6 +619,64 @@ describe('cap accounting (M3-4b-t-T3-c)', () => {
     await runDurableObjectAlarm(relayStub());
     expect(await windowCount(`d:${String(CHAIN_ID)}:${from}`)).toBe(1);
     expect(await windowCount('dg')).toBe(before + 1);
+  });
+
+  it('bounds the requests that reach the relay per hour across all IPs, checked or not, at the configured value', async () => {
+    const later = NOW + 42 * 86_400;
+    vi.setSystemTime(new Date(later * 1000));
+    const fresh = (o: AuthOptions = {}) => request({ ...o, validBefore: String(later + 900) });
+    // Refused by the Worker's own checks: never reaches the relay, not counted.
+    expect((await post(fresh({ to: `0x${'0b'.repeat(20)}` as Hex }))).status).toBe(400);
+    expect((await post('not json')).status).toBe(400);
+    expect(await windowCount('dc')).toBe(0);
+    // SUBMITTER_DEPOSIT_AUTH_CHECKS_PER_HOUR is 400 here (the default is 1000): two left.
+    await fillWindow('dc', later, 398);
+    relay.checkAnswer = { ok: false, error: 'invalid_signature' };
+    for (let i = 0; i < 2; i += 1) expect((await post(fresh())).status).toBe(400);
+    expect(relay.checks).toHaveLength(2);
+    relay.checkAnswer = { ok: true, gasLimit: 90_000n };
+    const res = await post(fresh());
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ status: 'failed', error: 'rate_limited' });
+    expect(Number(res.headers.get('retry-after'))).toBeGreaterThan(0);
+    // Refused before any chain read or send.
+    expect(relay.checks).toHaveLength(2);
+    expect(relay.sends).toHaveLength(0);
+    expect(await windowCount('dc')).toBe(400);
+  });
+
+  it('gives up on a send that never answers, keeps its entry and serves the next request', async () => {
+    const later = NOW + 49 * 86_400;
+    vi.setSystemTime(new Date(later * 1000));
+    const from = newAgent();
+    const agentWindow = `d:${String(CHAIN_ID)}:${from}`;
+    const fresh = () => request({ from, validBefore: String(later + 900) });
+    const global = await windowCount('dg');
+    const req = fresh();
+    relay.hangSend = true;
+    expect(await answer(await post(req))).toEqual({
+      status: 503,
+      body: { status: 'failed', error: 'unavailable' },
+    });
+    // Both counts are given back, once.
+    expect(await windowCount(agentWindow)).toBe(0);
+    expect(await windowCount('dg')).toBe(global);
+    relay.hangSend = false;
+    // The entry stays, so that authorization is never sent again (it may still land).
+    expect((await post(req)).status).toBe(503);
+    expect(await windowCount(agentWindow)).toBe(0);
+    relay.used = true;
+    expect((await post(req)).status).toBe(409);
+    relay.used = false;
+    // The queue is not held: the next request is served, and the alarm runs.
+    expect((await post(fresh())).status).toBe(200);
+    expect(relay.sends).toHaveLength(1);
+    expect(relay.sends[0]?.request.auth.nonce).not.toBe(req.auth.nonce);
+    await runInDurableObject(relayStub(), async (_i, state) => {
+      await state.storage.setAlarm((later + 60) * 1000);
+    });
+    expect(await runDurableObjectAlarm(relayStub())).toBe(true);
+    expect(await windowCount(agentWindow)).toBe(1);
   });
 });
 
