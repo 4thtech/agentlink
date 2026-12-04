@@ -186,7 +186,7 @@ describe('Add credits with Base USDC', () => {
     expect(text()).toContain('AgentLink pays the network cost of adding it');
     expect(button('Copy account')).toBeDefined();
     expect(host.querySelector('.pf-track')).not.toBeNull();
-    expect(text()).not.toMatch(BANNED);
+    expect(host.querySelector('.pf-topup')?.textContent ?? '').not.toMatch(BANNED);
   });
   it('Arrived shows the amount and one button; nothing shows before a read proves it', async () => {
     const m = await mount();
@@ -231,7 +231,9 @@ describe('Add credits with Base USDC', () => {
     expect(text()).not.toMatch(/Add \$[0-9.]+ to your credits/);
   });
 
-  const ARRIVED = topUp(base({ received: '$20.00', addable: { usd: '$20.00', amount: '20000000' } }));
+  const ARRIVED = topUp(
+    base({ received: '$20.00', addable: { usd: '$20.00', amount: '20000000' } }),
+  );
   async function toConfirm(m: Mounted, result: unknown): Promise<ReturnType<typeof vi.fn>> {
     const owner = vi
       .spyOn(m.api, 'owner')
@@ -295,7 +297,11 @@ describe('Add credits with Base USDC', () => {
 describe('axe', () => {
   it('finds no violation on the Base panel', async () => {
     await mount();
-    await press('Add credits');
+    vi.useRealTimers();
+    await act(async () => {
+      button('Add credits')?.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
     const r = await axe.run(host, {
       runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
     });

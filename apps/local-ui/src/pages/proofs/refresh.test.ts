@@ -16,7 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApiClient } from '../../api/client.js';
 import proofsCss from './proofs.css?raw';
 import { ProofsPage, type ProofsPageProps } from './index.js';
-import { PROOFS_STRINGS, priceLine } from './strings.js';
+import { PROOFS_STRINGS } from './strings.js';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -112,7 +112,7 @@ describe('credits card', () => {
     expect(ring?.getAttribute('aria-valuetext')).toContain('$4.80');
     expect(c?.querySelector('.al-credits-bal')?.textContent).toBe('48 proofs left');
     expect(c?.textContent).toContain('Your credits stay yours; 4thTech never holds them.');
-    expect(host.textContent).toContain(priceLine('$0.25'));
+    expect(host.textContent).toContain('Test credits are free. Each proof uses $0.25.');
   });
 
   it('fills on load: the ring is empty first, then holds the proofs left', async () => {
@@ -148,7 +148,7 @@ describe('credits card', () => {
       [CREDITS]: { ...OK_CREDITS, proofsLeft: 0, balance: '$0.00' },
     });
     expect(meter()).toBe('0');
-    expect(card()?.textContent).toContain(PROOFS_STRINGS.firstProofFree);
+    expect(card()?.textContent).toContain(PROOFS_STRINGS.getFreeCredits);
   });
 });
 

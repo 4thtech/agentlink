@@ -15,7 +15,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApiClient } from '../../api/client.js';
 import { ProofsPage, type ProofsPageProps } from './index.js';
-import { PROOFS_STRINGS, priceLine } from './strings.js';
+import { PROOFS_STRINGS } from './strings.js';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -125,18 +125,19 @@ describe('ProofsPage', () => {
     // CREDITS-UX: on test credits no dead-end line, only the beta line.
     expect(card?.textContent).not.toContain(PROOFS_STRINGS.addCreditsNotAvailable);
     // The price comes from the server (core's schedule), never a literal in the page.
-    expect(text()).toContain(priceLine('$0.25'));
+    expect(text()).toContain('Test credits are free. Each proof uses $0.25.');
     expect(text()).not.toContain('$0.10');
   });
 
-  it('UX-031-QUICKWINS: with 0 test credits, says free test credits arrive with the first proof', async () => {
+  it('0.5.21 feedback: with 0 test credits, offers Get free test credits', async () => {
     await mount({
       [LIST]: { status: 'ok', items: [] },
       [CREDITS]: { ...OK_CREDITS, proofsLeft: 0, balance: '$0.00' },
       [TOP_UP]: NO_TOP_UP,
     });
     const card = host.querySelector('section[aria-label="Credits"]');
-    expect(card?.textContent).toContain('Your first proof adds free test credits automatically.');
+    expect(card?.textContent).toContain('Get free test credits');
+    expect(card?.textContent).not.toContain('free during the beta');
   });
 
   it('UX-031-QUICKWINS: the first-proof line is absent once there are credits', async () => {
@@ -346,7 +347,7 @@ describe('ProofsPage', () => {
       [LIST]: { status: 'ok', items: [] },
       [CREDITS]: { ...noPrice, pricePerProof: '$0.001' },
     });
-    expect(text()).toContain(priceLine('$0.001'));
+    expect(text()).toContain('Each proof uses $0.001.');
   });
 
   it('treats a malformed price as credits it cannot check', async () => {

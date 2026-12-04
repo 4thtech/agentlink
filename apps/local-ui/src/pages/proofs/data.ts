@@ -199,8 +199,32 @@ export interface Suggested extends Money {
   readonly proofs: number;
 }
 
+/**
+ * Base USDC, added by AgentLink paying the network cost (M3-4b-t-T4-d; the node's answer from
+ * T4-c): what arrived, what one tap adds (clipped to $5..$50 and the balance), and how many adds
+ * are left this hour. The server's answer is a read, never a promise: credits are what count.
+ */
+export type GaslessNetwork =
+  | {
+      readonly network: 'base-test';
+      readonly method: 'gasless';
+      readonly available: false;
+      readonly address: string;
+    }
+  | {
+      readonly network: 'base-test';
+      readonly method: 'gasless';
+      readonly available: true;
+      readonly address: string;
+      readonly received: string;
+      readonly addable: Money;
+      readonly belowMinimum: boolean;
+      readonly limitLeftThisHour: number;
+    };
+
 export type TopUpNetwork =
   | { readonly network: NetworkWord; readonly method: 'coming_soon' }
+  | GaslessNetwork
   | {
       readonly network: 'gnosis-test';
       readonly method: 'address';
@@ -255,11 +279,43 @@ function suggested(v: unknown): readonly Suggested[] | undefined {
   return out.length === 0 ? undefined : out;
 }
 
+function gasless(v: Record<string, unknown>, word: string): GaslessNetwork | undefined {
+  if (word !== 'base-test') return undefined;
+  const { address, available } = v;
+  if (typeof address !== 'string' || !ADDRESS.test(address)) return undefined;
+  if (available === false) return { network: word, method: 'gasless', available, address };
+  if (available !== true) return undefined;
+  const { received, belowMinimum, limitLeftThisHour } = v;
+  const addable = money(v.addable);
+  if (typeof received !== 'string' || !BALANCE.test(received) || addable === undefined) {
+    return undefined;
+  }
+  if (typeof belowMinimum !== 'boolean') return undefined;
+  if (
+    typeof limitLeftThisHour !== 'number' ||
+    !Number.isSafeInteger(limitLeftThisHour) ||
+    limitLeftThisHour < 0
+  ) {
+    return undefined;
+  }
+  return {
+    network: word,
+    method: 'gasless',
+    available,
+    address,
+    received,
+    addable,
+    belowMinimum,
+    limitLeftThisHour,
+  };
+}
+
 function network(v: unknown): TopUpNetwork | undefined {
   if (!isObject(v)) return undefined;
   const { network: word, method } = v;
   if (typeof word !== 'string' || !NETWORK_WORDS.has(word)) return undefined;
   if (method === 'coming_soon') return { network: word as NetworkWord, method };
+  if (method === 'gasless') return gasless(v, word);
   // Only the Gnosis test network takes funds at the agent's address (D-123).
   if (method !== 'address' || word !== 'gnosis-test') return undefined;
   const { address, available } = v;
@@ -300,6 +356,12 @@ export function parseTopUp(data: unknown): TopUpAnswer {
     if (n !== undefined) networks.push(n);
   }
   return { kind: 'ok', networks };
+}
+
+/** The Base USDC option, when the server offers it (not while it says `coming_soon`). */
+export function gaslessNetwork(answer: TopUpAnswer): GaslessNetwork | undefined {
+  if (answer.kind !== 'ok') return undefined;
+  return answer.networks.find((n): n is GaslessNetwork => n.method === 'gasless');
 }
 
 /** The one network where funds sent to the agent's address become credits, if offered. */
