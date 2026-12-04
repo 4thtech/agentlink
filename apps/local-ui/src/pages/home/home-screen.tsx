@@ -103,7 +103,9 @@ import { HOME_STRINGS as S, fmt, idWithApp } from './people-strings.js';
 import { filesOf, PersonFiles, type Reveal } from './person-files.js';
 import { PersonMenu } from './person-menu.js';
 import { PersonName } from './person-name.js';
-import { clearPersonHash, filesFromHash, personFromHash } from './person-link.js';
+import { askFromHash, clearPersonHash, filesFromHash, personFromHash } from './person-link.js';
+import { createAgreeApi, type AgreeApi } from './agree-api.js';
+import type { AgreeContext } from './agree-ask.js';
 import { markNotificationRead } from '../../api/notifications.js';
 import { notificationId } from '@4thtech-io/types/ui-contract/notifications';
 import './people.css';
@@ -164,6 +166,8 @@ interface Clients {
   readonly filesReveal: RevealApi;
   /** ATT-APP-ATTACH: attach files in a conversation and send them yourself. */
   readonly attach: AttachApi;
+  /** AGREE-UI-ASK / AGREE-UI-CARD (D-160): the terms routes of Ask to confirm. */
+  readonly agree: AgreeApi;
 }
 
 function useClients(props: HomeScreenProps): Clients {
@@ -191,6 +195,7 @@ function useClients(props: HomeScreenProps): Clients {
       filesReveal: createRevealApi(opts),
       // ATT-APP-ATTACH: attach files in a conversation and send them yourself.
       attach: createAttachApi(opts),
+      agree: createAgreeApi({ ...opts, owner: api.owner }),
     };
   }, [givenFetch, token, credentials, approvalsClient]);
 }
@@ -352,6 +357,36 @@ function PersonOpen({
         : undefined,
     [contact, person.contactId, clients.attach, clients.sendFolder, refresh],
   );
+  // AGREE-UI-ASK / AGREE-UI-CARD (D-160): only for a connected, active contact (the server checks
+  // again); a removed connection still shows the states, without actions.
+  const agree = useMemo<AgreeContext | undefined>(
+    () =>
+      contact !== undefined && contact.status === 'active' && contact.pairing === 'complete'
+        ? {
+            contactId: person.contactId,
+            ours: app === undefined || app === '' ? S.yourAgent : fmt(S.yourAi, { name: app }),
+            api: clients.agree,
+            owner: clients.owner,
+            sheet: {
+              ...(props.payConfirm === undefined ? {} : { payConfirm: props.payConfirm }),
+              ...(props.platform === undefined ? {} : { platform: props.platform }),
+              ...(props.reducedMotion === undefined ? {} : { reducedMotion: props.reducedMotion }),
+            },
+            onChanged: refresh,
+          }
+        : undefined,
+    [
+      contact,
+      person.contactId,
+      app,
+      clients.agree,
+      clients.owner,
+      props.payConfirm,
+      props.platform,
+      props.reducedMotion,
+      refresh,
+    ],
+  );
   // WIDGET-POLISH-0511: opening, saving or showing a received file marks this person's new files
   // seen (the bell and the widget's Needs you); "Mark as seen" below does it without a file.
   const { unseen: filesUnseen, markSeen: markFilesSeen } = useFilesSeen(
@@ -504,6 +539,7 @@ function PersonOpen({
         files={fileContext}
         onDelete={contact === undefined ? undefined : (ids) => setChosen(ids)}
         attach={attach}
+        agree={agree}
       />
       <PersonFiles
         name={person.name}
@@ -876,16 +912,19 @@ export function HomeScreen(props: HomeScreenProps): ReactElement {
   const [wanted, setWanted] = useState<string | undefined>(() => personFromHash(location.hash));
   // OWNER-FB-0512: `&files` asks for the person's new file, not the thread.
   const wantFiles = useRef(filesFromHash(location.hash));
+  // AGREE-UI-CARD (D-160): `&ask` scrolls to their open ask card (it never confirms).
+  const wantAsk = useRef(askFromHash(location.hash));
   const [missing, setMissing] = useState(false);
-  const [jump, setJump] = useState<{ readonly id: string; readonly files: boolean } | undefined>(
-    undefined,
-  );
+  const [jump, setJump] = useState<
+    { readonly id: string; readonly files: boolean; readonly ask: boolean } | undefined
+  >(undefined);
   const archivedBox = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const onHash = (): void => {
       const id = personFromHash(location.hash);
       if (id === undefined) return;
       wantFiles.current = filesFromHash(location.hash);
+      wantAsk.current = askFromHash(location.hash);
       setWanted(id);
     };
     window.addEventListener('hashchange', onHash);
@@ -900,7 +939,7 @@ export function HomeScreen(props: HomeScreenProps): ReactElement {
       setQuery('');
       setFilter('all');
       setOpen(wanted);
-      setJump({ id: wanted, files: wantFiles.current });
+      setJump({ id: wanted, files: wantFiles.current, ask: wantAsk.current });
       // OWNER-FB-0512: opening from the widget or a notification marks what it was about as seen,
       // the same display-state mark the bell uses (so the widget's count and the bell update).
       void markNotificationRead(
@@ -934,6 +973,22 @@ export function HomeScreen(props: HomeScreenProps): ReactElement {
       if (el.querySelector('[aria-busy="true"]') !== null && waited < 100) {
         timer = setTimeout(() => mark(el, waited + 1), 100);
         return;
+      }
+      if (jump.ask) {
+        // Their oldest open ask (Confirm comes first for it), marked like the newest file.
+        const asks = el.querySelectorAll<HTMLElement>('[data-ask-open]');
+        const card = asks.item(0);
+        if (card === null && waited < 100) {
+          timer = setTimeout(() => mark(el, waited + 1), 100);
+          return;
+        }
+        const row = card?.closest<HTMLElement>('[data-msg-id]') ?? null;
+        if (row !== null) {
+          row.scrollIntoView?.({ block: 'center', behavior: 'auto' });
+          row.classList.add('hm-file-target');
+          timer = setTimeout(() => row.classList.remove('hm-file-target'), 2000);
+          return;
+        }
       }
       if (jump.files) {
         // The newest received file's row: scrolled to, focused and marked (a thin bar, no overlay).

@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   FREE_CREDITS_FILE,
   fileFreeCreditsMarker,
+  freeCreditsClaimOf,
   isFreeCreditsChain,
   nodeFreeCreditsPort,
 } from './free-credits.js';
@@ -20,6 +21,8 @@ import {
   createFreeCreditsClaimer,
   memoryFreeCreditsMarker,
 } from '@4thtech-io/mcp-tools/free-credits.js';
+import * as chainKit from '@4thtech-io/chain';
+import { nodeProofs } from './proofs.js';
 
 const AGENT = `0x${'ab'.repeat(20)}`;
 const OTHER = `0x${'cd'.repeat(20)}`;
@@ -390,5 +393,77 @@ describe('free credits claim lows (M1-36i-b)', () => {
     expect(await p.request({ chainId: BASE_SEPOLIA, agent: AGENT })).toEqual({
       status: 'unavailable',
     });
+  });
+});
+
+// CHIADO-ON: Gnosis Chiado is back in automatic selection on the campaign-2 contracts. An agent that
+// claimed Chiado credits on the campaign-1 vault must get one new claim on the new vault (the old
+// credits are gone with the reset), and only one.
+describe('free credits on Chiado across the contract reset (CHIADO-ON)', () => {
+  const CHIADO = 10200;
+  const CAMPAIGN_1_VAULT = `0x${'5c'.repeat(20)}`;
+  let dir: string;
+
+  beforeEach(async () => {
+    dir = await realpath(await mkdtemp(path.join(tmpdir(), 'agentlink-free-credits-chiado-')));
+  });
+
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it('the runtime names the shipped campaign-2 vault for Chiado, and it is a free-credits chain', () => {
+    const proofs = nodeProofs({ home: dir })!;
+    const shipped = chainKit.getChainConfig(CHIADO)!.contracts.vault;
+    expect(proofs.tools.vaultOf?.(CHIADO)).toBe(shipped);
+    expect(shipped.toLowerCase()).not.toBe(CAMPAIGN_1_VAULT);
+    expect(proofs.tools.isFreeCreditsChain?.(CHIADO)).toBe(true);
+  });
+
+  it('a claim kept for the old vault does not block one claim on the new vault, then it is kept', async () => {
+    const marker = fileFreeCreditsMarker(dir, AGENT);
+    await marker.write(CHIADO, { state: 'claimed' }, CAMPAIGN_1_VAULT);
+    const proofs = nodeProofs({ home: dir })!;
+    const asked: number[] = [];
+    const claim = createFreeCreditsClaimer({
+      request: (chainId) => {
+        asked.push(chainId);
+        return Promise.resolve({ status: 'sent' });
+      },
+      isFreeCreditsChain: (id) => proofs.tools.isFreeCreditsChain?.(id) === true,
+      marker: fileFreeCreditsMarker(dir, AGENT),
+      vaultOf: (id) => proofs.tools.vaultOf?.(id),
+    });
+    expect(await claim(CHIADO)).toBe('added');
+    expect(await claim(CHIADO)).toBe('none');
+    expect(asked).toEqual([CHIADO]);
+    // The new vault is now claimed.
+    const again = fileFreeCreditsMarker(dir, AGENT);
+    expect(await again.read(CHIADO, proofs.tools.vaultOf?.(CHIADO))).toEqual({ state: 'claimed' });
+  });
+});
+
+describe('freeCreditsClaimOf: the app ask claims like the AI (AGREE-CREDITS, 0.5.21 owner preview)', () => {
+  it('none without a testnet check or a marker; once per chain with both; never off the testnet list', async () => {
+    const asked: number[] = [];
+    const client = {
+      proofs: {
+        requestFaucet: (chainId: number) => {
+          asked.push(chainId);
+          return Promise.resolve({ status: 'sent' as const });
+        },
+      },
+    } as never;
+    const testnet = { isFreeCreditsChain: (id: number) => id === 84532 };
+    expect(freeCreditsClaimOf(client, undefined, memoryFreeCreditsMarker())).toBeUndefined();
+    expect(freeCreditsClaimOf(client, testnet, undefined)).toBeUndefined();
+    const claim = freeCreditsClaimOf(client, testnet, memoryFreeCreditsMarker());
+    expect(claim).toBeDefined();
+    expect(await claim?.(84532)).toBe('added');
+    // Remembered: a second ask never claims again.
+    expect(await claim?.(84532)).toBe('none');
+    // Not a test network here: nothing is sent.
+    expect(await claim?.(8453)).toBe('none');
+    expect(asked).toEqual([84532]);
   });
 });

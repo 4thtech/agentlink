@@ -26,10 +26,20 @@
 import type { NotarizeResult, ProposeTermsInput, ProposeTermsResult } from '@4thtech-io/core';
 import { contactRef, resolveContact } from './contacts.js';
 import type { ToolContext } from './context.js';
-import { internalError, notAvailable, ok, pendingApproval, type HandlerOutput } from './result.js';
+import {
+  internalError,
+  invalidArgument,
+  notAvailable,
+  ok,
+  pendingApproval,
+  type HandlerOutput,
+} from './result.js';
 import {
   TERMS_TEXT,
+  askValidUntilOk,
   contactNotReady,
+  isAskStatement,
+  looksLikeStatement,
   dateOf,
   isoOf,
   nameOf,
@@ -42,7 +52,7 @@ import {
   termsSendLimit,
   termsWithProof,
 } from './terms-common.js';
-import { PROOF_TEXT, claimFreeCredits } from './proofs-common.js';
+import { PROOF_TEXT, claimFreeCredits, dollars } from './proofs-common.js';
 import { proofDisclosure, withDisclosure } from './strings/privacy.js';
 import { noOwnerResult } from './text.js';
 
@@ -109,7 +119,10 @@ export async function termsNeedsCreditsAfterClaim(
 
 interface ProposeInput {
   to: string;
-  terms: Record<string, unknown>;
+  terms?: Record<string, unknown>;
+  statement?: string;
+  validUntil?: string;
+  recordWhenAccepted?: boolean;
   revises?: string;
   note?: string;
   notarize?: boolean;
@@ -124,7 +137,38 @@ export async function proposeTermsHandler(
   const { client, logger } = context;
   const terms = client.terms;
   if (terms === undefined) return notAvailable();
-  const { to, revises, note, notarize, approvalId, clientRequestId } = input as ProposeInput;
+  const {
+    to,
+    revises,
+    note,
+    notarize,
+    approvalId,
+    clientRequestId,
+    statement,
+    validUntil,
+    recordWhenAccepted,
+  } = input as ProposeInput;
+  const rawTerms = (input as ProposeInput).terms;
+
+  // D-160 "Ask to confirm" (06 §2.2a): exactly one of `terms` and `statement`. A statement is only
+  // ever an ask (`recordWhenAccepted`), one line of at most 160 characters, valid at most 7 days,
+  // never with `notarize` or `note`; `validUntil` goes beside a statement only. Statement-shaped
+  // `terms` are refused too. All before anything is read or sent; the core checks again.
+  const isAsk = statement !== undefined;
+  if (isAsk === (rawTerms !== undefined)) return invalidArgument();
+  if (isAsk) {
+    if (!isAskStatement(statement) || recordWhenAccepted !== true) return invalidArgument();
+    if (notarize !== undefined || note !== undefined) return invalidArgument();
+    if (validUntil !== undefined && !askValidUntilOk(validUntil, context.clock())) {
+      return invalidArgument();
+    }
+  } else if (
+    validUntil !== undefined ||
+    recordWhenAccepted !== undefined ||
+    looksLikeStatement(rawTerms)
+  ) {
+    return invalidArgument();
+  }
 
   const self = await client.self();
   if (self === undefined) {
@@ -139,7 +183,13 @@ export async function proposeTermsHandler(
 
   const request: ProposeTermsInput = {
     to: resolved.contact.id,
-    terms: (input as ProposeInput).terms,
+    ...(isAsk
+      ? {
+          statement,
+          recordWhenAccepted: true,
+          ...(validUntil === undefined ? {} : { validUntil }),
+        }
+      : { terms: rawTerms }),
     ...(revises === undefined ? {} : { revises }),
     ...(note === undefined ? {} : { note }),
     // M1-9d-2: a firm offer (06 §2.2a); the core decides it under one commitment scope.
@@ -168,6 +218,16 @@ export async function proposeTermsHandler(
         termsHash: result.termsHash,
         validUntil: isoOf(result.validUntil),
       };
+      if (isAsk) {
+        // An ask: sent unrecorded; the proof comes only after the contact confirms (04 §3.4.2).
+        // Fable 0.5.21 L3: reported again by its approvalId, an ask says its current state.
+        const date = dateOf(result.validUntil);
+        const reported =
+          result.askState === undefined
+            ? undefined
+            : TERMS_TEXT.askReported(result.askState, result.version, nameOf(ref), date);
+        return ok(reported ?? TERMS_TEXT.askSent(result.version, nameOf(ref), date), fields);
+      }
       if (result.proof === undefined) {
         return ok(
           TERMS_TEXT.offerSent(result.version, nameOf(ref), dateOf(result.validUntil)),
@@ -192,6 +252,22 @@ export async function proposeTermsHandler(
       if (result.code === 'SEND_LIMIT') return termsSendLimit(result, nameOf(ref));
       return termsRefusal(result.code, false, ceilingOf(result));
     case 'pending_approval':
+      if (isAsk) {
+        // D-160 (I-4): the AI only prepares an ask; the owner sends it, in the app.
+        logger.info('terms approval requested', { requests: 1 });
+        const prepared = pendingApproval(
+          context,
+          result.approvalId,
+          TERMS_TEXT.askPrepared(nameOf(ref), dollars(result.card.fee?.usd)),
+        );
+        return {
+          ...prepared,
+          result: {
+            ...prepared.result,
+            nextStep: `${String(prepared.result.nextStep)} ${TERMS_TEXT.askAfterApproval}`,
+          },
+        };
+      }
       // A firm offer (M1-9d-3): one approval for the offer and its proof.
       logger.info('terms approval requested', { requests: 1 });
       return pendingApproval(

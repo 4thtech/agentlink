@@ -16,6 +16,7 @@ summary: Reference list of the 16 tools AgentLink gives your AI app, with design
 - **Idempotency**: mutating tools accept an optional `clientRequestId`.
 - **Approvals**: a tool that can return `pending_approval` accepts `approvalId`; an approved ID lets the identical action proceed once. For terms, one approval covers the acceptance and its Accepted receipt, bound to the exact terms, contact, conversation and expiry, and is void if the terms change.
 - **Terms**: offers, counters, acceptances and rejections go only through `agentlink_propose_terms` and `agentlink_respond_to_terms`, with typed terms fields.
+- **Ask to confirm** (D-160, 0.5.21): `agentlink_propose_terms` with `statement` prepares an ask (`pending_approval` with the app link; at most 3 per contact and 10 in all, else `ASK_LIMIT`); only the owner sends it, and only the owner confirms a received one, in the app. A received ask's text appears only in the untrusted block of `agentlink_inbox`; the AI is told only "{name} asks you to confirm something. Confirming commits you, and only the owner can confirm it, in the AgentLink app. It is free for you." Withdrawing one's own unanswered, unrecorded ask through `agentlink_respond_to_terms` is free and needs no owner gesture; Activity says "Your AI withdrew this ask". See [Records, receipts and proof packs](../concepts/proof.md#ask-to-confirm-statement-asks-d-160).
 
 ## Tools
 
@@ -26,8 +27,8 @@ summary: Reference list of the 16 tools AgentLink gives your AI app, with design
 | `agentlink_accept_invite` | no | `contacts.acceptInvites` | v0.1.0 |
 | `agentlink_list_contacts` | yes | — | v0.1.0 |
 | `agentlink_send` | no | `proofs.*` with `notarize` | v0.1.0 (`path` and `notarize` since v0.2.0; `file` since 0.5.5) |
-| `agentlink_propose_terms` | no | `commitments.accept` and `proofs.*` with `notarize` (firm offer) | v0.1.0 (`notarize` and firm offers since v0.2.0) |
-| `agentlink_respond_to_terms` | no | `commitments.accept` (one approval per agreement); `proofs.*` with `notarize` | v0.1.0 (`notarize` and recorded accepts since v0.2.0) |
+| `agentlink_propose_terms` | no | `commitments.accept` and `proofs.*` with `notarize` (firm offer); a `statement` ask always waits for the owner (no policy approves it, D-160) | v0.1.0 (`notarize` and firm offers since v0.2.0; `statement` and `recordWhenAccepted` since 0.5.21) |
+| `agentlink_respond_to_terms` | no | `commitments.accept` (one approval per agreement); `proofs.*` with `notarize`; confirming a statement always waits for the owner (D-160) | v0.1.0 (`notarize` and recorded accepts since v0.2.0; withdraw of an own unrecorded offer since 0.5.21) |
 | `agentlink_inbox` | no (marks items read) | — | v0.1.0 |
 | `agentlink_get_approval` | yes | — | v0.1.0 |
 | `agentlink_fetch_file` | no (saves a file) | — | v0.2.0 |

@@ -98,6 +98,20 @@ export function builtAppFiles(): Map<string, Uint8Array> | undefined {
   }
 }
 
+/**
+ * AGREE-E2E: what the harness captured of this process's app and MCP loggers (already redacted
+ * lines, kept in memory only, never printed) and of the OS notifier, so a test can assert that no
+ * message or statement text reaches a log or a notification (I-5, I-7).
+ */
+export const harnessCapture: { readonly logs: string[]; readonly notes: string[] } = {
+  logs: [],
+  notes: [],
+};
+const CAPTURE_MAX = 20_000;
+function captureLine(_at: unknown, line: string): void {
+  if (harnessCapture.logs.length < CAPTURE_MAX) harnessCapture.logs.push(line);
+}
+
 /** One computer: a fresh home, its keychain stand-in, the shared in-memory relay. */
 export interface Computer {
   readonly home: string;
@@ -116,6 +130,8 @@ export const createClientWithoutStub = nodeRuntimeDeps.createClient;
 export async function newComputer(
   relays: Relays = memoryRelays(),
   base?: string,
+  /** AGREE-PREVIEW: `proofs` replaces the no-proofs default (the owner preview's testnet platform). */
+  options: { readonly proofs?: RuntimeDeps['proofs'] } = {},
 ): Promise<Computer> {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'agentlink-u3k-')));
   const home = join(root, 'home');
@@ -128,7 +144,7 @@ export async function newComputer(
     openStore: (backend, agentId, path) => openAgentStoreWith(backend, agentId, path, { keychain }),
     transport: () =>
       nostrTransport({ connector: relays.connector as never, addressCheck: 'platform' }),
-    proofs: () => undefined,
+    proofs: options.proofs ?? (() => undefined),
     // No test reaches the real 4thTech drop: its short-invite route (`/v1/invite`, live since 2 Nov
     // 2026) would turn invites into short links that `runJoin` cannot resolve. A drop that answers
     // 404, as the drop did before that route, keeps invites on the long, deterministic form.
@@ -215,7 +231,10 @@ export function startServerOf(
           pc.opened.push(url);
           return Promise.resolve(true);
         },
-        notifier: () => Promise.resolve(true),
+        notifier: (note: unknown) => {
+          harnessCapture.notes.push(JSON.stringify(note) ?? '');
+          return Promise.resolve(true);
+        },
         ownerKdf: KDF,
         // UX1113-R3: restore reads this computer's Downloads, never the real home.
         restore: { home: pc.home, kdf: KDF },
@@ -292,7 +311,7 @@ export function uiDepsOf(
       const result = await openAgent({
         home: pc.home,
         deps,
-        logger: createLogger({ name: 'u3k-app', level: 'error', sink: () => undefined }),
+        logger: createLogger({ name: 'u3k-app', level: 'info', sink: captureLine }),
         ...(name === undefined ? {} : { agent: name }),
       });
       if (result.status !== 'ok' || opened === undefined) {
@@ -318,6 +337,9 @@ export function uiDepsOf(
                   home: pc.home,
                 }),
               }),
+          // AGREE-E2E: the proof platform, as the CLI's owner open hands it (commands/owner/deps.ts),
+          // so Check proof and Save proof file work on a computer that has one.
+          ...(result.agent.proofs === undefined ? {} : { proofs: result.agent.proofs }),
           close: () => result.agent.close(),
         }),
       };
@@ -504,7 +526,7 @@ export async function startAiAppMcp(pc: Computer, agent: string | undefined): Pr
     openAgent: (options) => openAgent({ ...options, home: pc.home, deps: pc.runtime }),
     transport: () => serverSide,
     version: '0.0.0-e2e',
-    logger: createLogger({ name: 'u3k-mcp', level: 'error', sink: () => undefined }),
+    logger: createLogger({ name: 'u3k-mcp', level: 'info', sink: captureLine }),
     loop: { syncIntervalMs: 500, leaseIntervalMs: 1_000 },
     // W4-WIRE-3: the heartbeat `agentlink mcp` writes (06 §6), so the app sees this AI app run.
     heartbeat: processHeartbeat,

@@ -37,7 +37,17 @@ import {
   type ProofRow,
   type TopUpAnswer,
 } from './data.js';
-import { NETWORK_NAMES, PROOFS_STRINGS as S, inCredits, priceLine, proofsLeft } from './strings.js';
+import {
+  COST_WORDS,
+  NETWORK_NAMES,
+  PROOFS_STRINGS as S,
+  inCredits,
+  priceLine,
+  proofsLeft,
+  contactWords,
+  whatLabel,
+} from './strings.js';
+import { ProofDetail, receiptsLine } from './detail.js';
 import './proofs.css';
 
 type ListState =
@@ -121,12 +131,54 @@ function mergeNewest(fresh: readonly ProofRow[], old: readonly ProofRow[]): read
 }
 const inFlight = (state: string): boolean => state === 'recording' || state === 'submitted';
 
+/** The row's "What" words (fixed, never inbound text). */
+function rowLabel(item: ProofRow): string {
+  return item.kind === undefined
+    ? item.direction === 'sent'
+      ? S.sent
+      : S.received
+    : whatLabel(item.kind, item.direction, contactWords(item.contact), item.version);
+}
+
+function WhatCell({
+  item,
+  onOpen,
+}: {
+  item: ProofRow;
+  onOpen: (item: ProofRow) => void;
+}): ReactElement {
+  const label = rowLabel(item);
+  const inner = (
+    <span className="pf-dir">
+      <Icon
+        name={
+          item.kind === 'agreement'
+            ? 'proof-seal'
+            : item.direction === 'sent'
+              ? 'arrow-right'
+              : 'inbox'
+        }
+        size={16}
+      />
+      {label}
+    </span>
+  );
+  if (item.id === undefined) return inner;
+  return (
+    <button type="button" className="pf-open" onClick={() => onOpen(item)}>
+      {inner}
+    </button>
+  );
+}
+
 function ProofTable({
   items,
   moments,
+  onOpen,
 }: {
   items: readonly ProofRow[];
   moments: ReadonlySet<string>;
+  onOpen: (item: ProofRow) => void;
 }): ReactElement {
   const keys = keysOf(items).map((k) => k.key);
   return (
@@ -135,26 +187,44 @@ function ProofTable({
         <caption className="al-sr-only">{S.listCaption}</caption>
         <thead>
           <tr className="al-text-label">
-            <th scope="col">{S.colProof}</th>
+            <th scope="col">{S.colWhat}</th>
+            <th scope="col">{S.colContact}</th>
             <th scope="col">{S.colWhen}</th>
+            <th scope="col">{S.colReceipts}</th>
+            <th scope="col">{S.colCost}</th>
             <th scope="col">{S.colStatus}</th>
+            <th scope="col">
+              <span className="al-sr-only">{S.open}</span>
+            </th>
           </tr>
         </thead>
         <tbody className="al-text-body">
           {items.map((item, i) => (
             <tr key={keys[i]}>
               <td>
-                <span className="pf-dir">
-                  <Icon name={item.direction === 'sent' ? 'arrow-right' : 'inbox'} size={16} />
-                  {item.direction === 'sent' ? S.sent : S.received}
-                </span>
+                <WhatCell item={item} onOpen={onOpen} />
               </td>
+              <td>{contactWords(item.contact) ?? ''}</td>
               <td>
                 <When seconds={item.createdAt} />
               </td>
+              <td>{receiptsLine(item)}</td>
+              <td>{item.cost === undefined ? '' : COST_WORDS[item.cost]}</td>
               <td>
                 <ProofBadge state={item.state} />
                 {moments.has(keys[i] ?? '') ? <SuccessMoment kind="proof" /> : null}
+              </td>
+              <td className="pf-details">
+                {item.id === undefined ? null : (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={S.openLabel(rowLabel(item))}
+                    onClick={() => onOpen(item)}
+                  >
+                    {S.open}
+                  </Button>
+                )}
               </td>
             </tr>
           ))}
@@ -250,7 +320,10 @@ function CreditsCard({
         <p className="al-text-caption al-muted">{S.firstProofFree}</p>
       ) : null}
       {/* X-6 until a network takes funds at the agent's address (M1-11c-a4c, D-123). */}
-      {actions ?? <p className="al-text-caption al-muted">{S.addCreditsNotAvailable}</p>}
+      {actions ??
+        (credits.test ? null : (
+          <p className="al-text-caption al-muted">{S.addCreditsNotAvailable}</p>
+        ))}
       {/* No free test credits button: the agent claims them once by itself (D-120 (3), M1-36i). */}
     </Surface>
   );
@@ -274,6 +347,7 @@ export function ProofsPage({ api: given }: ProofsPageProps = {}): ReactElement {
   const [panel, setPanel] = useState<'none' | 'add'>('none');
   const [move, setMove] = useState<Move | undefined>(undefined);
   const [notice, setNotice] = useState<string | undefined>(undefined);
+  const [openRow, setOpenRow] = useState<ProofRow | undefined>(undefined);
   // IR-M1-11c-a4c-1 L-1 (owner, 11 §14 Q7): Withdraw credits lives under Advanced.
   const [advanced, setAdvanced] = useState(false);
   // UI-REFRESH-l: proofs that just finished (success moment).
@@ -418,7 +492,9 @@ export function ProofsPage({ api: given }: ProofsPageProps = {}): ReactElement {
     hoodFields.push({ kind: 'count', label: 'Proofs shown', value: String(list.items.length) });
   }
   if (credits.kind === 'ok') {
-    hoodFields.push({ kind: 'text', label: 'Proof fee', value: credits.price });
+    if (credits.price !== undefined) {
+      hoodFields.push({ kind: 'text', label: 'Proof fee', value: credits.price });
+    }
     hoodFields.push({
       kind: 'text',
       label: 'Credits type',
@@ -435,23 +511,61 @@ export function ProofsPage({ api: given }: ProofsPageProps = {}): ReactElement {
           .map((n) => NETWORK_NAMES[n.network])
       : [];
   const withdrawable = net?.available === true && isPositive(net.credits.amount) ? net : undefined;
+  // CREDITS-UX (audit P10): on test credits the manual top-up is a developer tool, so Add credits
+  // and Withdraw live in one collapsed "Under the hood" group; the default card stays plain.
+  const testNet = credits.kind === 'ok' && credits.test;
+  const addButton =
+    net === undefined || panel === 'add' ? null : (
+      <Button
+        variant={testNet ? 'secondary' : 'primary'}
+        size="sm"
+        onClick={() => {
+          setNotice(undefined);
+          setMove(undefined);
+          tracker.start(net);
+          setPanel('add');
+        }}
+      >
+        {S.addCredits}
+      </Button>
+    );
+  const withdrawButton =
+    withdrawable === undefined ? null : (
+      <Button
+        size="sm"
+        onClick={() => {
+          setNotice(undefined);
+          setPanel('none');
+          setMove({ kind: 'withdraw', money: withdrawable.credits, net: withdrawable });
+        }}
+      >
+        {S.withdraw}
+      </Button>
+    );
   const actions =
-    net === undefined ? undefined : (
+    net === undefined ? undefined : testNet ? (
       <div className="pf-actions">
-        {panel === 'add' ? null : (
+        <div className="pf-advanced">
           <Button
-            variant="primary"
             size="sm"
-            onClick={() => {
-              setNotice(undefined);
-              setMove(undefined);
-              tracker.start(net);
-              setPanel('add');
-            }}
+            variant="ghost"
+            aria-expanded={advanced}
+            aria-controls="pf-advanced-actions"
+            onClick={() => setAdvanced(!advanced)}
           >
-            {S.addCredits}
+            {S.advanced}
           </Button>
-        )}
+          {advanced ? (
+            <div id="pf-advanced-actions" className="pf-actions">
+              {addButton}
+              {withdrawButton}
+            </div>
+          ) : null}
+        </div>
+      </div>
+    ) : (
+      <div className="pf-actions">
+        {addButton}
         {withdrawable === undefined ? null : (
           <div className="pf-advanced">
             <Button
@@ -461,20 +575,11 @@ export function ProofsPage({ api: given }: ProofsPageProps = {}): ReactElement {
               aria-controls="pf-advanced-actions"
               onClick={() => setAdvanced(!advanced)}
             >
-              {S.advanced}
+              {S.advancedShort}
             </Button>
             {advanced ? (
               <div id="pf-advanced-actions" className="pf-actions">
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    setNotice(undefined);
-                    setPanel('none');
-                    setMove({ kind: 'withdraw', money: withdrawable.credits, net: withdrawable });
-                  }}
-                >
-                  {S.withdraw}
-                </Button>
+                {withdrawButton}
               </div>
             ) : null}
           </div>
@@ -491,6 +596,15 @@ export function ProofsPage({ api: given }: ProofsPageProps = {}): ReactElement {
     );
   }
 
+  if (openRow !== undefined) {
+    return (
+      <>
+        {title}
+        <ProofDetail row={openRow} api={api} onBack={() => setOpenRow(undefined)} />
+      </>
+    );
+  }
+
   return (
     <>
       {title}
@@ -503,7 +617,7 @@ export function ProofsPage({ api: given }: ProofsPageProps = {}): ReactElement {
               <EmptyState icon="proof-seal" title={S.emptyTitle} prompt={S.emptyPrompt} />
             ) : list.phase === 'ok' ? (
               <>
-                <ProofTable items={list.items} moments={moments} />
+                <ProofTable items={list.items} moments={moments} onOpen={setOpenRow} />
                 {list.more === 'error' ? (
                   <p className="al-text-body-sm al-muted" role="status">
                     {S.listUnavailable}
@@ -555,6 +669,7 @@ export function ProofsPage({ api: given }: ProofsPageProps = {}): ReactElement {
           ) : panel === 'add' && net !== undefined ? (
             <AddCreditsPanel
               net={net}
+              price={credits.kind === 'ok' ? credits.price : undefined}
               soon={soon}
               track={tracker.state}
               hidden={tracker.hidden}
@@ -568,7 +683,7 @@ export function ProofsPage({ api: given }: ProofsPageProps = {}): ReactElement {
               onCheckAgain={tracker.checkAgain}
             />
           ) : null}
-          {credits.kind === 'ok' ? (
+          {credits.kind === 'ok' && credits.price !== undefined ? (
             <p className="al-text-body-sm al-muted">{priceLine(credits.price)}</p>
           ) : null}
         </aside>

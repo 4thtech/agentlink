@@ -64,7 +64,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OwnerCommandDeps } from '../src/commands/owner/index.js';
-import { POLICY_REVIEW_ROWS, policyHandler } from '../src/commands/owner/policy.js';
+import { POLICY_REVIEW_ROWS, POLICY_TEXT, policyHandler } from '../src/commands/owner/policy.js';
 import { DISPATCH_TEXT, createDispatcher } from '../src/dispatch.js';
 import { agentToolContext } from '../src/mcp/command.js';
 import { createMcpServer } from '../src/mcp/server.js';
@@ -766,6 +766,14 @@ describe('policy show †', () => {
     expect(codeEntries).toEqual(['policy.set']);
   });
 
+  it("says rules don't apply to Ask to confirm (D-160; 11 §5.16 policy screens)", async () => {
+    const shown = await run(['policy', 'show']);
+    expect(shown.code).toBe(0);
+    expect(shown.text).toContain(
+      "Rules don't apply to Ask to confirm: you always confirm in the app.",
+    );
+  });
+
   it('wrong arguments are a usage error, echoing nothing', async () => {
     for (const argv of [
       ['policy'],
@@ -1178,6 +1186,8 @@ describe('policy recover † (D-100, 06 §3 G-6, §8)', () => {
     expect(paths.length).toBeGreaterThan(20);
     expect(new Set(POLICY_REVIEW_ROWS.map((row) => row.path))).toEqual(new Set(paths));
     for (const row of POLICY_REVIEW_ROWS) expect(shown).toContain(row.label);
+    // D-160: the review says rules don't apply to Ask to confirm (11 §5.16 policy screens).
+    expect(shown).toContain(POLICY_TEXT.statementAsks);
   });
 
   it('anything but y changes nothing and asks for no master code', async () => {

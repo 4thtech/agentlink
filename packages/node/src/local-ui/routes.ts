@@ -120,9 +120,13 @@ import {
   MARK_PATHS,
   RESTORE_PATHS,
   START_OVER_PATHS,
+  TERMS_PATHS,
   UI_SETTINGS_WRITE_PATH,
   type LocalUiRoute,
+  type LocalUiTermsStep,
 } from './route-types.js';
+// AGREE-NODE (D-160): Ask to confirm.
+import { termsRoutes } from './api/terms.js';
 // W4-SHELL-V2: the app's own UI settings (read, and the ui-settings kind).
 import { uiSettingsRoutes } from './api/ui-settings.js';
 // The fixed path lives in reveal-path.ts so api/files-io.ts uses it without importing this file.
@@ -487,6 +491,21 @@ export class LocalUiRouteRegistry {
       if (this.#entries.some((e) => e.route.presence === 'net-test')) {
         throw invalid('the net-test route is already registered');
       }
+    } else if (presence === 'terms-answer') {
+      // AGREE-NODE (D-160; 08 §1): ask, change, review, send, decline and withdraw; the server's
+      // terms gate runs them (no presence, nothing signed). Confirm is an ordinary owner route.
+      if (method !== 'POST') throw invalid('a terms route is a POST');
+      if (
+        typeof step !== 'string' ||
+        !Object.hasOwn(TERMS_PATHS, step) ||
+        route.path !== TERMS_PATHS[step as LocalUiTermsStep]
+      ) {
+        throw invalid('a terms route is only at its fixed path');
+      }
+      if (typeof handler !== 'function') throw invalid('a terms route needs a handler');
+      if (this.#entries.some((e) => e.route.presence === 'terms-answer' && e.route.step === step)) {
+        throw invalid('this terms step is already registered');
+      }
     } else if (typeof handler !== 'function') {
       throw invalid('no handler');
     } else if (method === 'GET') {
@@ -615,6 +634,8 @@ export function createLocalUiRoutes(): LocalUiRouteRegistry {
     [attachRoute],
     // TRAY-WIDGET-API (D-155): the menu bar widget's one read.
     [widgetRoute],
+    // AGREE-NODE (D-160): Ask to confirm (the terms-answer kind) and Confirm (owner presence).
+    termsRoutes,
   ]) {
     for (const route of routes) registry.register(route);
   }

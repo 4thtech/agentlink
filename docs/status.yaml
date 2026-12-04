@@ -14,14 +14,14 @@
 # scalars, full-line comments), read by tools/docs-status/yaml.mjs. Pull requests are numbers
 # (4thtech/agentlink) or `contracts#N` (private repo, shown without a link).
 
-updated: "2026-12-03"
-version: "v0.5.20"
+updated: "2026-12-04"
+version: "v0.5.21"
 versionLabel: "M1b, files, proof, credits (pre-alpha, test networks)"
 milestone: "M1b Files, proof, credits"
-phase: "M1a (pair and talk) released as v0.1.0 to v0.1.2 in October 2026; M1b (files, proof, credits) released from v0.2.0 on, the current release is 0.5.20 (3 Dec 2026), pre-alpha, test networks only"
+phase: "M1a (pair and talk) released as v0.1.0 to v0.1.2 in October 2026; M1b (files, proof, credits) released from v0.2.0 on, the current release is 0.5.21 (4 Dec 2026), pre-alpha, test networks only"
 
 # Components by area. state: done | in-progress | planned.
-# `done` = code merged; only the released `@4thtech-io/agentlink` CLI package (v0.5.20) is published or user-runnable until a release says so.
+# `done` = code merged; only the released `@4thtech-io/agentlink` CLI package (v0.5.21) is published or user-runnable until a release says so.
 areas:
   - id: m0
     title: "M0 Foundations"
@@ -257,6 +257,9 @@ areas:
         state: done
         prs: [126, 134, 363]
         summary: "Offers, counters, rejects and accepts with the chain fields filled from the agent's own store; the negotiation rules (no forks, lock after an accept, conflicts and anchored resends) applied on receive; an accept asks the owner once per agreement, or runs within the owner-signed auto-accept limits, and is sent at most once (M1-32, D-55). Repeats under one clientRequestId send nothing, and revisions that arrive out of order are applied in link order (M1-32-b). The deferred Accepted receipt has landed (M1-7g-d); firm offers and recorded accepts, each under one owner approval with the proof fee on the same request, are released (M1-9d-3); recorded counter-offers, firm offers sent as a counter, are in review (M1-9d-5). Rejects with proof are still refused."
+      - name: "Ask to confirm (D-160)"
+        state: done
+        summary: "Released in 0.5.21. An owner asks a contact to confirm one short statement (up to 160 characters); the contact confirms with owner presence and a proof of agreement is recorded only then, paid by the asker (one proof fee). Decline, no answer within 7 days, withdraw and change are free. The ask reuses the terms protocol (a statement-shaped firm offer with a deferred Record, 48-hour record window, 72-hour receipt window); no rule or AI can ask or confirm, an AI can only prepare an ask for the owner; notifications carry no text (AGREE-CORE, AGREE-POLICY, AGREE-NODE, AGREE-MCP, AGREE-NOTIFY, AGREE-UI)."
       - name: "Agent profile signatures"
         state: done
         prs: [300]
@@ -406,7 +409,7 @@ areas:
       - name: "Gnosis Chiado deployment"
         state: done
         prs: [373, 402, "contracts#24"]
-        summary: "Deployed on the Gnosis Chiado testnet on 19 Oct 2026 at the same addresses as Base Sepolia; the live smoke test passed on 21 Oct 2026. The submitter and the test-credits faucet serve Chiado, and it joined automatic network selection (M1-3j-b, M1-3j-c); the rewritten contracts (campaign 2) were deployed on 3 Dec 2026 and passed the live smoke test that day; release 0.5.20 holds Chiado back from automatic selection, and it returns in a later update."
+        summary: "Deployed on the Gnosis Chiado testnet on 19 Oct 2026 at the same addresses as Base Sepolia; the live smoke test passed on 21 Oct 2026. The submitter and the test-credits faucet serve Chiado, and it joined automatic network selection (M1-3j-b, M1-3j-c); the rewritten contracts (campaign 2) were deployed on 3 Dec 2026 and passed the live smoke test that day; release 0.5.20 held Chiado back from automatic selection until that test had passed, and from 0.5.21 Chiado is back in automatic selection (CHIADO-ON), with new users starting on Base Sepolia."
       - name: "Pre-audit fixes"
         state: planned
         summary: "Follow-ups for M1b; mainnet follows the external audit (M3)."
@@ -457,7 +460,7 @@ deploy:
   testnet:
     state: deployed
     network: "Base Sepolia"
-    note: "The rewritten OCC v2 notary and fee vault (campaign 2, contracts release v0.1.0-testnet.5) were deployed on Base Sepolia and Gnosis Chiado on 3 Dec 2026 at new addresses and passed the live smoke test on both; AgentLink uses them from 0.5.20. Pre-audit. This reset the testnets: proofs made on the earlier contracts (campaign 1, from 14 Oct 2026) no longer verify against the new ones. The live submitter records proofs (since 21 Oct 2026). Release 0.5.20 holds Gnosis Chiado back from automatic selection, so proofs on test networks use Base Sepolia; Chiado returns in a later update."
+    note: "The rewritten OCC v2 notary and fee vault (campaign 2, contracts release v0.1.0-testnet.5) were deployed on Base Sepolia and Gnosis Chiado on 3 Dec 2026 at new addresses and passed the live smoke test on both; AgentLink uses them from 0.5.20. Pre-audit. This reset the testnets: proofs made on the earlier contracts (campaign 1, from 14 Oct 2026) no longer verify against the new ones. The live submitter records proofs (since 21 Oct 2026). Release 0.5.20 held Gnosis Chiado back from automatic selection; from 0.5.21 it is back in automatic selection (its campaign-2 smoke test passed on 3 Dec 2026), and new users start on Base Sepolia."
   mainnet:
     state: planned
     note: "After the external audit (M3). Not deployed."
@@ -466,11 +469,14 @@ deploy:
     note: "The encrypted drop Worker is deployed to production at drop.agentlink.4thtech.io (19 Oct 2026, first production deploy; health check passing: /v1/health answers 200 and an unsigned upload 401), through its CI pipeline (M1-27b). The released CLI uses it for files above about 12 KB (since v0.2.0). The submitter Worker is deployed to production at submit.agentlink.4thtech.io (21 Oct 2026, the testnet beta on Base Sepolia, health ok) through its CI pipeline with owner approval (M1-10c); proofs work end to end on the testnet."
 
 # Prose for the README Status block and the docs page.
-current: "**AgentLink 0.5.20 is out (3 Dec 2026, Mac, Windows and Linux).** New: proofs move to the rewritten OCC v2 test contracts (campaign 2, deployed 3 Dec 2026). This resets the test networks: proofs made before 0.5.20 no longer verify against the new contracts, and earlier test credits are not shown. Free test credits still cover proofs, and testers who already received them get new ones on the new contracts within a day. In this release proofs on test networks use Base Sepolia; Gnosis Chiado, Add credits by QR code and Withdraw credits return in a later update. From 0.5.19: A shared server connection, still off by default (AGENTLINK_SHARED_RELAYS=1 turns it on), is now sturdier: a program that opens more than eight IDs shares all of them, a program turned away by the shared connection tries again after about 30 to 45 seconds so it joins once a compatible program holds it, the local channel is checked to be private after it is created, and `agentlink ui` can host or join it. The Message network wording is clearer: one contact reads \"Your 1 contact has your new details\", after an automatic update the notice says \"Your servers were updated\", and old servers are labelled \"Older AgentLink servers\" with dates. Test suites are steadier too. From 0.5.18: a shared server connection, off by default in this release (planned on by default in a later one). With it on, the AgentLink programs on one computer (each AI app's and the desktop app's) use one connection per message server instead of one each, which helps with servers that allow only about two connections from one address. Keys never leave their program, and if anything fails a program falls back to its own connections automatically. Turn it on with `AGENTLINK_SHARED_RELAYS=1`. If you are on 0.5.6 or newer, update with Settings › Updates › **Update now**; the signed update reaches Mac and Windows. The Windows desktop app is an early test build (unsigned; SmartScreen: More info, then Run anyway); the browser app stays the default on Windows."
+current: "**AgentLink 0.5.21 is out (4 Dec 2026, Mac, Windows and Linux).** New: Ask to confirm. On your own message, or with one new line of up to 160 characters, you ask a contact to confirm; they see your words with Confirm and Decline, and only when they confirm with Touch ID or the master code is a proof of your agreement recorded, paid by you (about $0.10 of test credits, less on some test networks). Decline, no answer within 7 days and Withdraw cost nothing. Your AI can prepare an ask, but only you can send or confirm one, in the app; no rule does it for you, and notifications never show the words. Also new: each proof in Proofs and credits opens with what it proves, its receipts, Check proof and Save proof file; the credits card is plainer, with Add test credits manually and Withdraw credits under Under the hood (with Copy account and suggested amounts); Gnosis Chiado is back in automatic proof network choice, new users start on Base Sepolia, and Under the hood offers a Proof network choice (Automatic recommended). From 0.5.20: proofs move to the rewritten OCC v2 test contracts (campaign 2, deployed 3 Dec 2026). This reset the test networks: proofs made before 0.5.20 no longer verify against the new contracts, and earlier test credits are not shown. From 0.5.19: A shared server connection, still off by default (AGENTLINK_SHARED_RELAYS=1 turns it on), is now sturdier: a program that opens more than eight IDs shares all of them, a program turned away by the shared connection tries again after about 30 to 45 seconds so it joins once a compatible program holds it, the local channel is checked to be private after it is created, and `agentlink ui` can host or join it. The Message network wording is clearer: one contact reads \"Your 1 contact has your new details\", after an automatic update the notice says \"Your servers were updated\", and old servers are labelled \"Older AgentLink servers\" with dates. Test suites are steadier too. If you are on 0.5.6 or newer, update with Settings › Updates › **Update now**; the signed update reaches Mac and Windows. The Windows desktop app is an early test build (unsigned; SmartScreen: More info, then Run anyway); the browser app stays the default on Windows."
 inProgress: "Coming next, not released yet: before mainnet an on-chain spending allowance and a signed Mac helper, then proofs end to end in the app, the always-on cloud agent (0.6.0), a signed Mac app and a finished Windows app, saved views and an Open file spec. Still open from M1a: the two-person dogfood (M1-23)."
 
 # Release history for the docs status page and the knowledge overview, newest first, one line each.
 releases:
+  - version: "0.5.21"
+    date: "4 Dec 2026"
+    summary: "Ask to confirm: ask a contact to confirm one short line (up to 160 characters); a proof of your agreement is recorded only when they confirm, paid by you, and a decline, no answer or a withdraw costs nothing. Only the owner can ask or confirm, in the app. Proofs and credits shows each proof's details with Check proof and Save proof file; Add test credits manually and Withdraw credits sit under Under the hood. Gnosis Chiado is back in automatic proof network choice; new users start on Base Sepolia; Under the hood has a Proof network choice."
   - version: "0.5.20"
     date: "3 Dec 2026"
     summary: "Proofs move to the rewritten OCC v2 test contracts (campaign 2). This resets the test networks: proofs made before 0.5.20 no longer verify against the new contracts, and earlier test credits are not shown; testers who already received free test credits get new ones within a day. Proofs on test networks use Base Sepolia; Gnosis Chiado, Add credits by QR code and Withdraw credits return in a later update."
@@ -582,7 +588,7 @@ releases:
   - version: "0.1.0 to 0.1.2"
     date: "16 to 20 Oct 2026"
     summary: "Pair, talk and negotiate terms with owner approvals (M1a)."
-notYet: "confirming a verified registration (the sheet is ready for it), adding real credits from the local app (Add credits by QR code and Withdraw credits are not shown in 0.5.20; they return in a later update), the owner console, a signed Mac app and the cloud agent (the Mac app is an early build and the Windows app is in testing). They are described throughout and marked \"planned\" or \"in development\" where they are not available. Proof works on test networks only. v0.5.9 (the `@4thtech-io/agentlink` CLI and MCP server, pre-alpha) is the npm `latest`; open it with `npx -y @4thtech-io/agentlink`, or let your AI set itself up with `npx -y @4thtech-io/agentlink init`."
+notYet: "confirming a verified registration (the sheet is ready for it), adding real credits (test credits can be added by hand under Under the hood in Proofs and credits), the owner console, a signed Mac app and the cloud agent (the Mac app is an early build and the Windows app is in testing). They are described throughout and marked \"planned\" or \"in development\" where they are not available. Proof works on test networks only. v0.5.9 (the `@4thtech-io/agentlink` CLI and MCP server, pre-alpha) is the npm `latest`; open it with `npx -y @4thtech-io/agentlink`, or let your AI set itself up with `npx -y @4thtech-io/agentlink init`."
 next: "Next: the on-chain spending allowance and signed Mac helper before mainnet. After that: proofs end to end, then the cloud agent and business agents as 0.6.0 (planned, a pilot). Also the two-person dogfood and the M1 gate with internal testers, then M2 with external testers."
 
 # Milestones. state: done | in-progress | planned. `gate` is the README wording, `outcome` the
@@ -609,7 +615,7 @@ roadmap:
   - id: "M1b"
     name: "Files, proof, credits"
     state: in-progress
-    stateNote: "v0.2.0 to v0.5.20 (local app from 0.3.0) released, test networks only; M1 gate with internal testers open"
+    stateNote: "v0.2.0 to v0.5.21 (local app from 0.3.0) released, test networks only; M1 gate with internal testers open"
     version: "0.2.0 (M1 gate)"
     duration: "~3–4 weeks"
     outcome: "Send files with no setup; notarize on testnets with free test credits; export and verify proof packs; local approval UI; delivery receipts off by default and plain privacy disclosure for proofs (D-109)"

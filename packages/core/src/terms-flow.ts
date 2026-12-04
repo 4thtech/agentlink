@@ -53,6 +53,8 @@ import {
   evmAddress,
   newestOpenOffer,
   nextTermsLink,
+  isStatementTerms,
+  statementTermsInput,
   termsFromInput,
   termsNoteSchema,
   type ApprovalFee,
@@ -65,6 +67,7 @@ import type { TopUpRoute } from '@4thtech-io/chain';
 import {
   insertCommitmentPartsTx,
   voidPendingScopeTx,
+  ApprovalNotAdmitted,
   type ApprovalService,
   type ApprovalState,
   type CommitmentPartRow,
@@ -110,6 +113,25 @@ import {
 import type { Row } from './store/schema.js';
 import type { StoreTx } from './store/store.js';
 import {
+  ASK_LIMIT_PER_CONTACT,
+  ASK_LIMIT_TOTAL,
+  RECEIPT_WINDOW_SECONDS,
+  RECORD_WINDOW_SECONDS,
+  STATEMENT_MAX_VALIDITY,
+  acceptStored,
+  ownDeclineOf,
+  pendingAsksTx,
+  admitOwnerAskTx,
+  askContactOf,
+  dismissAskTx,
+  pruneAskRequestsTx,
+  pruneCreditWaitsTx,
+  theirDeclineOf,
+  voidDeferredRecordsTx,
+  voidOnDeclineTx,
+  withdrawOf,
+} from './terms-statement.js';
+import {
   isLocked,
   loadTermsSnapshot,
   newestOffer,
@@ -144,6 +166,15 @@ export type TermsCode =
   | 'APPROVAL_USED'
   | 'APPROVAL_VOID'
   | 'POLICY_DENIED'
+  /** D-160: the offerer withdrew this offer (04 §3.4 "Withdraw"); nothing is sent or signed. */
+  | 'TERMS_WITHDRAWN'
+  /** D-160: this side declined this statement, which is final for it (04 §3.4). */
+  | 'TERMS_DECLINED'
+  /**
+   * D-160: too many asks wait for the owner (04 §3.4 "Caps"): at most 3 per contact and 10 in all.
+   * Nothing is stored; carries `waiting` (the asks waiting, for the fixed sentence).
+   */
+  | 'ASK_LIMIT'
   /**
    * D-156: the terms Record is over a hard ceiling the owner set. Nothing is sent or requested; no
    * approval can pass it. Carries `ceiling` and `limitUsd`.
@@ -195,7 +226,11 @@ export type CommitmentQuote =
 
 /** The proof service, for the Record part of a commitment (M1-9d-3; 04 §3.4.2). */
 export interface CommitmentRecorder {
-  quoteCommitment(input: { readonly counterparty: string }): Promise<CommitmentQuote>;
+  quoteCommitment(input: {
+    readonly counterparty: string;
+    /** D-160: no cached funding detection (a deferred Record's claim checks credits now). */
+    readonly fresh?: boolean;
+  }): Promise<CommitmentQuote>;
   recordCommitment(input: {
     readonly envelopeId: string;
     readonly approvalId: string;
@@ -219,8 +254,17 @@ export interface TermsNeedsCredits {
 export interface ProposeTermsInput {
   /** The contact's agent ID. Resolving a name is the MCP layer's (M1-9q). */
   readonly to: string;
-  /** A `TermsInput` (06 §2.2a), checked strictly. */
-  readonly terms: unknown;
+  /** A `TermsInput` (06 §2.2a), checked strictly. Exactly one of `terms` and `statement`. */
+  readonly terms?: unknown;
+  /**
+   * D-160 "Ask to confirm": one line of text (1 to 160 code points), mapped exactly to the
+   * statement shape (04 §3.4). Needs `recordWhenAccepted`; never truncated.
+   */
+  readonly statement?: string;
+  /** With `statement` only: the strict UTC form, at most 7 days after now (06 §2.2a). */
+  readonly validUntil?: string;
+  /** D-160: record (and pay) only after the contact's accept of this version. Only with `statement`. */
+  readonly recordWhenAccepted?: boolean;
   readonly revises?: string;
   readonly note?: string;
   readonly notarize?: boolean;
@@ -276,6 +320,8 @@ export interface TermsRejected {
   /** With SPEND_CEILING (D-156): which hard ceiling, and its amount (a USD amount). */
   readonly ceiling?: 'per_action' | 'daily';
   readonly limitUsd?: string;
+  /** With ASK_LIMIT (D-160): how many asks wait for the owner (the cap that was reached). */
+  readonly waiting?: number;
   /** With SEND_LIMIT (D-156): which outgoing cap, its number and when a slot frees. */
   readonly limit?: SendLimitRefusal['limit'];
   readonly max?: number;
@@ -336,6 +382,14 @@ export interface TermsSent {
   readonly validUntil: number;
   /** A firm offer's Record (M1-9d-3). */
   readonly proof?: TermsProof;
+  /** D-160: a statement ask, sent unrecorded; recorded only after the contact's accept. */
+  readonly recordWhenAccepted?: true;
+  /**
+   * D-160 (Fable 0.5.21 L3): a statement ask reported again by its approval ID (the app already sent
+   * it): its current state, so a withdrawn, declined, expired or agreed ask is never reported as
+   * just asked.
+   */
+  readonly askState?: AskState['state'];
 }
 
 /** One run of a propose call: what is kept for its clientRequestId. */
@@ -354,6 +408,75 @@ export interface TermsResponded {
   readonly receipt?: ReceiptState;
   /** A recorded accept's Record (M1-9d-3). */
   readonly proof?: TermsProof;
+  /** D-160: this `reject` withdrew this agent's own unrecorded offer (06 §2.2a path (c)). */
+  readonly withdrawn?: true;
+}
+
+/**
+ * The state of a statement ask (D-160; 08 §1, 11 §5.16), for the app's per-message state. IDs and
+ * fixed states only: the statement stays content (I-5).
+ * - asker: `waiting` (sent, no answer), `declined`, `withdrawn`, `changed` (a newer version
+ *   replaced it), `expired`, `confirmed_recording` (accept stored, Record running),
+ *   `confirmed_waiting_credits`, `confirmed_no_proof` (nothing recorded in time, not charged),
+ *   `confirmed_earlier_version` (an accept of a version the Record no longer covers), `recorded`
+ *   (the Record is claimed or on-chain; the confirmer's receipt is due by `receiptDueBy`).
+ * - confirmer: `open`, `declined`, `withdrawn`, `expired`, `confirmed_recording` (accept sent, no
+ *   record known yet), `confirmed_no_proof` (the scope expired without a record), `recorded` (the
+ *   record is known, the receipt is signing), `agreed` (the receipt is done).
+ */
+export interface AskState {
+  readonly side: 'asker' | 'confirmer';
+  readonly state:
+    | 'waiting'
+    | 'open'
+    | 'declined'
+    | 'withdrawn'
+    | 'changed'
+    | 'expired'
+    | 'confirmed_recording'
+    | 'confirmed_waiting_credits'
+    | 'confirmed_no_proof'
+    | 'confirmed_earlier_version'
+    | 'recorded'
+    | 'agreed';
+  readonly contactId: string;
+  readonly termsId: string;
+  readonly version: number;
+  /** Unix seconds: the offer's validity. */
+  readonly validUntil: number;
+  /** Asker, `recorded`: the confirmer's receipt window ends (validUntil + 72 h). */
+  readonly receiptDueBy?: number;
+  /** Asker, `withdrawn` (AGREE-NODE): the owner in the app, or the AI through the tool. */
+  readonly withdrawnBy?: 'owner' | 'ai';
+  /**
+   * Fable 0.5.21 post-final L1, asker: who prepared the ask (07 §3.5 `ask_requests`): `owner` only
+   * when the owner typed it in the app; `ai` for the AI's (also one without a mark). The app frames
+   * the statement as "Your ask" only for `owner`.
+   */
+  readonly preparedBy?: 'owner' | 'ai';
+}
+
+/**
+ * Who answers (AGREE-NODE; Owner decision, 2026-12-03): the app's own routes pass `by: 'owner'`, so a
+ * withdraw is shown as "You withdrew this ask"; every other caller (the MCP tool) is the AI. It is
+ * not part of the tool input and never decides anything: it only labels the Activity row.
+ */
+export interface RespondOptions {
+  readonly by?: 'owner';
+}
+
+/**
+ * Wave B audit F1: `by: 'owner'` only from the local app's ask and change routes (never an MCP tool,
+ * I-4): the owner's statement ask at a cap dismisses AI-prepared pending asks first (04 §3.4 "Caps").
+ */
+export interface ProposeOptions {
+  readonly by?: 'owner';
+  /**
+   * With `by: 'owner'` (caps and approval stay the owner's): `'ai'` records the ask as AI-prepared
+   * (07 §3.5 `ask_requests`), for an ask whose words are the AI's own sent message (message mode),
+   * so the conversation shows it in the untrusted "written by your AI" frame. Default: `owner`.
+   */
+  readonly preparedBy?: 'ai';
 }
 
 /** One run of a respond call: what is kept for its clientRequestId. */
@@ -600,7 +723,42 @@ interface CommitPlan {
   readonly fee: ApprovalFee | null;
   /** The proof triggers that asked for the owner (06 §3), joined to this request. */
   readonly proofTriggers: readonly string[];
+  /** D-160: the answered offer is a statement ask (the receipt window, never a policy grant). */
+  readonly statement?: boolean;
 }
+
+/**
+ * D-160 (7): no rule approves a statement ask or its confirm. `allow` (and the auto-accept limits)
+ * become one owner request; `deny` and `void` stay as they are.
+ */
+function statementEvaluation(
+  e: ReturnType<typeof evaluateCommitment>,
+  statement: boolean,
+): ReturnType<typeof evaluateCommitment> {
+  if (!statement) return e;
+  if (e.decision === 'allow' || e.decision === 'approval') {
+    return { decision: 'approval', autoAccept: 'statement' };
+  }
+  return e;
+}
+
+/** Whether a stored scope is a statement ask or its confirm (D-160). */
+function statementScope(scope: CommitmentScope, terms: Terms): boolean {
+  if (scope.recordWhenAccepted === true) return true;
+  return (
+    scope.decision === 'accept' &&
+    scope.notarize === false &&
+    isStatementTerms(terms, scope.counterparty.agentId)
+  );
+}
+
+/** Refusals of a deferred Record that can clear by themselves: the part waits for the next pass. */
+const TRANSIENT_RECORD_CODES: readonly string[] = [
+  'CHAIN_UNAVAILABLE',
+  'RECORD_UNAVAILABLE',
+  'POLICY_CHANGED',
+  'PROOFS_UNAVAILABLE',
+];
 
 export class TermsService {
   readonly #ctx: CoreContext;
@@ -727,6 +885,8 @@ export class TermsService {
     readonly thread?: string;
     readonly snapshot: TermsSnapshot;
     readonly claimTx?: (tx: StoreTx, envelopeId: string, envelopeJson: string) => boolean;
+    /** D-160 void rules 7 and 8: run in the storing transaction, after the claim. */
+    readonly effectTx?: (tx: StoreTx, now: number) => void;
     readonly run?: IdempotencyRun | undefined;
   }): Promise<
     | { readonly kind: 'sent'; readonly envelopeId: string; readonly thread: string }
@@ -784,6 +944,7 @@ export class TermsService {
       if (run !== undefined && !this.#idempotency().effectTx(tx, run, effect!)) {
         throw new CoreError('idempotency_lost', 'This request is already being handled.');
       }
+      input.effectTx?.(tx, now);
       tx.insert('envelopes', row);
       for (const r of rows) tx.insert('outbox', r);
       // D-156: the durable count of the outgoing caps, in the storing transaction.
@@ -821,8 +982,50 @@ export class TermsService {
    * `agentlink_propose_terms` (06 §2.2a): sends an `offer`. Without `revises` it starts a negotiation
    * (version 1); with it, the new version replaces the caller's own newest unanswered offer.
    */
-  async propose(input: ProposeTermsInput): Promise<ProposeTermsResult> {
-    if (!isObject(input) || !evmAddress.safeParse(input.to).success || !isObject(input.terms)) {
+  async propose(
+    input: ProposeTermsInput,
+    options: ProposeOptions = {},
+  ): Promise<ProposeTermsResult> {
+    const by: 'owner' | 'ai' = options.by === 'owner' ? 'owner' : 'ai';
+    if (!isObject(input) || !evmAddress.safeParse(input.to).success) {
+      return rejected('INVALID_ARGUMENT');
+    }
+    // D-160: exactly one of `terms` and `statement`; `recordWhenAccepted` (required) only with a
+    // statement, and neither `notarize` nor `note` beside it (06 §2.2a).
+    if (input.statement !== undefined) {
+      if (
+        typeof input.statement !== 'string' ||
+        input.terms !== undefined ||
+        input.recordWhenAccepted !== true ||
+        input.notarize !== undefined ||
+        input.note !== undefined ||
+        (input.validUntil !== undefined && typeof input.validUntil !== 'string') ||
+        (input.revises !== undefined && !isEnvelopeId(input.revises)) ||
+        !keyFieldsValid(input as unknown as Record<string, unknown>)
+      ) {
+        return rejected('INVALID_ARGUMENT');
+      }
+      if (this.#deps.recorder === undefined) return rejected('NOTARIZE_UNAVAILABLE');
+      const askArgs = {
+        to: input.to,
+        statement: input.statement,
+        validUntil: input.validUntil ?? null,
+        revises: input.revises ?? null,
+        recordWhenAccepted: true,
+      };
+      return this.#idempotent(
+        PROPOSE_TERMS_TOOL,
+        input,
+        askArgs,
+        (run) => this.#proposeAsk(input, run, by, options.preparedBy === 'ai' ? 'ai' : by),
+        (run) => this.#resumeFirm(input.approvalId, run),
+      );
+    }
+    if (
+      !isObject(input.terms) ||
+      input.recordWhenAccepted !== undefined ||
+      input.validUntil !== undefined
+    ) {
       return rejected('INVALID_ARGUMENT');
     }
     if (input.revises !== undefined && !isEnvelopeId(input.revises)) {
@@ -910,6 +1113,8 @@ export class TermsService {
         now,
       });
       if (!terms.success) return rejected('INVALID_ARGUMENT');
+      // D-160: a statement is only ever sent as an ask (`statement`, recordWhenAccepted).
+      if (isStatementTerms(terms.data, self)) return rejected('INVALID_ARGUMENT');
       const sent = await this.#sendOffer(to, terms.data, note, link.replyTo, thread, snapshot, run);
       if (sent !== 'stale') return sent;
     }
@@ -965,6 +1170,7 @@ export class TermsService {
     run: IdempotencyRun | undefined,
   ): Promise<TermsSent | TermsRejected | 'stale'> {
     const hash = termsHashOf(terms);
+    const lower = this.#ownLower(snapshot, terms);
     const sent = await this.#sendEnvelope({
       to,
       payload: {
@@ -976,6 +1182,9 @@ export class TermsService {
       ...(thread === undefined ? {} : { thread }),
       snapshot,
       run,
+      ...(lower.length === 0
+        ? {}
+        : { effectTx: (tx, now) => void voidDeferredRecordsTx(tx, lower, 'superseded', now) }),
     });
     if (sent.kind === 'stale') return 'stale';
     if (sent.kind === 'limited') return sent.refusal;
@@ -998,7 +1207,11 @@ export class TermsService {
    * its negotiation, or (b) the contact's `accept` of one of this agent's own offers that has not
    * expired. `accept` is a commitment under one scope (04 §3.4.2).
    */
-  async respond(input: RespondToTermsInput): Promise<RespondToTermsResult> {
+  async respond(
+    input: RespondToTermsInput,
+    options: RespondOptions = {},
+  ): Promise<RespondToTermsResult> {
+    const by: 'owner' | 'ai' = options.by === 'owner' ? 'owner' : 'ai';
     if (!isObject(input) || !isEnvelopeId(input.envelopeId)) return rejected('INVALID_ARGUMENT');
     const decision = input.decision;
     if (decision !== 'accept' && decision !== 'reject' && decision !== 'counter') {
@@ -1043,7 +1256,7 @@ export class TermsService {
       async (run) => {
         if (firmCounter) return this.#counterFirm(input, run);
         for (let attempt = 0; attempt < CHAIN_ATTEMPTS; attempt += 1) {
-          const result = await this.#respondOnce(input, decision, note.note, run);
+          const result = await this.#respondOnce(input, decision, note.note, run, by);
           if (result !== 'stale') return result;
         }
         return rejected('TERMS_SUPERSEDED');
@@ -1114,6 +1327,7 @@ export class TermsService {
     decision: RespondDecision,
     note: string | null,
     run: IdempotencyRun | undefined,
+    by: 'owner' | 'ai' = 'ai',
   ): Promise<RespondOutcome | 'stale'> {
     const self = (await this.#self()).agentId;
     const call: CommitCall = {
@@ -1129,6 +1343,18 @@ export class TermsService {
     const row = await this.#ctx.store.transaction((tx) =>
       tx.get('envelopes', { envelope_id: input.envelopeId }),
     );
+    // Path (c) (D-160): `reject` on this agent's own offer is a withdraw.
+    if (
+      row !== undefined &&
+      row.direction === 'out' &&
+      row.state === 'ok' &&
+      row.contact_id !== null &&
+      row.type === 'offer' &&
+      decision === 'reject' &&
+      input.notarize !== true
+    ) {
+      return this.#withdraw(input.envelopeId, row.contact_id, note, self, run, by);
+    }
     if (
       row === undefined ||
       row.direction !== 'in' ||
@@ -1146,6 +1372,19 @@ export class TermsService {
     const n = snapshot.negotiations.get(entry.key);
     if (!rec.terms.parties.includes(self)) return rejected('NOT_A_PARTY');
     const now = nowOf(this.#ctx);
+    // D-160: a statement ask from the contact (its shape, decided from the terms alone).
+    const statement =
+      rec.type === 'offer' && rec.direction === 'in' && isStatementTerms(rec.terms, contactId);
+    if (rec.type === 'offer' && rec.direction === 'in' && decision !== 'counter') {
+      // The offerer withdrew it (04 §3.4 "Withdraw"): it can no longer be accepted or declined.
+      if (withdrawOf(n, rec) !== undefined) return rejected('TERMS_WITHDRAWN');
+      // A decline of a statement is final for this side (04 §3.4 "A decline is final").
+      if (statement && ownDeclineOf(n, rec) !== undefined) return rejected('TERMS_DECLINED');
+      // The asker records and pays; the confirmer pays nothing (06 §2.2a).
+      if (statement && decision === 'accept' && call.notarize) {
+        return rejected('INVALID_ARGUMENT');
+      }
+    }
 
     // Path (b): their accept of one of our own offers.
     if (rec.type === 'accept') {
@@ -1156,6 +1395,13 @@ export class TermsService {
       if (decision === 'counter') return rejected('INVALID_ARGUMENT');
       if (now > own.terms.validUntil) return rejected('TERMS_EXPIRED');
       if (decision === 'reject') {
+        // D-160 (04 §3.4 "Withdraw", the lock of §3.4.2): this message is the same `reject` as a
+        // withdraw, which reaches only an own, unrecorded, unanswered offer. A statement ask, or an
+        // offer with a deferred Record that is not void, is locked once the accept is stored: the
+        // Record still runs, so the confirmer's receipt is never voided by it.
+        if (isStatementTerms(own.terms, self) || (await this.#deferredRecordLive(own.envelopeId))) {
+          return rejected('TERMS_SUPERSEDED');
+        }
         // 06 §2.2a path (b): replyTo names our own offer, whose terms it carries (IR-D-74-1 F04).
         return this.#sendAnswer('reject', own, note, snapshot, contactId, run);
       }
@@ -1196,6 +1442,8 @@ export class TermsService {
         now,
       });
       if (!terms.success) return rejected('INVALID_ARGUMENT');
+      // D-160: a statement-shaped counter is refused (a statement is only ever an ask).
+      if (isStatementTerms(terms.data, self)) return rejected('INVALID_ARGUMENT');
       const sent = await this.#sendOffer(
         contactId,
         terms.data,
@@ -1223,7 +1471,15 @@ export class TermsService {
       }
       if (newestOffer(n)?.envelopeId !== rec.envelopeId) return rejected('TERMS_SUPERSEDED');
       if (now > rec.terms.validUntil) return rejected('TERMS_EXPIRED');
-      return this.#sendAnswer('reject', rec, note, snapshot, contactId, run);
+      return this.#sendAnswer(
+        'reject',
+        rec,
+        note,
+        snapshot,
+        contactId,
+        run,
+        statement ? (tx, t) => void voidOnDeclineTx(tx, rec.envelopeId, t) : undefined,
+      );
     }
 
     // accept on (a): a commitment. After our accept for it ran, a new scope covers the receipt only.
@@ -1280,6 +1536,7 @@ export class TermsService {
       snapshot,
       fee,
       proofTriggers,
+      statement,
     });
   }
 
@@ -1291,6 +1548,7 @@ export class TermsService {
     snapshot: TermsSnapshot,
     contactId: string,
     run: IdempotencyRun | undefined,
+    effectTx?: (tx: StoreTx, now: number) => void,
   ): Promise<RespondOutcome | 'stale'> {
     const sent = await this.#sendEnvelope({
       to: contactId,
@@ -1303,6 +1561,7 @@ export class TermsService {
       thread: offer.thread,
       snapshot,
       run,
+      ...(effectTx === undefined ? {} : { effectTx }),
     });
     if (sent.kind === 'stale') return 'stale';
     if (sent.kind === 'limited') return sent.refusal;
@@ -1339,7 +1598,10 @@ export class TermsService {
       notarize: plan.call.notarize,
       maxFeeUsd: plan.fee?.usd ?? null,
       createdAt: now,
-      expiresAt: Math.min(plan.validUntil, now + COMMITMENT_SCOPE_SECONDS),
+      // D-160: the accept of a statement keeps its receipt part 72 h past the offer's validity.
+      expiresAt:
+        Math.min(plan.validUntil, now + COMMITMENT_SCOPE_SECONDS) +
+        (plan.statement === true && plan.decision === 'accept' ? RECEIPT_WINDOW_SECONDS : 0),
     });
     return scope.success ? scope.data : undefined;
   }
@@ -1388,9 +1650,9 @@ export class TermsService {
     };
     const policy = await this.#policy();
     // SEC-RESTORE-GUARD: in the 24 h after a restore the rules alone never commit; the owner does.
-    const evaluation = guardCommitment(
-      evaluateCommitment(policy, facts),
-      await restoreWindowNow(this.#ctx),
+    const evaluation = statementEvaluation(
+      guardCommitment(evaluateCommitment(policy, facts), await restoreWindowNow(this.#ctx)),
+      plan.statement === true,
     );
     if (evaluation.decision === 'void') return rejected('APPROVAL_VOID');
     // A denial creates nothing: no request, no grant, no envelope (06 §3).
@@ -1533,6 +1795,8 @@ export class TermsService {
     }
     if (row.source === 'policy_grant') {
       if (row.policy_hash === null || row.signed_decision !== null) return 'APPROVAL_VOID';
+      // D-160 (7): no rule approves a statement ask or its confirm; a grant row authorises nothing.
+      if (statementScope(stored.scope, stored.terms)) return 'APPROVAL_VOID';
       let hash: string;
       try {
         hash = await open(
@@ -1641,17 +1905,31 @@ export class TermsService {
     ) {
       return { code: 'TERMS_SUPERSEDED', reason: 'superseded' };
     }
+    if (envelopeUnrun && scope.decision === 'accept') {
+      const n = snapshot.negotiations.get(entry.key);
+      // D-160 rule 7: the offerer withdrew it; a decline of a statement is final.
+      if (withdrawOf(n, entry.record) !== undefined) {
+        return { code: 'TERMS_WITHDRAWN', reason: 'void' };
+      }
+      if (
+        isStatementTerms(entry.record.terms, scope.counterparty.agentId) &&
+        ownDeclineOf(n, entry.record) !== undefined
+      ) {
+        return { code: 'TERMS_DECLINED', reason: 'void' };
+      }
+      // Part (1) never runs after the offer's validity, even when the scope (a statement's
+      // receipt window) lasts longer (04 §3.4.2 `accept` row).
+      if (nowOf(this.#ctx) > entry.record.terms.validUntil) {
+        return { code: 'TERMS_EXPIRED', reason: 'expired' };
+      }
+    }
     return undefined;
   }
 
   async #voidParts(approvalId: string, reason: 'expired' | 'superseded' | 'void'): Promise<void> {
     const now = nowOf(this.#ctx);
     await this.#ctx.store.transaction((tx) => {
-      tx.update(
-        'commitment_parts',
-        { approval_id: approvalId, state: { in: ['unclaimed', 'claimed'] } },
-        { state: 'void', void_reason: reason, updated_at: now },
-      );
+      voidOpenPartsTx(tx, approvalId, reason, now);
     });
   }
 
@@ -1949,6 +2227,7 @@ export class TermsService {
     approvalId: string,
     stored: StoredCommitment,
     envelopeId: string,
+    guardTx?: (tx: StoreTx, now: number) => boolean,
   ): Promise<TermsProof | 'lost' | undefined> {
     const { scope } = stored;
     const recorder = this.#deps.recorder;
@@ -1979,6 +2258,7 @@ export class TermsService {
       maxFeeUsd: scope.maxFeeUsd,
       ownerApproved: stored.row.source === 'owner',
       claimTx: (tx, recordId, itemJson) =>
+        (guardTx === undefined || guardTx(tx, nowOf(this.#ctx))) &&
         tx.update(
           'commitment_parts',
           { approval_id: approvalId, part: 'record', state: 'unclaimed' },
@@ -2109,6 +2389,8 @@ export class TermsService {
       const a = stored.args;
       if (
         stored.tool === PROPOSE_TERMS_TOOL &&
+        stored.scope.recordWhenAccepted !== true &&
+        a.terms !== undefined &&
         a.to === input.to &&
         a.revises === input.revises &&
         canonicalize(a.terms as never) === canonicalize(input.terms as never)
@@ -2151,6 +2433,8 @@ export class TermsService {
       });
       if (!built.success) return rejected('INVALID_ARGUMENT');
       const terms = built.data;
+      // D-160: a statement with `notarize` (and no deferred Record) is refused.
+      if (isStatementTerms(terms, self.agentId)) return rejected('INVALID_ARGUMENT');
       // The same slot rules as an unrecorded revision (USE_RESPOND_TO_TERMS otherwise).
       if (this.#offerSlot(snapshot, self.agentId, terms) === undefined) {
         return input.revises === undefined
@@ -2249,6 +2533,8 @@ export class TermsService {
       });
       if (!built.success) return rejected('INVALID_ARGUMENT');
       const terms = built.data;
+      // D-160: a statement-shaped counter is refused (a statement is only ever an ask).
+      if (isStatementTerms(terms, self.agentId)) return rejected('INVALID_ARGUMENT');
       if (this.#offerSlot(snapshot, self.agentId, terms, rec.envelopeId) === undefined) {
         return rejected('TERMS_SUPERSEDED');
       }
@@ -2289,7 +2575,14 @@ export class TermsService {
     readonly snapshot: TermsSnapshot;
     readonly now: number;
     readonly run: IdempotencyRun | undefined;
+    /** D-160: a statement ask, whose Record is deferred until the contact's accept. */
+    readonly deferred?: boolean;
+    /** D-160 ASK_LIMIT: checked in the transaction that writes the owner request. */
+    readonly admitTx?: (tx: StoreTx) => boolean;
+    /** Wave B audit F1: who prepared the ask, in the transaction that writes the request. */
+    readonly insertedTx?: (tx: StoreTx, approvalId: string) => void;
   }): Promise<ProposeOutcome | 'retry'> {
+    const deferred = p.deferred === true;
     const { contact, terms, run } = p;
     const to = contact.id;
     const quote = await this.#deps.recorder!.quoteCommitment({ counterparty: to });
@@ -2307,9 +2600,13 @@ export class TermsService {
       termsHash,
       answers: null,
       notarize: true,
+      ...(deferred ? { recordWhenAccepted: true } : {}),
       maxFeeUsd: quote.fee.usd,
       createdAt: p.now,
-      expiresAt: Math.min(terms.validUntil, p.now + COMMITMENT_SCOPE_SECONDS),
+      // D-160: the deferred Record may run up to the record window past the offer's validity.
+      expiresAt:
+        Math.min(terms.validUntil, p.now + COMMITMENT_SCOPE_SECONDS) +
+        (deferred ? RECORD_WINDOW_SECONDS : 0),
     });
     if (!scope.success) return rejected('TERMS_EXPIRED');
     const facts: CommitmentFacts = {
@@ -2320,9 +2617,13 @@ export class TermsService {
       supersededByOwnNewer: false,
     };
     // SEC-RESTORE-GUARD: in the 24 h after a restore the rules alone never commit; the owner does.
-    const evaluation = guardCommitment(
-      evaluateCommitment(await this.#policy(), facts),
-      await restoreWindowNow(this.#ctx),
+    // D-160 (7): no rule approves a statement ask.
+    const evaluation = statementEvaluation(
+      guardCommitment(
+        evaluateCommitment(await this.#policy(), facts),
+        await restoreWindowNow(this.#ctx),
+      ),
+      deferred,
     );
     if (evaluation.decision === 'void') return rejected('APPROVAL_VOID');
     if (evaluation.decision === 'deny') return rejected('POLICY_DENIED');
@@ -2341,10 +2642,18 @@ export class TermsService {
     const scopeKey = `offer:${to}:${terms.termsId}:${String(terms.version)}`;
     const parts = partRows(['offer_envelope', 'offer_record']);
     const who = renderContactName(contact.display);
-    const summary = `Send version ${String(terms.version)} of your terms to ${who} as a firm offer with proof`;
+    const summary = deferred
+      ? `Ask ${who} to confirm (version ${String(terms.version)}); proof is added only after they confirm`
+      : `Send version ${String(terms.version)} of your terms to ${who} as a firm offer with proof`;
     if (commitmentAsked || quote.triggers.length > 0) {
       const pending = await this.#deps.approvals.request(
-        { action, summary, commitment: { scopeKey, parts } },
+        {
+          action,
+          summary,
+          commitment: { scopeKey, parts },
+          ...(p.admitTx === undefined ? {} : { admitTx: p.admitTx }),
+          ...(p.insertedTx === undefined ? {} : { insertedTx: p.insertedTx }),
+        },
         run === undefined ? {} : { run },
       );
       const card = this.#offerCard(
@@ -2462,6 +2771,15 @@ export class TermsService {
       }
       return used(envelopePart.item_ref);
     }
+    // D-160: a statement ask whose offer went out: its Record runs only after the contact's
+    // accept (recordConfirmedAsks), never from this call.
+    if (scope.recordWhenAccepted === true && envelopePart.state !== 'unclaimed') {
+      if (envelopePart.state === 'claimed' && envelopePart.item_ref !== null) {
+        await this.#publish(envelopePart.item_ref);
+        await this.#markEnvelopeDone(approvalId, envelopePart.item_ref);
+      }
+      return used(envelopePart.item_ref);
+    }
     // Already sent and recorded (or the Record is void): never a part twice (04 §3.4.2).
     if (envelopePart.state === 'done' && !recordOpen) return used(envelopePart.item_ref);
     if (envelopePart.state === 'claimed' && envelopePart.item_ref !== null) {
@@ -2508,9 +2826,15 @@ export class TermsService {
     if (envelopePart.state === 'void') {
       return rejected(envelopePart.void_reason === 'expired' ? 'TERMS_EXPIRED' : 'APPROVAL_VOID');
     }
+    // The offer never goes out after its own validity (a deferred scope lasts longer).
+    if (envelopeUnrun && nowOf(this.#ctx) > terms.validUntil) {
+      await this.#voidParts(approvalId, 'expired');
+      return rejected('TERMS_EXPIRED');
+    }
     let envelopeId: string;
     if (envelopeUnrun) {
       const snapshot = await loadTermsSnapshot(this.#ctx, selfId, scope.counterparty.agentId);
+      const lower = this.#ownLower(snapshot, terms);
       // Void rule 1 (04 §3.4.2): before the offer is sent, its slot must still be the same.
       const slot = this.#offerSlot(snapshot, selfId, terms, answering);
       if (slot === undefined) {
@@ -2550,6 +2874,10 @@ export class TermsService {
             ) === 1
           );
         },
+        // D-160 rule 8: a newer version voids our earlier asks' deferred Record (unless locked).
+        ...(lower.length === 0
+          ? {}
+          : { effectTx: (tx, t) => void voidDeferredRecordsTx(tx, lower, 'superseded', t) }),
       });
       if (out.kind === 'stale') return 'stale';
       if (out.kind === 'denied') return rejected('POLICY_DENIED');
@@ -2567,6 +2895,9 @@ export class TermsService {
       }
       await this.#markEnvelopeDone(approvalId, out.envelopeId);
       envelopeId = out.envelopeId;
+      if (scope.recordWhenAccepted === true) {
+        return { ...sent(envelopeId), recordWhenAccepted: true };
+      }
     } else {
       if (envelopePart.item_ref === null) return rejected('APPROVAL_VOID');
       envelopeId = envelopePart.item_ref;
@@ -2642,6 +2973,612 @@ export class TermsService {
       fee,
       fingerprint: scope.termsHash,
     };
+  }
+
+  // --- Ask to confirm (D-160; 04 §3.4 "Statement asks", "Withdraw"; 04 §3.4.2) ---------------------
+
+  /**
+   * This agent's own offers in the negotiation of `terms` below its version, each with its lock (a
+   * valid accept of it stored): what a newer version voids under rule 8.
+   *
+   * IR 0.5.21 L1 (D-160 (3)): computed on the snapshot, and still exact in the storing transaction:
+   * #sendEnvelope stores only while `snapshotCurrentTx` holds there (the contact's stored terms rows,
+   * inbound accepts included, are exactly the snapshot's), else `stale` and the caller reads again.
+   * An accept stored in the gap therefore always locks its Record (terms-statement.test.ts "the lock
+   * is decided in the storing transaction").
+   */
+  #ownLower(
+    snapshot: TermsSnapshot,
+    terms: Terms,
+  ): { readonly envelopeId: string; readonly locked: boolean }[] {
+    const n = this.#negotiationOf(snapshot, terms.termsId);
+    return (n?.records ?? [])
+      .filter((r) => r.type === 'offer' && r.direction === 'out' && r.terms.version < terms.version)
+      .map((r) => ({ envelopeId: r.envelopeId, locked: acceptStored(n, r) }));
+  }
+
+  /**
+   * `agentlink_propose_terms` with `statement` and `recordWhenAccepted` (06 §2.2a): a firm offer
+   * whose Record is deferred (04 §3.4.2). The statement maps exactly to the statement shape and is
+   * never truncated; `validUntil` at most 7 days ahead; at most 3 asks per contact and 10 in all wait
+   * for the owner (ASK_LIMIT, nothing stored). No rule approves it: always one owner request.
+   */
+  async #proposeAsk(
+    input: ProposeTermsInput,
+    run: IdempotencyRun | undefined,
+    by: 'owner' | 'ai',
+    preparedBy: 'owner' | 'ai' = by,
+  ): Promise<ProposeOutcome> {
+    const self = await this.#self();
+    if (input.approvalId !== undefined) {
+      const stored = await this.#stored(input.approvalId);
+      if (stored === undefined || stored.scope.agentId !== self.agentId) {
+        return rejected('APPROVAL_VOID');
+      }
+      const a = stored.args as Record<string, unknown>;
+      if (
+        stored.tool === PROPOSE_TERMS_TOOL &&
+        stored.scope.recordWhenAccepted === true &&
+        a.to === input.to &&
+        a.statement === input.statement &&
+        a.validUntil === input.validUntil &&
+        a.revises === input.revises
+      ) {
+        const r = await this.#runOfferScope(input.approvalId, run, self.agentId);
+        // D-160 (AGREE-E2E f): the owner's app sends an approved ask itself (/api/ui/terms/send).
+        // The same request again, by its approval ID, reports that one ask; nothing is sent twice.
+        if (r.status === 'rejected' && r.code === 'APPROVAL_USED' && r.envelopeId !== undefined) {
+          const state = await this.askState(r.envelopeId);
+          return {
+            status: 'ok',
+            envelopeId: r.envelopeId,
+            thread: stored.scope.thread,
+            termsId: stored.scope.termsId,
+            version: stored.scope.version,
+            termsHash: stored.scope.termsHash,
+            validUntil: stored.terms.validUntil,
+            recordWhenAccepted: true,
+            ...(state === undefined ? {} : { askState: state.state }),
+          };
+        }
+        return r;
+      }
+    }
+    const to = input.to;
+    const statement = input.statement as string;
+    for (let attempt = 0; attempt < CHAIN_ATTEMPTS; attempt += 1) {
+      await this.#deps.identity.assertCanSend();
+      if (to === self.agentId) return rejected('INVALID_ARGUMENT');
+      const contact = await this.#activeContact(to);
+      // The caps first: nothing is stored over them (04 §3.4 "Caps"). The owner's own ask makes
+      // room instead, in the transaction that writes it (Wave B audit F1).
+      const waiting = await this.#ctx.store.transaction((tx) => pendingAsksTx(tx, to));
+      if (by === 'ai' && waiting.contact >= ASK_LIMIT_PER_CONTACT) {
+        return rejected('ASK_LIMIT', { waiting: waiting.contact });
+      }
+      if (by === 'ai' && waiting.total >= ASK_LIMIT_TOTAL) {
+        return rejected('ASK_LIMIT', { waiting: waiting.total });
+      }
+      const snapshot = await loadTermsSnapshot(this.#ctx, self.agentId, to);
+      const now = nowOf(this.#ctx);
+      let termsId: string;
+      let link: { version: number; previousTermsHash: string | null };
+      let thread: string;
+      if (input.revises === undefined) {
+        termsId = encodeBase64url(randomBytes(BYTE_LENGTHS.termsId));
+        link = { version: 1, previousTermsHash: null };
+        thread = await this.#threadWith(to);
+      } else {
+        const entry = snapshot.byEnvelope.get(input.revises);
+        const n = entry === undefined ? undefined : snapshot.negotiations.get(entry.key);
+        const own = entry?.record;
+        if (own === undefined || n === undefined || newestOffer(n)?.envelopeId !== own.envelopeId) {
+          return rejected('USE_RESPOND_TO_TERMS');
+        }
+        termsId = n.termsId;
+        link = nextTermsLink(n.state, self.agentId);
+        thread = own.thread;
+      }
+      const built = termsFromInput(statementTermsInput(statement, input.validUntil), {
+        termsId,
+        version: link.version,
+        previousTermsHash: link.previousTermsHash,
+        self: self.agentId,
+        counterparty: to,
+        now,
+      });
+      if (!built.success) return rejected('INVALID_ARGUMENT');
+      const terms = built.data;
+      if (!isStatementTerms(terms, self.agentId)) return rejected('INVALID_ARGUMENT');
+      // No confirm can arrive after the asker's approval expired (04 §3.4.2 `offer` row).
+      if (terms.validUntil - now > STATEMENT_MAX_VALIDITY) return rejected('INVALID_ARGUMENT');
+      if (this.#offerSlot(snapshot, self.agentId, terms) === undefined) {
+        return input.revises === undefined
+          ? rejected('TERMS_SUPERSEDED')
+          : rejected('USE_RESPOND_TO_TERMS');
+      }
+      // The caps again in the transaction that writes the request (Fable audit F3): parallel
+      // calls cannot all pass the check above together.
+      const admitTx = (tx: StoreTx): boolean => {
+        if (by === 'owner') return admitOwnerAskTx(tx, to, now);
+        const w = pendingAsksTx(tx, to);
+        return w.contact < ASK_LIMIT_PER_CONTACT && w.total < ASK_LIMIT_TOTAL;
+      };
+      // Who prepared it (07 §3.5 `ask_requests`): a row only for the owner's; none is the AI's.
+      const insertedTx =
+        by === 'owner'
+          ? (tx: StoreTx, approvalId: string): void => {
+              tx.insert('ask_requests', {
+                approval_id: approvalId,
+                contact_id: to,
+                prepared_by: preparedBy,
+                dismissed: 'no',
+                at: now,
+              });
+            }
+          : undefined;
+      let r: ProposeOutcome | 'retry';
+      try {
+        r = await this.#firmRequest({
+          tool: PROPOSE_TERMS_TOOL,
+          args: {
+            to,
+            statement,
+            ...(input.validUntil === undefined ? {} : { validUntil: input.validUntil }),
+            ...(input.revises === undefined ? {} : { revises: input.revises }),
+            recordWhenAccepted: true,
+          },
+          selfId: self.agentId,
+          contact,
+          thread,
+          terms,
+          snapshot,
+          now,
+          run,
+          deferred: true,
+          admitTx,
+          ...(insertedTx === undefined ? {} : { insertedTx }),
+        });
+      } catch (e) {
+        if (!(e instanceof ApprovalNotAdmitted)) throw e;
+        const w = await this.#ctx.store.transaction((tx) => pendingAsksTx(tx, to));
+        return rejected('ASK_LIMIT', {
+          waiting: w.contact >= ASK_LIMIT_PER_CONTACT ? w.contact : w.total,
+        });
+      }
+      if (r !== 'retry') return r;
+    }
+    return rejected('TERMS_SUPERSEDED');
+  }
+
+  /**
+   * Withdraw (06 §2.2a path (c); 04 §3.4 "Withdraw"): a `reject` of this agent's own newest
+   * unrecorded offer that has no answer yet, carrying its stored terms. Free, no approval (it only
+   * takes authority away; Owner decision, 2026-12-03). A firm offer recorded when sent, or a
+   * statement ask whose Record was claimed, cannot be withdrawn (INVALID_ARGUMENT). Storing it voids
+   * every unclaimed part of this agent's scopes on that version (rule 7) in the same transaction; an
+   * answer stored first wins (the chain changed: TERMS_SUPERSEDED).
+   */
+  async #withdraw(
+    envelopeId: string,
+    contactId: string,
+    note: string | null,
+    self: string,
+    run: IdempotencyRun | undefined,
+    by: 'owner' | 'ai' = 'ai',
+  ): Promise<RespondOutcome | 'stale'> {
+    await this.#activeContact(contactId);
+    const snapshot = await loadTermsSnapshot(this.#ctx, self, contactId);
+    const entry = snapshot.byEnvelope.get(envelopeId);
+    if (entry === undefined) return rejected('INVALID_ARGUMENT');
+    const own = entry.record;
+    const n = snapshot.negotiations.get(entry.key);
+    if (own.type !== 'offer' || own.direction !== 'out') return rejected('INVALID_ARGUMENT');
+    if (withdrawOf(n, own) !== undefined) return rejected('INVALID_ARGUMENT');
+    // Recorded, or a firm offer recorded when sent: never withdrawn.
+    const scopes = await this.#ctx.store.transaction((tx) =>
+      tx.select('commitment_parts', { part: 'envelope', item_ref: envelopeId }).map((p) => ({
+        approval: tx.get('approvals', { approval_id: p.approval_id }),
+        record: tx.get('commitment_parts', { approval_id: p.approval_id, part: 'record' }),
+      })),
+    );
+    for (const { approval, record } of scopes) {
+      let deferred: boolean;
+      try {
+        deferred =
+          (parseJson(approval?.scope_json ?? 'null') as { recordWhenAccepted?: unknown } | null)
+            ?.recordWhenAccepted === true;
+      } catch {
+        deferred = false;
+      }
+      if (!deferred) return rejected('INVALID_ARGUMENT');
+      if (record?.state === 'claimed' || record?.state === 'done') {
+        return rejected('INVALID_ARGUMENT');
+      }
+    }
+    const known = await this.#deps.records?.recordOf(own.envelopeHash);
+    if (known !== undefined && known.signer === self) return rejected('INVALID_ARGUMENT');
+    // Only the newest offer, with no answer from the contact yet.
+    const answered = (n?.records ?? []).some(
+      (r) => r.direction === 'in' && r.type !== 'offer' && r.replyTo === own.envelopeId,
+    );
+    if (newestOffer(n)?.envelopeId !== own.envelopeId || answered) {
+      return rejected('TERMS_SUPERSEDED');
+    }
+    if (nowOf(this.#ctx) > own.terms.validUntil) return rejected('TERMS_EXPIRED');
+    const sent = await this.#sendEnvelope({
+      to: contactId,
+      payload: {
+        type: 'reject',
+        body: { terms: own.terms, termsHash: own.termsHash, note },
+        replyTo: own.envelopeId,
+        files: [],
+      },
+      thread: own.thread,
+      snapshot,
+      run,
+      // In the storing transaction: the deferred Record is still unclaimed, then rule 7. `locked:
+      // false` is exact there: #sendEnvelope checked `snapshotCurrentTx` first, so no accept was
+      // stored since "answered" was read above (IR 0.5.21 L1; an accept in the gap gives `stale`).
+      claimTx: (tx) => {
+        for (const p of tx.select('commitment_parts', { part: 'envelope', item_ref: envelopeId })) {
+          const record = tx.get('commitment_parts', { approval_id: p.approval_id, part: 'record' });
+          if (record?.state === 'claimed' || record?.state === 'done') return false;
+        }
+        return true;
+      },
+      effectTx: (tx, now) => {
+        voidDeferredRecordsTx(
+          tx,
+          [{ envelopeId: own.envelopeId, locked: false }],
+          'void',
+          now,
+          true,
+        );
+        // AGREE-NODE (07 §3.5 `ask_withdrawals`): who withdrew it, for Activity. No text (I-5).
+        if (tx.get('ask_withdrawals', { envelope_id: own.envelopeId }) === undefined) {
+          tx.insert('ask_withdrawals', {
+            envelope_id: own.envelopeId,
+            contact_id: contactId,
+            by,
+            at: now,
+          });
+        }
+      },
+    });
+    if (sent.kind === 'stale') return 'stale';
+    if (sent.kind === 'limited') return sent.refusal;
+    if (sent.kind === 'lost') return rejected('INVALID_ARGUMENT');
+    if (sent.kind !== 'sent') return rejected('POLICY_DENIED');
+    this.#ctx.log.info('terms offer withdrawn', { envelopes: 1 });
+    return {
+      status: 'ok',
+      decision: 'reject',
+      thread: sent.thread,
+      termsId: own.terms.termsId,
+      version: own.terms.version,
+      termsHash: own.termsHash,
+      envelopeId: sent.envelopeId,
+      withdrawn: true,
+    };
+  }
+
+  /** Whether a scope of this agent on its own offer has a deferred Record part that is not void. */
+  async #deferredRecordLive(offerEnvelopeId: string): Promise<boolean> {
+    return this.#ctx.store.transaction((tx) =>
+      tx.select('commitment_parts', { part: 'envelope', item_ref: offerEnvelopeId }).some((p) => {
+        const approval = tx.get('approvals', { approval_id: p.approval_id });
+        let deferred: boolean;
+        try {
+          deferred =
+            (parseJson(approval?.scope_json ?? 'null') as { recordWhenAccepted?: unknown } | null)
+              ?.recordWhenAccepted === true;
+        } catch {
+          deferred = false;
+        }
+        if (!deferred) return false;
+        const record = tx.get('commitment_parts', { approval_id: p.approval_id, part: 'record' });
+        return record !== undefined && record.state !== 'void';
+      }),
+    );
+  }
+
+  /**
+   * Runs the deferred Record of every statement ask whose contact's valid `accept` of exactly that
+   * version is stored (04 §3.4.2 `offer` row with `recordWhenAccepted`): before the scope's
+   * `expiresAt` and within the record window (the accept's signed `createdAt` + 48 h), after the
+   * owner's approval is re-verified (never a policy grant) and the spending checks of this moment
+   * pass. Over a ceiling or above `maxFeeUsd` the part is void and nothing is charged; the owner is
+   * not asked again. With too few credits it waits, within the record window. The claim is a
+   * compare-and-set on `unclaimed` in the transaction that stores the signed Record, and it re-checks
+   * the windows there, so a withdraw, decline or newer version stored first wins. Returns the Records
+   * signed. Never throws for one ask; nothing about the statement is logged.
+   */
+  async recordConfirmedAsks(): Promise<number> {
+    const recorder = this.#deps.recorder;
+    if (recorder === undefined) return 0;
+    // Wave B audit F6: marks of asks that can no longer record (expired or void meanwhile) go.
+    await this.#ctx.store.transaction((tx) => pruneCreditWaitsTx(tx));
+    let self: { readonly agentId: string; readonly ownerNostr: string };
+    try {
+      self = await this.#self();
+    } catch {
+      return 0;
+    }
+    const rows = await this.#ctx.store.transaction((tx) =>
+      tx
+        .select('approvals', { status: 'approved' })
+        .filter((r) => r.scope_json !== null && r.scope_json.includes('"recordWhenAccepted":true'))
+        .filter(
+          (r) =>
+            tx.count('commitment_parts', {
+              approval_id: r.approval_id,
+              part: 'record',
+              state: 'unclaimed',
+            }) === 1,
+        )
+        .map((r) => r.approval_id),
+    );
+    let signed = 0;
+    for (const approvalId of rows) {
+      try {
+        signed += await this.#recordConfirmedAsk(approvalId, self);
+      } catch {
+        this.#ctx.log.warn('deferred terms record failed', { records: 1 });
+      }
+    }
+    return signed;
+  }
+
+  /**
+   * One deferred Record pass for one ask, then its `ask_credit_waits` mark (F6; 07 §3.5): kept (its
+   * first `since`) while the Record waits for credits, dropped on any other outcome, so the asker's
+   * "Recording when credits arrive" survives a restart and never outlives the wait.
+   */
+  async #recordConfirmedAsk(
+    approvalId: string,
+    self: { readonly agentId: string; readonly ownerNostr: string },
+  ): Promise<number> {
+    // A pass that throws leaves the mark as it was (the next pass decides).
+    const outcome = await this.#recordConfirmedAskOnce(approvalId, self);
+    const waiting = outcome === 'waiting';
+    await this.#ctx.store.transaction((tx) => {
+      const row = tx.get('ask_credit_waits', { approval_id: approvalId });
+      if (waiting && row === undefined) {
+        tx.insert('ask_credit_waits', { approval_id: approvalId, since: nowOf(this.#ctx) });
+      } else if (!waiting && row !== undefined) {
+        tx.delete('ask_credit_waits', { approval_id: approvalId });
+      }
+    });
+    return waiting ? 0 : outcome;
+  }
+
+  async #recordConfirmedAskOnce(
+    approvalId: string,
+    self: { readonly agentId: string; readonly ownerNostr: string },
+  ): Promise<number | 'waiting'> {
+    const stored = await this.#stored(approvalId);
+    if (stored === undefined) return 0;
+    const { scope, terms } = stored;
+    if (scope.recordWhenAccepted !== true || scope.agentId !== self.agentId) return 0;
+    const envelopePart = await this.#ctx.store.transaction((tx) =>
+      tx.get('commitment_parts', { approval_id: approvalId, part: 'envelope' }),
+    );
+    if (
+      envelopePart === undefined ||
+      (envelopePart.state !== 'claimed' && envelopePart.state !== 'done') ||
+      envelopePart.item_ref === null
+    ) {
+      return 0;
+    }
+    const offerId = envelopePart.item_ref;
+    const snapshot = await loadTermsSnapshot(this.#ctx, self.agentId, scope.counterparty.agentId);
+    const offer = snapshot.byEnvelope.get(offerId)?.record;
+    if (offer === undefined || offer.termsHash !== scope.termsHash) return 0;
+    const n = this.#negotiationOf(snapshot, terms.termsId);
+    const accept = (n?.records ?? []).find(
+      (r) =>
+        r.direction === 'in' &&
+        r.type === 'accept' &&
+        r.replyTo === offerId &&
+        r.termsHash === scope.termsHash &&
+        r.createdAt <= terms.validUntil,
+    );
+    if (accept === undefined) return 0;
+    const now = nowOf(this.#ctx);
+    const voidRecord = async (reason: 'expired' | 'void') =>
+      this.#ctx.store.transaction((tx) => {
+        tx.update(
+          'commitment_parts',
+          { approval_id: approvalId, part: 'record', state: 'unclaimed' },
+          { state: 'void', void_reason: reason, updated_at: nowOf(this.#ctx) },
+        );
+      });
+    const windowEnd = Math.min(accept.createdAt + RECORD_WINDOW_SECONDS, scope.expiresAt);
+    if (now > windowEnd) {
+      await voidRecord('expired');
+      return 0;
+    }
+    const facts: CommitmentFacts = {
+      kind: 'terms',
+      self: self.agentId,
+      scope,
+      terms,
+      supersededByOwnNewer: false,
+    };
+    const authority = await this.#authority(stored, self, await this.#policy(), facts);
+    if (authority === 'pending') return 0;
+    if (authority !== 'ok') {
+      await this.#voidParts(approvalId, 'void');
+      return 0;
+    }
+    const voided = await this.#offerVoidRule(stored, self.agentId);
+    if (voided !== undefined) {
+      await this.#voidParts(approvalId, voided.reason);
+      return 0;
+    }
+    // Credits are checked first: with too few, the part waits (unclaimed) within the record window,
+    // never a Record signed now and landed later (04 §3.4.2).
+    const quote = await this.#deps.recorder!.quoteCommitment({
+      counterparty: scope.counterparty.agentId,
+      fresh: true,
+    });
+    if (quote.status === 'needs_credits') return 'waiting';
+    if (quote.status === 'rejected') {
+      if (!TRANSIENT_RECORD_CODES.includes(quote.code)) await voidRecord('void');
+      return 0;
+    }
+    const proof = await this.#recordPart(approvalId, stored, offerId, (tx, t) => {
+      if (t > windowEnd) return false;
+      // The accept is still the stored one the claim was decided on.
+      return tx.get('envelopes', { envelope_id: accept.envelopeId })?.state === 'ok';
+    });
+    if (proof === undefined || proof === 'lost') return 0;
+    if (proof.status === 'ok') return 1;
+    if (proof.status === 'needs_credits') return 'waiting';
+    if (proof.status === 'rejected') {
+      // The spending checks of this moment (04 §3.4.2): over a ceiling, a denial or above
+      // maxFeeUsd voids the part; the owner is not asked again. Transient failures wait.
+      if (!TRANSIENT_RECORD_CODES.includes(proof.code)) await voidRecord('void');
+    }
+    return 0;
+  }
+
+  /**
+   * The state of a statement ask by its offer envelope (see `AskState`), on either side. Undefined
+   * when the envelope is not a statement ask. Read-only, except that it reads parts and records.
+   */
+  async askState(offerEnvelopeId: string): Promise<AskState | undefined> {
+    if (!isEnvelopeId(offerEnvelopeId)) return undefined;
+    const row = await this.#ctx.store.transaction((tx) =>
+      tx.get('envelopes', { envelope_id: offerEnvelopeId }),
+    );
+    if (row === undefined || row.contact_id === null || row.type !== 'offer') return undefined;
+    const self = (await this.#self()).agentId;
+    const contactId = row.contact_id;
+    const snapshot = await loadTermsSnapshot(this.#ctx, self, contactId);
+    const entry = snapshot.byEnvelope.get(offerEnvelopeId);
+    if (entry === undefined) return undefined;
+    const offer = entry.record;
+    const n = snapshot.negotiations.get(entry.key);
+    const now = nowOf(this.#ctx);
+    const base = {
+      contactId,
+      termsId: offer.terms.termsId,
+      version: offer.terms.version,
+      validUntil: offer.terms.validUntil,
+    };
+    const parts = await this.#ctx.store.transaction((tx) => {
+      const out: Row<'commitment_parts'>[] = [];
+      if (offer.direction === 'out') {
+        for (const p of tx.select('commitment_parts', {
+          part: 'envelope',
+          item_ref: offerEnvelopeId,
+        })) {
+          out.push(...tx.select('commitment_parts', { approval_id: p.approval_id }));
+        }
+      } else {
+        for (const a of tx.select('approvals', { answers_envelope_id: offerEnvelopeId })) {
+          out.push(...tx.select('commitment_parts', { approval_id: a.approval_id }));
+        }
+      }
+      return out;
+    });
+    if (offer.direction === 'out') {
+      if (!isStatementTerms(offer.terms, self)) return undefined;
+      const record = parts.find((p) => p.part === 'record');
+      // Who prepared it (07 §3.5 `ask_requests`): an owner mark is kept after the approval.
+      const preparedBy: 'owner' | 'ai' = await this.#ctx.store.transaction((tx) =>
+        parts.some(
+          (p) => tx.get('ask_requests', { approval_id: p.approval_id })?.prepared_by === 'owner',
+        )
+          ? 'owner'
+          : 'ai',
+      );
+      const asker = (state: AskState['state'], extra: Partial<AskState> = {}): AskState => ({
+        side: 'asker',
+        state,
+        ...base,
+        preparedBy,
+        ...extra,
+      });
+      if (record?.state === 'claimed' || record?.state === 'done') {
+        return asker('recorded', { receiptDueBy: offer.terms.validUntil + RECEIPT_WINDOW_SECONDS });
+      }
+      const accepted = acceptStored(n, offer);
+      // A stored accept with a live Record is locked (04 §3.4.2): it wins over any later reject.
+      if (accepted && record?.state === 'unclaimed') {
+        // F6 (07 §3.5 `ask_credit_waits`): the stored mark, so the state survives a restart.
+        const waiting = await this.#ctx.store.transaction(
+          (tx) => tx.get('ask_credit_waits', { approval_id: record.approval_id }) !== undefined,
+        );
+        return asker(waiting ? 'confirmed_waiting_credits' : 'confirmed_recording');
+      }
+      if (withdrawOf(n, offer) !== undefined) {
+        // Who withdrew it (07 §3.5 `ask_withdrawals`); absent for a withdraw stored before it.
+        const by = await this.#ctx.store.transaction(
+          (tx) => tx.get('ask_withdrawals', { envelope_id: offerEnvelopeId })?.by,
+        );
+        return asker('withdrawn', by === undefined ? {} : { withdrawnBy: by });
+      }
+      if (accepted) {
+        if (record?.void_reason === 'superseded') return asker('confirmed_earlier_version');
+        if (theirDeclineOf(n, offer) !== undefined) return asker('declined');
+        return asker('confirmed_no_proof');
+      }
+      if (theirDeclineOf(n, offer) !== undefined) return asker('declined');
+      if (newestOffer(n)?.envelopeId !== offer.envelopeId) return asker('changed');
+      if (now > offer.terms.validUntil) return asker('expired');
+      return asker('waiting');
+    }
+    if (!isStatementTerms(offer.terms, contactId)) return undefined;
+    const confirmer = (state: AskState['state']): AskState => ({
+      side: 'confirmer',
+      state,
+      ...base,
+    });
+    const sentAccept = (n?.records ?? []).some(
+      (r) => r.direction === 'out' && r.type === 'accept' && r.replyTo === offerEnvelopeId,
+    );
+    if (withdrawOf(n, offer) !== undefined && !sentAccept) return confirmer('withdrawn');
+    if (ownDeclineOf(n, offer) !== undefined) return confirmer('declined');
+    if (sentAccept) {
+      const receipt = parts.filter((p) => p.part === 'receipt');
+      if (receipt.some((p) => p.state === 'done')) return confirmer('agreed');
+      if (receipt.some((p) => p.state === 'claimed')) return confirmer('recorded');
+      if (withdrawOf(n, offer) !== undefined) return confirmer('withdrawn');
+      if (receipt.some((p) => p.state === 'unclaimed')) {
+        const known = await this.#deps.records?.recordOf(offer.envelopeHash);
+        return confirmer(
+          known?.kind === 'OFFER' && known.signer === contactId
+            ? 'recorded'
+            : 'confirmed_recording',
+        );
+      }
+      return confirmer('confirmed_no_proof');
+    }
+    if (now > offer.terms.validUntil) return confirmer('expired');
+    return confirmer('open');
+  }
+
+  /**
+   * AGREE-NODE (08 §1 "Ask to confirm"): the stored statement of a statement ask by its offer
+   * envelope, on either side, for the app's conversation card only, where it is shown inside the
+   * untrusted-content container (I-5). Undefined when the envelope is not a statement ask. Content,
+   * never logged; read-only.
+   */
+  async askStatement(offerEnvelopeId: string): Promise<string | undefined> {
+    if (!isEnvelopeId(offerEnvelopeId)) return undefined;
+    const row = await this.#ctx.store.transaction((tx) =>
+      tx.get('envelopes', { envelope_id: offerEnvelopeId }),
+    );
+    if (row === undefined || row.contact_id === null || row.type !== 'offer') return undefined;
+    const self = (await this.#self()).agentId;
+    const snapshot = await loadTermsSnapshot(this.#ctx, self, row.contact_id);
+    const offer = snapshot.byEnvelope.get(offerEnvelopeId)?.record;
+    if (offer === undefined) return undefined;
+    const asker = offer.direction === 'out' ? self : row.contact_id;
+    return isStatementTerms(offer.terms, asker) ? offer.terms.subject : undefined;
   }
 
   // --- card, listing, deferred receipt, expiry -----------------------------------------------------
@@ -2825,6 +3762,8 @@ export class TermsService {
           (r) => r.direction === 'out' && r.type === 'reject' && r.terms.version === version,
         );
         if (rejected) continue;
+        // D-160: a withdrawn offer can no longer be accepted.
+        if (withdrawOf(n, head) !== undefined) continue;
         out.push({
           envelopeId: head.envelopeId,
           contactId: contact.id,
@@ -3015,15 +3954,131 @@ export class TermsService {
         }
         // A scope that cannot be read authorises nothing anyway; its parts are void too.
         if (typeof expiresAt === 'number' && now <= expiresAt) continue;
-        n += tx.update(
-          'commitment_parts',
-          { approval_id: row.approval_id, state: { in: ['unclaimed', 'claimed'] } },
-          { state: 'void', void_reason: 'expired', updated_at: now },
-        );
+        n += voidOpenPartsTx(tx, row.approval_id, 'expired', now);
       }
+      // Wave B audit F6 (07 §3.5): no mark or request row outlives its ask.
+      pruneCreditWaitsTx(tx);
+      pruneAskRequestsTx(tx);
       return n;
     });
   }
+
+  /**
+   * Wave B audit F1 (08 §1 "Ask to confirm", Cancel): dismisses one pending statement ask of this
+   * agent, prepared by the owner or the AI. Only the local app's Cancel route calls it; it takes
+   * authority away and commits nothing, so it needs no owner signature (as Withdraw). The request
+   * is void with its open parts; Activity says who prepared it. `not_an_ask` for any other request
+   * (nothing changed), `not_pending` when it is no longer pending.
+   *
+   * Wave C audit C3: also an approved ask that was never sent (the app's send failed): every part
+   * still `unclaimed`, so nothing was signed or published. Voiding it means no identical call can
+   * use the approval later. An ask with any part claimed or done (sent, or being sent) is never
+   * touched: `not_pending`.
+   */
+  async dismissAsk(approvalId: string): Promise<'dismissed' | 'not_pending' | 'not_an_ask'> {
+    if (typeof approvalId !== 'string') return 'not_an_ask';
+    const self = (await this.#self()).agentId;
+    const now = nowOf(this.#ctx);
+    return this.#ctx.store.transaction((tx) => {
+      const row = tx.get('approvals', { approval_id: approvalId });
+      if (row === undefined) return 'not_pending';
+      const contactId = askContactOf(row.scope_json);
+      let agentId: unknown;
+      try {
+        agentId = (parseJson(row.scope_json ?? 'null') as { agentId?: unknown } | null)?.agentId;
+      } catch {
+        agentId = undefined;
+      }
+      if (contactId === undefined || agentId !== self) return 'not_an_ask';
+      if (row.status === 'approved') {
+        const parts = tx.select('commitment_parts', { approval_id: approvalId });
+        const unsent = parts.length > 0 && parts.every((p) => p.state === 'unclaimed');
+        if (!unsent) return 'not_pending';
+        return dismissAskTx(tx, approvalId, contactId, 'cancelled', now, 'approved')
+          ? 'dismissed'
+          : 'not_pending';
+      }
+      if (row.status !== 'pending') return 'not_pending';
+      return dismissAskTx(tx, approvalId, contactId, 'cancelled', now)
+        ? 'dismissed'
+        : 'not_pending';
+    });
+  }
+
+  /**
+   * 0.5.21 owner preview: the pending statement asks the OWNER prepared in the app (`ask_requests`
+   * `prepared_by: 'owner'`, written only by the app's ask and change routes, never an MCP tool). The
+   * app's ask sheet holds them until the paid-action confirmation, so the Approvals list does not
+   * show them as a request from the AI. IDs only (I-5). An ask without that mark is the AI's.
+   */
+  async ownerPreparedAsks(): Promise<ReadonlySet<string>> {
+    return this.#ctx.store.transaction((tx) => {
+      const out = new Set<string>();
+      for (const mark of tx.select('ask_requests', { prepared_by: 'owner', dismissed: 'no' })) {
+        const row = tx.get('approvals', { approval_id: mark.approval_id });
+        if (row?.status === 'pending' && askContactOf(row.scope_json) !== undefined) {
+          out.add(mark.approval_id);
+        }
+      }
+      return out;
+    });
+  }
+
+  /**
+   * Fable 0.5.21 L1: this agent's own statement asks the owner approved that were never sent (the
+   * app's send failed): approved, every part still `unclaimed`. The app lists them with Try again
+   * (`/api/ui/terms/send`) and Discard (`dismissAsk`), so none lingers silently. IDs only (I-5).
+   */
+  async unsentAsks(): Promise<
+    readonly { readonly approvalId: string; readonly contactId: string; readonly at: number }[]
+  > {
+    const self = (await this.#self()).agentId;
+    return this.#ctx.store.transaction((tx) => {
+      const out: { approvalId: string; contactId: string; at: number }[] = [];
+      for (const row of tx.select('approvals', { status: 'approved' })) {
+        const contactId = askContactOf(row.scope_json);
+        if (contactId === undefined) continue;
+        let agentId: unknown;
+        try {
+          agentId = (parseJson(row.scope_json ?? 'null') as { agentId?: unknown } | null)?.agentId;
+        } catch {
+          agentId = undefined;
+        }
+        if (agentId !== self) continue;
+        const parts = tx.select('commitment_parts', { approval_id: row.approval_id });
+        if (parts.length === 0 || !parts.every((p) => p.state === 'unclaimed')) continue;
+        out.push({
+          approvalId: row.approval_id,
+          contactId,
+          at: row.decided_at ?? row.created_at,
+        });
+      }
+      return out.sort((a, b) => a.at - b.at);
+    });
+  }
+}
+
+/**
+ * Voids the open parts of one scope: every `unclaimed` part, and a `claimed` envelope or receipt
+ * part. A `claimed` Record part is never voided (Fable audit F2; 04 §3.4.2 "A signed item that did
+ * not land"): it was signed and its fee reserved, it may still land and be charged, and the proofs
+ * service settles it (`claimed` → `done`) or replaces it. Returns the parts changed.
+ */
+function voidOpenPartsTx(
+  tx: StoreTx,
+  approvalId: string,
+  reason: 'expired' | 'superseded' | 'void',
+  now: number,
+): number {
+  const set = { state: 'void', void_reason: reason, updated_at: now } as const;
+  return (
+    tx.update('commitment_parts', { approval_id: approvalId, state: 'unclaimed' }, set) +
+    tx.update(
+      'commitment_parts',
+      { approval_id: approvalId, part: { in: ['envelope', 'receipt'] }, state: 'claimed' },
+      set,
+    )
+  );
 }
 
 /** The policy document hash a grant records (re-exported for the proof pack, 07 §8). */

@@ -102,6 +102,73 @@ export interface ApprovalsClient {
   one(approvalId: string): Promise<OneAnswer>;
   decide(item: ApprovalItem, decision: Decision, presence: Presence): Promise<DecideAnswer>;
   review(picks: readonly ReviewPick[], presence: Presence): Promise<DecideAnswer>;
+  /**
+   * D-160 (Wave B audit F1; 08 §1 Cancel): Dismiss on an ask the AI prepared, `POST
+   * /api/ui/terms/cancel {approvalId}`. No presence: it takes authority away and commits nothing.
+   * Optional so a page or test without it simply offers no Dismiss.
+   */
+  dismissAsk?(approvalId: string): Promise<DismissAnswer>;
+  /**
+   * D-160 (AGREE-E2E f): after the owner approved an ask the AI prepared, the app sends it, `POST
+   * /api/ui/terms/send {approvalId}`. Core runs only a request the owner already approved with
+   * presence and core applied, once (I-4); nothing here approves anything. Optional like Dismiss.
+   */
+  sendAsk?(approvalId: string): Promise<SendAskAnswer>;
+  /**
+   * Fable 0.5.21 L1: the owner's approved asks the app could not send, `POST /api/ui/terms/unsent
+   * {}`, listed with Try again (`sendAsk`) and Discard (`dismissAsk`). Optional like Dismiss.
+   */
+  unsentAsks?(): Promise<UnsentAnswer>;
+}
+
+/** One approved ask the app could not send: its contact's shown name (null when not a contact). */
+export interface UnsentAsk {
+  readonly approvalId: string;
+  readonly name: string | null;
+}
+
+/** The answer to listing unsent asks. */
+export type UnsentAnswer =
+  { readonly kind: 'ok'; readonly asks: readonly UnsentAsk[] } | { readonly kind: 'offline' };
+
+/** At most this many unsent asks are drawn (the server sends at most 20). */
+const UNSENT_MAX = 20;
+const UNSENT_NAME_MAX = 200;
+
+/** The checked asks of an `unsent` answer; undefined when the shape is off (fail closed). */
+export function unsentOf(json: unknown): readonly UnsentAsk[] | undefined {
+  if (!isObject(json) || json['status'] !== 'ok' || !Array.isArray(json['asks'])) return undefined;
+  const out: UnsentAsk[] = [];
+  for (const a of (json['asks'] as unknown[]).slice(0, UNSENT_MAX)) {
+    if (!isObject(a)) return undefined;
+    const { approvalId, name } = a;
+    if (typeof approvalId !== 'string' || !APPROVAL_ID.test(approvalId)) return undefined;
+    if (name !== null && (typeof name !== 'string' || name.length > UNSENT_NAME_MAX)) {
+      return undefined;
+    }
+    out.push({ approvalId, name: name as string | null });
+  }
+  return out;
+}
+
+/** The answer to sending an approved ask: `sent`, `failed` or `offline`. */
+export type SendAskAnswer = 'sent' | 'failed' | 'offline';
+
+/** The answer to Dismiss: `cancelled`, `not_pending` (already gone), `failed` or `offline`. */
+export type DismissAnswer = 'cancelled' | 'not_pending' | 'failed' | 'offline';
+
+/**
+ * D-160: a pending ask to confirm (an `agentlink_propose_terms` call with a one-line statement that
+ * is recorded when the contact confirms). Read from the argument names and the fixed boolean only,
+ * never from the statement's text (I-5); the server checks again (`not_an_ask`).
+ */
+export function isAsk(item: ApprovalItem): boolean {
+  const args = item.details?.fromAi ?? [];
+  return (
+    item.commitment &&
+    args.some((a) => a.name === 'statement') &&
+    args.some((a) => a.name === 'recordWhenAccepted' && a.value === 'true')
+  );
 }
 
 export interface ApprovalsClientOptions {
@@ -361,6 +428,85 @@ export function createApprovalsClient(options: ApprovalsClientOptions = {}): App
         )
         .join(',');
       return post('/api/approvals/review', { 'X-AgentLink-Items': items }, presence);
+    },
+
+    async sendAsk(approvalId) {
+      if (!APPROVAL_ID.test(approvalId)) return 'failed';
+      let res: Response;
+      try {
+        res = await doFetch('/api/ui/terms/send', {
+          method: 'POST',
+          headers: new Headers({
+            [CSRF_HEADER]: token(),
+            'Content-Type': 'application/octet-stream',
+          }),
+          body: new TextEncoder().encode(JSON.stringify({ approvalId })),
+          credentials: 'same-origin',
+          cache: 'no-store',
+        });
+      } catch {
+        return 'offline';
+      }
+      let json: unknown;
+      try {
+        json = await res.json();
+      } catch {
+        json = undefined;
+      }
+      return res.ok && isObject(json) && json['status'] === 'sent' ? 'sent' : 'failed';
+    },
+
+    async unsentAsks() {
+      let res: Response;
+      try {
+        res = await doFetch('/api/ui/terms/unsent', {
+          method: 'POST',
+          headers: new Headers({
+            [CSRF_HEADER]: token(),
+            'Content-Type': 'application/octet-stream',
+          }),
+          body: new TextEncoder().encode('{}'),
+          credentials: 'same-origin',
+          cache: 'no-store',
+        });
+      } catch {
+        return { kind: 'offline' };
+      }
+      let json: unknown;
+      try {
+        json = await res.json();
+      } catch {
+        json = undefined;
+      }
+      const asks = res.ok ? unsentOf(json) : undefined;
+      return asks === undefined ? { kind: 'offline' } : { kind: 'ok', asks };
+    },
+
+    async dismissAsk(approvalId) {
+      if (!APPROVAL_ID.test(approvalId)) return 'failed';
+      let res: Response;
+      try {
+        res = await doFetch('/api/ui/terms/cancel', {
+          method: 'POST',
+          headers: new Headers({
+            [CSRF_HEADER]: token(),
+            'Content-Type': 'application/octet-stream',
+          }),
+          body: new TextEncoder().encode(JSON.stringify({ approvalId })),
+          credentials: 'same-origin',
+          cache: 'no-store',
+        });
+      } catch {
+        return 'offline';
+      }
+      let json: unknown;
+      try {
+        json = await res.json();
+      } catch {
+        json = undefined;
+      }
+      if (res.ok) return isObject(json) && json['status'] === 'cancelled' ? 'cancelled' : 'failed';
+      return isObject(json) && json['error'] === 'not_pending' ? 'not_pending' : 'failed';
     },
   };
 }

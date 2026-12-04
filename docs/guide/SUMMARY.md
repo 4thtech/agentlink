@@ -27,6 +27,7 @@
 * [Talk to a contact through your AI](get-started/first-message.md)
 * [Approve with Touch ID or your master code](everyday-use/approvals.md)
 * [Add a proof](everyday-use/agreements-and-proof.md)
+* [Get something agreed: Ask to confirm](local-app/agreements.md)
 * [Send and receive files](everyday-use/files.md)
 * [My IDs: rename, pause and remove](local-app/ids.md)
 * [Manage contacts](everyday-use/contacts.md)

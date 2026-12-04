@@ -18,8 +18,18 @@
 //   events of that overlap already counted (kind, contact ID, time and the index among equal ones;
 //   no content), so an event is counted once. Events from before the store existed are never
 //   backfilled: the first read only notes them.
+// - AGREE-NOTIFY (D-160; 08 §1; 11 §5.16): the ask kinds. The server hands the asks it found
+//   (`asks`: contact ID, the ask's opaque envelope ID and a fixed state; never the statement) and the
+//   record keeps which ask was already told in which state (`asks`, `<o|a|d|w>:<id>`, IDs only), so
+//   each is told once. A record without that memory (new, or kept from before) only notes the asks
+//   of its first look (no backfill). A contact's ask item of each kind (Wave B audit F3: `confirm`,
+//   `agreed`, `declined` and `withdrawn` alike) is coalesced: asks within
+//   NOTIFICATION_CONFIRM_COALESCE_SECONDS of its time add to its count and keep its time (no new
+//   alert); an ask beyond the 5 shown per contact (`shown: false`) is noted and never told; a
+//   withdraw is told only for an ask that was told.
 // - One change at a time (a queue); nothing here logs.
 import {
+  NOTIFICATION_CONFIRM_COALESCE_SECONDS,
   NOTIFICATION_KEEP_SECONDS,
   NOTIFICATION_MAX_COUNT,
   NOTIFICATION_MAX_ITEMS,
@@ -36,7 +46,52 @@ export interface NotificationRecord {
   readonly items: readonly NotificationItem[];
   /** The inbound events of the overlap already counted (`<m|f><ref>:<at>:<n>`). */
   readonly seen: readonly string[];
+  /**
+   * AGREE-NOTIFY: the asks already told (or noted), `<o|a|d|w>:<envelope ID>`, oldest first. Absent
+   * until the first look at asks (which only notes them).
+   */
+  readonly asks?: readonly string[];
 }
+
+/**
+ * AGREE-NOTIFY: at most this many ask keys are kept (the oldest dropped). About 50 bytes each, so
+ * the record stays within the ID folder file's 192 KiB bound (apps/cli/src/runtime/agent-dir.ts)
+ * with the 200 items and 2,000 seen events.
+ */
+const MAX_ASK_KEYS = 500;
+
+/** Wave B audit F3: the keys of the asks in this look (each ask's open key and its state's key). */
+function liveAskKeys(asks: readonly NotificationAsk[]): Set<string> {
+  const LETTER = { open: 'o', agreed: 'a', declined: 'd', withdrawn: 'w' } as const;
+  const live = new Set<string>();
+  for (const a of asks) {
+    if (!plainObject(a) || typeof a.askId !== 'string' || !Object.hasOwn(LETTER, a.state)) continue;
+    live.add(`o:${a.askId}`);
+    live.add(`${LETTER[a.state]}:${a.askId}`);
+  }
+  return live;
+}
+
+/**
+ * Wave B audit F3: at most MAX_ASK_KEYS, dropping the oldest keys of asks no longer in the look
+ * first, so an ask still open is never told again because its key was evicted. Only when the asks
+ * in the look alone are over the bound are the oldest of them dropped.
+ */
+function trimAskKeys(keys: readonly string[], live: ReadonlySet<string>): string[] {
+  let over = keys.length - MAX_ASK_KEYS;
+  if (over <= 0) return [...keys];
+  const out: string[] = [];
+  for (const k of keys) {
+    if (over > 0 && !live.has(k)) {
+      over -= 1;
+      continue;
+    }
+    out.push(k);
+  }
+  return out.slice(-MAX_ASK_KEYS);
+}
+const ASK_ID = /^[A-Za-z0-9_-]{16,64}$/;
+const ASK_KEY = /^[oadw]:[A-Za-z0-9_-]{16,64}$/;
 
 /** How far before the last read's end the next inbound read starts (a late-stored message). */
 export const NOTIFICATION_INBOUND_OVERLAP_SECONDS = 15 * 60;
@@ -59,6 +114,20 @@ export interface NotificationInbound {
   readonly at: number;
 }
 
+/**
+ * AGREE-NOTIFY: one statement ask as the server found it (core `askState`). `open`: the confirmer
+ * may answer it (`shown` false beyond the 5 shown per contact: noted, never told); `agreed`: the
+ * asker's record has the confirmer's ACCEPTED receipt; `declined`: the confirmer declined (asker);
+ * `withdrawn`: the asker withdrew (confirmer). Never the statement or a name.
+ */
+export interface NotificationAsk {
+  readonly contactId: string;
+  /** The offer envelope's ID (opaque; kept in the record's ask memory, never in an item). */
+  readonly askId: string;
+  readonly state: 'open' | 'agreed' | 'declined' | 'withdrawn';
+  readonly shown?: boolean;
+}
+
 /** What the server saw now; a missing field leaves that kind as it is. */
 export interface NotificationSignals {
   readonly approvals?: number;
@@ -76,6 +145,8 @@ export interface NotificationSignals {
   readonly otherComputerSeenAt?: number;
   /** When the inbound read ended (unix seconds); the cursor moves there. */
   readonly scannedUntil?: number;
+  /** AGREE-NOTIFY: the asks found now (absent: not looked this time; nothing changes). */
+  readonly asks?: readonly NotificationAsk[];
 }
 
 export interface NotificationStore {
@@ -105,10 +176,21 @@ function plainObject(value: unknown): value is Record<string, unknown> {
  */
 export function readNotificationRecord(value: unknown): NotificationRecord | undefined {
   if (!plainObject(value)) return undefined;
-  const keys = Object.keys(value).sort().join(',');
+  const keys = Object.keys(value)
+    .filter((k) => k !== 'asks')
+    .sort()
+    .join(',');
   if (keys !== 'cursor,items,v' && keys !== 'cursor,items,seen,v') return undefined;
   const rawSeen = value['seen'] ?? [];
   if (!Array.isArray(rawSeen)) return undefined;
+  const rawAsks = value['asks'];
+  if (rawAsks !== undefined && !Array.isArray(rawAsks)) return undefined;
+  const askKeys =
+    rawAsks === undefined
+      ? undefined
+      : (rawAsks as unknown[])
+          .filter((k): k is string => typeof k === 'string' && ASK_KEY.test(k))
+          .slice(-MAX_ASK_KEYS);
   const seenKeys = (rawSeen as unknown[])
     .filter((k): k is string => typeof k === 'string' && SEEN.test(k))
     .slice(-MAX_SEEN);
@@ -128,6 +210,7 @@ export function readNotificationRecord(value: unknown): NotificationRecord | und
     cursor: value['cursor'],
     items: Object.freeze(items),
     seen: Object.freeze(seenKeys),
+    ...(askKeys === undefined ? {} : { asks: Object.freeze(askKeys) }),
   });
 }
 
@@ -214,8 +297,15 @@ export function createNotificationStore(
     cursor: number,
     items: readonly NotificationItem[],
     seen: readonly string[],
+    asks: readonly string[] | undefined,
   ): Promise<void> => {
-    const record: NotificationRecord = { v: 1, cursor, items: kept(items, now()), seen };
+    const record: NotificationRecord = {
+      v: 1,
+      cursor,
+      items: kept(items, now()),
+      seen,
+      ...(asks === undefined ? {} : { asks }),
+    };
     await persistence.write(record);
   };
 
@@ -284,6 +374,44 @@ export function createNotificationStore(
           const at = Math.max(e.at, before?.at ?? 0);
           byId.set(id, item(kind, count, at, false, e.contactId));
         }
+        // AGREE-NOTIFY: the asks (see NotificationAsk). The first look only notes.
+        let askKeys = record.asks;
+        if (signals.asks !== undefined) {
+          const noting = askKeys === undefined;
+          const told = new Set(askKeys ?? []);
+          const added: string[] = [];
+          const note = (key: string): boolean => {
+            if (told.has(key)) return false;
+            told.add(key);
+            added.push(key);
+            return !noting;
+          };
+          const LETTER = { open: 'o', agreed: 'a', declined: 'd', withdrawn: 'w' } as const;
+          for (const a of signals.asks) {
+            if (!plainObject(a) || !REF.test(a.contactId) || !ASK_ID.test(a.askId)) continue;
+            if (!Object.hasOwn(LETTER, a.state)) continue;
+            const letter = LETTER[a.state];
+            // Told only for an ask the confirmer was told about (noted counts).
+            if (a.state === 'withdrawn' && !told.has(`o:${a.askId}`)) continue;
+            if (!note(`${letter}:${a.askId}`)) continue;
+            if (a.state === 'open' && a.shown === false) continue;
+            const kind: NotificationKind = a.state === 'open' ? 'confirm' : a.state;
+            // Wave B audit F3: every ask kind is coalesced per contact over the window, so a
+            // contact cycling ask and withdraw raises one alert per 10 minutes, not one per pass.
+            // Wave B audit F4 (accepted as designed): an item read and then counted again inside
+            // the window keeps its time, so it is unread with no new alert. Nothing commits
+            // without the presence sheet, so a quieter re-count is the safe side.
+            const id = notificationId(kind, a.contactId);
+            const before = byId.get(id);
+            const inWindow =
+              before !== undefined && t - before.at < NOTIFICATION_CONFIRM_COALESCE_SECONDS;
+            const count = before === undefined || before.read ? 1 : before.count + 1;
+            byId.set(id, item(kind, count, inWindow ? before.at : t, false, a.contactId));
+          }
+          if (noting || added.length > 0) {
+            askKeys = trimAskKeys([...(askKeys ?? []), ...added], liveAskKeys(signals.asks));
+          }
+        }
         const until = signals.scannedUntil;
         const cursor = whole(until) && until > record.cursor ? until : record.cursor;
         const keepFrom = cursor - NOTIFICATION_INBOUND_OVERLAP_SECONDS;
@@ -296,9 +424,10 @@ export function createNotificationStore(
         const same =
           !starting &&
           cursor === record.cursor &&
+          askKeys === record.asks &&
           JSON.stringify(nextSeen) === JSON.stringify(record.seen) &&
           JSON.stringify(items) === JSON.stringify(kept(record.items, t));
-        if (!same) await save(cursor, items, nextSeen);
+        if (!same) await save(cursor, items, nextSeen, askKeys);
       }),
     markRead: (id) =>
       serial(async () => {
@@ -312,6 +441,7 @@ export function createNotificationStore(
             record.cursor,
             items.map((i) => (i.id === id ? item(i.kind, i.count, i.at, true, i.ref) : i)),
             record.seen,
+            record.asks,
           );
         }
         return true;
@@ -324,6 +454,7 @@ export function createNotificationStore(
           record.cursor,
           record.items.map((i) => (i.read ? i : item(i.kind, i.count, i.at, true, i.ref))),
           record.seen,
+          record.asks,
         );
       }),
   });

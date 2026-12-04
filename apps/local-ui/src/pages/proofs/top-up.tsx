@@ -61,9 +61,18 @@ import { QrCode } from './qr.js';
 import {
   NETWORK_NAMES,
   PROOFS_STRINGS as S,
+  aboutProofs,
   addAmount,
   addedNow,
   arrivedAmount,
+  coinOf,
+  microsOf,
+  oneProofCosts,
+  reserveStays,
+  sendAtLeast,
+  sendForProofs,
+  sendMoreToAdd,
+  usdOfMicros,
   comingSoon,
   fundsArrived,
   stepOf,
@@ -561,6 +570,19 @@ export function AddCreditsTrack({
   const long = waiting && s.lastAt - s.openedAt >= LONG_WAIT_MS;
   const reserve =
     funds !== undefined && cents(funds.addable.usd) < cents(funds.received) ? S.reserveNote : null;
+  // Exact sums: proofs from base units, the shortfall in millionths of a dollar (a dollar coin).
+  const unit = funds?.pricePerProof === undefined ? 0n : BigInt(funds.pricePerProof.amount);
+  const about =
+    funds !== undefined && unit > 0n
+      ? aboutProofs(Number(BigInt(funds.addable.amount) / unit))
+      : null;
+  // Below the least that is added: say how much more, when the server told us the least (CREDITS-UX).
+  const need =
+    funds?.minimum !== undefined && funds.reserve !== undefined
+      ? microsOf(funds.minimum.usd) + microsOf(funds.reserve.usd) - microsOf(funds.received)
+      : 0n;
+  const short =
+    funds !== undefined && need > 0n ? sendMoreToAdd(usdOfMicros(need), funds.received) : null;
   return (
     <>
       <ol className="pf-track" aria-label={S.trackLabel}>
@@ -603,12 +625,14 @@ export function AddCreditsTrack({
                 >
                   {addAmount(funds.addable.usd)}
                 </Button>
-                {reserve === null ? null : (
-                  <p className="pf-step-note al-text-caption al-muted">{reserve}</p>
+                {about === null && reserve === null ? null : (
+                  <p className="pf-step-note al-text-caption al-muted">
+                    {[about, reserve].filter((t) => t !== null).join(' ')}
+                  </p>
                 )}
               </>
             ) : (
-              <p className="pf-step-note al-text-caption al-muted">{S.noFundsForFee}</p>
+              <p className="pf-step-note al-text-caption al-muted">{short ?? S.noFundsForFee}</p>
             )
           ) : null}
         </Step>
@@ -642,6 +666,7 @@ export function AddCreditsTrack({
 
 export function AddCreditsPanel({
   net,
+  price,
   soon,
   track: s,
   hidden,
@@ -649,6 +674,8 @@ export function AddCreditsPanel({
   onCheckAgain,
 }: {
   readonly net: AddressNetwork;
+  /** The server's price of one proof (`$N.NN`), for the amount guidance. */
+  readonly price?: string | undefined;
   readonly soon: readonly string[];
   readonly track: Track | undefined;
   readonly hidden: boolean;
@@ -668,6 +695,7 @@ export function AddCreditsPanel({
     <section className="al-credits pf-topup" aria-label={S.addCreditsTitle}>
       <h2 className="al-text-title-3">{S.addCreditsTitle}</h2>
       <p className="al-text-body-sm">{S.addCreditsIntro}</p>
+      <AmountGuide net={net} price={price} />
       <div
         ref={details}
         className="pf-details"
@@ -683,14 +711,16 @@ export function AddCreditsPanel({
         </dl>
         <QrCode value={net.address} label={S.qrLabel} exposeValue />
         <div className="al-text-caption al-muted">{S.addressLabel}</div>
-        <code className="pf-address al-text-code">{net.address}</code>
-        <CopyButton
-          text={net.address}
-          variant="secondary"
-          label={S.copyAddress}
-          copiedLabel={S.copied}
-          failedLabel={S.copyFailed}
-        />
+        <div className="pf-address-row">
+          <code className="pf-address al-text-code">{net.address}</code>
+          <CopyButton
+            text={net.address}
+            variant="secondary"
+            label={S.copyAddress}
+            copiedLabel={S.copied}
+            failedLabel={S.copyFailed}
+          />
+        </div>
       </div>
       <p className="al-text-caption al-muted">{S.privacy}</p>
       {s === undefined ? null : (
@@ -708,6 +738,47 @@ export function AddCreditsPanel({
         </p>
       ))}
     </section>
+  );
+}
+
+/** Plain-words guidance on how much to send; numbers only from the server's price and limits. */
+function AmountGuide({
+  net,
+  price,
+}: {
+  readonly net: AddressNetwork;
+  readonly price: string | undefined;
+}): ReactElement {
+  const info = net.available ? net : undefined;
+  const shown = info?.pricePerProof?.usd ?? price;
+  const reserve = info?.reserve;
+  const least =
+    info?.minimum === undefined || reserve === undefined
+      ? undefined
+      : BigInt(info.minimum.amount) + BigInt(reserve.amount);
+  // The server's own amounts (reserve included); none sent means none shown.
+  const suggestions = (info?.suggestedAmounts ?? []).filter(
+    (e) => e.proofs === 10 || e.proofs === 100,
+  );
+  return (
+    <div className="pf-guide al-text-body-sm">
+      {shown === undefined ? null : <p>{oneProofCosts(shown)}</p>}
+      {suggestions.length === 0 ? null : (
+        <ul className="pf-guide-list">
+          {suggestions.map((e) => (
+            <li key={e.proofs}>{sendForProofs(e.proofs, coinOf(e.amount))}</li>
+          ))}
+        </ul>
+      )}
+      {least === undefined ? (
+        <p>{S.amountsUnknown}</p>
+      ) : (
+        <p>{sendAtLeast(coinOf(least.toString()))}</p>
+      )}
+      {reserve === undefined ? null : <p>{reserveStays(reserve.usd)}</p>}
+      <p>{S.sendMoreIsFine}</p>
+      <p>{S.appearAfter}</p>
+    </div>
   );
 }
 

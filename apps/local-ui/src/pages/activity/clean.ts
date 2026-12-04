@@ -41,6 +41,8 @@ export interface ActionView {
   readonly contactId?: string;
   readonly files: readonly { readonly name: string; readonly size: number }[];
   readonly costUsd?: string;
+  /** D-160: an `offer_terms` that is an ask to confirm (its own card shows its state). */
+  readonly ask?: true;
 }
 
 /** One feed entry as the page shows it. */
@@ -89,6 +91,21 @@ export type ActivityItem =
   | {
       readonly kind: 'rules_changed' | 'id_removed' | 'id_paused' | 'id_resumed' | 'backup_saved';
       readonly at: number;
+    }
+  /** D-160: an ask to confirm was withdrawn, by you (the app) or your AI. Never the statement. */
+  | {
+      readonly kind: 'ask_withdrawn';
+      readonly at: number;
+      readonly contactId?: string;
+      readonly by: 'you' | 'ai';
+    }
+  /** D-160 (Wave B audit F1): you dismissed a pending ask (Dismiss, or your newer ask replaced it). */
+  | {
+      readonly kind: 'ask_dismissed';
+      readonly at: number;
+      readonly contactId?: string;
+      readonly preparedBy: 'you' | 'ai';
+      readonly reason: 'cancelled' | 'replaced';
     }
   /** RESTORE-TRACES (D-156): a restore or an update started the 24-hour guard. No amount. */
   | {
@@ -172,7 +189,13 @@ function parseAction(raw: Record<string, unknown>): ActionView | undefined {
       }
     }
   }
-  return { type: type as ActionType, ...ref(raw['contactId']), files, ...usd(raw['costUsd']) };
+  return {
+    type: type as ActionType,
+    ...ref(raw['contactId']),
+    files,
+    ...usd(raw['costUsd']),
+    ...(type === 'offer_terms' && raw['ask'] === true ? { ask: true as const } : {}),
+  };
 }
 
 /** One entry, or undefined when it is not one this page knows (skipped, never guessed). */
@@ -249,6 +272,16 @@ export function parseItem(raw: unknown): ActivityItem | undefined {
       return typeof app === 'string' && Object.hasOwn(APP_NAMES, app)
         ? { kind, at, app }
         : { kind, at };
+    }
+    case 'ask_withdrawn': {
+      const by = raw['by'];
+      return by === 'you' || by === 'ai' ? { kind, at, ...ref(raw['contactId']), by } : undefined;
+    }
+    case 'ask_dismissed': {
+      const { preparedBy, reason } = raw;
+      if (preparedBy !== 'you' && preparedBy !== 'ai') return undefined;
+      if (reason !== 'cancelled' && reason !== 'replaced') return undefined;
+      return { kind, at, ...ref(raw['contactId']), preparedBy, reason };
     }
     case 'restore_guard': {
       // RESTORE-TRACES: the reason only; anything else on the entry (an amount) is not taken.
@@ -769,6 +802,36 @@ export function render(
         grey: S.backupSavedLine,
         pill: S.pillBackup,
         link: link(S.linkBackup, '/settings/backup'),
+      });
+    case 'ask_withdrawn':
+      return build({
+        icon: 'x',
+        tone: 'neutral',
+        sentence: names(
+          item.by === 'ai' ? S.askWithdrawnByAi : S.askWithdrawnByYou,
+          item.contactId,
+        ),
+        grey: S.askWithdrawnLine,
+        pill: S.pillWithdrawn,
+        ...(item.contactId === undefined
+          ? {}
+          : { link: link(S.linkConversation, `/#person=${item.contactId}`) }),
+        words: 'ask to confirm withdrawn',
+      });
+    case 'ask_dismissed':
+      return build({
+        icon: 'x',
+        tone: 'neutral',
+        sentence: names(
+          item.preparedBy === 'ai' ? S.askDismissedAi : S.askDismissedYours,
+          item.contactId,
+        ),
+        grey: item.reason === 'replaced' ? S.askReplacedLine : S.askDismissedLine,
+        pill: S.pillDismissed,
+        ...(item.contactId === undefined
+          ? {}
+          : { link: link(S.linkConversation, `/#person=${item.contactId}`) }),
+        words: 'ask to confirm dismissed',
       });
     case 'restore_guard':
       // RESTORE-TRACES (D-156): a spending-history entry with no amount; never a charge.

@@ -489,6 +489,8 @@ const PRESENCE_FILES: Readonly<Record<string, Entry>> = {
   'pages/advanced/network/servers/reset.tsx': { offers: /<ReviewCard\b/ },
   // NET-ANNOUNCE-OPTOUT: the opt-out on its own confirms through the same review card.
   'pages/advanced/network/servers/announce.tsx': { offers: /<ReviewCard\b/ },
+  // Advanced > Proof network: the change confirms through the one OwnerButton (code as its link).
+  'pages/advanced/proof-network/view.tsx': { offers: /<OwnerButton\b/ },
   'pages/advanced/network/servers/entry.tsx': {
     notAScreen: 'reads the sensor name for the paused notice; the confirm is review-card.tsx',
   },
@@ -507,6 +509,8 @@ const PRESENCE_FILES: Readonly<Record<string, Entry>> = {
   // SEC-INVITE-CAPS (owner decision 18 Nov 2026): Create invite with the owner's presence.
   'pages/invite/invite-panel.tsx': { offers: /<PresenceButton\b/ },
   'pages/home/person-menu.tsx': { offers: /<PresenceButton\b/ },
+  // AGREE-ASK (D-160): Confirm on the agreement card is the sensor, with the master code as a link.
+  'pages/home/agree-card.tsx': { offers: /<PresenceButton\b/ },
   // RET-4: the delete sheet's one button is the sensor, with the master code as a link.
   'pages/history/delete-sheet.tsx': { offers: /<PresenceButton\b/ },
   // RET-6: Settings > Storage > Keep automatically (Save is the sensor; the code as a link).

@@ -63,9 +63,26 @@ function chiado(over: Partial<Record<string, unknown>> = {}) {
     received: { amount: (5n * XDAI).toString(), usd: '5' },
     addable: { amount: (5n * XDAI - 10n ** 16n).toString(), usd: '4.99' },
     credits: { amount: (2n * XDAI).toString(), usd: '2' },
+    // CHIADO-ON: from the chain quote (0.001 xDAI per proof) and the kept-back reserve.
+    pricePerProof: { amount: (10n ** 15n).toString(), usd: '0.001' },
+    minimum: { amount: (10n ** 15n).toString(), usd: '0.001' },
+    reserve: { amount: (10n ** 16n).toString(), usd: '0.01' },
     ...over,
   };
 }
+
+/** What the page gets for the default Chiado entry's price, minimum, reserve and suggestions. */
+const PRICING = {
+  pricePerProof: { usd: '$0.001', amount: (10n ** 15n).toString() },
+  minimum: { usd: '$0.001', amount: (10n ** 15n).toString() },
+  reserve: { usd: '$0.01', amount: (10n ** 16n).toString() },
+  // To send, reserve included: n proofs at the quote (at least the minimum) plus the reserve.
+  suggestedAmounts: [
+    { proofs: 10, usd: '$0.02', amount: (2n * 10n ** 16n).toString() },
+    { proofs: 50, usd: '$0.06', amount: (6n * 10n ** 16n).toString() },
+    { proofs: 100, usd: '$0.11', amount: (11n * 10n ** 16n).toString() },
+  ],
+};
 
 const base = { chainId: 84532, chain: 'base-sepolia', method: 'coming_soon' as const };
 
@@ -217,6 +234,9 @@ describe('routes (M1-11c-a4c)', () => {
       ['GET', '/api/ui/proofs/top-up', false],
       ['POST', '/api/ui/proofs/top-up', true],
       ['POST', '/api/ui/proofs/withdraw', true],
+      // PROOF-LIST-DETAIL: Check proof and Save proof file (mark kind, proofs-detail.test.ts).
+      ['POST', '/api/ui/proofs/:id/verify', 'mark'],
+      ['POST', '/api/ui/proofs/:id/export', 'mark'],
     ]);
     const registry = createLocalUiRoutes();
     for (const [method, path] of [
@@ -260,6 +280,13 @@ describe('routes (M1-11c-a4c)', () => {
 });
 
 describe('GET /api/ui/proofs/top-up', () => {
+  it('a sub-cent amount keeps its digits, never $0.00', async () => {
+    const addable = { amount: (4n * 10n ** 15n).toString(), usd: '0.004' };
+    const { context } = ctx(okView([chiado({ addable })]));
+    const res = await readRoute('/api/ui/proofs/top-up').handler(context, req());
+    expect(JSON.stringify(res.body)).toContain('"usd":"$0.004"');
+  });
+
   it('Chiado: the address for the QR code and the amounts; Base Sepolia coming soon', async () => {
     const { context } = ctx(okView());
     const res = await readRoute('/api/ui/proofs/top-up').handler(context, req());
@@ -277,10 +304,46 @@ describe('GET /api/ui/proofs/top-up', () => {
             received: '$5.00',
             addable: { usd: '$4.99', amount: (5n * XDAI - 10n ** 16n).toString() },
             credits: { usd: '$2.00', amount: (2n * XDAI).toString() },
+            ...PRICING,
           },
         ],
       },
     });
+  });
+
+  it('the price, minimum and suggestions follow the chain quote, never a fixed 0.1 xDAI (CHIADO-ON)', async () => {
+    const { context } = ctx(
+      okView([
+        chiado({
+          pricePerProof: { amount: (10n ** 17n).toString(), usd: '0.1' },
+          minimum: { amount: (10n ** 17n).toString(), usd: '0.1' },
+        }),
+      ]),
+    );
+    const res = await readRoute('/api/ui/proofs/top-up').handler(context, req());
+    expect((res.body as { networks: unknown[] }).networks[0]).toMatchObject({
+      pricePerProof: { usd: '$0.10', amount: (10n ** 17n).toString() },
+      minimum: { usd: '$0.10', amount: (10n ** 17n).toString() },
+      reserve: { usd: '$0.01', amount: (10n ** 16n).toString() },
+      suggestedAmounts: [
+        { proofs: 10, usd: '$1.01', amount: (101n * 10n ** 16n).toString() },
+        { proofs: 50, usd: '$5.01', amount: (501n * 10n ** 16n).toString() },
+        { proofs: 100, usd: '$10.01', amount: (1001n * 10n ** 16n).toString() },
+      ],
+    });
+  });
+
+  it('leaves out a Gnosis entry whose price, minimum or reserve is missing or malformed', async () => {
+    for (const over of [
+      { pricePerProof: undefined },
+      { minimum: { amount: '1e15', usd: '0.001' } },
+      { reserve: { amount: '1', usd: 'x' } },
+      { pricePerProof: { amount: '0', usd: '0' } },
+    ]) {
+      const { context } = ctx(okView([chiado(over)]));
+      const res = await readRoute('/api/ui/proofs/top-up').handler(context, req());
+      expect(res.body).toEqual({ status: 'ok', networks: [] });
+    }
   });
 
   it('the address appears only for the Gnosis test network', async () => {

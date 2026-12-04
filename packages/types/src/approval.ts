@@ -29,7 +29,13 @@ import {
   uint256Decimal,
   uint53,
 } from './encoding.js';
-import { termsInputSchema, termsSchema } from './terms.js';
+import {
+  STATEMENT_RECEIPT_WINDOW_SECONDS,
+  STATEMENT_RECORD_WINDOW_SECONDS,
+  isStatementTerms,
+  termsInputSchema,
+  termsSchema,
+} from './terms.js';
 import { compareUsd, isUsdAmount, usdAmountSchema } from './usd.js';
 
 const freeze = <T>(value: T): Readonly<T> => Object.freeze(value);
@@ -72,6 +78,9 @@ export const commitmentScopeSchema = z
     termsHash: sha256Hex,
     answers: commitmentAnswersSchema.nullable(),
     notarize: z.boolean(),
+    // D-160: only in an `offer` scope with a deferred Record; absent in every other scope, so their
+    // digests are unchanged (04 §3.4.2).
+    recordWhenAccepted: z.literal(true).exactOptional(),
     maxFeeUsd: usdAmountSchema.nullable(),
     createdAt: uint53,
     expiresAt: uint53,
@@ -88,9 +97,26 @@ export const commitmentScopeSchema = z
     if (s.notarize === false && s.maxFeeUsd !== null) {
       issue('maxFeeUsd must be null when nothing is notarized', ['maxFeeUsd']);
     }
+    if (s.recordWhenAccepted === true && s.decision !== 'offer') {
+      issue('recordWhenAccepted only in a firm offer', ['recordWhenAccepted']);
+    }
+    // A deferred Record is still a Record: the scope notarizes, with its fee cap (04 §3.4.2).
+    if (s.recordWhenAccepted === true && s.notarize !== true) {
+      issue('recordWhenAccepted needs notarize', ['recordWhenAccepted']);
+    }
+    // D-160: a deferred Record outlasts the offer by the record window, and a statement's accept
+    // scope by the receipt window. The bare scope cannot see its terms: the context check below
+    // and the core's binding check (checkCommitmentBinding) allow either only for the statement
+    // shape; every other scope lasts at most 7 days there.
+    const extra =
+      s.recordWhenAccepted === true
+        ? STATEMENT_RECORD_WINDOW_SECONDS
+        : s.decision === 'accept' && s.notarize === false
+          ? STATEMENT_RECEIPT_WINDOW_SECONDS
+          : 0;
     if (!(s.expiresAt > s.createdAt)) {
       issue('expiresAt must be after createdAt', ['expiresAt']);
-    } else if (s.expiresAt - s.createdAt > COMMITMENT_SCOPE_MAX_LIFETIME_SECONDS) {
+    } else if (s.expiresAt - s.createdAt > COMMITMENT_SCOPE_MAX_LIFETIME_SECONDS + extra) {
       issue('a commitment scope lasts at most 7 days', ['expiresAt']);
     }
     if (s.counterparty?.agentId === s.agentId) {
@@ -238,12 +264,41 @@ const commitmentContext = (decisions: readonly CommitmentDecision[]) =>
           (parties[0] === other && parties[1] === self);
         if (!exact)
           issue('terms.parties must be this agent and the counterparty', ['terms', 'parties']);
+        // D-160: a statement ask's deferred Record runs up to the record window past the offer's
+        // validity, and the confirmer's receipt up to the receipt window; every other scope ends
+        // with the terms and lasts at most 7 days.
+        const asks = s.recordWhenAccepted === true && isStatementTerms(t, self);
+        const confirms =
+          s.decision === 'accept' &&
+          s.notarize === false &&
+          typeof other === 'string' &&
+          isStatementTerms(t, other);
+        if (s.recordWhenAccepted === true && !asks) {
+          issue('recordWhenAccepted needs a statement by this agent', [
+            'scope',
+            'recordWhenAccepted',
+          ]);
+        }
+        const slack = asks
+          ? STATEMENT_RECORD_WINDOW_SECONDS
+          : confirms
+            ? STATEMENT_RECEIPT_WINDOW_SECONDS
+            : 0;
         if (
           typeof s.expiresAt === 'number' &&
           typeof t.validUntil === 'number' &&
-          s.expiresAt > t.validUntil
+          s.expiresAt > t.validUntil + slack
         ) {
           issue('scope.expiresAt must not be after terms.validUntil', ['scope', 'expiresAt']);
+        }
+        if (
+          !asks &&
+          !confirms &&
+          typeof s.expiresAt === 'number' &&
+          typeof s.createdAt === 'number' &&
+          s.expiresAt - s.createdAt > COMMITMENT_SCOPE_MAX_LIFETIME_SECONDS
+        ) {
+          issue('a commitment scope lasts at most 7 days', ['scope', 'expiresAt']);
         }
       }
       const cap = c.scope?.maxFeeUsd;
@@ -270,12 +325,23 @@ const actionOf = <T extends ApprovalToolName, C extends z.ZodType>(tool: T, cont
 // scope the core built, so an owner surface that renders `context` shows what `args` will do.
 
 /** `agentlink_propose_terms` args of a firm offer (the only propose call that needs an approval). */
-const proposeTermsArgs = z.strictObject({
-  to: evmAddress,
-  terms: termsInputSchema,
-  revises: base64url(BYTE_LENGTHS.id).exactOptional(),
-  notarize: z.literal(true),
-});
+const proposeTermsArgs = z.union([
+  z.strictObject({
+    to: evmAddress,
+    terms: termsInputSchema,
+    revises: base64url(BYTE_LENGTHS.id).exactOptional(),
+    notarize: z.literal(true),
+  }),
+  // D-160 "Ask to confirm" (06 §2.2a): a statement with a deferred Record. The statement is the
+  // terms text itself; the core maps and checks it (context.terms is what the owner approves).
+  z.strictObject({
+    to: evmAddress,
+    statement: z.string().min(1).max(320),
+    validUntil: z.string().exactOptional(),
+    revises: base64url(BYTE_LENGTHS.id).exactOptional(),
+    recordWhenAccepted: z.literal(true),
+  }),
+]);
 
 /** `agentlink_respond_to_terms` args. `terms` only with `counter`. */
 const respondToTermsArgs = z.strictObject({
@@ -316,8 +382,24 @@ const proposeTermsAction = z
     if (a.args?.to !== scope?.counterparty?.agentId) {
       issue('args.to must be the scope counterparty', ['args', 'to']);
     }
-    if (a.args?.notarize !== scope?.notarize) {
-      issue('args.notarize must match the scope', ['args', 'notarize']);
+    const args = a.args as
+      { notarize?: unknown; recordWhenAccepted?: unknown; statement?: unknown } | undefined;
+    const deferred = (scope as { recordWhenAccepted?: unknown } | undefined)?.recordWhenAccepted;
+    if (args?.recordWhenAccepted === true) {
+      if (deferred !== true) {
+        issue('args.recordWhenAccepted must match the scope', ['args', 'recordWhenAccepted']);
+      }
+      // The statement is the terms text the owner approves (D-160 (2), (8)): exactly that text.
+      if (args.statement !== a.context?.terms?.subject) {
+        issue('args.statement must be context.terms.subject', ['args', 'statement']);
+      }
+    } else {
+      if (args?.notarize !== scope?.notarize) {
+        issue('args.notarize must match the scope', ['args', 'notarize']);
+      }
+      if (deferred !== undefined) {
+        issue('args.recordWhenAccepted must match the scope', ['args', 'recordWhenAccepted']);
+      }
     }
   });
 

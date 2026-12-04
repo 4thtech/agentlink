@@ -223,7 +223,7 @@ const conflictBase = (l: Log) => {
   l.offer('r', 'e2', X, S, 2, 'e0', { subject: "B's counter" });
 };
 
-// chainReceive (52 cases).
+// chainReceive (56 cases).
 const RECEIVE: ChainCase[] = [
   {
     id: 'chain-new-negotiation',
@@ -702,7 +702,8 @@ const RECEIVE: ChainCase[] = [
       l.answer('s', 'e1', S, Y, 'accept', 'e0'),
       l.answer('r', 'e2', Y, S, 'reject', 'e0')
     ),
-    outcome: 'refused',
+    // D-160 (04 §3.4 "Withdraw"): the offerer's own reject is stored and changes no state.
+    outcome: 'valid',
     newest: 'e0',
   },
   {
@@ -718,15 +719,57 @@ const RECEIVE: ChainCase[] = [
   {
     id: 'chain-reject-own-offer-not-accepted',
     build: (l) => (l.offer('r', 'e0', Y, S, 1, null), l.answer('r', 'e1', Y, S, 'reject', 'e0')),
+    // D-160 (04 §3.4 "Withdraw"): the offerer's withdraw is stored and changes no state.
+    outcome: 'valid',
+    newest: 'e0',
+  },
+  {
+    id: 'chain-withdraw-hash-mismatch',
+    build: (l) => (
+      l.offer('r', 'e0', Y, S, 1, null),
+      l.offer('r', 'e1', Y, S, 2, 'e0', { subject: 'Spec v2 – milestone 3 (revised)' }),
+      l.answer('r', 'e2', Y, S, 'reject', 'e0', { replyTo: 'e1' })
+    ),
     outcome: 'refused',
+    newest: 'e1',
+  },
+  {
+    id: 'chain-withdraw-expired',
+    build: (l) => (
+      l.offer('r', 'e0', Y, S, 1, null),
+      l.answer('r', 'e1', Y, S, 'reject', 'e0', { t: 604_801 })
+    ),
+    outcome: 'refused',
+    newest: 'e0',
+  },
+  {
+    id: 'chain-withdraw-conflicted',
+    build: (l) => (
+      l.offer('r', 'e0', Y, S, 1, null),
+      l.offer('s', 'e1', S, Y, 2, 'e0', { subject: "B's counter" }),
+      l.offer('r', 'e2', Y, S, 2, 'e0', { subject: "A's revision" }),
+      l.answer('r', 'e3', Y, S, 'reject', 'e2')
+    ),
+    outcome: 'refused',
+    newest: 'e0',
+  },
+  {
+    id: 'chain-accept-after-withdraw',
+    build: (l) => (
+      l.offer('s', 'e0', S, X, 1, null),
+      l.answer('s', 'e1', S, X, 'reject', 'e0'),
+      l.answer('r', 'e2', X, S, 'accept', 'e0')
+    ),
+    // D-160: an accept crossing the offerer's withdraw is stored; the offerer records nothing.
+    outcome: 'valid',
     newest: 'e0',
   },
 ];
 
 describe('the negotiation chain rebuilt from the store: every chainReceive case (04 §3.4, D-74)', () => {
-  it('covers the 52 chainReceive cases of the terms vectors', () => {
-    expect(RECEIVE).toHaveLength(52);
-    expect(new Set(RECEIVE.map((c) => c.id)).size).toBe(52);
+  it('covers the 56 chainReceive cases of the terms vectors', () => {
+    expect(RECEIVE).toHaveLength(56);
+    expect(new Set(RECEIVE.map((c) => c.id)).size).toBe(56);
   });
 
   for (const c of RECEIVE) {

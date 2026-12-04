@@ -46,6 +46,65 @@
   align-items: center;
   gap: var(--al-space-3);
 }
+/* PROOF-LIST-DETAIL: row button, detail sheet (design Proof-detail). */
+/* 0.5.21 owner preview: each row's visible "Details" (the designed ghost button; the row opens too). */
+.pf-details {
+  text-align: right;
+  white-space: nowrap;
+}
+.pf-open {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.pf-open:hover .pf-dir,
+.pf-open:focus-visible .pf-dir {
+  text-decoration: underline;
+}
+.pf-detail {
+  display: grid;
+  gap: var(--al-space-4, 16px);
+}
+.pf-crumb-back {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.pf-stamp {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--al-space-4, 16px);
+}
+.pf-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--al-space-4, 16px);
+}
+.pf-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--al-space-2, 8px);
+}
+.pf-timeline li {
+  display: flex;
+  align-items: center;
+  gap: var(--al-space-2, 8px);
+}
+.pf-timeline li time {
+  margin-inline-start: auto;
+}
+
 .pf-more {
   align-self: flex-start;
 }
@@ -63,6 +122,29 @@
 }
 .pf-facts dd {
   margin: 0;
+}
+.pf-address-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--al-space-3);
+  inline-size: 100%;
+}
+.pf-address-row .pf-address {
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+}
+.pf-guide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--al-space-2);
+}
+.pf-guide p,
+.pf-guide-list {
+  margin: 0;
+}
+.pf-guide-list {
+  padding-inline-start: var(--al-space-5);
 }
 .pf-address {
   display: block;

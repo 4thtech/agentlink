@@ -522,3 +522,291 @@ describe('RESTORE-TRACES: received again after a restore', () => {
     );
   });
 });
+
+// AGREE-NODE (D-160; 08 §1 "Ask to confirm"): per message, the ask state (fixed values) beside the
+// item; the stored statement only in `ask.untrusted.statement` (I-5, I-7).
+describe('AGREE-NODE: the ask state per message', () => {
+  const ASK_IN = INBOX[1] as MessageItem;
+  const ASK_OUT: MessageItem = {
+    id: 'env_EEEEEEEEEEEEEEEEEEEEEE',
+    at: 1_800_000_080,
+    type: 'offer',
+    text: 'CANARY-ASK-TEXT',
+    files: [],
+    proof: false,
+    size: 30,
+    status: 'sent',
+    receipt: false,
+  };
+  const VALID = 1_800_600_000;
+
+  function askContext(
+    items: MessageItem[],
+    states: Record<string, Record<string, unknown> | undefined>,
+    receipts: readonly string[] = [],
+    now = 1_800_000_000_000,
+    statements: Record<string, string> = {},
+  ): LocalUiContext {
+    const client = {
+      agentId: 'a',
+      getProof: vi.fn(() =>
+        Promise.resolve({
+          direction: 'sent',
+          status: 'recorded',
+          receipts: receipts.map((type) => ({ type, at: '2026-12-03T00:00:00Z' })),
+        }),
+      ),
+      messages: {
+        conversations: () => Promise.reject(new Error('unused')),
+        list: () => Promise.resolve({ items }),
+      },
+      asks: {
+        state: (id: string) => Promise.resolve(states[id]),
+        statement: (id: string) => Promise.resolve(statements[id]),
+      },
+    } as unknown as LocalUiReadClient;
+    return {
+      client,
+      ownerContext: () => Promise.resolve(undefined),
+      applyOwnerAction: () => Promise.reject(new Error('no')),
+      now: () => now,
+    };
+  }
+
+  const ask = (side: string, state: string, extra: Record<string, unknown> = {}) => ({
+    side,
+    state,
+    contactId: BOB,
+    termsId: 'T'.repeat(22),
+    version: 2,
+    validUntil: VALID,
+    ...extra,
+  });
+
+  const itemsOf = (res: LocalUiResult) => bodyOf(res)['items'] as Record<string, unknown>[];
+
+  it("the contact's open ask: side confirmer, state waiting; the statement only as untrusted", async () => {
+    const res = await callBox(
+      askContext([ASK_IN], { [ASK_IN.id]: ask('confirmer', 'open') }, [], undefined, {
+        [ASK_IN.id]: 'CANARY-THEIR-STATEMENT',
+      }),
+      BOB,
+    );
+    expect(itemsOf(res)[0]).toEqual({
+      id: ASK_IN.id,
+      at: ASK_IN.at,
+      type: 'offer',
+      text: '',
+      files: [],
+      proof: false,
+      size: 12,
+      ask: {
+        side: 'confirmer',
+        state: 'waiting',
+        version: 2,
+        validUntil: VALID,
+        untrusted: { statement: 'CANARY-THEIR-STATEMENT' },
+      },
+    });
+  });
+
+  it('maps each core state to the 08 §1 list (asker-only states only on the asker)', async () => {
+    const cases: [string, string, string, Record<string, unknown>?][] = [
+      ['asker', 'waiting', 'waiting'],
+      ['asker', 'declined', 'declined'],
+      ['asker', 'withdrawn', 'withdrawn', { withdrawnBy: 'owner' }],
+      ['asker', 'changed', 'changed'],
+      ['asker', 'expired', 'expired'],
+      ['asker', 'confirmed_recording', 'confirmed_recording'],
+      ['asker', 'confirmed_waiting_credits', 'confirmed_waiting_credits'],
+      ['asker', 'confirmed_no_proof', 'confirmed_no_proof'],
+      ['asker', 'confirmed_earlier_version', 'confirmed_earlier_version'],
+      ['confirmer', 'open', 'waiting'],
+      ['confirmer', 'declined', 'declined'],
+      ['confirmer', 'withdrawn', 'withdrawn'],
+      ['confirmer', 'expired', 'expired'],
+      ['confirmer', 'confirmed_recording', 'confirmed_recording'],
+      ['confirmer', 'recorded', 'confirmed_recording'],
+      ['confirmer', 'confirmed_no_proof', 'confirmed_no_proof'],
+      ['confirmer', 'agreed', 'agreed'],
+    ];
+    for (const [side, core, shown, extra] of cases) {
+      const res = await callBox(
+        askContext([ASK_OUT], { [ASK_OUT.id]: ask(side, core, extra) }),
+        BOB,
+        'box=out',
+      );
+      expect(itemsOf(res)[0]?.['ask']).toMatchObject({ side, state: shown });
+    }
+  });
+
+  it('names who withdrew: you (the app) or your AI', async () => {
+    for (const [by, shown] of [
+      ['owner', 'you'],
+      ['ai', 'ai'],
+    ] as const) {
+      const res = await callBox(
+        askContext([ASK_OUT], { [ASK_OUT.id]: ask('asker', 'withdrawn', { withdrawnBy: by }) }),
+        BOB,
+        'box=out',
+      );
+      expect(itemsOf(res)[0]?.['ask']).toEqual({
+        side: 'asker',
+        state: 'withdrawn',
+        version: 2,
+        validUntil: VALID,
+        withdrawnBy: shown,
+        preparedBy: 'ai',
+      });
+    }
+  });
+
+  it('post-final L1: preparedBy is you only for an ask the owner typed; anything else is the AI', async () => {
+    for (const [mark, shown] of [
+      ['owner', 'you'],
+      ['ai', 'ai'],
+      [undefined, 'ai'],
+      ['bogus', 'ai'],
+    ] as const) {
+      const res = await callBox(
+        askContext([ASK_OUT], {
+          [ASK_OUT.id]: ask('asker', 'waiting', mark === undefined ? {} : { preparedBy: mark }),
+        }),
+        BOB,
+        'box=out',
+      );
+      expect(itemsOf(res)[0]?.['ask']).toMatchObject({ side: 'asker', preparedBy: shown });
+    }
+    // The confirmer side never carries it.
+    const res = await callBox(
+      askContext([ASK_IN], { [ASK_IN.id]: ask('confirmer', 'open', { preparedBy: 'owner' }) }),
+      BOB,
+      'box=in',
+    );
+    expect(itemsOf(res)[0]?.['ask']).not.toHaveProperty('preparedBy');
+  });
+
+  it('asker, recorded: agreed only once their ACCEPTED receipt is known', async () => {
+    const due = VALID + 259_200;
+    const recorded = { [ASK_OUT.id]: ask('asker', 'recorded', { receiptDueBy: due }) };
+    // getProof names receipt types as 05 §3.1 does (core's ReceiptTypeName): 'ACCEPTED'.
+    const agreed = await callBox(askContext([ASK_OUT], recorded, ['ACCEPTED']), BOB, 'box=out');
+    expect(itemsOf(agreed)[0]?.['ask']).toMatchObject({ state: 'agreed' });
+    // A lowercase name is not a receipt type getProof returns: never Agreed from it.
+    const odd = await callBox(askContext([ASK_OUT], recorded, ['accepted']), BOB, 'box=out');
+    expect(itemsOf(odd)[0]?.['ask']).toMatchObject({ state: 'confirmed_recording' });
+    const waiting = await callBox(askContext([ASK_OUT], recorded, []), BOB, 'box=out');
+    expect(itemsOf(waiting)[0]?.['ask']).toEqual({
+      side: 'asker',
+      state: 'confirmed_recording',
+      preparedBy: 'ai',
+      version: 2,
+      validUntil: VALID,
+      receiptDueBy: due,
+    });
+    const missing = await callBox(
+      askContext([ASK_OUT], recorded, ['DELIVERED'], (due + 1) * 1000),
+      BOB,
+      'box=out',
+    );
+    expect(itemsOf(missing)[0]?.['ask']).toMatchObject({ state: 'recorded_receipt_missing' });
+  });
+
+  it('no ask field when the offer is not a statement ask or the state is unknown', async () => {
+    const plain = await callBox(askContext([ASK_OUT], {}), BOB, 'box=out');
+    expect(itemsOf(plain)[0]).not.toHaveProperty('ask');
+    const odd = await callBox(
+      askContext([ASK_OUT], { [ASK_OUT.id]: ask('asker', 'bogus') }),
+      BOB,
+      'box=out',
+    );
+    expect(itemsOf(odd)[0]).not.toHaveProperty('ask');
+    // A text item is never asked about.
+    const text = await callBox(askContext([INBOX[0] as MessageItem], {}), BOB);
+    expect(itemsOf(text)[0]).not.toHaveProperty('ask');
+  });
+
+  it('the ask field carries fixed values only besides `untrusted`: no contact or terms ID', async () => {
+    const res = await callBox(
+      askContext([ASK_OUT], { [ASK_OUT.id]: ask('asker', 'waiting') }),
+      BOB,
+      'box=out',
+    );
+    const shown = itemsOf(res)[0]?.['ask'];
+    expect(JSON.stringify(shown)).not.toContain('CANARY');
+    // A statement that is not a string of at most 160 code points is left out, never shortened.
+    const long = await callBox(
+      askContext([ASK_OUT], { [ASK_OUT.id]: ask('asker', 'waiting') }, [], undefined, {
+        [ASK_OUT.id]: 'z'.repeat(161),
+      }),
+      BOB,
+      'box=out',
+    );
+    expect(itemsOf(long)[0]?.['ask']).not.toHaveProperty('untrusted');
+    expect(JSON.stringify(shown)).not.toContain(BOB);
+    expect(JSON.stringify(shown)).not.toContain('TTTT');
+  });
+});
+
+// Wave B audit F5: the receipt reads of one Messages page share one time budget (3 s in all), so a
+// page with many recorded asks never waits 3 s per ask.
+describe('Wave B audit F5: one receipt budget per page', () => {
+  it('five recorded asks whose receipt read hangs: the page answers after about 3 s in all', async () => {
+    vi.useFakeTimers();
+    try {
+      const VALID = 1_800_600_000;
+      const items: MessageItem[] = [1, 2, 3, 4, 5].map((n) => ({
+        id: `env_${String(n).repeat(22)}`,
+        at: 1_800_000_000 + n,
+        type: 'offer',
+        text: '',
+        files: [],
+        proof: false,
+        size: 30,
+        status: 'sent',
+        receipt: false,
+      }));
+      const getProof = vi.fn(() => new Promise<never>(() => undefined));
+      const client = {
+        agentId: 'a',
+        getProof,
+        messages: {
+          conversations: () => Promise.reject(new Error('unused')),
+          list: () => Promise.resolve({ items }),
+        },
+        asks: {
+          state: () =>
+            Promise.resolve({
+              side: 'asker',
+              state: 'recorded',
+              contactId: BOB,
+              termsId: 'T'.repeat(22),
+              version: 1,
+              validUntil: VALID,
+              receiptDueBy: VALID + 259_200,
+            }),
+        },
+      } as unknown as LocalUiReadClient;
+      const context: LocalUiContext = {
+        client,
+        ownerContext: () => Promise.resolve(undefined),
+        applyOwnerAction: () => Promise.reject(new Error('no')),
+        now: () => 1_800_000_000_000,
+      };
+      let done: LocalUiResult | undefined;
+      void callBox(context, BOB, 'box=out').then((r) => {
+        done = r;
+      });
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(done).toBeDefined();
+      // Only the first read ran; the rest had no time left and show as still recording.
+      expect(getProof).toHaveBeenCalledTimes(1);
+      const shown = (bodyOf(done!)['items'] as Record<string, unknown>[]).map(
+        (i) => (i['ask'] as Record<string, unknown>)['state'],
+      );
+      expect(shown).toEqual(Array(5).fill('confirmed_recording'));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

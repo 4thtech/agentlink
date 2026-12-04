@@ -29,7 +29,7 @@
 //
 // Frozen response shape for the page (WP-A2): `{items: Item[], nextCursor?: string}`, each Item
 // `{kind, at}` plus, by kind:
-//   approval_decided   decision; action?, contactId?, files?, costUsd?
+//   approval_decided   decision; action?, contactId?, files?, costUsd?, ask? (true: an ask to confirm)
 //   proof              direction, state; contactId?, costUsd?
 //   sender_blocked     senderCode
 //   contact_blocked    contactId?   (QA2: none for a block listed from its owner action)
@@ -45,6 +45,9 @@
 //   id_renamed         name?
 //   app_connected, app_disconnected   app?
 //   restore_guard      reason ('restore' | 'update'); until?   (RESTORE-TRACES, D-156: no amount)
+//   ask_withdrawn      contactId, by ('you' | 'ai')   (AGREE-NODE, D-160: who withdrew an ask)
+//   ask_dismissed      contactId, preparedBy ('you' | 'ai'), reason ('cancelled' | 'replaced')
+//                      (Wave B audit F1: you dismissed a pending ask before it was sent)
 import {
   CoreError,
   type ActivityEntry,
@@ -134,7 +137,7 @@ function fileView(file: unknown): JsonObject | undefined {
 /** WP-A1: an approval's action fields, or undefined to send none of them. */
 function actionView(action: unknown): JsonObject | undefined {
   if (!isRecord(action)) return undefined;
-  const { type, contactId, files, feeUsd } = action;
+  const { type, contactId, files, feeUsd, ask } = action;
   if (typeof type !== 'string' || !ACTION_TYPES.has(type)) return undefined;
   if (contactId !== null && !isContactRef(contactId)) return undefined;
   if (feeUsd !== null && !isUsdAmount(feeUsd)) return undefined;
@@ -150,6 +153,8 @@ function actionView(action: unknown): JsonObject | undefined {
     ...(contactId === null ? {} : { contactId }),
     ...(shownFiles.length === 0 ? {} : { files: shownFiles }),
     ...(feeUsd === null ? {} : { costUsd: feeUsd }),
+    // D-160: an ask to confirm (a fixed flag; never its statement, I-5).
+    ...(type === 'offer_terms' && ask === true ? { ask: true } : {}),
   };
 }
 
@@ -245,6 +250,34 @@ function view(entry: ActivityEntry): JsonObject | undefined {
     case 'id_created': {
       const name = idName(entry.name);
       return { kind: entry.kind, at, ...(name === undefined ? {} : { name }) };
+    }
+    case 'ask_withdrawn': {
+      // AGREE-NODE (D-160; Owner decision, 2026-12-03): who withdrew an ask: you (the app) or your
+      // AI (the tool). A contact reference only, never the text.
+      const by: unknown = entry.by;
+      if (!isContactRef(entry.contactId) || (by !== 'owner' && by !== 'ai')) return undefined;
+      return {
+        kind: entry.kind,
+        at,
+        contactId: entry.contactId,
+        by: by === 'owner' ? 'you' : 'ai',
+      };
+    }
+    case 'ask_dismissed': {
+      // Wave B audit F1: you dismissed a pending ask (Cancel, or your new ask at a cap replaced
+      // it); who prepared it: you (the app) or your AI (the tool). A contact reference only.
+      const preparedBy: unknown = entry.preparedBy;
+      const reason: unknown = entry.reason;
+      if (!isContactRef(entry.contactId)) return undefined;
+      if (preparedBy !== 'owner' && preparedBy !== 'ai') return undefined;
+      if (reason !== 'cancelled' && reason !== 'replaced') return undefined;
+      return {
+        kind: entry.kind,
+        at,
+        contactId: entry.contactId,
+        preparedBy: preparedBy === 'owner' ? 'you' : 'ai',
+        reason,
+      };
     }
     case 'restore_guard': {
       // RESTORE-TRACES (D-156): the time, the reason and the end of the window; never an amount.

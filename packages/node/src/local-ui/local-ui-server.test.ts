@@ -203,6 +203,7 @@ async function harness(
     assets?: LocalUiAssets;
     internals?: ApprovalServerInternals;
     client?: unknown;
+    proofs?: unknown;
   } = {},
 ): Promise<Harness> {
   const opened: string[] = [];
@@ -212,6 +213,7 @@ async function harness(
       localUi: {
         assets: options.assets ?? bundle(),
         ...(options.client === undefined ? {} : { client: options.client as never }),
+        ...(options.proofs === undefined ? {} : { proofs: options.proofs as never }),
       },
     },
     {
@@ -946,6 +948,8 @@ describe('the /api/ui/ routes: session, CSRF and the central presence gate (I-4)
       'agentId',
       // U3-f: the unsigned app.connect / app.disconnect (prepare only).
       'apps',
+      // AGREE-NODE: the per-message ask state and stored statement (reads only).
+      'asks',
       // W4-AUTO-SAVE: the one-time notice (display state only).
       'autoSaveNotice',
       // W4-RENAME-REACHES-CONTACTS: the former-name note's seen mark only (display state).
@@ -1298,5 +1302,102 @@ describe('the display marks are POSTs with the write gates (R1-SEC-16)', () => {
       expect(res.status, `${path} ${JSON.stringify(Object.keys(hdrs))}`).toBe(status);
     }
     expect(marks).toEqual([]);
+  });
+});
+
+// PROOF-LIST-DETAIL: Check proof and Save proof file are the mark kind through the real server:
+// every write gate (session, CSRF, Origin, fetch metadata, octet-stream, no query, input, presence
+// header or body), then core's default pack (no content key, no recipient) and the platform's
+// verifier or confined writer into the rules' proofs folder. A GET is 405; nothing is saved or
+// checked when a gate refuses; no answer names the path.
+describe('Check proof and Save proof file through the server (PROOF-LIST-DETAIL)', () => {
+  const RECORD = `0x${'ab'.repeat(32)}`;
+  const ID = 'q6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6s';
+  const VERIFY = `/api/ui/proofs/${ID}/verify`;
+  const EXPORT = `/api/ui/proofs/${ID}/export`;
+
+  async function proofHarness() {
+    const calls: string[] = [];
+    const client = {
+      agentId: 'agent-1',
+      getProof: () => Promise.resolve(undefined),
+      exportProofPack: (input: unknown) => {
+        calls.push(`export:${JSON.stringify(input)}`);
+        return Promise.resolve({ status: 'ok', recordId: RECORD, pack: { v: 1 } });
+      },
+      ownerActions: {
+        loadPolicy: () =>
+          Promise.resolve({
+            mode: 'verified',
+            policy: { proofs: { exportFolder: '~/AgentLink/Proofs' } },
+          }),
+      },
+    };
+    const proofs = {
+      savePack: (folder: string, recordId: string) => {
+        calls.push(`save:${folder}:${recordId}`);
+        return Promise.resolve({ ok: true, savedTo: '/Users/x/AgentLink/Proofs/p.json' });
+      },
+      verify: () => {
+        calls.push('verify');
+        return Promise.resolve({ valid: true, verdict: 'verified' });
+      },
+    };
+    const h = await harness({ client, proofs });
+    const cookie = await h.cookie();
+    const csrf = await h.csrf(cookie);
+    const headers = {
+      Cookie: cookie,
+      Origin: h.origin,
+      'X-AgentLink-CSRF': csrf,
+      'Content-Type': 'application/octet-stream',
+      'Sec-Fetch-Site': 'same-origin',
+    };
+    return { h, calls, headers, cookie, csrf };
+  }
+
+  it('checks and saves with every write gate and no body; a GET is refused', async () => {
+    const { h, calls, headers, cookie, csrf } = await proofHarness();
+    for (const path of [VERIFY, EXPORT]) {
+      const get = await send(h.port, path, {
+        headers: { Cookie: cookie, 'X-AgentLink-CSRF': csrf, 'Sec-Fetch-Site': 'same-origin' },
+      });
+      expect(get.status, path).toBe(405);
+    }
+    expect(calls).toEqual([]);
+    const checked = await send(h.port, VERIFY, { method: 'POST', headers });
+    expect(checked.status).toBe(200);
+    expect(JSON.parse(checked.body)).toEqual({ status: 'ok', result: 'valid' });
+    const saved = await send(h.port, EXPORT, { method: 'POST', headers });
+    expect(saved.status).toBe(200);
+    expect(JSON.parse(saved.body)).toEqual({ status: 'ok', saved: true });
+    expect(saved.body).not.toContain('AgentLink/Proofs');
+    const fixed = `export:${JSON.stringify({ recordId: RECORD, includeRecipient: false })}`;
+    expect(calls).toEqual([fixed, 'verify', fixed, `save:~/AgentLink/Proofs:${RECORD}`]);
+  });
+
+  it('refuses no Origin, no CSRF, text/plain, a query, an input or presence header and a body', async () => {
+    const { h, calls, headers } = await proofHarness();
+    const without = (name: string): Record<string, string> =>
+      Object.fromEntries(Object.entries(headers).filter(([key]) => key !== name));
+    const cases: [string, Record<string, string>, Uint8Array | undefined, number][] = [
+      [EXPORT, without('Origin'), undefined, 403],
+      [EXPORT, without('X-AgentLink-CSRF'), undefined, 403],
+      [EXPORT, { ...headers, 'Sec-Fetch-Site': 'cross-site' }, undefined, 403],
+      [EXPORT, { ...headers, 'Content-Type': 'text/plain' }, undefined, 415],
+      [`${EXPORT}?includeContentKey=1`, headers, undefined, 400],
+      [EXPORT, { ...headers, 'X-AgentLink-Input': 'e30' }, undefined, 400],
+      [VERIFY, { ...headers, 'X-AgentLink-Presence': 'passkey' }, undefined, 400],
+      [EXPORT, headers, encodeUtf8('{"includeContentKey":true}'), 400],
+    ];
+    for (const [path, hdrs, body, status] of cases) {
+      const res = await send(h.port, path, {
+        method: 'POST',
+        headers: hdrs,
+        ...(body === undefined ? {} : { body }),
+      });
+      expect(res.status, `${path} ${JSON.stringify(Object.keys(hdrs))}`).toBe(status);
+    }
+    expect(calls).toEqual([]);
   });
 });

@@ -230,6 +230,11 @@ class Ledger implements ChainState {
     return Promise.resolve(5_000_000n);
   }
 
+  proofFee(): Promise<bigint> {
+    this.guard();
+    return Promise.resolve(FEE);
+  }
+
   tokenBalance(token: Hex, owner: Hex): Promise<bigint> {
     this.guard();
     return Promise.resolve(this.tokenBalances.get(key2(token, owner)) ?? 0n);

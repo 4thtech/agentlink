@@ -5,6 +5,39 @@ export const PROOFS_STRINGS = {
   colProof: 'Proof',
   colWhen: 'When',
   colStatus: 'Status',
+  colWhat: 'What',
+  colContact: 'Contact',
+  // 0.5.21 owner preview: each row's visible Details button (the row opens it too).
+  openLabel: (what: string): string => `Details: ${what}`,
+  colReceipts: 'Receipts',
+  colCost: 'Cost',
+  open: 'Details',
+  back: 'Proofs',
+  noReceipts: 'No receipts yet',
+  // PROOF-LIST-DETAIL: the proof detail (design: Proof-detail, PD-2, B-8).
+  receiptsHeading: 'Receipts',
+  provesHeading: 'What this proves',
+  proves: 'This was recorded at this time, and nobody has changed it since.',
+  doesntHeading: "What it doesn't prove",
+  doesnt: 'That what was sent is true, or that the work was done.',
+  agreementProves: 'Both sides agreed to these exact terms at these times.',
+  agreementDoesnt: 'Legal enforceability, authority to agree, or that the work was delivered.',
+  checkProof: 'Check proof',
+  checking: 'Checking…',
+  checkValid: 'This proof is valid.',
+  checkInvalid: "This proof doesn't check out.",
+  // Wave C audit C1 (11 §5.16; D-95): the default pack has no content, so a passing check is
+  // record-only. Never "valid", and no claim about who sent it.
+  checkRecordOnly:
+    "Recorded, and unchanged since. This check doesn't cover the content or who sent it.",
+  checkFailed: "Couldn't check right now. Try again in a minute.",
+  saveProof: 'Save proof file',
+  saving: 'Saving…',
+  saved: 'Saved to AgentLink/Proofs.',
+  saveFailed: "Couldn't save the proof file. Try again in a minute.",
+  exportLine:
+    'The file shows the proof, your ID card and the message details. It does not include the content.',
+  openConversation: 'Open in conversation',
   sent: 'Sent',
   received: 'Received',
   loading: 'Loading…',
@@ -15,8 +48,8 @@ export const PROOFS_STRINGS = {
   notSetUp: "AgentLink isn't set up on this computer yet. Create your first ID on Home.",
   creditsLabel: 'Credits',
   testCreditsLabel: 'Test credits',
-  testCredits: 'During the beta, proofs use free test credits.',
-  firstProofFree: 'Free test credits arrive automatically with your first proof.',
+  testCredits: 'Proofs are free during the beta.',
+  firstProofFree: 'Your first proof adds free test credits automatically.',
   addCreditsNotAvailable: 'Adding credits is not available yet in this version of AgentLink.',
   creditsUnavailable: "Credits can't be checked right now. Try again in a minute.",
   creditsPartial: "Some credits couldn't be checked just now, so you may have more.",
@@ -25,21 +58,26 @@ export const PROOFS_STRINGS = {
   // them (topup-ux.md 3c, D-117 B); the default view stays plain.
   addCredits: 'Add credits',
   addCreditsTitle: 'Add credits',
-  addCreditsIntro: 'Send test xDAI to this ID, then turn it into credits here.',
+  addCreditsIntro:
+    'Send test xDAI from the Gnosis test network to the account below, then turn it into credits here.',
+  sendMoreIsFine: 'Anything above that becomes credits too.',
+  appearAfter: 'Credits appear here about a minute after your funds arrive.',
+  amountsUnknown: 'A very small amount is not added.',
   networkLabel: 'Network',
   coinLabel: 'Coin',
   coin: 'xDAI (test)',
   addressLabel: 'ID number',
   qrLabel: 'QR code of your ID number',
-  copyAddress: 'Copy ID number',
+  copyAddress: 'Copy account',
   copied: 'Copied',
-  copyFailed: 'Copy did not work. Select the ID number and copy it.',
+  copyFailed: 'Copy did not work. Select the account and copy it.',
   // 11 §5.6 "Top-up (each method, once)", verbatim.
   privacy:
     'The account you add credits from is publicly linked to your AgentLink ID. For more privacy, use free test credits or a separate account only for AgentLink.',
   checkAgain: 'Check again',
   reserveNote: 'A little stays with this ID to cover network costs.',
-  advanced: 'Advanced',
+  advancedShort: 'Advanced',
+  advanced: 'Under the hood · Add test credits manually',
   withdraw: 'Withdraw credits',
   withdrawNote:
     "Credits go back to this ID's own account. Sending them to another account comes in a later update.",
@@ -126,4 +164,101 @@ export function priceLine(price: string): string {
 
 export function inCredits(balance: string): string {
   return `${balance} in credits`;
+}
+
+const proofsWord = (n: number): string => (n === 1 ? '1 proof' : `${String(n)} proofs`);
+
+/** `$N.NN` to `$N.NNNNNN` (checked by the parsers) as millionths of a dollar, so sums are exact. */
+export const microsOf = (usd: string): bigint => {
+  const [whole = '0', frac = ''] = usd.slice(1).split('.');
+  return BigInt(whole) * 1_000_000n + BigInt(frac.padEnd(6, '0').slice(0, 6));
+};
+/** Millionths of a dollar as `$N.NN`, keeping sub-cent digits only when there are any (`$0.001`). */
+export function usdOfMicros(m: bigint): string {
+  const frac = String(m % 1_000_000n)
+    .padStart(6, '0')
+    .replace(/0+$/, '')
+    .padEnd(2, '0');
+  return `$${String(m / 1_000_000n)}.${frac}`;
+}
+
+/** The network coin has 18 decimals (the server sends base units, wei). */
+const COIN_DECIMALS = 18;
+/** Base units to coin units for display: `1010000000000000` becomes `0.00101` (no trailing zeros). */
+export function coinOf(amount: string, decimals: number = COIN_DECIMALS): string {
+  const base = 10n ** BigInt(decimals);
+  const v = BigInt(amount);
+  const frac = String(v % base)
+    .padStart(decimals, '0')
+    .replace(/0+$/, '');
+  return frac === '' ? String(v / base) : `${String(v / base)}.${frac}`;
+}
+
+/** "One proof costs $0.10." from the server's price. */
+export function oneProofCosts(price: string): string {
+  return `One proof costs ${price}.`;
+}
+
+/** A suggested amount: n proofs, the price times n plus what stays with the ID (when known). */
+export function sendForProofs(n: number, coin: string): string {
+  return `For ${proofsWord(n)}, send ${coin} xDAI`;
+}
+
+export function sendAtLeast(coin: string): string {
+  return `Send at least ${coin} xDAI.`;
+}
+
+export function reserveStays(usd: string): string {
+  return `About ${usd} of that stays with this ID to cover network costs.`;
+}
+
+/** Live feedback under the Arrived step: what the funds are worth in proofs. */
+export function aboutProofs(n: number): string {
+  return `That is about ${proofsWord(n)}.`;
+}
+
+const WHAT = { message: 'Message', file: 'File', agreement: 'Agreement' } as const;
+
+/** Post-final L2: a contact's own (self-declared) name always carries its label. */
+export function contactWords(
+  contact: { name: string; selfDeclared?: true } | undefined,
+): string | undefined {
+  if (contact === undefined) return undefined;
+  return contact.selfDeclared === true ? `${contact.name} (Not checked yet)` : contact.name;
+}
+
+/** The "What" words: fixed, never inbound text or file names (11 §6.12). */
+export function whatLabel(
+  kind: 'message' | 'file' | 'agreement' | undefined,
+  direction: 'sent' | 'received',
+  name: string | undefined,
+  version: number | undefined,
+): string {
+  if (kind === 'agreement') {
+    const base = name === undefined ? 'Agreement' : `Agreement with ${name}`;
+    // 0.5.21 owner preview: the version only once there is a later one (version 1 says nothing).
+    return version === undefined || version < 2 ? base : `${base} · version ${String(version)}`;
+  }
+  if (kind === undefined) return direction === 'sent' ? 'Proof sent' : 'Proof received';
+  if (name === undefined) return WHAT[kind];
+  return `${WHAT[kind]} ${direction === 'sent' ? 'to' : 'from'} ${name}`;
+}
+
+export const RECEIPT_WORDS = {
+  recorded: 'Recorded',
+  delivered: 'Delivered',
+  opened: 'Opened',
+  accepted: 'Accepted',
+} as const;
+
+export const NOTE_WORDS = {
+  'not-confirmed': 'Not confirmed',
+  asked: 'Asked to confirm',
+  waiting: 'Waiting to post',
+} as const;
+
+export const COST_WORDS = { held: 'Held', paid: 'Paid', 'not-charged': 'Not charged' } as const;
+
+export function sendMoreToAdd(usd: string, received: string): string {
+  return `Received ${received}. Send at least ${usd} more to turn it into credits.`;
 }

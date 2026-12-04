@@ -561,7 +561,7 @@ export async function runShell(
   const sendShow = (route: ShowRoute, target?: string): void => {
     const inPlace =
       target !== undefined &&
-      (route === 'inbox' || route === 'files') &&
+      (route === 'inbox' || route === 'files' || route === 'ask') &&
       window?.canOpenInPlace === true;
     inPlaceAsked = inPlace ? { route, target } : null;
     supervisor?.send({

@@ -20,7 +20,7 @@ import type { NotificationList } from '../api/notifications.js';
 import { REDIRECTS, SETTINGS_PAGES } from '../nav.js';
 import { NotificationsPage } from '../pages/notifications/index.js';
 import { countPrefix, resetAttentionForTests, setPageTitle } from './attention.js';
-import { ago, NotificationBell } from './notification-centre.js';
+import { ago, NotificationBell, ownerNames } from './notification-centre.js';
 import { NOTIFY_SETTINGS_STRINGS, NOTIFY_STRINGS as S } from './notification-strings.js';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -464,5 +464,21 @@ describe('Settings › Notifications (N6)', () => {
       { notify: { updates: true } },
       { notify: { showNames: true } },
     ]);
+  });
+});
+
+describe('0.5.21 owner preview: ask rows keep IR-NOTIFY-1 H-1 (orchestrator decision)', () => {
+  it('a name the contact chose, even one that passes the name rule, is never kept; the alias is', () => {
+    const row = (ref: string, name: string, nameSource: 'owner' | 'counterparty') => ({
+      ref,
+      name,
+      nameSource,
+      label: 'self-declared' as const,
+      status: 'active' as const,
+      pairing: 'complete' as const,
+      since: NOW - 100,
+    });
+    const names = ownerNames([row(A, 'Tali', 'counterparty'), row(B, 'Bo', 'owner')] as never);
+    expect([...names]).toEqual([[B, 'Bo']]);
   });
 });

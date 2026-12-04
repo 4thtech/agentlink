@@ -630,6 +630,9 @@ export class HistoryService {
         // The receiver's file keys and links go with the message (04 §4.2). A sender's rows stay
         // until their own retention deletes the stored objects at expiry or receipt.
         if (row.direction === 'in') tx.delete('files', { envelope_id: id });
+        // Wave B audit F6 (07 §3.5 `ask_withdrawals`): no Activity residue of a deleted message. A
+        // terms message is kept above ('terms'), so a withdrawal stays with the ask it names.
+        tx.delete('ask_withdrawals', { envelope_id: id });
         deleted += 1;
         if (keepCiphertext) notarized += 1;
       }

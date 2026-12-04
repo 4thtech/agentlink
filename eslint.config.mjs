@@ -80,10 +80,13 @@ function restrictionsFor(zone, { test = false, testDir = null } = {}) {
 //   It prints only what the user asked to see and is never used for logging.
 // - packages/node/src/owner-terminal.ts: the owner prompt (M1-8c, 04 §2.8). It reads the owner code
 //   from the process's own TTY and writes fixed copy and a newly generated code, once; never logs.
+// - e2e/preview/agree-preview.run.ts: the owner preview runner's one ready line in the owner's own
+//   terminal (contact names and fixed copy only; Wave C audit C5). Never started by an agent.
 const CONSOLE_CHANNELS = [
   'packages/log/src/console.ts',
   'apps/cli/src/output.ts',
   'packages/node/src/owner-terminal.ts',
+  'e2e/preview/agree-preview.run.ts',
 ];
 const CONSOLE_MESSAGE =
   'No console output: log through @4thtech-io/log (redacting). Deliberate channels: eslint.config.mjs CONSOLE_CHANNELS.';
@@ -101,6 +104,17 @@ const CONSOLE_SYNTAX = [
   // process.stdout.write(…), globalThis.process.stderr.write(…)
   "MemberExpression[property.name=/^(stdout|stderr)$/][object.name='process']",
   "MemberExpression[property.name=/^(stdout|stderr)$/][object.property.name='process']",
+  // writeSync(1, …) / fs.writeSync(2, …): a raw write to the output streams (Wave C audit C5)
+  "CallExpression[callee.name='writeSync'][arguments.0.value=1]",
+  "CallExpression[callee.name='writeSync'][arguments.0.value=2]",
+  "CallExpression[callee.property.name='writeSync'][arguments.0.value=1]",
+  "CallExpression[callee.property.name='writeSync'][arguments.0.value=2]",
+  // IR 0.5.21 (info): the same write by the stream's descriptor, writeSync(stdout.fd, …) or
+  // fs.writeSync(process.stderr.fd, …), however the stream was taken (node:process, destructuring).
+  "CallExpression[callee.name='writeSync'][arguments.0.property.name='fd'][arguments.0.object.name=/^(stdout|stderr)$/]",
+  "CallExpression[callee.name='writeSync'][arguments.0.property.name='fd'][arguments.0.object.property.name=/^(stdout|stderr)$/]",
+  "CallExpression[callee.property.name='writeSync'][arguments.0.property.name='fd'][arguments.0.object.name=/^(stdout|stderr)$/]",
+  "CallExpression[callee.property.name='writeSync'][arguments.0.property.name='fd'][arguments.0.object.property.name=/^(stdout|stderr)$/]",
 ].map((selector) => ({ selector, message: CONSOLE_MESSAGE }));
 // Flat config replaces a rule's options instead of merging them: a later block that sets
 // `no-restricted-syntax` for some files silently drops CONSOLE_SYNTAX there. Such a block must

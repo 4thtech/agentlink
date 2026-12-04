@@ -64,8 +64,17 @@ class FakeNotification {
 }
 
 describe('the pipe: notify is fixed codes only (strict)', () => {
-  it('has exactly the four kinds of the notification store that alert', () => {
-    expect([...NOTIFY_KINDS]).toEqual(['approvals', 'messages', 'files', 'update']);
+  it('has exactly the kinds of the notification store that alert (AGREE-NOTIFY: four ask kinds)', () => {
+    expect([...NOTIFY_KINDS]).toEqual([
+      'approvals',
+      'messages',
+      'files',
+      'update',
+      'confirm',
+      'agreed',
+      'declined',
+      'withdrawn',
+    ]);
   });
 
   it('parses a notify with a kind, a count and an empty name', () => {
@@ -143,8 +152,16 @@ describe('the pipe: notify is fixed codes only (strict)', () => {
 
 describe('deep links: only allowlisted routes', () => {
   it('show routes are a fixed enum: home, approvals, join, inbox, updates', () => {
-    expect([...SHOW_ROUTES]).toEqual(['home', 'approvals', 'join', 'inbox', 'files', 'updates']);
-    for (const route of ['inbox', 'updates'] as const) {
+    expect([...SHOW_ROUTES]).toEqual([
+      'home',
+      'approvals',
+      'join',
+      'inbox',
+      'files',
+      'updates',
+      'ask',
+    ]);
+    for (const route of ['inbox', 'updates', 'ask'] as const) {
       expect(parseShellMessage(encodeShellMessage({ v: 1, type: 'show', route }).trim())).toEqual({
         v: 1,
         type: 'show',
@@ -162,6 +179,11 @@ describe('deep links: only allowlisted routes', () => {
       messages: 'inbox',
       files: 'files',
       update: 'updates',
+      // AGREE-NOTIFY: an ask opens the person's conversation at the ask card; nothing confirms from it.
+      confirm: 'ask',
+      agreed: 'ask',
+      declined: 'ask',
+      withdrawn: 'ask',
     });
   });
 
@@ -181,12 +203,16 @@ describe('deep links: only allowlisted routes', () => {
 });
 
 describe('fixed strings', () => {
-  it('titles are the four fixed words', () => {
+  it('titles are fixed words', () => {
     expect(NOTIFY_TITLES).toEqual({
       approvals: 'Approval waiting',
       messages: 'New message',
       files: 'File received',
       update: 'Update ready',
+      confirm: 'Ask to confirm',
+      agreed: 'Agreed',
+      declined: 'Ask declined',
+      withdrawn: 'Ask withdrawn',
     });
   });
 
@@ -220,6 +246,47 @@ describe('fixed strings', () => {
     for (const kind of NOTIFY_KINDS) {
       const { title, body } = notificationText(kind, 2, '');
       expect(`${title} ${body}`).not.toMatch(/wallet|gas|seed phrase|transaction|chain/i);
+    }
+  });
+});
+
+describe('AGREE-NOTIFY: ask notifications (D-160; 11 §5.16; I-5)', () => {
+  it('fixed words with a name only when one came; never the statement', () => {
+    expect(notificationText('confirm', 1, 'Marko').body).toBe('Marko asks you to confirm.');
+    expect(notificationText('confirm', 3, 'Marko').body).toBe(
+      'Marko asks you to confirm 3 things.',
+    );
+    expect(notificationText('confirm', 1, '').body).toBe('A contact asks you to confirm.');
+    expect(notificationText('confirm', 2, '').body).toBe(
+      'Your contacts ask you to confirm 2 things.',
+    );
+    expect(notificationText('agreed', 1, 'Marko').body).toBe('Marko confirmed · Proof recorded.');
+    expect(notificationText('agreed', 1, '').body).toBe('A contact confirmed · Proof recorded.');
+    expect(notificationText('declined', 1, 'Marko').body).toBe('Marko declined.');
+    expect(notificationText('declined', 1, '').body).toBe('A contact declined.');
+    expect(notificationText('withdrawn', 1, 'Marko').body).toBe('Marko withdrew their ask.');
+    expect(notificationText('withdrawn', 1, '').body).toBe('A contact withdrew their ask.');
+  });
+
+  it('the pipe takes an ask kind with an owner alias and a person target, nothing else', () => {
+    const target = `0x${'a'.repeat(40)}`;
+    for (const kind of ['confirm', 'agreed', 'declined', 'withdrawn']) {
+      expect(
+        parseCoreMessage(line({ v: 1, type: 'notify', kind, count: 2, name: 'Marko', target })),
+      ).toEqual({ v: 1, type: 'notify', kind, count: 2, name: 'Marko', target });
+      for (const extra of [{ text: 'pay 500' }, { statement: 'pay 500' }, { subject: 'x' }]) {
+        expect(
+          parseCoreMessage(line({ v: 1, type: 'notify', kind, count: 1, name: '', ...extra })),
+        ).toBeUndefined();
+      }
+      expect(
+        parseCoreMessage(
+          line({ v: 1, type: 'notify', kind, count: 1, name: 'Deliver 15 Dec: €500' }),
+        ),
+      ).toBeUndefined();
+      expect(
+        parseCoreMessage(line({ v: 1, type: 'notify', kind, count: 1, name: '', target: 'apr_x' })),
+      ).toBeUndefined();
     }
   });
 });
@@ -300,7 +367,7 @@ describe('NativeNotifier: throttle, coalesce and click', () => {
     const { notifier, msg, clicks } = make();
     for (const kind of NOTIFY_KINDS) notifier.handle(msg(kind, 1));
     for (const shown of FakeNotification.shown) shown.click();
-    expect(clicks).toEqual(['approvals', 'inbox', 'files', 'updates']);
+    expect(clicks).toEqual(['approvals', 'inbox', 'files', 'updates', 'ask', 'ask', 'ask', 'ask']);
   });
 
   it('shows nothing where the OS has no notifications', () => {

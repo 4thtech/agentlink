@@ -24,7 +24,10 @@ export const NOTIFICATIONS_REFRESH_PATH = '/api/ui/notifications/refresh';
 
 /**
  * What an item is about (PLAN-NOTIFY §3.2). DEVICES-INTERIM: `devices`, a state item while this ID is
- * also in use on another computer (core devices.ts).
+ * also in use on another computer (core devices.ts). AGREE-NOTIFY (D-160; 08 §1, 11 §5.16): the ask
+ * kinds, one item per contact each: `confirm` ("{name} asks you to confirm", coalesced), `agreed`
+ * ("{name} confirmed · Proof recorded", only once the confirmer's receipt is known), `declined`
+ * ("{name} declined") and `withdrawn` ("{name} withdrew their ask"). Never the statement (I-5).
  */
 export const NOTIFICATION_KINDS = [
   'approvals',
@@ -33,11 +36,29 @@ export const NOTIFICATION_KINDS = [
   'update',
   'network',
   'devices',
+  'confirm',
+  'agreed',
+  'declined',
+  'withdrawn',
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
+/** AGREE-NOTIFY: the ask kinds (person kinds). */
+export const NOTIFICATION_ASK_KINDS = ['confirm', 'agreed', 'declined', 'withdrawn'] as const;
+export type NotificationAskKind = (typeof NOTIFICATION_ASK_KINDS)[number];
+
 /** Kinds that carry a contact ref (one item per person). */
-export const NOTIFICATION_PERSON_KINDS: readonly NotificationKind[] = ['messages', 'files'];
+export const NOTIFICATION_PERSON_KINDS: readonly NotificationKind[] = [
+  'messages',
+  'files',
+  ...NOTIFICATION_ASK_KINDS,
+];
+
+/**
+ * AGREE-NOTIFY (08 §1 "Coalescing"): a contact's `confirm` item moves its time (and so raises a new
+ * alert) at most once in this many seconds; asks arriving meanwhile only update its count.
+ */
+export const NOTIFICATION_CONFIRM_COALESCE_SECONDS = 10 * 60;
 
 /** The only keys an item may have. `ref` only on a person kind. */
 export const NOTIFICATION_KEYS = ['id', 'kind', 'ref', 'count', 'at', 'read'] as const;
@@ -53,7 +74,7 @@ export interface NotificationItem {
   /** `<kind>` or `<kind>-<ref>` (notificationId). */
   readonly id: string;
   readonly kind: NotificationKind;
-  /** A contact's ID (lowercase EVM address), only on `messages` and `files`. */
+  /** A contact's ID (lowercase EVM address), only on a person kind (messages, files, the asks). */
   readonly ref?: string;
   /** How many (approvals waiting, new messages from this person, files…); 1 for a state. */
   readonly count: number;
@@ -71,7 +92,8 @@ export interface NotificationList {
 }
 
 const REF = /^0x[0-9a-f]{40}$/;
-const ID = /^(approvals|update|network|devices|(messages|files)-0x[0-9a-f]{40})$/;
+const ID =
+  /^(approvals|update|network|devices|(messages|files|confirm|agreed|declined|withdrawn)-0x[0-9a-f]{40})$/;
 
 function plainObject(value: unknown): value is Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;

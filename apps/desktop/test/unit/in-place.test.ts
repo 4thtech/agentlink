@@ -18,6 +18,7 @@ describe('inPlaceReply', () => {
   it('the answer to the ask: loaded as usual when the window can move in place', () => {
     expect(inPlaceReply(asked, url('/', `#person=${PERSON}`), true)).toBe('answered');
     expect(inPlaceReply(asked, url('/', `#person=${PERSON}&files`), true)).toBe('answered');
+    expect(inPlaceReply(asked, url('/', `#person=${PERSON}&ask`), true)).toBe('answered');
   });
 
   it('the answer when the window cannot move in place any more: ask again', () => {

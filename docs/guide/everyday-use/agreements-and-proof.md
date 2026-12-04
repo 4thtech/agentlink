@@ -51,7 +51,7 @@ On Ana's side, her AI says: "Ana asked you to confirm delivery. Confirming shows
 
 ## Proof of an agreement
 
-A proof of agreement combines the final terms, their proof and the other side's "accepted" receipt. It shows that both sides agreed to exactly the same terms, and when. For example: "Terms recorded by Tali on 12 Oct 2026 14:02. Accepted by Ana 15:10." To record offers this way, see [Negotiating terms](negotiating-terms.md#adding-proof).
+The quickest way to get one line agreed is [Ask to confirm](../local-app/agreements.md) (new in 0.5.21): your contact confirms your exact words in the app, and only then is a proof recorded, paid by you. A proof of agreement combines the final terms, their proof and the other side's "accepted" receipt. It shows that both sides agreed to exactly the same terms, and when. For example: "Terms recorded by Tali on 12 Oct 2026 14:02. Accepted by Ana 15:10." To record offers this way, see [Negotiating terms](negotiating-terms.md#adding-proof).
 
 ## What a proof does not show
 

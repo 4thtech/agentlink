@@ -45,6 +45,7 @@ import {
   termsCoreError,
   termsInProgress,
   ceilingOf,
+  looksLikeStatement,
   termsRefusal,
   termsSendLimit,
   termsWithProof,
@@ -75,6 +76,8 @@ export async function respondToTermsHandler(
   // 1. 06 §2.2a: never terms with accept or reject; a counter needs them; no note with accept.
   if ((decision === 'counter') !== (terms !== undefined)) return invalidArgument();
   if (decision === 'accept' && note !== undefined) return invalidArgument();
+  // D-160: a statement is only ever sent as an ask (propose_terms with `statement`), never a counter.
+  if (decision === 'counter' && looksLikeStatement(terms)) return invalidArgument();
 
   const { client, logger } = context;
   const tools = client.terms;
@@ -170,6 +173,10 @@ export async function respondToTermsHandler(
           }
           return ok(TERMS_TEXT.counterSent(result.version, name), fields);
         case 'reject':
+          // D-160: a reject of this side's own unrecorded ask is a withdraw (free; no approval).
+          if (result.withdrawn === true) {
+            return ok(TERMS_TEXT.askWithdrawn(name), { ...fields, withdrawn: true });
+          }
           return ok(
             copy('chat.commitment.rejectedUnrecorded', {
               contactName: name,

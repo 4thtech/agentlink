@@ -40,7 +40,7 @@ import {
 } from '../testing/fixtures.js';
 import { MemoryPolicyMark, newNonce, ownerHex, signWith } from '../testing/owner.js';
 import type { ProofChain, ProofsPlatform } from './platform.js';
-import { TOP_UP_CHAIN_IDS, TOP_UP_GAS_RESERVE_WEI, TOP_UP_MIN_WEI } from './credits-move.js';
+import { TOP_UP_CHAIN_IDS, TOP_UP_GAS_RESERVE_WEI, topUpMinimum } from './credits-move.js';
 
 const CHIADO = getChainConfig(10200) as ChainConfig;
 const BASE_SEPOLIA = getChainConfig(84532) as ChainConfig;
@@ -48,6 +48,10 @@ const GNOSIS_MAINNET: ChainConfig = { ...CHIADO, chainId: 100, key: 'gnosis', te
 const XDAI = 10n ** 18n;
 const ZERO = `0x${'0'.repeat(40)}`;
 const OTHER = `0x${'22'.repeat(20)}`;
+/** The campaign-2 Chiado NOTARIZE fee on chain: 0.001 xDAI (CHIADO-ON). */
+const CHIADO_FEE = 10n ** 15n;
+/** The least that becomes credits at once: one proof at the chain's own quote. */
+const TOP_UP_MIN_WEI = CHIADO_FEE;
 
 /** Anything that must never appear in a result (I-7). */
 const FORBIDDEN =
@@ -57,6 +61,8 @@ interface FakeChain {
   readonly chain: ProofChain;
   native: bigint;
   credits: bigint;
+  /** The vault's NOTARIZE quote for the native token (the price of one proof). */
+  fee: bigint;
   status: 'success' | 'reverted' | 'pending';
   readonly simulated: ContractTx[];
   readonly sent: Hex[];
@@ -68,6 +74,7 @@ function fakeChain(config: ChainConfig, withDirect = true): FakeChain {
   const fake: FakeChain = {
     native: 0n,
     credits: 0n,
+    fee: CHIADO_FEE,
     status: 'success',
     simulated: [],
     sent: [],
@@ -84,6 +91,7 @@ function fakeChain(config: ChainConfig, withDirect = true): FakeChain {
     pendingNonce: () => Promise.resolve(0),
     nativeBalance: () => Promise.resolve(fake.native),
     creditsOf: () => Promise.resolve(fake.credits),
+    proofFee: () => Promise.resolve(fake.fee),
     txStatus: () => Promise.resolve(fake.status),
   } as unknown as ChainState;
   const directMode = async (keys: DirectKeys): Promise<DirectMode> => {
@@ -181,11 +189,13 @@ function expectClean(value: unknown): void {
 }
 
 describe('receiveOptions: where to send funds (M1-11c-a4c, D-123)', () => {
-  it('the top-up chain is Chiado only, with a gas reserve and a minimum', () => {
+  it('the top-up chain is Chiado only, with a gas reserve; the minimum is one proof at the chain quote', () => {
     expect(TOP_UP_CHAIN_IDS).toEqual([10200]);
     expect(Object.isFrozen(TOP_UP_CHAIN_IDS)).toBe(true);
     expect(TOP_UP_GAS_RESERVE_WEI).toBe(10n ** 16n);
-    expect(TOP_UP_MIN_WEI).toBe(10n ** 17n);
+    // CHIADO-ON: no fixed 0.1 xDAI any more; the minimum follows the on-chain price of one proof.
+    expect(topUpMinimum(CHIADO_FEE)).toBe(CHIADO_FEE);
+    expect(topUpMinimum(10n ** 17n)).toBe(10n ** 17n);
   });
 
   it('without a proofs platform: unavailable', async () => {
@@ -214,6 +224,9 @@ describe('receiveOptions: where to send funds (M1-11c-a4c, D-123)', () => {
           received: { amount: (5n * XDAI).toString(), usd: '5' },
           addable: { amount: (5n * XDAI - TOP_UP_GAS_RESERVE_WEI).toString(), usd: '4.99' },
           credits: { amount: (2n * XDAI).toString(), usd: '2' },
+          pricePerProof: { amount: CHIADO_FEE.toString(), usd: '0.001' },
+          minimum: { amount: CHIADO_FEE.toString(), usd: '0.001' },
+          reserve: { amount: TOP_UP_GAS_RESERVE_WEI.toString(), usd: '0.01' },
         },
       ],
     });
@@ -231,6 +244,40 @@ describe('receiveOptions: where to send funds (M1-11c-a4c, D-123)', () => {
       method: 'address',
       addable: { amount: '0', usd: '0' },
     });
+  });
+
+  it('the minimum and price follow the chain quote: a dearer fee raises the minimum (CHIADO-ON)', async () => {
+    const chiado = fakeChain(CHIADO);
+    const a = await openAgent(clock, 169, platformOf(chiado));
+    chiado.fee = 10n ** 17n;
+    chiado.native = 10n ** 17n + TOP_UP_GAS_RESERVE_WEI - 1n;
+    const below = await a.client.proofs.receiveOptions();
+    expect(below.status === 'ok' && below.chains[0]).toMatchObject({
+      addable: { amount: '0', usd: '0' },
+      pricePerProof: { amount: (10n ** 17n).toString(), usd: '0.1' },
+      minimum: { amount: (10n ** 17n).toString(), usd: '0.1' },
+    });
+    // At the 0.001 xDAI fee the same holdings can become credits.
+    chiado.fee = CHIADO_FEE;
+    const above = await a.client.proofs.receiveOptions();
+    expect(above.status === 'ok' && above.chains[0]).toMatchObject({
+      addable: { amount: (10n ** 17n - 1n).toString() },
+    });
+  });
+
+  it('a Chiado whose fee cannot be read is listed as not available', async () => {
+    const chiado = fakeChain(CHIADO);
+    (chiado.chain.state as { proofFee: unknown }).proofFee = () =>
+      Promise.reject(new Error('https://rpc.example/KEY-IN-PATH'));
+    const a = await openAgent(clock, 170, platformOf(chiado));
+    chiado.native = 5n * XDAI;
+    const got = await a.client.proofs.receiveOptions();
+    expect(got).toEqual({
+      status: 'ok',
+      agentId: a.id,
+      chains: [{ chainId: 10200, chain: CHIADO.key, method: 'address', available: false }],
+    });
+    expect(JSON.stringify(got)).not.toContain('KEY-IN-PATH');
   });
 
   it('a mainnet is never offered, and a chain without direct mode is coming soon', async () => {
@@ -301,6 +348,36 @@ describe('addReceivedFunds: received xDAI becomes credits (owner presence)', () 
       await signedOp(a, 'credits.deposit', deposit(TOP_UP_MIN_WEI - 1n)),
     );
     expect(result).toEqual({ status: 'refused', reason: 'below_minimum' });
+    expect(chiado.sent).toHaveLength(0);
+  });
+
+  it('the minimum is read fresh from the chain quote, not a fixed constant (CHIADO-ON)', async () => {
+    const chiado = fakeChain(CHIADO);
+    const a = await openAgent(clock, 171, platformOf(chiado));
+    chiado.native = 5n * XDAI;
+    // 0.05 xDAI was below the old fixed 0.1 xDAI minimum; at a 0.001 xDAI fee it is 50 proofs.
+    const ok = await a.client.proofs.addReceivedFunds(
+      await signedOp(a, 'credits.deposit', deposit(5n * 10n ** 16n)),
+    );
+    expect(ok).toEqual({ status: 'done' });
+    chiado.fee = 10n ** 17n;
+    const refused = await a.client.proofs.addReceivedFunds(
+      await signedOp(a, 'credits.deposit', deposit(5n * 10n ** 16n)),
+    );
+    expect(refused).toEqual({ status: 'refused', reason: 'below_minimum' });
+    expect(chiado.sent).toHaveLength(1);
+  });
+
+  it('a fee that cannot be read sends nothing', async () => {
+    const chiado = fakeChain(CHIADO);
+    (chiado.chain.state as { proofFee: unknown }).proofFee = () => Promise.reject(new Error('x'));
+    const a = await openAgent(clock, 172, platformOf(chiado));
+    chiado.native = 5n * XDAI;
+    const result = await a.client.proofs.addReceivedFunds(
+      await signedOp(a, 'credits.deposit', deposit(XDAI)),
+    );
+    expect(result).toEqual({ status: 'failed', reason: 'unavailable' });
+    expect(chiado.directAsked).toBe(0);
     expect(chiado.sent).toHaveLength(0);
   });
 

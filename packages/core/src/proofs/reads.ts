@@ -33,6 +33,18 @@ export interface ProofListItem {
   readonly chain: string;
   /** Unix seconds. */
   readonly createdAt: number;
+  /**
+   * PROOF-LIST-DETAIL: the Record kind (05 §3.1 `RECORD_KINDS`), from the stored record; absent when
+   * the stored row names none.
+   */
+  readonly kind?: number;
+  /** PROOF-LIST-DETAIL: the contact of the proven envelope (its agent ID), when stored. */
+  readonly contactId?: string;
+  /**
+   * PROOF-LIST-DETAIL: the receipts stored for this record (05 §3.1 receipt type and Unix seconds),
+   * oldest first; absent when there are none. Never a signer or a transaction hash.
+   */
+  readonly receipts?: readonly { readonly type: number; readonly at: number }[];
 }
 
 /** Credits on one chain, in the fee tokens it offers (12 §4.1). */
@@ -42,6 +54,13 @@ export interface ChainCredits {
   readonly testnet: boolean;
   /** Free test credits can be requested on this chain (requestFaucet). */
   readonly freeCredits: boolean;
+  /** New users start on this chain's network (CHIADO-ON, D-160 (12); chain `isStartingChain`). */
+  readonly starting: boolean;
+  /**
+   * The owner's `proofs.defaultChain` names this chain (its key or its network family): the proof is
+   * charged here first when it holds credits (07 §6.3). Absent when no default chain is set.
+   */
+  readonly preferred?: boolean;
   /** False when the chain could not be read just now; `credits` is then empty. */
   readonly available: boolean;
   readonly credits: readonly {
@@ -50,6 +69,11 @@ export interface ChainCredits {
     readonly amount: string;
     /** USD rounded down; null above the USD range. */
     readonly usd: string | null;
+    /**
+     * The price of one proof in this token on this chain, from the vault's own quote (CHIADO-ON):
+     * base units and USD rounded up. Null when it could not be read just now.
+     */
+    readonly proofPrice: { readonly amount: string; readonly usd: string } | null;
   }[];
 }
 
@@ -72,6 +96,26 @@ export type FreeCreditsResult =
 const UNAVAILABLE = Object.freeze({ status: 'unavailable' as const });
 
 /** The stored proofs with a listed status, newest first by (createdAt, recordId). */
+/**
+ * PROOF-LIST-DETAIL: the Record kind of a stored proof row: `record.kind` for an own record,
+ * `received.kind` for a contact's (service.ts ReceivedItem). A small integer only; anything else is
+ * undefined. Never throws.
+ */
+function recordKindOf(json: string): number | undefined {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(json);
+  } catch {
+    return undefined;
+  }
+  if (typeof parsed !== 'object' || parsed === null) return undefined;
+  const holder = parsed as { record?: { kind?: unknown }; received?: { kind?: unknown } };
+  const kind = holder.record?.kind ?? holder.received?.kind;
+  return typeof kind === 'number' && Number.isInteger(kind) && kind >= 1 && kind <= 255
+    ? kind
+    : undefined;
+}
+
 export async function listProofs(
   ctx: CoreContext,
   platform: ProofsPlatform | undefined,
@@ -99,8 +143,23 @@ export async function listProofs(
   );
   const chainKey = (chainId: number): string =>
     platform?.chains.find((c) => c.config.chainId === chainId)?.config.key ?? String(chainId);
-  const items = page.items.map(({ row }) =>
-    Object.freeze({
+  // PROOF-LIST-DETAIL: the envelope's contact and the stored receipts of this page's rows only
+  // (store reads; no chain call). Only IDs, kinds and times leave, never a signer or a hash.
+  const details = await ctx.store.transaction((tx) =>
+    page.items.map(({ row }) => ({
+      contactId: tx.get('envelopes', { envelope_id: row.envelope_id })?.contact_id ?? null,
+      receipts: tx
+        .select('receipts', { record_id: row.record_id })
+        .map((r) => ({ type: r.type, at: r.at }))
+        .sort((a, b) => a.at - b.at || a.type - b.type),
+    })),
+  );
+  const items = page.items.map(({ row }, i) => {
+    const kind = recordKindOf(row.record_json);
+    const detail = details[i];
+    const contactId = detail?.contactId ?? null;
+    const receipts = detail?.receipts ?? [];
+    return Object.freeze({
       recordId: row.record_id,
       envelopeId: row.envelope_id,
       direction: row.status === 'received' ? ('received' as const) : ('sent' as const),
@@ -108,8 +167,13 @@ export async function listProofs(
       chainId: row.chain_id,
       chain: chainKey(row.chain_id),
       createdAt: row.created_at,
-    }),
-  );
+      ...(kind === undefined ? {} : { kind }),
+      ...(contactId === null ? {} : { contactId }),
+      ...(receipts.length === 0
+        ? {}
+        : { receipts: Object.freeze(receipts.map((r) => Object.freeze(r))) }),
+    });
+  });
   return Object.freeze({
     items: Object.freeze(items),
     ...(page.nextCursor === undefined ? {} : { nextCursor: page.nextCursor }),
@@ -119,10 +183,33 @@ export async function listProofs(
 const isFreeCreditsChain = (platform: ProofsPlatform, chain: ProofChain): boolean =>
   chain.config.testnet && platform.kit.isFaucetChain(chain.config.chainId);
 
+/** One proof's price in `token` on `chain` (the vault quote), or null when it cannot be read. */
+async function proofPriceOf(
+  platform: ProofsPlatform,
+  chain: ProofChain,
+  token: string,
+): Promise<{ readonly amount: string; readonly usd: string } | null> {
+  try {
+    const offered = platform.kit.offeredTokens(chain.config).find((o) => o.token.symbol === token);
+    if (offered === undefined) return null;
+    const fee = await chain.state.proofFee(offered.vaultAddress as Hex);
+    const usd = platform.kit.tokenUnitsToUsd(fee, offered.token.decimals, 'up');
+    return usd === null ? null : Object.freeze({ amount: fee.toString(), usd });
+  } catch {
+    // Never the error's text: it could name an RPC URL (07 §6.1).
+    return null;
+  }
+}
+
+/** `proofs.defaultChain` is a chain key or a network family (`base`, `gnosis`; 06 §3). */
+const isDefaultChain = (key: string, defaultChain: string): boolean =>
+  key === defaultChain || key.replace(/-(sepolia|chiado|holesky|amoy)$/, '') === defaultChain;
+
 /** The agent's credits on every chain of the platform, read in parallel (07 §6.3). */
 export async function readCredits(
   platform: ProofsPlatform | undefined,
   agentId: string | undefined,
+  defaultChain?: string,
 ): Promise<CreditsView> {
   if (platform === undefined || agentId === undefined) return UNAVAILABLE;
   const chains = platform.chains;
@@ -134,7 +221,13 @@ export async function readCredits(
           [{ config: chain.config, client: chain.client }],
           agentId as Hex,
         );
-        return read.unavailable.length > 0 ? undefined : read.credits;
+        if (read.unavailable.length > 0) return undefined;
+        return Promise.all(
+          read.credits.map(async (c) => ({
+            ...c,
+            proofPrice: await proofPriceOf(platform, chain, c.token),
+          })),
+        );
       } catch {
         return undefined;
       }
@@ -151,10 +244,19 @@ export async function readCredits(
           chain: chain.config.key,
           testnet: chain.config.testnet,
           freeCredits: isFreeCreditsChain(platform, chain),
+          starting: platform.kit.isStartingChain(chain.config),
+          ...(defaultChain === undefined
+            ? {}
+            : { preferred: isDefaultChain(chain.config.key, defaultChain) }),
           available: credits !== undefined,
           credits: Object.freeze(
             (credits ?? []).map((c) =>
-              Object.freeze({ token: c.token, amount: c.amount.toString(), usd: c.usd }),
+              Object.freeze({
+                token: c.token,
+                amount: c.amount.toString(),
+                usd: c.usd,
+                proofPrice: c.proofPrice,
+              }),
             ),
           ),
         });

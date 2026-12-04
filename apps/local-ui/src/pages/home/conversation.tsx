@@ -36,6 +36,14 @@ import { receiptWord, receivedAgainWord, relaysWord, sentWord } from './delivery
 import { HOME_STRINGS as S, fmt } from './people-strings.js';
 import { HISTORY_STRINGS as H } from '../history/strings.js';
 import { termsLine, termsStateWord, type TermsEvent } from './terms-trail.js';
+import { AskButton, AskStatus, ComposerAsk, OwnAsk, type AgreeContext } from './agree-ask.js';
+import { AgreeCard } from './agree-card.js';
+import { askLive, statementFits } from './agree-state.js';
+import { AGREE_STRINGS as AG } from './agree-strings.js';
+import { MessageProof } from './ask-badge.js';
+
+/** AGREE-UI-CARD (04 §3.4 "Caps"): a contact's open asks shown with Confirm, oldest first. */
+export const ASKS_SHOWN = 5;
 
 const SHORT = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 const DAY = new Intl.DateTimeFormat(undefined, {
@@ -289,7 +297,13 @@ export function Conversation({
   terms = [],
   onDelete,
   attach,
+  agree,
 }: {
+  /**
+   * AGREE-UI-ASK / AGREE-UI-CARD (D-160): Ask to confirm, Confirm, Decline, Change and Withdraw
+   * (absent, or a removed connection: the states show, the actions don't).
+   */
+  readonly agree?: AgreeContext | undefined;
   /** RET-4: Select mode; Delete hands the chosen message IDs to the delete sheet. */
   readonly onDelete?: ((ids: readonly string[]) => void) | undefined;
   /**
@@ -346,11 +360,29 @@ export function Conversation({
   // than the oldest loaded message of a box that still has older ones (else that box's side of the
   // stretch would be missing). Load earlier moves the line back.
   const cutoff = coveredFrom([thread.inbox, thread.sent]);
-  const items = mergeThread(thread.inbox.items, thread.sent.items).filter(
+  const items = mergeThread(thread.inbox.items, thread.sent.items, true).filter(
     // REL051-A34: a message with only a file shows too, as its file chip.
     ({ item }) =>
-      (item.text !== '' || (files !== undefined && item.files.length > 0)) && item.at >= cutoff,
+      (item.text !== '' ||
+        item.ask !== undefined ||
+        (files !== undefined && item.files.length > 0)) &&
+      item.at >= cutoff,
   );
+  const actions = removed ? undefined : agree;
+  // D-160: one live ask per source message: your words that already wait or agreed offer no second.
+  const asked = new Set(
+    items
+      .filter(({ item, out }) => out && item.ask !== undefined && askLive(item.ask))
+      .map(({ item }) => item.ask?.untrusted?.statement ?? item.text),
+  );
+  // 04 §3.4 "Caps": their open asks beyond the first 5 are listed without Confirm.
+  const openAsks = items
+    .filter(
+      ({ item, out }) => !out && item.ask?.side === 'confirmer' && item.ask.state === 'waiting',
+    )
+    .map(({ item }) => item.id);
+  const capped = new Set(openAsks.slice(ASKS_SHOWN));
+  const firstCapped = openAsks[ASKS_SHOWN];
   const timeline = [
     ...items.map((row) => ({ at: row.item.at, row, event: undefined })),
     ...terms
@@ -440,9 +472,46 @@ export function Conversation({
               );
             }
             const { item, out } = row;
+            const theirAsk = !out && item.ask?.side === 'confirmer' ? item.ask : undefined;
+            const myAsk = out && item.ask?.side === 'asker' ? item.ask : undefined;
+            if (theirAsk !== undefined) {
+              return (
+                <li
+                  key={`i-${item.id}`}
+                  id={`msg-${item.id}`}
+                  data-msg-id={item.id}
+                  className="hm-msg hm-c is-in hm-ask"
+                >
+                  <span className="hm-msg-who">
+                    {fmt(S.theirAi, { name })} · {shortTime(item.at)}
+                  </span>
+                  {item.id === firstCapped ? (
+                    <p className="al-text-body-sm al-muted">
+                      {AG.more(openAsks.length - ASKS_SHOWN, name)}
+                    </p>
+                  ) : null}
+                  <AgreeCard
+                    envelopeId={item.id}
+                    ask={theirAsk}
+                    name={name}
+                    agree={actions}
+                    capped={capped.has(item.id)}
+                  />
+                </li>
+              );
+            }
+            const canAsk =
+              out &&
+              myAsk === undefined &&
+              actions !== undefined &&
+              item.status === 'sent' &&
+              statementFits(item.text) &&
+              !asked.has(item.text);
             return (
               <li
                 key={`${out ? 'o' : 'i'}-${item.id}`}
+                id={`msg-${item.id}`}
+                data-msg-id={item.id}
                 // UI-REFRESH-k: what another party wrote never moves in; your AI's words may.
                 className={out ? 'hm-msg hm-c is-out al-reveal' : 'hm-msg hm-c is-in'}
               >
@@ -468,6 +537,18 @@ export function Conversation({
                         {item.text}
                       </div>
                     )}
+                    {/* A standalone ask (no message text): its stored statement once. In the
+                        own-words frame "Your ask" only when you typed it in the app; an ask your
+                        AI prepared (even one you approved) keeps the untrusted frame (I-5). */}
+                    {item.text === '' && myAsk?.untrusted?.statement !== undefined ? (
+                      myAsk.preparedBy === 'you' ? (
+                        <OwnAsk statement={myAsk.untrusted.statement} />
+                      ) : (
+                        <UntrustedContent from={ours} kind="offer">
+                          {myAsk.untrusted.statement}
+                        </UntrustedContent>
+                      )
+                    ) : null}
                   </>
                 ) : (
                   <>
@@ -487,14 +568,28 @@ export function Conversation({
                 <div className="hm-msg-actions hm-f">
                   {out ? <Delivery item={item} name={name} removed={removed} /> : null}
                   <ReceivedAgain item={item} out={out} />
+                  {item.proof && myAsk === undefined ? <MessageProof /> : null}
                   {item.text === '' ? null : <CopyText text={item.text} />}
+                  {canAsk && actions !== undefined ? (
+                    <AskButton messageId={item.id} name={name} agree={actions} />
+                  ) : null}
                 </div>
+                {myAsk === undefined ? null : (
+                  <AskStatus
+                    envelopeId={item.id}
+                    ask={myAsk}
+                    name={name}
+                    text={item.text}
+                    agree={actions}
+                  />
+                )}
                 {pro ? <Details item={item} out={out} agent={agent} name={name} /> : null}
               </li>
             );
           })}
         </ol>
       )}
+      {actions === undefined ? null : <ComposerAsk name={name} agree={actions} />}
       <p className="hm-note al-text-body-sm">{fmt(S.encrypted, { name })}</p>
       <p className="hm-note al-text-body-sm">{composer ? S.attachHint : S.replyHint}</p>
     </div>

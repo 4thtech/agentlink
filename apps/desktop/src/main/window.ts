@@ -201,7 +201,7 @@ export class MainWindow {
     if (!this.#loaded || !this.#ok || this.#page !== 'session') return null;
     try {
       const next = new URL(url);
-      if (next.pathname !== '/' || !/^#person=0x[0-9a-f]{40}(?:&files)?$/.test(next.hash)) {
+      if (next.pathname !== '/' || !/^#person=0x[0-9a-f]{40}(?:&files|&ask)?$/.test(next.hash)) {
         return null;
       }
       const current = new URL(window.webContents.getURL());

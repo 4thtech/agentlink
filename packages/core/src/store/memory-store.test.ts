@@ -92,6 +92,11 @@ describe('MemoryStore: schema (07 §3, §3.1–§3.5)', () => {
         'commitment_parts',
         // NET-STATS (08 §1 Message network, schema 23): per-server counters only.
         'relay_stats',
+        // AGREE-NODE (D-160; 07 §3.5, schema 25): waiting-for-credits marks and who withdrew.
+        'ask_credit_waits',
+        'ask_withdrawals',
+        // Wave B audit F1: who prepared or dismissed a pending ask.
+        'ask_requests',
       ].sort(),
     );
     for (const name of TABLE_NAMES) {

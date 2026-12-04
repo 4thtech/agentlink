@@ -4,13 +4,16 @@
 // - `readTopUp`: where the agent can be paid. On a top-up chain (Gnosis Chiado only for now, D-123:
 //   its fee asset is native xDAI, which is also what pays the network cost) the agent's own address
 //   receives xDAI by a plain transfer; this reads what the account holds, how much of it can become
-//   credits once the gas reserve is kept, and the credits it can withdraw. Any other testnet is
+//   credits once the gas reserve is kept, and the credits it can withdraw, with the price of one
+//   proof and the least that becomes credits at once, both from the chain's own quote (CHIADO-ON;
+//   never a fixed amount: the campaign-2 Chiado fee is 0.001 xDAI). Any other testnet is
 //   "coming soon" (Base Sepolia waits for the gasless top-up, M1-3c). A mainnet is never listed.
 //   Reads only: no key is used and direct mode is never asked for.
 // - `addReceivedFunds`: after a fresh owner-signed `credits.deposit` (owner presence, 04 §2.5), the
 //   agent's own `deposit{value}(address(0), amount)` on that chain, signed by its KeyStore (M1-4c-b)
-//   and paid for from the same account. The amount is exactly the signed one, and the gas reserve
-//   always stays: `amount + reserve <= balance`, or nothing is sent.
+//   and paid for from the same account. The amount is exactly the signed one, at least the minimum
+//   read fresh from the chain quote, and the gas reserve always stays: `amount + reserve <= balance`,
+//   or nothing is sent.
 // - `withdrawCredits`: after a fresh owner-signed `credits.withdraw`, `withdraw(token, amount, to)`
 //   with `to` the agent's own account, the only recipient allowed until the owner-signed recipient
 //   grant exists (IR-M1-4c-b-1 M-1; the KeyStore refuses any other recipient too).
@@ -36,8 +39,15 @@ export const TOP_UP_CHAIN_IDS: readonly number[] = Object.freeze([10200]);
  */
 export const TOP_UP_GAS_RESERVE_WEI = 10n ** 16n;
 
-/** The least that is turned into credits at once: 0.1 xDAI, the price of one proof. */
-export const TOP_UP_MIN_WEI = 10n ** 17n;
+/**
+ * The least that is turned into credits at once: the price of one proof, the vault's NOTARIZE quote
+ * read from the chain (CHIADO-ON). The native deposit has no on-chain floor (`minGaslessDeposit`
+ * applies to the gasless path only, 12 §4.1), so this keeps a deposit from adding less than one
+ * proof. It follows the chain: 0.001 xDAI on the campaign-2 Chiado contracts.
+ */
+export function topUpMinimum(proofFee: bigint): bigint {
+  return proofFee;
+}
 
 /** How long a send waits for inclusion before it answers `pending` (within one HTTP request). */
 const DEFAULT_POLL: PollOptions = Object.freeze({ pollMs: 2_000, waitMs: 20_000 });
@@ -70,6 +80,12 @@ export type TopUpChain =
       readonly addable: TopUpAmount;
       /** The agent's credits in that token, which it can withdraw. */
       readonly credits: TopUpAmount;
+      /** The price of one proof on this chain, from the vault's quote. */
+      readonly pricePerProof: TopUpAmount;
+      /** The least that becomes credits at once (`topUpMinimum`). */
+      readonly minimum: TopUpAmount;
+      /** What always stays in the account for later network fees (`TOP_UP_GAS_RESERVE_WEI`). */
+      readonly reserve: TopUpAmount;
     };
 
 export type TopUpView =
@@ -127,20 +143,25 @@ function nativeToken(platform: ProofsPlatform, chain: ProofChain) {
     .find((o) => o.token.symbol === 'NATIVE' && o.token.address === null);
 }
 
-function amountOf(platform: ProofsPlatform, amount: bigint, decimals: number): TopUpAmount {
+function amountOf(
+  platform: ProofsPlatform,
+  amount: bigint,
+  decimals: number,
+  round: 'down' | 'up' = 'down',
+): TopUpAmount {
   let usd: string | null;
   try {
-    usd = platform.kit.tokenUnitsToUsd(amount, decimals, 'down');
+    usd = platform.kit.tokenUnitsToUsd(amount, decimals, round);
   } catch {
     usd = null;
   }
   return Object.freeze({ amount: amount.toString(), usd });
 }
 
-/** The addable part of `balance`: less the reserve, or 0 below the minimum. */
-const addableOf = (balance: bigint): bigint => {
+/** The addable part of `balance`: less the reserve, or 0 below `minimum`. */
+const addableOf = (balance: bigint, minimum: bigint): bigint => {
   const left = balance - TOP_UP_GAS_RESERVE_WEI;
-  return left >= TOP_UP_MIN_WEI ? left : 0n;
+  return left >= minimum ? left : 0n;
 };
 
 /** Where and how the agent can be paid, per testnet of the platform (reads only). */
@@ -160,19 +181,24 @@ export async function readTopUp(
           return Object.freeze({ ...head, method: 'coming_soon' as const });
         }
         try {
-          const [balance, credits] = await Promise.all([
+          const [balance, credits, fee] = await Promise.all([
             top.state.nativeBalance(agentId as Hex),
             top.state.creditsOf(agentId as Hex, native.vaultAddress as Hex),
+            top.state.proofFee(native.vaultAddress as Hex),
           ]);
           const decimals = native.token.decimals;
+          const minimum = topUpMinimum(fee);
           return Object.freeze({
             ...head,
             method: 'address' as const,
             available: true as const,
             token: 'NATIVE' as const,
             received: amountOf(platform, balance, decimals),
-            addable: amountOf(platform, addableOf(balance), decimals),
+            addable: amountOf(platform, addableOf(balance, minimum), decimals),
             credits: amountOf(platform, credits, decimals),
+            pricePerProof: amountOf(platform, fee, decimals, 'up'),
+            minimum: amountOf(platform, minimum, decimals, 'up'),
+            reserve: amountOf(platform, TOP_UP_GAS_RESERVE_WEI, decimals),
           });
         } catch {
           // Never the error's text: it could name an RPC URL (07 §6.1).
@@ -298,14 +324,19 @@ export async function addReceivedFunds(
 ): Promise<CreditsMoveResult> {
   const prepared = await prepare(deps, input, 'credits.deposit');
   if ('result' in prepared) return prepared.result;
-  const { platform, chain, agentId, amount } = prepared;
-  if (amount < TOP_UP_MIN_WEI) return refusedWith('below_minimum');
+  const { platform, chain, native, agentId, amount } = prepared;
   let balance: bigint;
+  let fee: bigint;
   try {
-    balance = await chain.state.nativeBalance(agentId);
+    // The minimum is read fresh from the chain quote, never a fixed amount (CHIADO-ON).
+    [balance, fee] = await Promise.all([
+      chain.state.nativeBalance(agentId),
+      chain.state.proofFee(native.vaultAddress as Hex),
+    ]);
   } catch {
     return failedWith('unavailable');
   }
+  if (amount < topUpMinimum(fee)) return refusedWith('below_minimum');
   // The gas reserve always stays in the account.
   if (amount + TOP_UP_GAS_RESERVE_WEI > balance) return refusedWith('amount_unavailable');
   const request = { token: 'NATIVE' as const, amount };

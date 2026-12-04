@@ -234,3 +234,66 @@ describe('NOTIFY-UPDATE-READY: an update ready to install is news, once', () => 
     expect(notifyMessages([{ kind: 'update', count: 2 }], NOTIFY_DEFAULTS, new Map())).toEqual([]);
   });
 });
+
+describe('AGREE-NOTIFY: ask alerts (D-160; 08 §1; I-5)', () => {
+  const ask = (
+    kind: 'confirm' | 'agreed' | 'declined' | 'withdrawn',
+    ref: string,
+    count: number,
+    at: number,
+    read = false,
+  ): NotificationItem => ({ id: `${kind}-${ref}`, kind, ref, count, at, read });
+
+  it('a new ask is news once; more asks in the same 10 minutes (same time) are not', () => {
+    const first = planAlerts(undefined, ids(0), src([]));
+    const next = planAlerts(first.baseline, ids(0), src([ask('confirm', A, 1, 100)]));
+    expect(next.news).toEqual([{ kind: 'confirm', count: 1, ref: A }]);
+    // The store coalesces: the count grows, the time stays inside the 10 minutes.
+    const more = planAlerts(next.baseline, ids(0), src([ask('confirm', A, 3, 100)]));
+    expect(more.news).toEqual([]);
+    // Read and unread again inside the window: still no second alert.
+    const reread = planAlerts(more.baseline, ids(0), src([ask('confirm', A, 3, 100, true)]));
+    expect(planAlerts(reread.baseline, ids(0), src([ask('confirm', A, 1, 100)])).news).toEqual([]);
+    // The store moved the time (10 minutes later): news, with the count waiting.
+    expect(planAlerts(more.baseline, ids(0), src([ask('confirm', A, 4, 800)])).news).toEqual([
+      { kind: 'confirm', count: 4, ref: A },
+    ]);
+  });
+
+  it('agreed, declined and withdrawn: news when new or moved', () => {
+    const first = planAlerts(undefined, ids(0), src([]));
+    const items = [
+      ask('agreed', A, 1, 100),
+      ask('declined', B, 1, 101),
+      ask('withdrawn', B, 1, 102),
+    ];
+    expect(planAlerts(first.baseline, ids(0), src(items)).news).toEqual([
+      { kind: 'agreed', count: 1, ref: A },
+      { kind: 'declined', count: 1, ref: B },
+      { kind: 'withdrawn', count: 1, ref: B },
+    ]);
+  });
+
+  it('the Approvals waiting switch governs asks (on by default); a name only with Show names', () => {
+    const news = [
+      { kind: 'confirm' as const, count: 2, ref: A },
+      { kind: 'agreed' as const, count: 1, ref: B },
+    ];
+    expect(notifyMessages(news, NOTIFY_DEFAULTS, new Map([[A, 'Marko']]))).toEqual([
+      { v: 1, type: 'notify', kind: 'confirm', count: 2, name: '', target: A },
+      { v: 1, type: 'notify', kind: 'agreed', count: 1, name: '', target: B },
+    ]);
+    expect(notifyMessages(news, { ...NOTIFY_DEFAULTS, approvals: false }, new Map())).toEqual([]);
+    const named = notifyMessages(
+      news,
+      { ...NOTIFY_DEFAULTS, showNames: true },
+      new Map([[A, 'Marko']]),
+    );
+    expect(named.map((m) => m.name)).toEqual(['Marko', '']);
+    for (const m of named) {
+      const encoded = encodeHostMessage(m);
+      expect(encoded).toBeDefined();
+      expect(parseHostMessage((encoded ?? '').trim())).toEqual(m);
+    }
+  });
+});

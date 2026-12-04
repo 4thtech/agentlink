@@ -17,6 +17,10 @@ import { FEE_VAULT_CLIENT_ABI, NOTARY_CLIENT_ABI } from './calls.js';
 import { ChainError } from './errors.js';
 import type { ReadClient } from './read-client.js';
 
+/** `FEE_TYPE_IDS.NOTARIZE` and `OFFICIAL_APP_ID` (fees/quote.ts), here without the import cycle. */
+export const NOTARIZE_FEE_TYPE = 0;
+export const OFFICIAL_APP: Hex = `0x${'0'.repeat(64)}`;
+
 const ZERO_ADDRESS = `0x${'0'.repeat(40)}`;
 
 /** `getRecord` as the client reads it; `null` only for the Notary's bare `RecordNotFound()` revert. */
@@ -77,6 +81,12 @@ export interface ChainState {
   /** The vault's `minGaslessDeposit(token)` (the gasless top-up floor, 05 §2.2). */
   minGaslessDeposit(token: Hex): Promise<bigint>;
   creditsOf(payer: Hex, token: Hex): Promise<bigint>;
+  /**
+   * The price of one proof in `token` base units (CHIADO-ON): the vault's NOTARIZE quote total for
+   * the official app (05 §2.2, 12 §4). A quote whose parts do not add up, with an integrator part,
+   * or of zero is ChainError `bad_answer`.
+   */
+  proofFee(token: Hex): Promise<bigint>;
   /** An ERC-20 fee token's `balanceOf(owner)`. */
   tokenBalance(token: Hex, owner: Hex): Promise<bigint>;
 }
@@ -275,5 +285,24 @@ export function createChainState(reader: {
         functionName: 'creditsOf',
         args: [payer, token],
       }),
+
+    async proofFee(token: Hex) {
+      const answer = await read<readonly [bigint, bigint, bigint]>({
+        address: vault,
+        abi: FEE_VAULT_CLIENT_ABI as Abi,
+        functionName: 'quote',
+        args: [NOTARIZE_FEE_TYPE, OFFICIAL_APP, token],
+      });
+      const [protocolPart, integratorPart, total] = Array.isArray(answer) ? answer : [];
+      if (
+        typeof protocolPart !== 'bigint' ||
+        integratorPart !== 0n ||
+        total !== protocolPart ||
+        total <= 0n
+      ) {
+        throw new ChainError('bad_answer');
+      }
+      return total;
+    },
   } satisfies ChainState);
 }

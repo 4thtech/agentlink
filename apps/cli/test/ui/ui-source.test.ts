@@ -175,6 +175,46 @@ describe('the local UI approval source (M1-11a)', () => {
     expect(view.details?.headline).toBe('Send a message');
   });
 
+  it("0.5.21 owner preview: the owner's own app ask is not listed as an approval; get() still reads it", async () => {
+    const w = await world();
+    const mine = await w.request({ to: 'Ana', text: 'mine' });
+    w.clock.t += 10;
+    const ai = await w.request({ to: 'Ben', text: 'from the AI' });
+    // core terms.ownerPreparedAsks names the owner's own pending ask (core tests cover the store).
+    const terms = Object.assign(Object.create(w.client.terms) as object, {
+      ownerPreparedAsks: () => Promise.resolve(new Set([mine.approvalId])),
+    });
+    const client = new Proxy(w.client, {
+      get(target, key) {
+        if (key === 'terms') return terms;
+        const value: unknown = Reflect.get(target, key, target);
+        return typeof value === 'function' ? (value as () => unknown).bind(target) : value;
+      },
+    });
+    const source = createUiApprovalSource({ ...w.agent, client }, { now: () => w.clock.t });
+    expect((await source.list()).map((v) => v.approvalId)).toEqual([ai.approvalId]);
+    expect((await source.get(mine.approvalId))?.approvalId).toBe(mine.approvalId);
+    // Unreadable: every request is listed (never hide one from the AI).
+    const broken = Object.assign(Object.create(w.client.terms) as object, {
+      ownerPreparedAsks: () => Promise.reject(new Error('x')),
+    });
+    const client2 = new Proxy(w.client, {
+      get(target, key) {
+        if (key === 'terms') return broken;
+        const value: unknown = Reflect.get(target, key, target);
+        return typeof value === 'function' ? (value as () => unknown).bind(target) : value;
+      },
+    });
+    const source2 = createUiApprovalSource(
+      { ...w.agent, client: client2 },
+      { now: () => w.clock.t },
+    );
+    expect((await source2.list()).map((v) => v.approvalId)).toEqual([
+      mine.approvalId,
+      ai.approvalId,
+    ]);
+  });
+
   it('M1-PAY-CONFIRM-b: says which requests cost credits (`paid`), from the stored action', async () => {
     const w = await world();
     const paid = await w.request();

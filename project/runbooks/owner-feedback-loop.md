@@ -30,6 +30,22 @@ The orchestrator (Opus) deploys the builders; Sonnet builds the fixes. The owner
 6. **Merge and release.** Arm auto-merge as in [RB-09](merge-and-release.md) step 4 (S2 and sensitive paths only after his "merge" in chat). Then the release follows his clicks: npm `latest` needs his approval; production deploys run through CI ([RB-10](deploy-and-verify.md)).
 7. Clean up: close the launcher's Terminal window, delete the test folders, release the board row ([RB-01](session-start-end.md)). There is no keychain item to remove: the harness never wrote one.
 
+## Agreement preview: two IDs and real test proofs (AGREE-PREVIEW)
+For the agreement flow ("Ask to confirm", D-160) the owner needs two IDs that already know each other and real test proofs. The harness launcher has a variant for it: [`e2e/preview/agree-preview.sh`](../../e2e/preview/agree-preview.sh) (runner: [`agree-preview.run.ts`](../../e2e/preview/agree-preview.run.ts); options and guards: [`options.ts`](../../e2e/preview/options.ts), tested in `e2e/test/preview-options.test.ts`).
+
+- **What it runs.** The same harness as step 2 (a fresh folder per start, keychain stand-in file, in-memory relay, no AI-app settings), with two paired owners, "Tali" and "Marko", in two visible browser windows (the passkey is the harness's own stand-in, no Touch ID prompt). Once they are paired, Tali's AI sends Marko one message ("Delivery on 15 Dec for €500."), so **Ask to confirm** on a sent message works as well as the composer's **Ask to confirm…**. With `--proofs testnet` the proof platform is the shipped one on the **test networks only**: Base Sepolia, plus Gnosis Chiado with `--chiado`. It uses the real test faucet and submitter: the first ask claims free test credits by itself (the sheet says "Getting free test credits…"), and an agreement records a real test proof. Messages never leave the Mac.
+- **Browser.** The script points Playwright at the browser already installed under the real user's cache (`~/Library/Caches/ms-playwright` on a Mac, `~/.cache/ms-playwright` elsewhere), worked out before HOME moves to the preview folder; a `PLAYWRIGHT_BROWSERS_PATH` you set yourself wins. Nothing else of the real home is read.
+- **Free test credits are limited** by the test faucet: one claim per ID a day, 3 claims per computer (IP address) per UTC day, 200 a day in all. Every start is a new ID, so the fourth start in one day gets "Free test credits are paused right now" until midnight UTC; use **Under the hood · Add test credits manually** then.
+- **One command, run by the owner** in his own Terminal, from the built copy of the branch (`pnpm --filter '@4thtech-io/agentlink...' build` and the local UI built; `pnpm install` done; `playwright` Chromium installed):
+
+  ```
+  cd <copy>/e2e && ./preview/agree-preview.sh --proofs testnet
+  ```
+
+  Options: `--chiado` (also Gnosis Chiado), `--names Tali,Marko` (the two names), `--proofs off` (default; no proofs). Ctrl+C or closing the window stops everything; delete the printed `agentlink-preview-*` folder afterwards.
+- **Guards (refused before anything starts).** `--proofs` other than `testnet` or `off` (so mainnet, or any other word); an unknown option (there is no flag for a custom endpoint); HOME or TMPDIR that is not a fresh `agentlink-preview-*` folder under the system temp folder (never the real home, inside it or above it, links are followed); `XDG_CONFIG_HOME`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME` or `AGENTLINK_HOME` pointing outside it (the script unsets them); any chain that is not Base Sepolia (84532) or Chiado (10200).
+- **Agents never start it.** It opens browser windows on his screen; he runs it. The plan's click script (agreement-flow plan section 5, phase 1) follows step 3.
+
 ## Verify
 - The owner's last message says the batch is good, and each feedback item has a click he performed.
 - Every preview ran through the harness launcher (keychain stand-in file, in-memory relay, fresh `HOME`), so neither the owner's real `~/.agentlink` nor his keychain items were touched. `security find-generic-password -s agentlink -a owner` shows the same item before and after (its modification date unchanged).

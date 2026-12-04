@@ -77,8 +77,12 @@ export interface SpendingChange {
   readonly new: string | null;
 }
 
-/** The fixed purpose keys a statement names (the sheet maps them to 11 §5 copy). */
-export type PayConfirmPurpose = 'proof' | 'limits_change';
+/**
+ * The fixed purpose keys a statement names (the sheet maps them to 11 §5 copy). `agreement` (0.5.21
+ * owner preview; 11 §5.16 "For: a proof of your agreement with {name}"): the proof of an Ask to
+ * confirm (`agentlink_propose_terms` with `recordWhenAccepted`), recorded once the contact confirms.
+ */
+export type PayConfirmPurpose = 'proof' | 'agreement' | 'limits_change';
 export type PayConfirmKind = 'proof' | 'proof_remember' | 'limits';
 
 /** What the sheet shows and the challenge binds (04 §2.5.3 rule 2). */
@@ -269,10 +273,32 @@ export function policySetSpendingChanges(
   }
 }
 
+/**
+ * True when the action names a counterparty: `context.counterparty` (a send or a proof), or a terms
+ * request's `context.scope.counterparty` (an ask, an offer or an accept with proof).
+ */
+export function hasPayCounterparty(action: unknown): boolean {
+  if (!isObject(action) || !isObject(action['context'])) return false;
+  const context = action['context'];
+  if (isObject(context['counterparty'])) return true;
+  const scope = context['scope'];
+  return isObject(scope) && isObject(scope['counterparty']);
+}
+
+/** An Ask to confirm (D-160): the statement ask whose proof is recorded once the contact confirms. */
+function isAgreementAsk(action: Record<string, unknown>): boolean {
+  const args = action['args'];
+  return (
+    action['tool'] === 'agentlink_propose_terms' &&
+    isObject(args) &&
+    args['recordWhenAccepted'] === true &&
+    typeof args['statement'] === 'string'
+  );
+}
+
 /** The counterparty name: a printable, bounded string exactly when the action has a counterparty. */
 function counterpartyName(action: Record<string, unknown>, name: unknown): string | null {
-  const context = action['context'] as Record<string, unknown>;
-  const has = isObject(context['counterparty']);
+  const has = hasPayCounterparty(action);
   if (!has) {
     if (name !== null) throw refuse('invalid');
     return null;
@@ -422,7 +448,7 @@ export function buildPayConfirmFlow(input: PayConfirmInput): PayConfirmFlow {
       v: PAY_CONFIRM_STATEMENT_VERSION,
       kind: 'proof',
       amountUsd: usd,
-      purpose: 'proof',
+      purpose: isAgreementAsk(action) && name !== null ? 'agreement' : 'proof',
       counterparty: name,
       changes: [],
     };

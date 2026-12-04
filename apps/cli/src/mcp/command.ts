@@ -49,6 +49,7 @@ import { readUiSettingsFile } from '../runtime/agent-dir.js';
 import { desktopAlertsOwner, osApprovalAlertsOn } from '../runtime/desktop-alerts-record.js';
 import { createOtherIdAlerts, type OtherIdAlerts } from '../runtime/other-id-alerts.js';
 import { cliVersion } from '../runtime/cli-version.js';
+import { freeCreditsClaimOf } from '../runtime/free-credits.js';
 import { cliPrefix } from '../runtime/cli-prefix.js';
 import { ownerKnownAbsent } from '../runtime/owner-on-machine.js';
 import { coreToolClient, type HandlerEnvironment, type ToolContext } from '@4thtech-io/mcp-tools';
@@ -361,7 +362,15 @@ export const mcpCommand = (version: string): CommandHandler => {
           // M1-11b-6: the app, and owner setup only while no owner exists anywhere.
           // M1-11s-a-d: the version the status bar's health read answers.
           const localUi = {
-            ...(await localUiOptions({ name: agent.name, client: agent.client })),
+            ...(await localUiOptions({
+              name: agent.name,
+              client: agent.client,
+              ...(agent.proofs === undefined ? {} : { proofs: agent.proofs }),
+              ...(() => {
+                const claim = freeCreditsClaimOf(agent.client, agent.proofs, agent.freeCredits);
+                return claim === undefined ? {} : { freeCredits: claim };
+              })(),
+            })),
             version,
           };
           setupWired = firstRunReady(localUi);
@@ -392,6 +401,12 @@ export const mcpCommand = (version: string): CommandHandler => {
     // M1-11b-8: the same check the server's own wiring makes, before any server starts, so a
     // machine with an owner starts nothing at all.
     firstRunAvailable: async (agent) =>
-      firstRunReady(await localUiOptions({ name: agent.name, client: agent.client })),
+      firstRunReady(
+        await localUiOptions({
+          name: agent.name,
+          client: agent.client,
+          ...(agent.proofs === undefined ? {} : { proofs: agent.proofs }),
+        }),
+      ),
   });
 };

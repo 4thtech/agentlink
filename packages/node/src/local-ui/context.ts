@@ -18,6 +18,7 @@ import {
   acceptInviteAction,
   decodeInviteLink,
   evaluate,
+  renderContactName,
   type AcceptInviteAction,
   type ConnectingContact,
   type CreatedInvite,
@@ -28,6 +29,13 @@ import {
 import type {
   ActivityEntry,
   AgentLinkClient,
+  AskState,
+  ProposeOptions,
+  ProposeTermsInput,
+  ProposeTermsResult,
+  RespondOptions,
+  RespondToTermsInput,
+  RespondToTermsResult,
   ContactView,
   Conversation,
   CreditsMoveResult,
@@ -59,7 +67,7 @@ import type {
   SentFileItem,
   TopUpView,
 } from '@4thtech-io/core';
-import type { JsonObject } from '@4thtech-io/crypto';
+import type { JsonObject, JsonValue } from '@4thtech-io/crypto';
 import type { PreviewReadLimits, PreviewReadOutcome } from './read-preview.js';
 import type { ApprovalContext } from '../owner-approval.js';
 import type { AgentEpochKeys } from '../key-epoch.js';
@@ -126,6 +134,18 @@ export interface LocalUiOptions {
    * route is refused before the gesture.
    */
   readonly recoveryKit?: LocalUiRecoveryKitSource;
+  /**
+   * PROOF-LIST-DETAIL: the open agent's proof platform pack half (savePack, verify), for the Proofs
+   * page's Check proof and Save proof file. Absent: those routes answer `not_set_up`.
+   */
+  readonly proofs?: LocalUiProofPlatform;
+  /**
+   * AGREE-CREDITS (0.5.21 owner preview): the free test credits claim for the app's own ask, the
+   * same one the AI's first proof makes (mcp-tools free-credits.ts: testnets only, once per agent
+   * and vault, remembered in the agent's folder; the faucet's own limits apply). Only the chain ID
+   * of core's `needs_credits` route is passed. Absent: an ask without credits says so.
+   */
+  readonly freeCredits?: (chainId: number) => Promise<'added' | 'paused' | 'none'>;
 }
 
 /**
@@ -450,6 +470,16 @@ export interface LocalUiReadClient {
     prepareResume?(): Promise<PreparedOwnerAction>;
   };
   /**
+   * AGREE-NODE (D-160; 08 §1 "Ask to confirm"): the state of a statement ask by its offer envelope
+   * (core `terms.askState`): fixed values and IDs only, never the statement (I-5). Read-only.
+   * Optional so that page fakes without it stay valid; the server always sets it.
+   */
+  readonly asks?: {
+    state(envelopeId: string): Promise<AskState | undefined>;
+    /** The stored statement of that ask (core `terms.askStatement`): untrusted content (I-5). */
+    statement?(envelopeId: string): Promise<string | undefined>;
+  };
+  /**
    * W4-RENAME-REACHES-CONTACTS (D-141; 07 §3 "Former name", 08 §1): the page showed a contact's
    * "{new} (was {old})" note, so core stops showing it (core `contacts.markNameChangeSeen`). Display
    * state only: nothing is decided from it, nothing is signed. Nothing else of the contact book.
@@ -517,6 +547,11 @@ export function readOnlyClient(client: AgentLinkClient): LocalUiReadClient {
       topUp: () => client.proofs.receiveOptions(),
     }),
     listActivity: (query) => client.activity.list(query),
+    // AGREE-NODE: the per-message ask state (read only; fixed values).
+    asks: Object.freeze({
+      state: (envelopeId: string) => client.terms.askState(envelopeId),
+      statement: (envelopeId: string) => client.terms.askStatement(envelopeId),
+    }),
     // MSG-FILES-IO-c: the Messages reads only.
     messages: Object.freeze({
       conversations: () => client.messages.conversations(),
@@ -612,6 +647,58 @@ export interface LocalUiFileSavePort {
 export function fileSavePort(client: AgentLinkClient): LocalUiFileSavePort {
   return Object.freeze<LocalUiFileSavePort>({
     save: (signed) => client.saveReceivedFile(signed),
+  });
+}
+
+/** PROOF-LIST-DETAIL: how the platform saved a pack (mcp-tools PackSaveOutcome, structurally). */
+export type LocalUiPackSaveOutcome =
+  | { readonly ok: true; readonly savedTo: string }
+  | { readonly ok: false; readonly reason: 'rules' | 'folder' };
+
+/** PROOF-LIST-DETAIL: the verifier's verdict, the part the route reads (mcp-tools PackCheck). */
+export type LocalUiPackCheck =
+  | { readonly valid: false; readonly verdict: 'failed'; readonly reason: string }
+  | { readonly valid: true; readonly verdict: 'verified' | 'record_only' };
+
+/**
+ * PROOF-LIST-DETAIL: the proof platform's pack half the CLI wires in
+ * (apps/cli/src/runtime/proofs.ts, the same `savePack` and `verify` the MCP tools use): `savePack`
+ * writes a new 0600 file into the given folder after realpath, never overwriting or following a link; `verify` is the chain
+ * package's 07 §8 verifier against the shipped chains' known Notary only.
+ */
+export interface LocalUiProofPlatform {
+  savePack(exportFolder: string, recordId: string, json: string): Promise<LocalUiPackSaveOutcome>;
+  verify(pack: Readonly<Record<string, unknown>>): Promise<LocalUiPackCheck>;
+}
+
+/**
+ * PROOF-LIST-DETAIL (07 §8; 06 §2.4 `agentlink_export_proof_pack` default): the Proofs page's Check
+ * proof and Save proof file. `exportPack` is core's `exportProofPack` for one own record with no
+ * content key, no recipient and no device receipt (the default pack, which needs no approval); it
+ * is never called with anything else. `savePack` writes into the verified rules'
+ * `proofs.exportFolder` only (nothing under fail-closed rules). Nothing else of the client.
+ */
+export interface LocalUiProofPackPort {
+  exportPack(recordId: string): ReturnType<AgentLinkClient['exportProofPack']>;
+  savePack(recordId: string, json: string): Promise<LocalUiPackSaveOutcome>;
+  verify(pack: Readonly<Record<string, unknown>>): Promise<LocalUiPackCheck>;
+}
+
+/** The pack port over `client` and the platform (a fresh frozen object). */
+export function proofPackPort(
+  client: AgentLinkClient,
+  platform: LocalUiProofPlatform,
+): LocalUiProofPackPort {
+  return Object.freeze<LocalUiProofPackPort>({
+    exportPack: (recordId) => client.exportProofPack({ recordId, includeRecipient: false }),
+    async savePack(recordId, json) {
+      // As the MCP tool: the folder comes from the verified rules only (06 §3), none under
+      // fail-closed.
+      const effective = await client.ownerActions.loadPolicy();
+      if (effective.mode === 'fail_closed') return { ok: false, reason: 'rules' };
+      return platform.savePack(effective.policy.proofs.exportFolder, recordId, json);
+    },
+    verify: (pack) => platform.verify(pack),
   });
 }
 
@@ -866,7 +953,149 @@ export function inviteAcceptPort(client: AgentLinkClient): LocalUiInviteAcceptPo
   });
 }
 
+/** AGREE-NODE: one live pending request, as the approval page source re-reads it. */
+export interface LocalUiTermsPending {
+  /** The stored action, parsed strictly by core; the route recomputes its digest. */
+  readonly action: JsonValue;
+  /** The digest stored with the request (04 §3.4.1). */
+  readonly storedDigest: string;
+  readonly commitment: boolean;
+  readonly summary: string;
+  /** Unix seconds. */
+  readonly expiresAt: number;
+}
+
+/**
+ * AGREE-NODE (D-160 "Ask to confirm"; 08 §1): what the terms routes (api/terms.ts) may call, for those
+ * routes only. `propose` and `respond` are core's own calls (the same ones the MCP tools make, with
+ * the same checks and caps): without an `approvalId` they only create the one pending request, and
+ * with one they run only a request the owner signed and core applied (I-4). `respond` with
+ * `{by: 'owner'}` only labels a withdraw for Activity. The reads open and re-verify stored rows and
+ * authorise nothing. Never the store, the KeyStore or a signer.
+ */
+export interface LocalUiTermsPort {
+  /** `by: 'owner'` from the app's ask and change only (Wave B audit F1; never an MCP tool, I-4). */
+  propose(input: ProposeTermsInput, options?: ProposeOptions): Promise<ProposeTermsResult>;
+  /**
+   * Wave B audit F1: dismisses one pending statement ask (core `terms.dismissAsk`), for Cancel;
+   * Wave C audit C3: also an approved ask never sent (every part unclaimed).
+   * Takes authority away only; signs nothing.
+   */
+  dismiss(approvalId: string): Promise<'dismissed' | 'not_pending' | 'not_an_ask'>;
+  respond(input: RespondToTermsInput, options?: RespondOptions): Promise<RespondToTermsResult>;
+  /** A live pending request with its stored action and digest; undefined when not pending. */
+  pending(approvalId: string): Promise<LocalUiTermsPending | undefined>;
+  /** The stored action of any request (core `approvalService.storedAction`); read only. */
+  storedAction(approvalId: string): Promise<
+    | {
+        readonly tool: string;
+        readonly args: Readonly<Record<string, unknown>>;
+        readonly context: unknown;
+      }
+    | undefined
+  >;
+  /** The re-verified status of a request (core `approvalService.read`): `approved`, `pending`, … */
+  approvalStatus(approvalId: string): Promise<string>;
+  askState(envelopeId: string): Promise<AskState | undefined>;
+  /**
+   * Fable 0.5.21 L1: the owner's approved asks that were never sent (core `terms.unsentAsks`), each
+   * with its contact's shown name (null when the contact is gone). IDs and names only (I-5).
+   */
+  unsent(): Promise<readonly LocalUiUnsentAsk[]>;
+  /** The text of one message this ID sent to `contactId`, by its ID; undefined otherwise. */
+  sentText(contactId: string, messageId: string): Promise<string | undefined>;
+  /**
+   * AGREE-CREDITS: claims free test credits for a `needs_credits` route's chain (LocalUiOptions
+   * `freeCredits`); `none` when there is no claim here. Never throws.
+   */
+  freeCredits(chainId: number): Promise<'added' | 'paused' | 'none'>;
+}
+
+/** Fable 0.5.21 L1: one approved ask the app could not send (`POST /api/ui/terms/unsent`). */
+export interface LocalUiUnsentAsk {
+  readonly approvalId: string;
+  readonly contactId: string;
+  /** renderContactName of the contact (quoted, with its identity label); null when not a contact. */
+  readonly name: string | null;
+  /** Unix seconds: when the owner approved it. */
+  readonly at: number;
+}
+
+/** AGREE-NODE: at most this many Sent pages are read to find a message for "Ask to confirm". */
+const SENT_TEXT_PAGES = 10;
+
+/** The terms port over `client` and the approval source (a fresh frozen object of bound calls). */
+export function termsPort(
+  client: AgentLinkClient,
+  source: { get(approvalId: string): Promise<LocalUiTermsPending | undefined> },
+  claim?: (chainId: number) => Promise<'added' | 'paused' | 'none'>,
+): LocalUiTermsPort {
+  return Object.freeze<LocalUiTermsPort>({
+    async freeCredits(chainId) {
+      if (claim === undefined || !Number.isSafeInteger(chainId)) return 'none';
+      try {
+        const outcome = await claim(chainId);
+        return outcome === 'added' || outcome === 'paused' ? outcome : 'none';
+      } catch {
+        return 'none';
+      }
+    },
+    propose: (input, options) => client.proposeTerms(input, options),
+    dismiss: (approvalId) => client.terms.dismissAsk(approvalId),
+    respond: (input, options) => client.respondToTerms(input, options),
+    async pending(approvalId) {
+      const entry = await source.get(approvalId);
+      if (entry === undefined) return undefined;
+      return {
+        action: entry.action,
+        storedDigest: entry.storedDigest,
+        commitment: entry.commitment,
+        summary: entry.summary,
+        expiresAt: entry.expiresAt,
+      };
+    },
+    storedAction: (approvalId) => client.approvalService.storedAction(approvalId),
+    async approvalStatus(approvalId) {
+      return (await client.approvalService.read(approvalId)).status;
+    },
+    askState: (envelopeId) => client.terms.askState(envelopeId),
+    async unsent() {
+      const asks = await client.terms.unsentAsks();
+      if (asks.length === 0) return [];
+      const contacts = await client.contacts.list();
+      return asks.map((a) => {
+        const contact = contacts.find((c) => c.id === a.contactId);
+        return {
+          approvalId: a.approvalId,
+          contactId: a.contactId,
+          name: contact === undefined ? null : renderContactName(contact.display),
+          at: a.at,
+        };
+      });
+    },
+    async sentText(contactId, messageId) {
+      let cursor: string | undefined;
+      for (let page = 0; page < SENT_TEXT_PAGES; page += 1) {
+        const got = await client.messages.list(contactId, 'out', {
+          limit: 100,
+          ...(cursor === undefined ? {} : { cursor }),
+        });
+        const item = got.items.find((i) => i.id === messageId);
+        if (item !== undefined) return item.type === 'text' ? item.text : undefined;
+        if (got.nextCursor === undefined) return undefined;
+        cursor = got.nextCursor;
+      }
+      return undefined;
+    },
+  });
+}
+
 export interface LocalUiContext {
+  /**
+   * AGREE-NODE (D-160; 08 §1 "Ask to confirm"): core's terms calls for the terms routes only
+   * (api/terms.ts); absent when not set up.
+   */
+  readonly terms?: LocalUiTermsPort;
   /**
    * W4-SHELL-V2 (08 §1, proposed): the app host's UI settings (Under the hood, the section menu),
    * for api/ui-settings.ts only; absent outside the app host. Allowlisted booleans only.
@@ -908,6 +1137,11 @@ export interface LocalUiContext {
   ) => Promise<PreviewReadOutcome>;
   /** W4-FILES-SAVE: saving a received file, for the save owner route; undefined when not set up. */
   readonly fileSave?: LocalUiFileSavePort;
+  /**
+   * PROOF-LIST-DETAIL: Check proof and Save proof file (api/proofs.ts) only; absent when not set up
+   * or when the CLI wired no proof platform (LocalUiOptions `proofs`).
+   */
+  readonly proofPacks?: LocalUiProofPackPort;
   /**
    * UX2-d1: accepting an invite, for the accept owner route only; undefined when not set up. Its
    * pairing step runs only after core used an owner-signed, applied approval (I-4).

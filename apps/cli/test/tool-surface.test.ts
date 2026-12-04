@@ -366,6 +366,12 @@ describe('server instructions wording (M1-36h; 11 §5.1, I-5)', () => {
   it('say "public proof" and "adding proof", never "on-chain" or "notarization"', () => {
     expect(SERVER_INSTRUCTIONS).toMatch(/add a public proof when the user asks for it/);
     expect(SERVER_INSTRUCTIONS).toMatch(/Adding proof costs a small fee/);
+    // AGREE-INSTR (D-160): Ask to confirm in one sentence; the owner confirms in the app; the asker pays
+    // $0.10 only after the contact confirms; a decline is free. Plain words, no network or key talk in it.
+    expect(SERVER_INSTRUCTIONS).toMatch(
+      /ask the contact to confirm it with `agentlink_propose_terms` and a `statement`: you prepare it, the owner confirms in the AgentLink app, the asker pays about \$0\.10 only after the contact confirms, and a decline is free\./,
+    );
+    expect(SERVER_INSTRUCTIONS.match(/Ask to confirm|ask the contact to confirm/g)).toHaveLength(1);
     expect(SERVER_INSTRUCTIONS).not.toMatch(/on-chain|notari[sz]ation/i);
   });
 

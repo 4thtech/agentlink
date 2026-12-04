@@ -42,6 +42,22 @@ const WHAT: Readonly<Record<string, string>> = Object.freeze({
   agentlink_export_proof_pack: 'Export a proof with its document key',
 });
 
+/** D-160 (11 §5.16): an ask to confirm, not a firm offer. */
+const ASK_WHAT = 'Ask to confirm';
+const ASK_HEADLINE = (name: string): string => `Ask ${name} to confirm`;
+
+/** An `agentlink_propose_terms` ask to confirm (a statement recorded when they confirm; D-160). */
+export function isAskAction(action: JsonObject): boolean {
+  const args = action['args'];
+  if (typeof args !== 'object' || args === null || Array.isArray(args)) return false;
+  const a = args as JsonObject;
+  return (
+    action['tool'] === 'agentlink_propose_terms' &&
+    typeof a['statement'] === 'string' &&
+    a['recordWhenAccepted'] === true
+  );
+}
+
 /** Tools whose headline names the contact the action goes to ("Send a message to “Ana” (…)"). */
 const TO_CONTACT: ReadonlySet<string> = new Set([
   'agentlink_send',
@@ -177,18 +193,25 @@ export async function cardFacts(
   request: PendingRequest,
 ): Promise<CardFacts> {
   const tool = request.action['tool'];
-  const what = (typeof tool === 'string' ? WHAT[tool] : undefined) ?? OWNER_TEXT.unknownWhat;
+  const ask = isAskAction(request.action);
+  const what = ask
+    ? ASK_WHAT
+    : ((typeof tool === 'string' ? WHAT[tool] : undefined) ?? OWNER_TEXT.unknownWhat);
   const party = await contactLabel(client, request.action);
   const who = party.who;
   const cost = costOf(request.action);
   const summary = terminalOneLine(`${what} · ${who} · ${cost}`);
-  const terms = await termsCard(client, request, who);
+  const terms = await termsCard(client, request, who, cost === OWNER_TEXT.free ? undefined : cost);
   const content = await contentOf(client, request.action);
   return Object.freeze({
     content,
     who,
     what,
-    headline: headlineOf(tool, what, party),
+    headline: ask
+      ? party.name === undefined
+        ? what
+        : terminalOneLine(ASK_HEADLINE(party.name))
+      : headlineOf(tool, what, party),
     cost,
     expires: expiryOf(request.expiresAt),
     summary,
@@ -237,7 +260,10 @@ export function cardLines(request: PendingRequest, facts: CardFacts, index?: num
       ? undefined
       : Object.fromEntries(
           Object.entries(args).filter(
-            ([key]) => !hidden.includes(key) && !(terms?.ownTerms === true && key === 'terms'),
+            ([key]) =>
+              !hidden.includes(key) &&
+              !(terms?.ownTerms === true && key === 'terms') &&
+              !(terms?.ask === true && key === 'statement'),
           ),
         );
   if (toolName === 'agentlink_accept_invite') lines.push(facts.headline);

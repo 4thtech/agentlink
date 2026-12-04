@@ -66,7 +66,14 @@ export function parseTermsLines(lines: readonly string[]): TermsLines {
 }
 
 /** The summary on the card itself: what it does, and their terms (capped), as text. */
-export function TermsSummary({ lines }: { lines: readonly string[] }): ReactElement | null {
+export function TermsSummary({
+  lines,
+  label = S.theirTerms,
+}: {
+  lines: readonly string[];
+  /** The untrusted frame's label: their terms, or (an ask your AI prepared) your AI's words. */
+  label?: string;
+}): ReactElement | null {
   const t = parseTermsLines(lines);
   if (t.headline === undefined && t.theirs.length === 0) return null;
   const shown = t.theirs.slice(0, SUMMARY_LINES);
@@ -77,8 +84,8 @@ export function TermsSummary({ lines }: { lines: readonly string[] }): ReactElem
       )}
       {t.warning === undefined ? null : <p className="al-note">{t.warning}</p>}
       {shown.length === 0 ? null : (
-        <figure className="al-untrusted" role="group" aria-label={S.theirTerms}>
-          <figcaption className="al-untrusted-label">{S.theirTerms}</figcaption>
+        <figure className="al-untrusted" role="group" aria-label={label}>
+          <figcaption className="al-untrusted-label">{label}</figcaption>
           <ul className="al-untrusted-body al-terms-list">
             {shown.map((line, i) => (
               <li key={i}>
@@ -93,6 +100,14 @@ export function TermsSummary({ lines }: { lines: readonly string[] }): ReactElem
           ) : null}
         </figure>
       )}
+      {/* An ask to confirm: its cost line follows the statement (11 §5.16). */}
+      {label === S.theirTerms
+        ? null
+        : t.after.map((line, i) => (
+            <p key={i} className="al-approval-line al-text-body-sm">
+              {line}
+            </p>
+          ))}
     </div>
   );
 }
@@ -101,9 +116,12 @@ export function TermsSummary({ lines }: { lines: readonly string[] }): ReactElem
 export function TermsDetails({
   lines,
   showAdvanced,
+  label = S.theirTerms,
 }: {
   lines: readonly string[];
   showAdvanced: boolean;
+  /** The untrusted frame's label (see TermsSummary). */
+  label?: string;
 }): ReactElement {
   const t = parseTermsLines(lines);
   return (
@@ -111,8 +129,8 @@ export function TermsDetails({
       {t.headline === undefined ? null : <p>{t.headline}</p>}
       {t.warning === undefined ? null : <p>{t.warning}</p>}
       {t.theirs.length === 0 ? null : (
-        <figure className="al-untrusted" role="group" aria-label={S.theirTerms}>
-          <figcaption className="al-untrusted-label">{S.theirTerms}</figcaption>
+        <figure className="al-untrusted" role="group" aria-label={label}>
+          <figcaption className="al-untrusted-label">{label}</figcaption>
           <ul className="al-untrusted-body al-terms-list">
             {t.theirs.map((line, i) => (
               <li key={i}>

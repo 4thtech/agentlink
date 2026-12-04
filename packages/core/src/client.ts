@@ -83,6 +83,8 @@ import {
   type ProposeTermsInput,
   type ProposeTermsResult,
   type RecordLookup,
+  type RespondOptions,
+  type ProposeOptions,
   type RespondToTermsInput,
   type RespondToTermsResult,
 } from './terms-flow.js';
@@ -325,7 +327,12 @@ export class AgentLinkClient {
         countTx: countRateTx,
       },
       // M1-32: the negotiation chain runs on receive, from this agent's own store (04 §3.4).
-      terms: new TermsInbound(ctx, async () => (await this.identity.get())?.agentId),
+      terms: new TermsInbound(
+        ctx,
+        async () => (await this.identity.get())?.agentId,
+        // D-160 void rule 7: whether an offer had a record (late-bound, as for the terms service).
+        () => records ?? this.proofs,
+      ),
     });
     this.approvals = approvals;
     this.idempotency = new IdempotencyService(ctx);
@@ -759,22 +766,28 @@ export class AgentLinkClient {
    * Sends an `offer` (07 §2 `proposeTerms`; 06 §2.2a `agentlink_propose_terms`; M1-32): the core
    * fills `termsId`, `version`, `parties`, `previousTermsHash` and `termsHash` from its store.
    */
-  async proposeTerms(input: ProposeTermsInput): Promise<ProposeTermsResult> {
+  async proposeTerms(
+    input: ProposeTermsInput,
+    options?: ProposeOptions,
+  ): Promise<ProposeTermsResult> {
     await this.pause.assertRunning();
     // SEC-INVITE-CAPS: no terms with a contact the AI connected until the owner keeps it.
     if (typeof input.to === 'string') await this.contacts.assertKept(input.to);
-    return this.terms.propose(input);
+    return this.terms.propose(input, options);
   }
 
   /**
    * Answers an offer, or their accept of our offer (07 §2 `respondToTerms`; 06 §2.2a; M1-32):
    * `accept` is a commitment under one approval per agreement (04 §3.4.2).
    */
-  async respondToTerms(input: RespondToTermsInput): Promise<RespondToTermsResult> {
+  async respondToTerms(
+    input: RespondToTermsInput,
+    options?: RespondOptions,
+  ): Promise<RespondToTermsResult> {
     await this.pause.assertRunning();
     // SEC-INVITE-CAPS: no answer (accept, counter or decline) to a contact that waits for the owner.
     if (await this.#waitingOwnerOf(input.envelopeId)) throw waitingOwnerError();
-    const result = await this.terms.respond(input);
+    const result = await this.terms.respond(input, options);
     // An accept whose offer is already recorded: its ACCEPTED receipt is signed now, under the
     // same approval (07 §2.1 step 3; D-55). Never fails the call.
     if (result.status === 'ok') {

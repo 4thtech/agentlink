@@ -55,7 +55,8 @@ import type {
   Presence,
 } from './client.js';
 import { usePresenceMode, type PresenceMode } from '../contacts/presence-button.js';
-import { APPROVAL_ID } from './client.js';
+import { APPROVAL_ID, isAsk } from './client.js';
+import { UnsentAskActions } from './unsent.js';
 import { EARLIER_OWNER_CODE_HINT } from '../../strings.js';
 import { ForgotCodeLink } from '../start-over/forgot-link.js';
 import { normaliseBackupCode, UseCodeInstead } from '../first-run/backup-code.js';
@@ -261,7 +262,11 @@ export function ApprovalFacts({
             ))}
           </dl>
           {d.terms !== undefined && d.terms.length > 0 ? (
-            <TermsDetails lines={d.terms} showAdvanced={hood} />
+            <TermsDetails
+              lines={d.terms}
+              showAdvanced={hood}
+              {...(isAsk(item) ? { label: S.fromAi } : {})}
+            />
           ) : null}
           {d.content === undefined ? null : (
             <ContentBlock content={d.content} expanded={shown} onExpand={expand} />
@@ -314,7 +319,9 @@ export function CompactHead({ item }: { item: ApprovalItem }): ReactElement {
           : ` · ${d.who.trim() === '' ? S.aContact : d.who}`}
         {d === undefined ? null : <span className="al-muted">{` · ${d.cost}`}</span>}
       </p>
-      {d?.terms !== undefined && d.terms.length > 0 ? <TermsSummary lines={d.terms} /> : null}
+      {d?.terms !== undefined && d.terms.length > 0 ? (
+        <TermsSummary lines={d.terms} {...(isAsk(item) ? { label: S.fromAi } : {})} />
+      ) : null}
     </>
   );
 }
@@ -605,8 +612,13 @@ export function SingleApproval({
   const [actions, setActions] = useState(true);
   const [lines, setLines] = useState<readonly string[]>([]);
   const [paying, setPaying] = useState(false);
-  const [outcome, setOutcome] = useState<'approved' | 'denied' | undefined>(undefined);
+  const [outcome, setOutcome] = useState<'approved' | 'denied' | 'dismissed' | undefined>(
+    undefined,
+  );
   const [reviewing, setReviewing] = useState(false);
+  // Fable 0.5.21 L1: the app's send of an approved ask is in flight, or failed (Try again, Discard).
+  const [sending, setSending] = useState(false);
+  const [unsent, setUnsent] = useState(false);
   // SEC-CARD-FULLTEXT: a long content is shown once before Approve; content that could not be
   // shown is never approved (no Approve at all).
   const [contentShown, setContentShown] = useState(false);
@@ -618,7 +630,7 @@ export function SingleApproval({
   // UI-REFRESH-o-b / o-c: a decided card (approved or denied) leaves once the sheet (if any) is
   // closed and the hold is over. Only an applied answer sets `outcome`.
   const [present, setPresent] = useState(true);
-  const leaving = outcome !== undefined && !paying;
+  const leaving = outcome !== undefined && !paying && !sending && !unsent;
   useEffect(() => {
     if (!leaving) return undefined;
     const timer = setTimeout(() => setPresent(false), APPROVED_HOLD_MS);
@@ -627,7 +639,14 @@ export function SingleApproval({
   const row = useRowPresence<HTMLDivElement>(present, {
     onGone: () =>
       onLeft?.(
-        fmt(outcome === 'denied' ? S.deniedLine : S.approvedLine, { summary: item.summary }),
+        fmt(
+          outcome === 'denied'
+            ? S.deniedLine
+            : outcome === 'dismissed'
+              ? S.dismissedLine
+              : S.approvedLine,
+          { summary: item.summary },
+        ),
       ),
   });
 
@@ -700,6 +719,28 @@ export function SingleApproval({
     setStep(decision);
   };
 
+  // D-160 (Wave B audit F1): an ask to confirm the AI prepared can be dismissed without presence:
+  // it only takes authority away (`/api/ui/terms/cancel`); nothing is sent or charged.
+  const dismissable = client.dismissAsk !== undefined && isAsk(item);
+  const dismiss = async (): Promise<void> => {
+    if (flight.current || client.dismissAsk === undefined) return;
+    flight.current = true;
+    setActions(false);
+    try {
+      const a = await client.dismissAsk(item.approvalId);
+      if (a === 'cancelled' || a === 'not_pending') {
+        setOutcome('dismissed');
+        onDecided?.();
+        say(a === 'cancelled' ? S.dismissed : S.dismissGone);
+      } else {
+        say(S.dismissFailed);
+        setActions(true);
+      }
+    } finally {
+      flight.current = false;
+    }
+  };
+
   const full = (
     <>
       <ApprovalFacts item={item} expanded={contentShown} onExpand={() => setContentShown(true)} />
@@ -750,11 +791,23 @@ export function SingleApproval({
                   {reviewing ? S.hideReview : S.review}
                 </Button>
               ) : null}
+              {dismissable ? (
+                <Button variant="ghost" size="lg" onClick={() => void dismiss()}>
+                  {S.dismiss}
+                </Button>
+              ) : null}
               {proof !== undefined ? <UseCodeInstead onClick={() => setCodeMode(true)} /> : null}
             </div>
           ) : null}
           {outcome === 'approved' ? <ApprovedMoment /> : null}
           <Statuses lines={lines} />
+          {unsent ? (
+            <UnsentAskActions
+              approvalId={item.approvalId}
+              client={client}
+              onSettled={() => setUnsent(false)}
+            />
+          ) : null}
           {step === undefined ? null : (
             <CodeStep
               codeSubmit={step === 'approve' ? S.confirmApproval : S.confirmDenial}
@@ -806,6 +859,19 @@ export function SingleApproval({
               setOutcome('approved');
               say(S.approved);
               onDecided?.();
+              // D-160 (AGREE-E2E f): an ask the AI prepared is sent by the app once the owner
+              // approved it; the AI never needs to call again.
+              // Fable 0.5.21 L1: when that fails, the card stays with Try again and Discard.
+              if (isAsk(item) && client.sendAsk !== undefined) {
+                setSending(true);
+                void client.sendAsk(item.approvalId).then((sent) => {
+                  setSending(false);
+                  if (sent !== 'sent') {
+                    say(S.askNotSent);
+                    setUnsent(true);
+                  }
+                });
+              }
             }}
             onClose={() => setPaying(false)}
           />

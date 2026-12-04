@@ -354,6 +354,23 @@ function hostileEntries(rand: () => number): unknown[] {
     { kind: 'app_disconnected', id: h(), at: 1, app: maybe('codex') },
     { kind: 'backup_saved', id: h(), at: 1, folder: h(), names: [h()] },
     { kind: 'restore_guard', id: h(), at: 1, reason: maybe('restore'), until: 86_401 },
+    {
+      kind: 'ask_withdrawn',
+      id: h(),
+      at: 1,
+      contactId: maybe(CONTACT),
+      by: maybe('owner'),
+      text: h(),
+    },
+    {
+      kind: 'ask_dismissed',
+      id: h(),
+      at: 1,
+      contactId: maybe(CONTACT),
+      preparedBy: maybe('ai'),
+      reason: maybe('replaced'),
+      text: h(),
+    },
     { kind: h(), id: h(), at: 1, text: h() },
   ];
 }
@@ -399,6 +416,8 @@ const FIELDS: Readonly<Record<string, readonly string[]>> = {
   app_disconnected: ['kind', 'at', 'app'],
   backup_saved: ['kind', 'at'],
   restore_guard: ['kind', 'at', 'reason', 'until'],
+  ask_withdrawn: ['kind', 'at', 'contactId', 'by'],
+  ask_dismissed: ['kind', 'at', 'contactId', 'preparedBy', 'reason'],
 };
 
 describe('GET /api/ui/activity: the restore entry (RESTORE-TRACES)', () => {
@@ -413,6 +432,46 @@ describe('GET /api/ui/activity: the restore entry (RESTORE-TRACES)', () => {
       { kind: 'restore_guard', at: 5, reason: 'restore', until: 86_405 },
       { kind: 'restore_guard', at: 6, reason: 'update', until: 86_406 },
       { kind: 'restore_guard', at: 8, reason: 'restore' },
+    ]);
+  });
+});
+
+// AGREE-NODE (D-160; Owner decision, 2026-12-03): Activity names who withdrew an ask.
+describe('GET /api/ui/activity: a withdrawn ask (AGREE-NODE)', () => {
+  it('sends the contact reference and who withdrew it: you or your AI; never text', async () => {
+    const items = await call([
+      { kind: 'ask_withdrawn', id: 'ask_withdrawn:a', at: 5, contactId: CONTACT, by: 'owner' },
+      { kind: 'ask_withdrawn', id: 'ask_withdrawn:b', at: 6, contactId: CONTACT, by: 'ai' },
+      { kind: 'ask_withdrawn', id: 'ask_withdrawn:c', at: 7, contactId: CONTACT, by: 'someone' },
+      { kind: 'ask_withdrawn', id: 'ask_withdrawn:d', at: 8, contactId: 'Marko', by: 'owner' },
+    ]);
+    expect(items).toEqual([
+      { kind: 'ask_withdrawn', at: 5, contactId: CONTACT, by: 'you' },
+      { kind: 'ask_withdrawn', at: 6, contactId: CONTACT, by: 'ai' },
+    ]);
+  });
+});
+
+// Wave B audit F1: Activity names who prepared a pending ask the owner dismissed, and why.
+describe('GET /api/ui/activity: a dismissed ask (Wave B audit F1)', () => {
+  it('sends the contact reference, who prepared it (you or your AI) and why; never text', async () => {
+    const at = (n: number, extra: Record<string, unknown>) => ({
+      kind: 'ask_dismissed',
+      id: `ask_dismissed:${String(n)}`,
+      at: n,
+      contactId: CONTACT,
+      ...extra,
+    });
+    const items = await call([
+      at(5, { preparedBy: 'ai', reason: 'replaced' }),
+      at(6, { preparedBy: 'owner', reason: 'cancelled' }),
+      at(7, { preparedBy: 'someone', reason: 'cancelled' }),
+      at(8, { preparedBy: 'ai', reason: 'deleted' }),
+      at(9, { preparedBy: 'ai', reason: 'cancelled', contactId: 'Marko' }),
+    ] as never);
+    expect(items).toEqual([
+      { kind: 'ask_dismissed', at: 5, contactId: CONTACT, preparedBy: 'ai', reason: 'replaced' },
+      { kind: 'ask_dismissed', at: 6, contactId: CONTACT, preparedBy: 'you', reason: 'cancelled' },
     ]);
   });
 });

@@ -273,6 +273,19 @@ describe('the default registry: one stub per page (M1-11s-b)', () => {
       '/api/ui/network/progress',
       // NET-ANNOUNCE-OPTOUT: the opt-out on its own (api/network-announce.test.ts).
       '/api/ui/network/announce',
+      // AGREE-NODE (D-160): Ask to confirm (api/terms.test.ts, terms-server.test.ts).
+      '/api/ui/terms/ask',
+      '/api/ui/terms/change',
+      '/api/ui/terms/review',
+      '/api/ui/terms/send',
+      '/api/ui/terms/decline',
+      '/api/ui/terms/withdraw',
+      '/api/ui/terms/cancel',
+      '/api/ui/terms/unsent',
+      '/api/ui/terms/confirm',
+      // PROOF-LIST-DETAIL: Check proof and Save proof file (api/proofs-detail.test.ts).
+      '/api/ui/proofs/:id/verify',
+      '/api/ui/proofs/:id/export',
     ]);
     const registry = createLocalUiRoutes();
     // M1-11b-1: the first-run page has its real status route (api/first-run.test.ts).

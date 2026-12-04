@@ -45,6 +45,7 @@ import {
 import { open, type CoreContext } from './context.js';
 import { CoreError } from './errors.js';
 import type { StoreTx } from './store/store.js';
+import { acceptStored, voidAnsweringScopesTx, voidDeferredRecordsTx } from './terms-statement.js';
 
 /** The payload types that carry `terms` (04 §3.4). */
 export const TERMS_PAYLOAD_TYPES = Object.freeze(['offer', 'accept', 'reject'] as const);
@@ -368,6 +369,13 @@ export type TermsAdmission =
       effectTx(tx: StoreTx, now: number): void;
     };
 
+/** The verified records this agent knows (terms-flow `RecordLookup`), for void rule 7. */
+export interface InboundRecordLookup {
+  recordOf(
+    envelopeHash: string,
+  ): Promise<{ readonly kind: 'OFFER' | 'ACCEPT'; readonly signer: string } | undefined>;
+}
+
 /** The receive-side hook the envelope pipeline calls for `offer`, `accept` and `reject`. */
 export interface TermsInboundHook {
   admit(input: TermsInboundInput): Promise<TermsAdmission>;
@@ -402,10 +410,87 @@ export function voidPendingScopesTx(tx: StoreTx, answered: readonly string[], no
 export class TermsInbound implements TermsInboundHook {
   readonly #ctx: CoreContext;
   readonly #self: () => Promise<string | undefined>;
+  readonly #records: () => InboundRecordLookup | undefined;
 
-  constructor(ctx: CoreContext, self: () => Promise<string | undefined>) {
+  constructor(
+    ctx: CoreContext,
+    self: () => Promise<string | undefined>,
+    records: () => InboundRecordLookup | undefined = () => undefined,
+  ) {
     this.#ctx = ctx;
     this.#self = self;
+    this.#records = records;
+  }
+
+  /** Whether the contact's OFFER record of its offer is known (void rule 7: receipts survive it). */
+  async #recorded(offer: TermsRecord): Promise<boolean> {
+    try {
+      const known = await this.#records()?.recordOf(offer.envelopeHash);
+      return known?.kind === 'OFFER' && known.signer === offer.sender;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Void rules 7 and 8 (D-160; 04 §3.4.2) for one inbound record, decided on the snapshot and run in
+   * the transaction that stores it (its checkTx guarantees the snapshot is current there):
+   * - their Decline of our offer, or a newer version from them: the deferred Record of our
+   *   statement asks on the lower or declined offer, while unclaimed and not locked by a valid
+   *   accept (rule 8);
+   * - their withdraw of their own offer: our scopes answering it (rule 7, TERMS_WITHDRAWN), and our
+   *   unused receipt part (3) after an accept of an offer that had no record;
+   * - a newer version from them after we accepted an unrecorded earlier one: that receipt part.
+   */
+  async #statementEffects(
+    record: TermsRecord,
+    n: Negotiation | undefined,
+    byEnvelope: ReadonlyMap<string, { readonly record: TermsRecord }>,
+  ): Promise<((tx: StoreTx, now: number) => void)[]> {
+    const out: ((tx: StoreTx, now: number) => void)[] = [];
+    if (record.type === 'reject' && record.replyTo !== null) {
+      const answered = byEnvelope.get(record.replyTo)?.record;
+      if (answered?.type === 'offer' && answered.direction === 'out') {
+        const locked = acceptStored(n, answered);
+        out.push((tx, now) => {
+          voidDeferredRecordsTx(tx, [{ envelopeId: answered.envelopeId, locked }], 'void', now);
+        });
+      } else if (answered?.type === 'offer' && answered.direction === 'in') {
+        // D-160 (5), 04 §3.4.2 void rule 7: "an offer that had no record when the accept was sent"
+        // is approximated by "no record of it is known now". A current asker never records after
+        // its own withdraw (its Record part is void in the same transaction) and never sends this
+        // reject while its deferred Record is live (a path-(b) reject of a stored accept is
+        // refused). So the two differ only for an older or modified asker that records and then
+        // sends a reject before we learn of the record: it loses only its own receipt from us.
+        const voidReceipt = !(await this.#recorded(answered));
+        out.push((tx, now) => {
+          voidAnsweringScopesTx(tx, answered.envelopeId, voidReceipt, now);
+        });
+      }
+    }
+    if (record.type === 'offer') {
+      const lower = (n?.records ?? []).filter(
+        (r) => r.type === 'offer' && r.terms.version < record.terms.version,
+      );
+      const own = lower
+        .filter((r) => r.direction === 'out')
+        .map((r) => ({ envelopeId: r.envelopeId, locked: acceptStored(n, r) }));
+      if (own.length > 0) {
+        out.push((tx, now) => {
+          voidDeferredRecordsTx(tx, own, 'superseded', now);
+        });
+      }
+      for (const theirs of lower.filter((r) => r.direction === 'in')) {
+        const accepted = (n?.records ?? []).some(
+          (r) => r.direction === 'out' && r.type === 'accept' && r.replyTo === theirs.envelopeId,
+        );
+        if (!accepted || (await this.#recorded(theirs))) continue;
+        out.push((tx, now) => {
+          voidAnsweringScopesTx(tx, theirs.envelopeId, true, now, true);
+        });
+      }
+    }
+    return out;
   }
 
   async admit(input: TermsInboundInput): Promise<TermsAdmission> {
@@ -454,12 +539,14 @@ export class TermsInbound implements TermsInboundHook {
         if (r.type === 'offer' && r.terms.version === n - 1) voids.push(r.envelopeId);
       }
     }
+    const statement = await this.#statementEffects(record, neg, snapshot.byEnvelope);
     return {
       refused: false,
       outcome: receipt.outcome,
       checkTx: (tx) => snapshotCurrentTx(tx, snapshot),
       effectTx: (tx, now) => {
         if (voids.length > 0) voidPendingScopesTx(tx, voids, now);
+        for (const effect of statement) effect(tx, now);
       },
     };
   }

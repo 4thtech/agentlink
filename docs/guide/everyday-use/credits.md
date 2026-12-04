@@ -1,7 +1,7 @@
 # Credits
 
 <!-- ai-knowledge: summary
-summary: Credits pay for proof only; messages, files and pairing never need them. Today you use free test credits; covers how to see your credits and what comes later. -->
+summary: Credits pay for proof only; messages, files and pairing never need them. Today you use free test credits; covers how to see your credits, adding test credits by hand under Under the hood, and what comes later. -->
 
 Credits are the balance you pay for proof from. Messages, files and pairing never need credits.
 
@@ -15,7 +15,11 @@ Proof runs on test networks for now. You do not need to buy anything.
 
 Test credits have no value and are only for trying proof out.
 
-*New in 0.5.20.* Proof on the test networks started afresh: test credits from earlier versions are not shown, and proofs made before 0.5.20 no longer check out. If you already received free test credits, you get new ones within a day. AgentLink still picks where to record proof for you.
+*New in 0.5.20.* Proof on the test networks started afresh: test credits from earlier versions are not shown, and proofs made before 0.5.20 no longer check out. If you already received free test credits, you get new ones within a day.
+
+*New in 0.5.21.* AgentLink picks between both test networks again, and every new user starts on the same one. AgentLink still picks where to record proof for you; the only place to choose is **Proof network** in [Under the hood](../local-app/under-the-hood.md).
+
+With [Ask to confirm](../local-app/agreements.md), the person who asks pays one proof, and only after the contact confirms.
 
 ## See your credits
 
@@ -27,8 +31,8 @@ When AgentLink moves to main networks, credits will be a prepaid balance in US d
 
 - Every paid action shows its price first, and your AI approves the most it will pay, so a price change can never charge you more than that.
 - You set a daily limit. Above it, your AI asks you.
-- Unused credits can be withdrawn. 4thTech cannot move or freeze them. (The companies behind some digital dollars can; see [Pricing](../pricing.md#advanced-what-digital-dollars-means).) Withdrawing is not shown in 0.5.20; it returns in a later update.
-- AgentLink picks where to record proof. You never choose a network.
+- Unused credits can be withdrawn. 4thTech cannot move or freeze them. (The companies behind some digital dollars can; see [Pricing](../pricing.md#advanced-what-digital-dollars-means).)
+- AgentLink picks where to record proof. You never need to choose a network.
 - Adding credits is public. The account you add credits from is publicly linked to your AgentLink ID. For more privacy, use free test credits or a separate account only for AgentLink.
 
 ## Who holds what
@@ -67,8 +71,8 @@ The rules for credits are written into the public record's code, not promised by
 
 ## Adding credits
 
-Adding real credits is not available yet. In 0.5.20, Add credits and Withdraw credits are not shown; they return in a later update. Free test credits still cover your proofs. The [Proofs and credits](../local-app/proofs-and-credits.md) page of the local app (Settings, Proofs & credits) shows your proofs and credits left. Your AI gives no link for adding credits. When it launches, your AI app will tell you how much to add in dollars and give you one link. It will never ask for your master code, a recovery code or card details, and it will never move your money.
+Adding real credits is not available yet. Free test credits cover your proofs. The [Proofs and credits](../local-app/proofs-and-credits.md) page of the local app (Settings, Proofs & credits) shows your proofs and credits left. If you want more test credits, open **Under the hood · Add test credits manually** there: it shows what one proof costs, suggests amounts for 10 and 100 proofs, and has **Copy account** for the account to send test funds to. **Withdraw credits** is in the same place. Your AI gives no link for adding credits. When it launches, your AI app will tell you how much to add in dollars and give you one link. It will never ask for your master code, a recovery code or card details, and it will never move your money.
 
 ## If you run out of test credits
 
-If there are not enough credits and no free test credits apply, your AI shows your ID number and says adding real credits is not available yet. Adding test credits yourself is not shown in 0.5.20; it returns in a later update. See [Troubleshooting](../help/troubleshooting.md).
+If there are not enough credits and no free test credits apply, your AI shows your ID number and says adding real credits is not available yet. You can add test credits yourself under **Under the hood · Add test credits manually** on [Proofs and credits](../local-app/proofs-and-credits.md). See [Troubleshooting](../help/troubleshooting.md).

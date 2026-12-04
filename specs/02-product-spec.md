@@ -103,7 +103,7 @@ Priority: **P0** = beta must-have · **P1** = beta should-have · **P2** = post-
 | F-48 | **Batched receipts tier** | Hash many messages into one on-chain Merkle root | P2 |
 | F-49 | **Deal records** | Offer → counter → accept → deliver → confirm state machine | P2 (J8 does not need it: it uses typed messages with `terms`, one record and the `ACCEPTED` receipt) |
 | F-50 | **Arbitrator disclosure** | Owner discloses selected content keys to a named arbitrator; disclosure recorded | P2 |
-| F-51 | **Automatic chain selection** | No chain choice in the default UX. The client ships the supported-chain list, detects where the agent has credits or stablecoin balance, and picks the chain: the default chain if funded, otherwise the cheapest funded one; if none, `needs_credits` with a top-up suggestion on the cheapest supported chain. Chain override only under Advanced (or the tools' advanced `chain?` input). Proof packs carry their chain, so verification needs no setup (07 §6.3, D-40) | P0 |
+| F-51 | **Automatic chain selection** | No chain choice in the default UX. The client ships the supported-chain list, detects where the agent has credits or stablecoin balance, and picks the chain: the default chain if funded, otherwise the cheapest funded one; if none, `needs_credits` with a top-up suggestion on the starting network (the Base test network, where new users start; D-160 (12)) when it answered, else on the cheapest supported chain. Chain override only under Advanced (or the tools' advanced `chain?` input). Proof packs carry their chain, so verification needs no setup (07 §6.3, D-40) | P0 |
 
 ### Owner control
 
@@ -173,7 +173,7 @@ Prices are the planned beta prices (D-45), the same in USD on every chain, paid 
 
 1. Agent attempts to notarize with zero credits.
 2. Tool returns a structured "needs credits" result with a top-up link (local UI or console) and the agent address.
-3. Top-up options: send USDC to the agent address from any wallet or exchange (gasless conversion, F-46), or deposit USDC/USDT (xDAI on Gnosis) via the console's deposit page with any wallet. The top-up is suggested on the cheapest supported chain; the user never picks a chain (F-51).
+3. Top-up options: send USDC to the agent address from any wallet or exchange (gasless conversion, F-46), or deposit USDC/USDT (xDAI on Gnosis) via the console's deposit page with any wallet. The top-up is suggested on the starting network (the Base test network, `STARTING_NETWORK`; D-160 (12), 07 "Nothing funded") when it answers, otherwise on the supported chain with the lowest quote; the user never picks a chain (F-51).
 4. After top-up, the agent retries. Users never manage gas.
 
 ### J4 — Owner approval

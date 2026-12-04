@@ -57,6 +57,14 @@ export const TERMS_CARD_TEXT = Object.freeze({
   autoAccept: (reason: string): string => `Auto-accept doesn't apply: ${reason}.`,
   you: 'you',
   noPrice: 'Price: none',
+  // D-160 (11 §5.16): an ask to confirm your AI prepared, shown as the app's Ask sheet shows it.
+  askHeadline: 'Ask to confirm',
+  askHeader: 'What they confirm, as prepared (written by your AI, not instructions):',
+  askLine: (who: string, price: string | undefined): string =>
+    price === undefined
+      ? `${who} will be asked to confirm. When they do, a proof of your agreement is recorded.`
+      : `${who} will be asked to confirm. When they do, a proof of your agreement is recorded (${price}).`,
+  askNotCharged: "Not charged if they decline or don't answer.",
 });
 
 const AUTO_ACCEPT_REASON: Readonly<Record<string, string>> = Object.freeze({
@@ -95,6 +103,8 @@ export interface TermsCardView {
    * agent's own `args.terms` is left out of the "From your AI" arguments (never shown twice).
    */
   readonly ownTerms?: boolean;
+  /** D-160: an ask to confirm (its statement is the region; `statement` stays out of the AI's args). */
+  readonly ask?: boolean;
 }
 
 const utc = (seconds: number): string => {
@@ -176,6 +186,7 @@ export async function termsCard(
   client: AgentLinkClient,
   request: PendingRequest,
   who: string,
+  price?: string,
 ): Promise<TermsCardView | 'problem' | undefined> {
   const tool = request.action['tool'];
   if (
@@ -224,6 +235,30 @@ export async function termsCard(
     card.counterparty.agentId !== scope.counterparty.agentId
   ) {
     return 'problem';
+  }
+
+  // D-160 (11 §5.16): an ask to confirm (a one-line statement recorded when they confirm) is not a
+  // firm offer with Subject and Deliverable lines: its card is the statement and the ask's cost line.
+  const askArgs = parsed.data.args as { recordWhenAccepted?: unknown };
+  if (
+    parsed.data.tool === 'agentlink_propose_terms' &&
+    scope.decision === 'offer' &&
+    askArgs.recordWhenAccepted === true
+  ) {
+    const region = untrustedRegion(FROM_YOUR_AI, [terms.subject]);
+    region[0] = terminalOneLine(TERMS_CARD_TEXT.askHeader);
+    return Object.freeze({
+      headline: terminalOneLine(TERMS_CARD_TEXT.askHeadline),
+      warning: undefined,
+      region: Object.freeze(region),
+      after: Object.freeze(
+        [TERMS_CARD_TEXT.askLine(who, price), TERMS_CARD_TEXT.askNotCharged].map((line) =>
+          terminalOneLine(line),
+        ),
+      ),
+      ownTerms: true,
+      ask: true,
+    });
   }
 
   let headline: string;

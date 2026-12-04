@@ -175,6 +175,7 @@ import { resolveInboxFolder } from './allowed-path.js';
 import {
   PayConfirmError,
   buildPayConfirmFlow,
+  hasPayCounterparty,
   isPaidPendingAction,
   policySetSpendingChanges,
   rememberContactRules,
@@ -361,8 +362,10 @@ import { NETWORK_TEST_MAX_BODY_BYTES } from './local-ui/route-types.js';
 import {
   creditsPort,
   fileSavePort,
+  proofPackPort,
   serverListPort,
   inviteAcceptPort,
+  termsPort,
   inviteDesk,
   pauseDesk,
   readOnlyClient,
@@ -383,6 +386,7 @@ import { pairingFollower, type PairingFollower } from './local-ui/pairing-follow
 import { HOST_SHOW_PATH, HOST_YIELD_PATH, JOIN_PAGE_PATH } from './local-ui/invite-paths.js';
 import type {
   LocalUiInviteRoute,
+  LocalUiTermsRoute,
   LocalUiAttachRoute,
   LocalUiNetworkTestRoute,
   LocalUiReadRoute,
@@ -418,9 +422,11 @@ import {
   type NotificationItem,
   type NotifyPrefKey,
 } from '@4thtech-io/types/ui-contract/notifications';
+import { askSourceOf, createAskGatherer } from './notification-asks.js';
 import {
   createNotificationStore,
   memoryNotificationPersistence,
+  type NotificationAsk,
   type NotificationInbound,
   type NotificationPersistence,
   type NotificationSignals,
@@ -646,6 +652,11 @@ const REVEAL_ITEM_ID = /^[A-Za-z0-9_-]{1,64}\.[0-9]{2}$/;
 const MAX_INVITE_CHECK_BODY_BYTES = 22_528;
 /** UX2-d1: the largest create body: `{"label":"<name>"}`, a name of at most 128 characters. */
 const MAX_INVITE_CREATE_BODY_BYTES = 1_024;
+/**
+ * AGREE-NODE: the largest terms body: a statement of 160 code points (at most 4 bytes each, or 6
+ * escaped) with its IDs fits; a longer one is refused before it is parsed.
+ */
+const MAX_TERMS_BODY_BYTES = 2_048;
 /** ATT-APP-ATTACH: at most this many attached messages per window, per server (then 429 `wait`). */
 const ATTACH_LIMIT = 20;
 const ATTACH_WINDOW_MS = 60_000;
@@ -1195,7 +1206,7 @@ export interface ApprovalServer {
    * opaque local ID, after `#`, so it never reaches the server). A malformed ID rejects. Home checks
    * the ID against its own people before it opens anything.
    */
-  openPerson(contactId: string, focus?: 'files', inPlace?: boolean): Promise<boolean>;
+  openPerson(contactId: string, focus?: 'files' | 'ask', inPlace?: boolean): Promise<boolean>;
   /**
    * N7 (desktop app): the open ID's notification items (brought up to date first; kind, ref, count
    * and times only) and the Settings › Notifications switches in force. Undefined while no ID with a
@@ -1983,6 +1994,11 @@ export async function startApprovalServerWith(
   // inbound message and file events (contact ID, kind, time), the update state and the relay check.
   // No text, name, file name or link is read for it (I-5, I-7); no MCP tool reaches it (I-4).
   const notificationStores = new Map<string, NotificationStore>();
+  /** AGREE-NOTIFY: the throttled ask pass per ID and client (notification-asks.ts). */
+  const askGatherers = new Map<
+    string,
+    { client: unknown; gather: () => Promise<NotificationAsk[] | undefined> }
+  >();
   let notificationsName: string | undefined;
   const networkDownSince = new Map<string, number>();
   /** The network counts as a problem for the centre only after 10 minutes (PLAN-NOTIFY §3.2). */
@@ -2017,6 +2033,7 @@ export async function startApprovalServerWith(
         networkDown?: boolean;
         otherComputer?: boolean;
         otherComputerSeenAt?: number;
+        asks?: readonly NotificationAsk[];
       } = {};
       try {
         out.approvals = (await bound.list())
@@ -2077,6 +2094,23 @@ export async function startApprovalServerWith(
           }
         } catch {
           // Unknown: the devices item stays as it was.
+        }
+        // AGREE-NOTIFY (D-160): the statement asks, from the core's ask states (IDs and fixed
+        // states only; never the statement, I-5). At most every 30 s per ID; a failed pass
+        // leaves the ask items as they were.
+        try {
+          let gatherer = askGatherers.get(name);
+          if (gatherer === undefined || gatherer.client !== client) {
+            gatherer = {
+              client,
+              gather: createAskGatherer(askSourceOf(client), { now: () => now() / 1000 }),
+            };
+            askGatherers.set(name, gatherer);
+          }
+          const asks = await gatherer.gather();
+          if (asks !== undefined) out.asks = asks;
+        } catch {
+          // Unknown: the ask items stay as they were.
         }
       }
       return out;
@@ -2321,6 +2355,11 @@ export async function startApprovalServerWith(
       // W4-FILES-SAVE: for the save owner route only; core takes only a `file.save` and re-verifies
       // the owner signature before it saves (I-4).
       ...(agentUi?.client === undefined ? {} : { fileSave: fileSavePort(agentUi.client) }),
+      // PROOF-LIST-DETAIL: Check proof and Save proof file (core's default pack, the platform's
+      // verifier and confined writer); only with the CLI's proof platform.
+      ...(agentUi?.client === undefined || agentUi.proofs === undefined
+        ? {}
+        : { proofPacks: proofPackPort(agentUi.client, agentUi.proofs) }),
       // NET-OWNER-SET: the server-list routes' reads (own list, leaving servers, announce choice,
       // pause, contacts, card-update progress); the change itself is the gate's `changeServers`.
       ...(agentUi?.client === undefined ? {} : { serverList: serverListPort(agentUi.client) }),
@@ -2329,6 +2368,13 @@ export async function startApprovalServerWith(
       // UX2-d1: accepting an invite, for the accept owner route; it pairs only after core used an
       // owner-signed, applied approval (I-4).
       ...(agentUi?.client === undefined ? {} : { invites: inviteAcceptPort(agentUi.client) }),
+      // AGREE-NODE (D-160): Ask to confirm. Core's own propose and respond (the MCP tools' checks and
+      // caps); an approval runs only after the owner signed it with presence and core applied it.
+      ...(agentUi?.client === undefined
+        ? {}
+        : {
+            terms: termsPort(agentUi.client, { get: (id) => bound.get(id) }, agentUi.freeCredits),
+          }),
       ownerContext: () => bound.context(),
       applyOwnerAction: (signed) => bound.apply(signed),
       now: () => now(),
@@ -4625,12 +4671,9 @@ export async function startApprovalServerWith(
     if (!isPaidPendingAction(entry.action)) return 'not_paid';
     // SEC-CARD-FULLTEXT (08 §1): a request whose content cannot be shown is never approved.
     if (contentBlocked(entry.details)) return 'refused';
-    const facts = (entry.action as Record<string, unknown> | null)?.['context'];
-    const counterparty =
-      typeof facts === 'object' && facts !== null
-        ? (facts as Record<string, unknown>)['counterparty']
-        : undefined;
-    const hasCounterparty = typeof counterparty === 'object' && counterparty !== null;
+    // 0.5.21 owner preview: a terms request names its contact in `context.scope.counterparty` (an
+    // Ask to confirm: "For: a proof of your agreement with {name}"), never "your own note".
+    const hasCounterparty = hasPayCounterparty(entry.action);
     // The 11 §5.2 name the core built from the stored contact (never inbound text).
     const who = entry.details?.who;
     if (hasCounterparty && (who === undefined || who.length === 0)) return 'refused';
@@ -7280,6 +7323,60 @@ export async function startApprovalServerWith(
   }
 
   /**
+   * AGREE-NODE (D-160 "Ask to confirm"; 08 §1): the terms-answer kind, run after the session, CSRF,
+   * Origin, fetch-metadata, octet-stream and generation checks of every write. It refuses a query, an
+   * operation input and a presence header, reads at most MAX_TERMS_BODY_BYTES, parses one strict
+   * JSON object and hands the handler only that object and the context (its terms port). No owner
+   * presence, no owner store, nothing signed: the owner commits only in the presence sheet. Nothing
+   * here logs the body (I-7).
+   */
+  async function termsGate(
+    req: IncomingMessage,
+    res: ServerResponse,
+    url: URL,
+    route: LocalUiTermsRoute,
+  ): Promise<void> {
+    if (
+      url.search !== '' ||
+      header(req, 'x-agentlink-input') !== undefined ||
+      header(req, 'x-agentlink-presence') !== undefined
+    ) {
+      req.resume();
+      sendJson(res, 400, { error: 'invalid' });
+      return;
+    }
+    const body = await boundedBody(req, res, MAX_TERMS_BODY_BYTES);
+    if (body === undefined) return;
+    try {
+      let parsed: JsonValue;
+      try {
+        parsed = parseJson(decodeUtf8(body));
+      } catch {
+        sendJson(res, 400, { error: 'invalid' });
+        return;
+      }
+      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+        sendJson(res, 400, { error: 'invalid' });
+        return;
+      }
+      if (!stillCurrent(req)) {
+        agentChanged(res);
+        return;
+      }
+      let result: LocalUiResult;
+      try {
+        result = await route.handler(uiContext, parsed as JsonObject);
+      } catch (error) {
+        sendJson(res, 500, failedBody(error));
+        return;
+      }
+      sendResult(res, result);
+    } finally {
+      wipe(body);
+    }
+  }
+
+  /**
    * ATT-APP-ATTACH (08 §1 "Attach a file"; proposed, owner confirms at merge): the attach kind, run
    * after the session, CSRF, Origin, fetch-metadata, octet-stream and generation checks of every
    * write. It refuses a query, an operation input and a presence header; refuses a body without a
@@ -7806,6 +7903,12 @@ export async function startApprovalServerWith(
     if (route.presence === 'invite') {
       // UX2-d1: creating and checking an invite have their own gate; ownerGate never runs them.
       await inviteGate(req, res, url, route);
+      return;
+    }
+    if (route.presence === 'terms-answer') {
+      // AGREE-NODE (D-160): ask, change, review, send, decline and withdraw have their own gate;
+      // ownerGate never runs them (no presence, nothing signed).
+      await termsGate(req, res, url, route);
       return;
     }
     if (route.presence === 'attach') {
@@ -8970,13 +9073,13 @@ export async function startApprovalServerWith(
     openUpdates: async () =>
       opener(`${origin}/settings/updates?t=${mintLink()}`).catch(() => false),
     openJoin: () => openJoinPage(false),
-    openPerson: async (contactId: string, focus?: 'files', inPlace?: boolean) => {
+    openPerson: async (contactId: string, focus?: 'files' | 'ask', inPlace?: boolean) => {
       if (typeof contactId !== 'string' || !PERSON_ID.test(contactId)) throw invalidId();
       // OWNER-FB-0512: the window moves in place (only the fragment is used), so no one-shot link is
       // registered for it: an unredeemed one would only crowd out a real pending link (MAX_LINKS).
       const token = inPlace === true ? encodeBase64url(randomBytes(32)) : mintLink();
       return opener(
-        `${origin}/?t=${token}#person=${contactId}${focus === 'files' ? '&files' : ''}`,
+        `${origin}/?t=${token}#person=${contactId}${focus === 'files' || focus === 'ask' ? `&${focus}` : ''}`,
       ).catch(() => false);
     },
     desktopAlerts: async () => {

@@ -428,20 +428,25 @@ export async function runDesktopHost(deps: DesktopHostDeps): Promise<number> {
     if (route === 'approvals' && target !== undefined && isNotifyTarget('approvals', target)) {
       if (await approvalServer.open(target).catch(() => false)) return;
     } else if (
-      (route === 'inbox' || route === 'files') &&
+      (route === 'inbox' || route === 'files' || route === 'ask') &&
       target !== undefined &&
       isNotifyTarget(route, target)
     ) {
-      // A new file opens that person's conversation at the file (`&files`), a message at the thread.
+      // A new file opens that person's conversation at the file (`&files`), a message at the thread,
+      // an ask notification (D-160) at the ask card (`&ask`).
       if (
         await approvalServer
-          .openPerson(target, route === 'files' ? 'files' : undefined, inPlace)
+          .openPerson(
+            target,
+            route === 'files' ? 'files' : route === 'ask' ? 'ask' : undefined,
+            inPlace,
+          )
           .catch(() => false)
       ) {
         return;
       }
     }
-    if (route === 'approvals' || route === 'inbox' || route === 'files')
+    if (route === 'approvals' || route === 'inbox' || route === 'files' || route === 'ask')
       await approvalServer.open().catch(() => false);
     else if (route === 'updates') await approvalServer.openUpdates().catch(() => false);
     else if (route === 'join') await approvalServer.openJoin().catch(() => false);

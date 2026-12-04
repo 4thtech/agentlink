@@ -180,6 +180,11 @@ export interface ActivityApprovalAction {
   readonly files: readonly { readonly name: string; readonly size: number }[];
   /** The fee in USD (04 §2.4.1 spelling) the rules evaluated; null when the action has none. */
   readonly feeUsd: string | null;
+  /**
+   * D-160: true on an `offer_terms` that is an ask to confirm (a statement recorded when the
+   * contact confirms), from the fixed `recordWhenAccepted` flag only, never the statement (I-5).
+   */
+  readonly ask?: true;
 }
 
 /** How a connection was made: the contact accepted your invite, or you accepted theirs. */
@@ -311,6 +316,28 @@ export type ActivityEntry =
       readonly kind: 'restore_guard';
       readonly reason: 'restore' | 'update';
       readonly until: number;
+    })
+  | (EntryBase & {
+      /**
+       * AGREE-NODE (D-160; Owner decision, 2026-12-03): one of this ID's asks (or unrecorded offers)
+       * was withdrawn, by the owner in the app (`owner`) or by the AI through the tool (`ai`). A
+       * contact reference and who, never the text (07 §3.5 `ask_withdrawals`; I-5).
+       */
+      readonly kind: 'ask_withdrawn';
+      readonly contactId: string;
+      readonly by: 'owner' | 'ai';
+    })
+  | (EntryBase & {
+      /**
+       * Wave B audit F1: the owner dismissed a pending ask before it was sent, with Cancel in the
+       * app (`cancelled`) or by asking at a cap (`replaced`). `preparedBy` names who prepared it:
+       * the owner in the app or the AI through the tool. A contact reference, never the text
+       * (07 §3.5 `ask_requests`; I-5).
+       */
+      readonly kind: 'ask_dismissed';
+      readonly contactId: string;
+      readonly preparedBy: 'owner' | 'ai';
+      readonly reason: 'cancelled' | 'replaced';
     });
 
 export type ApprovalDecision = 'approved' | 'approved_by_rules' | 'denied' | 'cancelled';
@@ -477,12 +504,15 @@ function approvalActionOf(value: unknown): ActivityApprovalAction | null {
       return of('add_proof', action.context.counterparty?.agentId ?? null, action.context.fee.usd);
     case 'agentlink_accept_invite':
       return of('accept_invite', action.context.counterparty.agentId, null);
-    case 'agentlink_propose_terms':
-      return of(
+    case 'agentlink_propose_terms': {
+      const offer = of(
         'offer_terms',
         action.context.scope.counterparty.agentId,
         action.context.fee?.usd ?? null,
       );
+      const ask = (action.args as { recordWhenAccepted?: unknown }).recordWhenAccepted === true;
+      return ask ? { ...offer, ask: true } : offer;
+    }
     case 'agentlink_respond_to_terms': {
       const decision = action.args.decision;
       const type =
@@ -1043,6 +1073,57 @@ export class ActivityService {
             at: r.restored_at,
             reason: r.reason,
             until: r.restored_at + RESTORE_GUARD_SECONDS,
+          })),
+        );
+      }
+
+      // AGREE-NODE (D-160): who withdrew an ask (07 §3.5 `ask_withdrawals`): a contact reference
+      // and `owner` or `ai`, never the text.
+      const AW = 'ask_withdrawn:';
+      for (const r of candidatesTx(
+        tx,
+        'ask_withdrawals',
+        {},
+        'at',
+        'envelope_id',
+        AW,
+        cursor,
+        limit,
+      )) {
+        const id = `${AW}${r.envelope_id}`;
+        add(
+          r.at,
+          id,
+          plain(() => ({ kind: 'ask_withdrawn', id, at: r.at, contactId: r.contact_id, by: r.by })),
+        );
+      }
+
+      // Wave B audit F1: a pending ask the owner dismissed (07 §3.5 `ask_requests`): a contact
+      // reference, who prepared it and why, never the text.
+      const AD = 'ask_dismissed:';
+      for (const r of candidatesTx(
+        tx,
+        'ask_requests',
+        { dismissed: { in: ['cancelled', 'replaced'] } },
+        'at',
+        'approval_id',
+        AD,
+        cursor,
+        limit,
+      )) {
+        if (r.dismissed === 'no') continue;
+        const id = `${AD}${r.approval_id}`;
+        const reason = r.dismissed;
+        add(
+          r.at,
+          id,
+          plain(() => ({
+            kind: 'ask_dismissed',
+            id,
+            at: r.at,
+            contactId: r.contact_id,
+            preparedBy: r.prepared_by,
+            reason,
           })),
         );
       }

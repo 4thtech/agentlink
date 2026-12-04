@@ -49,6 +49,9 @@ export function termsOf(items: readonly ActivityItem[], contactId: string): Term
   for (const item of items) {
     if (item.kind !== 'approval_decided' || item.action === undefined) continue;
     if (!KINDS.has(item.action.type) || item.action.contactId !== id) continue;
+    // D-160: an ask to confirm has its own card with its live state (Waiting, Agreed, Declined,
+    // Withdrawn); a "You proposed terms · Proposed" line beside it would go stale.
+    if (item.action.ask === true) continue;
     const kind = item.action.type as TermsKind;
     out.push({
       at: item.at,
