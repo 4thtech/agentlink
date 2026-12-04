@@ -232,10 +232,17 @@ describe('approval-request action: one strict context per tool (04 §3.4.1, M1-2
       'proofs.allowKeyDisclosure',
       'proofs.dailyBudgetUSD',
       'proofs.notarize',
+      'proofs.ownerStarted',
       'proofs.perActionMaxUSD',
       'proofs.restored',
       'proofs.updated',
     ]);
+    // PROOF-ADD-OWN-a: the owner's own Add proof request is marked (alone, or with its rules' triggers).
+    expectAccept(approvalActionSchema, withTriggers(a.agentlink_notarize, ['proofs.ownerStarted']));
+    expectAccept(
+      approvalActionSchema,
+      withTriggers(a.agentlink_notarize, ['proofs.notarize', 'proofs.ownerStarted']),
+    );
     // SEC-RESTORE-GUARD: the restore reasons are proof triggers of send and notarize.
     for (const action of [a.agentlink_send, a.agentlink_notarize]) {
       expectAccept(approvalActionSchema, withTriggers(action, ['proofs.restored']));
