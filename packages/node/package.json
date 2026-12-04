@@ -38,7 +38,7 @@
     "@4thtech-io/transport-nostr": "workspace:*",
     "@napi-rs/keyring": "2.1.1",
     "better-sqlite3": "13.0.3",
-    "ws": "8.22.0"
+    "ws": "8.23.0"
   },
   "devDependencies": {
     "@4thtech-io/types": "workspace:*",

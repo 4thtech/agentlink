@@ -30,14 +30,18 @@ strictDepBuilds: true
 # of this repository (development-process.md §11).
 overrides:
   sharp: '-'
+  # Dependency updates (REL0522-DEPS): pin patched releases, including transitive ones; remove once dependents ship them.
+  ws: 8.23.0
+  cross-spawn: 7.1.0
   # WP-10: miniflare (dev-only, Workers test-vector pool) pins undici 7.29.1; 7.30.1 is the first patched
   # version. Remove when miniflare ships a patched pin.
   'miniflare>undici': 7.30.2
   # REL051-CIC: @electron/asar 4.3.1 (desktop build tooling, dev-only) pulls glob 13.0.7, affected by
   # GHSA-3g3m-2fjr-6pw4 (first patched 14.0.2). @electron/asar 4.3.2 moves to glob ^14.0.2; remove this
   # once the pin moves to 4.3.2 (still inside the minimumReleaseAge cooldown).
-  '@electron/asar>glob': 14.0.4
+  '@electron/asar>glob': 14.0.6
   # CODEQL-TRIAGE-0512: minimatch 7.0.0 to 11.0.0 has a medium DoS (Dependabot 19); no 10.x is patched, so
   # the ^10 pins of eslint, config-array, typescript-estree and @electron/asar (all dev-only) move to the
   # 11.x already in the lockfile. Remove once those dependents ship 11.x ranges.
-  'minimatch@^10': 11.0.5
+  'minimatch@^10': 11.0.8
+  'glob>minimatch': 11.0.8
