@@ -11,7 +11,8 @@ import { readAgentConfig } from '../runtime/index.js';
 import { writeAppCurrent } from '../runtime/agent-dir.js';
 import type { TerminalContext } from '../runtime/guards.js';
 import { copy } from '@4thtech-io/mcp-tools/strings/index.js';
-import { isAgentlinkOnPath, INSTALL_ARGS } from './global-install.js';
+import { installCommand, isAgentlinkOnPath, INSTALL_ARGS } from './global-install.js';
+import { npxOptions } from '../harness/harnesses.js';
 import { INIT_TEXT, createInitHandler, type InitDeps } from './init.js';
 
 const AGENT_ID = `0x${'cd'.repeat(20)}`;
@@ -194,6 +195,19 @@ describe('D1: the offer to install AgentLink on this computer', () => {
   it('the install command is fixed: npm, global, the AgentLink package only', () => {
     expect(INSTALL_ARGS).toEqual(['i', '-g', '@4thtech-io/agentlink']);
   });
+
+  it('on Windows cmd.exe is started by full path and looks up npm on PATH only', () => {
+    expect(installCommand('win32', { SystemRoot: 'D:\\Windows' })).toEqual({
+      file: 'D:\\Windows\\System32\\cmd.exe',
+      args: ['/d', '/s', '/c', INSTALL],
+      extraEnv: { NoDefaultCurrentDirectoryInExePath: '1' },
+    });
+    expect(installCommand('win32', { SystemRoot: 'C:\\Windows\\..\\Temp' }).file).toBe(
+      'C:\\Windows\\System32\\cmd.exe',
+    );
+    expect(installCommand('win32', {}).file).toBe('C:\\Windows\\System32\\cmd.exe');
+    expect(installCommand('darwin', {})).toEqual({ file: 'npm', args: [...INSTALL_ARGS] });
+  });
 });
 
 describe('isAgentlinkOnPath', () => {
@@ -279,7 +293,7 @@ describe('D5: agents are named after their app', () => {
     expect(
       JSON.parse(await readFile(join(home, '.gemini', 'settings.json'), 'utf8')).mcpServers
         .agentlink.args,
-    ).toEqual(['-y', '@4thtech-io/agentlink', 'mcp', '--agent', 'codex']);
+    ).toEqual(['-y', ...npxOptions(home), '@4thtech-io/agentlink', 'mcp', '--agent', 'codex']);
   });
 
   it('the only agent is reused for another single app, never a second one', async () => {

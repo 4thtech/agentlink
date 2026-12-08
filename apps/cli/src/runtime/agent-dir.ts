@@ -300,6 +300,23 @@ async function ensurePrivateDir(path: string, uid: number | undefined): Promise<
   if ((await checkDir(path, uid)) !== 'ok') throw new RuntimeError('agent_path_invalid');
 }
 
+/**
+ * CLI-LAUNCH-HARDENING (06 §7 "npx options in every entry"): makes `~/.agentlink` when it is
+ * missing, with mode 0700 like the data folder (ensurePrivateDir), because an AI app entry that
+ * passes npx `--prefix=<home>/.agentlink` cannot start without it. A real folder that is already
+ * there is left exactly as it is (its rules are checked where it is opened); a link or anything
+ * that is not a folder is refused (`agent_path_invalid`), never followed, removed or replaced.
+ */
+export async function ensureAgentlinkFolder(home: string, options: OwnerCheck = {}): Promise<void> {
+  const root = join(home, '.agentlink');
+  const info = await lstatOrMissing(root);
+  if (info !== undefined) {
+    if (info.isSymbolicLink() || !info.isDirectory()) throw new RuntimeError('agent_path_invalid');
+    return;
+  }
+  await ensurePrivateDir(root, expectedUid(options));
+}
+
 export interface WriteAgentConfigOptions extends OwnerCheck {
   /** Replace an existing config. Default false: an existing agent is never replaced (IR-M1-9k-1 F03). */
   readonly replace?: boolean;

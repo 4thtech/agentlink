@@ -34,7 +34,12 @@ import { execFile } from 'node:child_process';
 import { homedir } from 'node:os';
 import { createInterface } from 'node:readline/promises';
 import { encodeHex, sha256 } from '@4thtech-io/crypto';
-import { createOsKeychainAgent, probeOsKeychain, selectKeyStoreBackend } from '@4thtech-io/node';
+import {
+  createOsKeychainAgent,
+  probeOsKeychain,
+  selectKeyStoreBackend,
+  windowsSystemProgram,
+} from '@4thtech-io/node';
 import type { KeychainProbe } from '@4thtech-io/node';
 import {
   DISPATCH_TEXT,
@@ -55,6 +60,7 @@ import {
   isHarnessId,
   planHarness,
   planSessionHook,
+  prefixLeftOut,
   applySessionHook,
   resolveInstalledCli,
   HOOK_HARNESS,
@@ -157,19 +163,28 @@ export function sharedLineReader(): () => Promise<string> {
     });
 }
 
-/** Runs a fixed program without a shell and tests its output. */
+/** Runs a fixed program by full path, without a shell, and tests its output. */
 function runsCheck(command: string, args: readonly string[], match: RegExp): Promise<boolean> {
   return new Promise<boolean>((resolve) => {
-    execFile(command, [...args], { timeout: 5_000, windowsHide: true }, (error, stdout) => {
-      resolve(error === null && match.test(String(stdout)));
-    });
+    execFile(
+      command,
+      [...args],
+      { timeout: 5_000, windowsHide: true, shell: false },
+      (error, stdout) => {
+        resolve(error === null && match.test(String(stdout)));
+      },
+    );
   });
 }
 
 function isClaudeDesktopRunning(platform: NodeJS.Platform): Promise<boolean> {
-  if (platform === 'darwin') return runsCheck('pgrep', ['-x', 'Claude'], /\d/);
+  if (platform === 'darwin') return runsCheck('/usr/bin/pgrep', ['-x', 'Claude'], /\d/);
   if (platform === 'win32') {
-    return runsCheck('tasklist', ['/FI', 'IMAGENAME eq Claude.exe', '/NH'], /Claude\.exe/i);
+    return runsCheck(
+      windowsSystemProgram('tasklist.exe'),
+      ['/FI', 'IMAGENAME eq Claude.exe', '/NH'],
+      /Claude\.exe/i,
+    );
   }
   return Promise.resolve(false);
 }
@@ -246,6 +261,10 @@ export const INIT_TEXT = Object.freeze({
   // No Claude desktop app on Linux, so it is not named there.
   appsLinux: 'Claude Code, Codex, Gemini CLI, OpenCode, Antigravity, Cursor or Windsurf',
   restartDesktop: 'Warning Quit and reopen the Claude app. AgentLink appears under Connectors.',
+  // Windows, a user folder name with a character the command prompt reads specially: the entries
+  // can't carry `--prefix` (harnesses.ts prefixLeftOut).
+  prefixLeftOut:
+    "Warning Your Windows user folder's name has a character the command prompt treats specially, so the AgentLink entry in your AI apps can't name the AgentLink folder for npx. It still uses only the official npm registry, but npx may read its settings from the folder your AI app has open. Open your AI apps only in folders you trust.",
   desktopStillOpen:
     'Problem  Claude Desktop is still open, so AgentLink did not change its settings (it rewrites them when it quits). Quit Claude Desktop (Cmd+Q), then run `{prefix} init --harness claude-desktop`.',
   quitDesktopMac: 'Quit Claude Desktop first (Cmd+Q), then press Enter.',
@@ -444,6 +463,21 @@ function printPlan(
         break;
     }
   }
+}
+
+/**
+ * Says plainly when the entries for this home can't carry `--prefix` (Windows, a user folder name
+ * with a character the command prompt reads specially), for any app that gets or has our entry.
+ */
+function printPrefixNote(
+  output: CommandContext['output'],
+  plans: readonly HarnessPlan[],
+  home: string,
+): void {
+  if (!plans.some((p) => p.status === 'change' || p.status === 'present')) return;
+  if (!prefixLeftOut(home)) return;
+  output.print('');
+  output.print(INIT_TEXT.prefixLeftOut);
 }
 
 /** M1-UX-MULTI-AGENT: what differs in the existing entry and how to replace it (fixed text). */
@@ -755,6 +789,7 @@ export function createInitHandler(deps: InitDeps = nodeInitDeps()): CommandHandl
         prefix: startPrefix,
         name,
       });
+      printPrefixNote(output, plans, deps.home);
       output.print(INIT_TEXT.nothingToDo);
       printSummary(output, plans, [], new Map());
       let nowPrefix = startPrefix;
@@ -787,6 +822,7 @@ export function createInitHandler(deps: InitDeps = nodeInitDeps()): CommandHandl
       !interactive,
       { prefix: startPrefix, name },
     );
+    printPrefixNote(output, plans, deps.home);
 
     let approved: readonly ChangePlan[];
     let declined = false;

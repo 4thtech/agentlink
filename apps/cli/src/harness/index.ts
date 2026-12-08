@@ -15,6 +15,7 @@ export {
   harnessById,
   isHarnessId,
   planHarness,
+  prefixLeftOut,
   resolveConfigTarget,
   type ConfigTarget,
   type HarnessContext,

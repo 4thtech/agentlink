@@ -18,6 +18,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createAiAppsDesk, type AiAppsDeskOptions } from './app-desk.js';
 import type { DesktopApp } from './desktop-app.js';
+import { npxOptions } from './harnesses.js';
 import { appLauncherText } from './launcher.js';
 
 const POSIX = process.platform !== 'win32';
@@ -50,7 +51,7 @@ const other = { type: 'stdio', command: 'other', env: { API_KEY: SENTINEL } };
 const npx = (agent: string) => ({
   type: 'stdio',
   command: 'npx',
-  args: ['-y', '@4thtech-io/agentlink', 'mcp', '--agent', agent],
+  args: ['-y', ...npxOptions(home, 'darwin'), '@4thtech-io/agentlink', 'mcp', '--agent', agent],
   env: {},
 });
 const app = (agent: string, start = START) => ({
@@ -101,7 +102,7 @@ describe('list', () => {
   it('the npx form is still recognised (no form named)', async () => {
     await writeClaude({ agentlink: npx('work') });
     const list = await desk(() => OK).list();
-    expect(list.apps[0]?.state).toEqual({ kind: 'agent', agent: 'work' });
+    expect(list.apps[0]?.state).toEqual({ kind: 'agent', agent: 'work', prefix: true });
   });
 });
 

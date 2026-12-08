@@ -22,6 +22,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { claudeDesktopState, createAiAppsDesk, type AiAppsDeskOptions } from './app-desk.js';
+import { npxOptions } from './harnesses.js';
 
 const POSIX = process.platform !== 'win32';
 const SENTINEL = 'other-server-private-value';
@@ -48,7 +49,13 @@ const other = { type: 'stdio', command: 'other', env: { API_KEY: SENTINEL } };
 const ours = (agent?: string) => ({
   type: 'stdio',
   command: 'npx',
-  args: ['-y', '@4thtech-io/agentlink', 'mcp', ...(agent === undefined ? [] : ['--agent', agent])],
+  args: [
+    '-y',
+    ...npxOptions(home, 'darwin'),
+    '@4thtech-io/agentlink',
+    'mcp',
+    ...(agent === undefined ? [] : ['--agent', agent]),
+  ],
   env: {},
 });
 
@@ -85,7 +92,7 @@ describe('list: entry-only', () => {
         app: 'claude-code',
         name: 'Claude Code',
         path: '~/.claude.json',
-        state: { kind: 'agent', agent: 'work' },
+        state: { kind: 'agent', agent: 'work', prefix: true },
         quitFirst: false,
       }),
       expect.objectContaining({ app: 'codex', state: { kind: 'none' } }),
@@ -247,6 +254,69 @@ describe('commit: the write', () => {
     expect(await readdir(join(home, 'Library', 'Application Support', 'Claude'))).toEqual([]);
   });
 
+  it('a connect makes the AgentLink folder the entry names (0700) when it is missing', async () => {
+    await writeClaude({ other });
+    expect(await readdir(home)).not.toContain('.agentlink');
+    const plan = await desk().plan('claude-code', 'work');
+    if (plan.status !== 'change' || plan.kind !== 'connect') throw new Error('expected one');
+    expect(await plan.commit(WORK)).toBe('written');
+    const info = await stat(join(home, '.agentlink'));
+    expect(info.isDirectory()).toBe(true);
+    if (POSIX) expect(info.mode & 0o777).toBe(0o700);
+  });
+
+  it('an existing AgentLink folder is left exactly as it is', async () => {
+    await mkdir(join(home, '.agentlink'), { mode: 0o700 });
+    await writeFile(join(home, '.agentlink', 'keep'), 'x');
+    await writeClaude({ other });
+    const plan = await desk().plan('claude-code', 'work');
+    if (plan.status !== 'change') throw new Error('expected one');
+    expect(await plan.commit(WORK)).toBe('written');
+    expect(await readdir(join(home, '.agentlink'))).toEqual(['keep']);
+  });
+
+  it('a failed AgentLink folder step writes nothing (failed)', async () => {
+    const path = await writeClaude({ other });
+    const before = await readFile(path, 'utf8');
+    await writeFile(join(home, '.agentlink'), 'not a folder');
+    const plan = await desk().plan('claude-code', 'work');
+    if (plan.status !== 'change' || plan.kind !== 'connect') throw new Error('expected one');
+    expect(await plan.commit(WORK)).toBe('failed');
+    expect(await readFile(path, 'utf8')).toBe(before);
+    expect(await readFile(join(home, '.agentlink'), 'utf8')).toBe('not a folder');
+    expect(logs.join('\n')).not.toContain(home);
+  });
+
+  it('a disconnect makes no folder', async () => {
+    await writeClaude({ other, agentlink: ours('work') });
+    const plan = await desk().plan('claude-code', 'work');
+    if (plan.status !== 'change' || plan.kind !== 'disconnect') throw new Error('expected one');
+    expect(await plan.commit(WORK)).toBe('written');
+    expect(await readdir(home)).not.toContain('.agentlink');
+  });
+
+  it('lists an entry in an earlier form as outdated, and a move writes the current form', async () => {
+    const older = {
+      type: 'stdio',
+      command: 'npx',
+      args: ['-y', '@4thtech-io/agentlink', 'mcp', '--agent', 'work'],
+      env: {},
+    };
+    const path = await writeClaude({ other, agentlink: older });
+    const list = await desk().list();
+    expect(list.apps[0]?.state).toEqual({ kind: 'agent', agent: 'work', outdated: true });
+    expect(JSON.stringify(list)).not.toContain(SENTINEL);
+    const plan = await desk().plan('claude-code', 'personal');
+    if (plan.status !== 'change' || plan.kind !== 'move') throw new Error('expected a move');
+    expect(await plan.commit(PERSONAL)).toBe('written');
+    expect(JSON.parse(await readFile(path, 'utf8')).mcpServers.agentlink).toEqual(ours('personal'));
+    expect((await desk().list()).apps[0]?.state).toEqual({
+      kind: 'agent',
+      agent: 'personal',
+      prefix: true,
+    });
+  });
+
   it('disconnect removes only this entry', async () => {
     const path = await writeClaude({ other, agentlink: ours('work') });
     const plan = await desk().plan('claude-code', 'work');
@@ -283,6 +353,17 @@ describe('R2: is Claude Desktop open? (pgrep exit codes)', () => {
     expect(await claudeDesktopState('win32', run(0, '"Claude.exe","1"'))).toBe('running');
     expect(await claudeDesktopState('win32', run(0, 'INFO: none'))).toBe('not_running');
     expect(await claudeDesktopState('win32', run(1))).toBe('unknown');
+  });
+  it('starts tasklist and pgrep by full path', async () => {
+    const files: string[] = [];
+    const record = (file: string) => {
+      files.push(file);
+      return Promise.resolve({ code: 1, out: '' });
+    };
+    await claudeDesktopState('win32', record);
+    await claudeDesktopState('darwin', record);
+    expect(files[0]).toMatch(/^[A-Za-z]:\\Windows\\System32\\tasklist\.exe$/i);
+    expect(files[1]).toBe('/usr/bin/pgrep');
   });
   it('other systems have no Claude Desktop to wait for', async () => {
     expect(await claudeDesktopState('linux', run(2))).toBe('not_running');

@@ -265,6 +265,38 @@ describe('GET /api/ui/apps', () => {
     expect(JSON.stringify(result.body)).not.toContain(SENTINEL);
   });
 
+  it('CLI-LAUNCH-HARDENING: passes on `outdated` for an npx entry only; never `prefix`', async () => {
+    const w = world();
+    const base = w.context.aiApps;
+    if (base === undefined) throw new Error('seam expected');
+    const view = (state: object) => ({
+      app: 'claude-code',
+      name: 'Claude Code',
+      path: '~/.claude.json',
+      state: state as never,
+      quitFirst: false,
+    });
+    const context: LocalUiContext = {
+      ...w.context,
+      aiApps: {
+        ...base,
+        list: () =>
+          Promise.resolve({
+            desktopRunning: false,
+            apps: [
+              view({ kind: 'agent', agent: 'work', outdated: true }),
+              view({ kind: 'agent', agent: 'work', prefix: true }),
+              view({ kind: 'agent', agent: 'work', form: 'app', outdated: true }),
+            ],
+          }),
+      },
+    };
+    const result = await list.handler(context, q(''));
+    const apps = (result.body as { apps: Record<string, unknown>[] }).apps;
+    expect(apps.map((a) => a['outdated'])).toEqual([true, undefined, undefined]);
+    expect(JSON.stringify(result.body)).not.toContain('prefix');
+  });
+
   it('is allowed before an owner exists (first run) and refuses any query', async () => {
     const w = world({ owner: false });
     const noClient = Object.fromEntries(

@@ -1,10 +1,14 @@
 // R1: the local checks `agentlink doctor` adds (06 §8; plan "telemetry-free diagnostics"): why
 // AgentLink closed last time, a leftover app-host.json, half-removed IDs and AI-app entries that
-// start an ID that is gone. Everything is read-only and local; nothing is sent anywhere. What is
-// printed is fixed words, counts, an AI app's fixed display name and an ID's display name (sanitized to one line) - never a path,
-// a token or a message.
+// start an ID that is gone, AI-app entries in an earlier form, and an entry whose AgentLink folder is
+// gone (CLI-LAUNCH-HARDENING). Everything is read-only and local; nothing is sent anywhere. What is
+// printed is fixed words, counts, an AI app's fixed display name (and its fixed table id), an ID's
+// display name (sanitized to one line) and a checked ID folder name in a command - never a path, a
+// token, a message or anything else of an AI app's settings.
 import type { LocalUiAiApps } from '@4thtech-io/node';
+import { lstat } from 'node:fs/promises';
 import { homedir } from 'node:os';
+import { join } from 'node:path';
 import process from 'node:process';
 import { createAiAppsDesk } from '../harness/app-desk.js';
 import { HARNESSES } from '../harness/harnesses.js';
@@ -41,6 +45,18 @@ export const DOCTOR_LOCAL_TEXT = Object.freeze({
     `Problem  ${String(count)} ${count === 1 ? 'ID was' : 'IDs were'} only half removed. Run \`agentlink\` to open AgentLink and finish removing ${count === 1 ? 'it' : 'them'}.`,
   appMissingId: (app: string): string =>
     `Problem  ${app} is connected to an ID that isn't on this computer any more. Open AgentLink (run \`agentlink\`), go to AI apps and connect ${app} to another ID.`,
+  /**
+   * CLI-LAUNCH-HARDENING: the app starts AgentLink with an entry in an earlier form. It still
+   * works, so this is a warning; `harness` is a fixed table id and `agent` a checked agent name.
+   */
+  appOutdated: (app: string, harness: string, agent: string): string =>
+    `Warning  ${app} starts AgentLink with an older setup. To update it, run \`agentlink init --harness ${harness} --agent ${agent}\` again, or open AgentLink (run \`agentlink\`), go to AI apps, disconnect ${app} and connect it again.`,
+  /** CLI-LAUNCH-HARDENING: the entry passes `--prefix`, and the AgentLink folder is gone. */
+  folderMissing: (app: string, harness: string): string =>
+    `Problem  ${app} can't start AgentLink: the AgentLink folder (.agentlink in your home folder) is missing. Run \`agentlink init --harness ${harness}\` to set AgentLink up again; it makes the folder.`,
+  /** CLI-LAUNCH-HARDENING: `.agentlink` is a link (even one to nothing) or a file, not a folder. */
+  folderNotFolder: (app: string, harness: string): string =>
+    `Problem  ${app} can't start AgentLink: .agentlink in your home folder is not a plain folder. Remove or rename it, then run \`agentlink init --harness ${harness}\` again.`,
 });
 
 /** The reasons that mean something went wrong, not that the person closed AgentLink. */
@@ -86,6 +102,20 @@ export interface LocalChecks {
   readonly problems: number;
   /** Every ID on this computer that is not half removed, by display name (empty: none/unreadable). */
   readonly ids?: readonly LocalDoctorId[];
+}
+
+/**
+ * `~/.agentlink` as npx's `--prefix` needs it, never following a link: `missing`, `not_folder` (a
+ * link, even one to nothing, or a file; AgentLink never uses a linked folder) or `ok`. Any other
+ * error reads as `ok`: nothing is reported that was not seen.
+ */
+async function folderState(home: string): Promise<'ok' | 'missing' | 'not_folder'> {
+  try {
+    const info = await lstat(join(home, '.agentlink'));
+    return info.isSymbolicLink() || !info.isDirectory() ? 'not_folder' : 'ok';
+  } catch (error) {
+    return (error as { code?: unknown }).code === 'ENOENT' ? 'missing' : 'ok';
+  }
 }
 
 /** The checks; never throws. A check that cannot be read says nothing. */
@@ -135,12 +165,27 @@ export async function localDoctorChecks(options: LocalChecksOptions = {}): Promi
     const usable = new Set(ids.filter((id) => !id.removing).map((id) => id.name));
     const listed = await apps.list().catch(() => undefined);
     const appsOf = new Map<string, string[]>();
+    const folder = await folderState(home);
     for (const app of listed?.apps ?? []) {
       if (app.state.kind !== 'agent') continue;
       const id = app.state.agent;
       if (!isAgentName(id)) continue;
+      // Only fixed table ids are ever printed as `--harness`.
+      const harness = HARNESSES.some((h) => h.id === app.app) ? app.app : undefined;
+      if (app.state.prefix === true && folder !== 'ok' && harness !== undefined) {
+        lines.push(
+          folder === 'missing'
+            ? DOCTOR_LOCAL_TEXT.folderMissing(app.name, harness)
+            : DOCTOR_LOCAL_TEXT.folderNotFolder(app.name, harness),
+        );
+        problems += 1;
+        continue;
+      }
       if (usable.has(id)) {
         appsOf.set(id, [...(appsOf.get(id) ?? []), app.name]);
+        if (app.state.outdated === true && harness !== undefined) {
+          lines.push(DOCTOR_LOCAL_TEXT.appOutdated(app.name, harness, id));
+        }
         continue;
       }
       lines.push(DOCTOR_LOCAL_TEXT.appMissingId(app.name));

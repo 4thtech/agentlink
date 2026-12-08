@@ -9,18 +9,30 @@
 // `--agent <name>` (the name is checked against 06 §6 first). Claude Desktop (M1-9w) has its own file
 // per system. Cursor and Windsurf are table entries too (M1-36g); VS Code and Cline follow.
 //
+// An AI app may start the entry in the folder the user has open, so the entry passes npx the same
+// options as the installer's launcher (npxOptions): `--prefix=<home>/.agentlink` and the npm
+// registry pinned for every package and for the @4thtech-io scope. npx then reads its settings and
+// local packages from the AgentLink folder, not from the open folder.
+//
 // On Windows `npx` is `npx.cmd`, which many apps cannot spawn directly ("spawn npx ENOENT"), so every
-// entry there starts with `cmd /c npx …` (startWords). Entries written before that stay recognised.
+// entry there starts with `cmd /d /c npx …` (startWords), with cmd.exe by its full path in the
+// Windows folder, and sets NoDefaultCurrentDirectoryInExePath=1 (startEnv) where the app's entry
+// format takes an environment, so cmd.exe looks up `npx` on PATH only. Entries written before
+// these changes stay recognised (entry.ts) and are brought to this form by the next write.
 //
 // Nothing here puts a secret in a config: the entry holds the command and its arguments only.
 import { lstat, realpath, stat } from 'node:fs/promises';
 import { basename, delimiter, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { windowsSystemProgram } from '@4thtech-io/node';
 import { explainJsonConflict, explainTomlConflict, type ConflictDifference } from './conflict.js';
 import { unifiedDiff } from './diff.js';
+import { entryNeedsFolder, readEntryState, setEntry } from './entry.js';
 import { HarnessError, type HarnessErrorCode } from './errors.js';
 import { readConfigFile, writeConfigFile, type ConfigFile, type FileOptions } from './files.js';
 import { addJsonMcpServer, type Plain } from './json-config.js';
 import { addTomlMcpServer, agentlinkTable } from './toml-config.js';
+import { ensureAgentlinkFolder } from '../runtime/agent-dir.js';
+import { DEFAULT_AGENT_NAME } from '../runtime/agent-name.js';
 
 export type HarnessId =
   | 'claude-code'
@@ -116,7 +128,7 @@ export interface HarnessDef {
          * WP-D7: the same entry for any program and its arguments (the app form starts the app's
          * bundled Node with its CLI: `<node> <cli> mcp …`, never through a shell).
          */
-        readonly shape: (command: string, args: readonly string[]) => Plain;
+        readonly shape: (command: string, args: readonly string[], env?: EntryEnv) => Plain;
       }
     | { readonly kind: 'toml' };
   readonly edit: (
@@ -125,59 +137,119 @@ export interface HarnessDef {
   ) => ReturnType<typeof addJsonMcpServer> | ReturnType<typeof addTomlMcpServer>;
 }
 
-/** The entry's arguments: the default agent has no `--agent` (06 §7), any other one ends in it. */
 /** Codex's table lines for these `mcp` arguments, in this system's start form. */
 export function tomlTableFor(
   args: readonly string[],
   platform: NodeJS.Platform = process.platform,
 ): string[] {
-  const { command, args: rest } = split(args, platform);
-  return agentlinkTable(command, rest);
+  const { command, args: rest, env } = split(args, platform);
+  return agentlinkTable(command, rest, env);
 }
 
-export const mcpArgs = (agent: string | undefined): string[] => [
+/** The registry the entries pin, as the installer's launcher does. */
+export const NPM_REGISTRY = 'https://registry.npmjs.org/';
+
+/** Characters cmd.exe reads specially, even inside quotes (`%`) or in an unquoted word. */
+const CMD_SPECIAL = /[%^&|<>"!]/;
+
+/**
+ * The npx options in front of the package name, the same as the installer's launcher passes: a
+ * fixed `--prefix` (the AgentLink folder, `<home>/.agentlink`, an absolute path) and the npm
+ * registry pinned for every package and for the @4thtech-io scope. With them npx reads its project
+ * settings and local packages from the AgentLink folder, never from the folder an AI app starts the
+ * entry in. On Windows the entry runs through cmd.exe: a folder path that cmd.exe would read
+ * specially is left out (the registry options stay), so the entry still starts.
+ */
+export function npxOptions(home: string, platform: NodeJS.Platform = process.platform): string[] {
+  const prefix = prefixLeftOut(home, platform) ? [] : [`--prefix=${join(home, '.agentlink')}`];
+  return [...prefix, `--registry=${NPM_REGISTRY}`, `--@4thtech-io:registry=${NPM_REGISTRY}`];
+}
+
+/**
+ * True when the entries for `home` cannot carry `--prefix` (Windows, a home path with a character
+ * cmd.exe reads specially). `init` then tells the user plainly (INIT_TEXT.prefixLeftOut).
+ */
+export function prefixLeftOut(home: string, platform: NodeJS.Platform = process.platform): boolean {
+  return platform === 'win32' && CMD_SPECIAL.test(join(home, '.agentlink'));
+}
+
+/**
+ * The entry's arguments: `-y`, the npx `options` (npxOptions; `[]` is the form written before
+ * them), the package and `mcp`. The default agent has no `--agent` (06 §7), any other one ends in
+ * it.
+ */
+export const mcpArgs = (agent: string | undefined, options: readonly string[]): string[] => [
   '-y',
+  ...options,
   PACKAGE_NAME,
   'mcp',
   ...(agent === undefined ? [] : ['--agent', agent]),
 ];
 
+/** cmd.exe by its full path in the Windows folder (windowsSystemProgram). */
+export const windowsCmd = (): string => windowsSystemProgram('cmd.exe');
+
+/** The environment a Windows entry sets: cmd.exe then looks up `npx` on PATH only. */
+export const WINDOWS_ENTRY_ENV: Readonly<Record<string, string>> = Object.freeze({
+  NoDefaultCurrentDirectoryInExePath: '1',
+});
+
 /**
- * The words that start AgentLink: `npx …`, and on Windows `cmd /c npx …` (npx is a `.cmd` file there,
- * which an app cannot spawn without the shell). `platform` is for tests; it defaults to this system.
+ * The words that start AgentLink: `npx …`, and on Windows `<cmd.exe> /d /c npx …` (npx is a `.cmd`
+ * file there, which an app cannot spawn without the shell; `/d` skips cmd.exe's AutoRun commands).
+ * `platform` is for tests; it defaults to this system.
  */
 export const startWords = (
   args: readonly string[],
   platform: NodeJS.Platform = process.platform,
-): string[] => (platform === 'win32' ? ['cmd', '/c', 'npx', ...args] : ['npx', ...args]);
+): string[] =>
+  platform === 'win32' ? [windowsCmd(), '/d', '/c', 'npx', ...args] : ['npx', ...args];
 
-/** `command` plus `args` for the entries that keep them apart. */
+/** The environment the entry sets on `platform` (Windows: WINDOWS_ENTRY_ENV), or none. */
+export const startEnv = (
+  platform: NodeJS.Platform = process.platform,
+): Readonly<Record<string, string>> | undefined =>
+  platform === 'win32' ? WINDOWS_ENTRY_ENV : undefined;
+
+/** `command` plus `args` (and the environment) for the entries that keep them apart. */
 const split = (args: readonly string[], platform: NodeJS.Platform) => {
   const [command = 'npx', ...rest] = startWords(args, platform);
-  return { command, args: rest };
+  return { command, args: rest, env: startEnv(platform) };
 };
 
-// The entries each harness gets (06 §7): one shape per harness (any program and its arguments),
-// and the npx form built from it, shared by `edit` and `format`.
-type Shape = (command: string, args: readonly string[]) => Plain;
-const claudeCodeShape: Shape = (command, args) => ({
+/** Environment variables of an entry (`undefined`: the entry sets none). */
+export type EntryEnv = Readonly<Record<string, string>> | undefined;
+
+// The entries each harness gets (06 §7): one shape per harness (any program, its arguments and the
+// environment it sets), and the npx form built from it, shared by `edit` and `format`. Claude Code,
+// Claude Desktop, Cursor, Windsurf, Gemini CLI and Antigravity take an `env` object of strings;
+// Codex an `env` table (toml-config.ts). OpenCode's entry carries no environment here (its own key
+// is not verified for this use), so its Windows entry runs without it: a known limit (06 §7).
+type Shape = (command: string, args: readonly string[], env?: EntryEnv) => Plain;
+const withEnv = (env: EntryEnv): Plain => (env === undefined ? {} : { env: { ...env } });
+const claudeCodeShape: Shape = (command, args, env) => ({
   type: 'stdio',
   command,
   args: [...args],
-  env: {},
+  env: { ...env },
 });
-const stdioShape: Shape = (command, args) => ({ command, args: [...args] });
+const stdioShape: Shape = (command, args, env) => ({ command, args: [...args], ...withEnv(env) });
 const openCodeShape: Shape = (command, args) => ({
   type: 'local',
   command: [command, ...args],
   enabled: true,
 });
-const cursorShape: Shape = (command, args) => ({ type: 'stdio', command, args: [...args] });
+const cursorShape: Shape = (command, args, env) => ({
+  type: 'stdio',
+  command,
+  args: [...args],
+  ...withEnv(env),
+});
 const npxForm =
   (shape: Shape) =>
   (args: readonly string[], platform: NodeJS.Platform = process.platform): Plain => {
-    const { command, args: rest } = split(args, platform);
-    return shape(command, rest);
+    const { command, args: rest, env } = split(args, platform);
+    return shape(command, rest, env);
   };
 const claudeCodeEntry = npxForm(claudeCodeShape);
 const stdioEntry = npxForm(stdioShape);
@@ -469,6 +541,8 @@ export type HarnessPlan =
       /** Where `applyHarness` writes: the folder and the parts below it, checked again at write. */
       readonly base: string;
       readonly parts: readonly string[];
+      /** The entry is AgentLink's for this agent in a form written before: brought up to date. */
+      readonly update?: true;
     }
   /** AgentLink is already configured there, as it would write it. */
   | { readonly status: 'present'; readonly def: HarnessDef }
@@ -568,14 +642,31 @@ export async function planHarness(def: HarnessDef, context: HarnessContext): Pro
     // written are the same (the environment is applied here, not again at write).
     const [base, parts] = await where(def, context);
     const before = await readConfigFile(base, parts, context);
-    const edit = def.edit(before.text, mcpArgs(context.agent));
+    const args = mcpArgs(context.agent, npxOptions(context.home));
+    const edit = def.edit(before.text, args);
     if (edit.status === 'present') return { status: 'present', def };
     const path =
       context.config === undefined && envParts !== undefined
         ? `~/${envParts.join('/')}`
         : displayPath(def, context.config, context.platform);
     if (edit.status === 'conflict') {
-      const args = mcpArgs(context.agent);
+      // AgentLink's own entry for this agent in a form written before (no npx options, or the
+      // other system's start words): brought to this form, shown and confirmed like any change.
+      const update = updateText(def, before.text, context);
+      if (update !== undefined) {
+        return {
+          status: 'change',
+          def,
+          before,
+          text: update,
+          diff: unifiedDiff(before.text ?? '', update, path),
+          path,
+          file: join(base, ...parts),
+          base,
+          parts,
+          update: true,
+        };
+      }
       const difference =
         def.parts.at(-1)?.endsWith('.toml') === true
           ? explainTomlConflict(before.text, args)
@@ -599,11 +690,42 @@ export async function planHarness(def: HarnessDef, context: HarnessContext): Pro
   }
 }
 
+/**
+ * The config text with AgentLink's npx entry for this agent rewritten in the current form, when the
+ * `agentlink` entry is exactly one AgentLink wrote before for the same agent (entry.ts); otherwise
+ * `undefined` (another agent, the desktop app's form, or an entry AgentLink did not write).
+ */
+function updateText(
+  def: HarnessDef,
+  text: string | undefined,
+  context: HarnessContext,
+): string | undefined {
+  if (text === undefined) return undefined;
+  const agent = context.agent ?? DEFAULT_AGENT_NAME;
+  try {
+    const state = readEntryState(def, text, { home: context.home });
+    if (state.kind !== 'agent' || state.form !== 'npx' || state.agent !== agent) return undefined;
+    const next = setEntry(def, text, agent, { home: context.home, form: 'npx' });
+    return next === text ? undefined : next;
+  } catch {
+    // Not a file the entry can be rewritten in exactly: left to the conflict path.
+    return undefined;
+  }
+}
+
 /** Writes a planned change (atomic, with a backup). Returns the backup's file name, if any. */
 export async function applyHarness(
   plan: Extract<HarnessPlan, { status: 'change' }>,
   context: HarnessContext,
 ): Promise<{ backup: string | undefined }> {
+  // The entry's npx `--prefix` names the AgentLink folder; npx cannot start without it, so it is
+  // made first when missing (0700). Nothing is written to the app's settings if that fails. A plan
+  // whose result has no such entry (a removal) makes no folder.
+  if (entryNeedsFolder(plan.def, plan.text, context.home)) {
+    await ensureAgentlinkFolder(context.home).catch(() => {
+      throw new HarnessError('write_failed');
+    });
+  }
   // The location planned (and bound by the confirmation code), never re-resolved from the environment.
   return writeConfigFile(plan.base, plan.parts, plan.before, plan.text, context);
 }

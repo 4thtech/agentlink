@@ -226,14 +226,27 @@ export function scanToml(text: string): Scan {
   return new Scanner(text.startsWith('﻿') ? text.slice(1) : text).run();
 }
 
-/** The table AgentLink adds, one line per key (the same layout `codex mcp add` writes). */
-export function agentlinkTable(command: string, args: readonly string[]): string[] {
+/**
+ * The table AgentLink adds, one line per key (the same layout `codex mcp add` writes). `env`: the
+ * environment the server gets, as an inline table on a fourth line (bare keys only).
+ */
+export function agentlinkTable(
+  command: string,
+  args: readonly string[],
+  env?: Readonly<Record<string, string>>,
+): string[] {
   const quote = (value: string): string => JSON.stringify(value);
-  return [
+  const lines = [
     '[mcp_servers.agentlink]',
     `command = ${quote(command)}`,
     `args = [${args.map(quote).join(', ')}]`,
   ];
+  if (env === undefined) return lines;
+  const pairs = Object.entries(env).map(([key, value]) => {
+    if (!/^[A-Za-z0-9_-]+$/.test(key)) throw new HarnessError('unsupported_format');
+    return `${key} = ${quote(value)}`;
+  });
+  return [...lines, `env = { ${pairs.join(', ')} }`];
 }
 
 /**

@@ -198,7 +198,14 @@ describe('a new person: Welcome to a reply (U3-k)', () => {
     expect(settings.mcpServers['agentlink']).toEqual({
       type: 'stdio',
       command: 'npx',
-      args: ['-y', '@4thtech-io/agentlink', 'mcp'],
+      args: [
+        '-y',
+        `--prefix=${join(pc.home, '.agentlink')}`,
+        '--registry=https://registry.npmjs.org/',
+        '--@4thtech-io:registry=https://registry.npmjs.org/',
+        '@4thtech-io/agentlink',
+        'mcp',
+      ],
       env: {},
     });
     expect(statSync(claude.file).mode & 0o777).toBe(claude.mode);

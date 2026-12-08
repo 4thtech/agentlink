@@ -43,3 +43,6 @@ test-results/
 
 # DOCS-COMPACT-A: the knowledge bundle is a release asset only (tools/docs/build-knowledge.mjs), never committed
 /agentlink-knowledge.md
+
+# Editors
+.idea

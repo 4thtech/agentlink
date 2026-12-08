@@ -23,7 +23,14 @@ Each app's config holds one `agentlink` entry, so each app runs one agent. Give 
 
 ## Configuration by harness
 
-Each harness runs `npx -y @4thtech-io/agentlink mcp` as a stdio server. A non-default agent adds `--agent <name>` to `args`.
+Each harness runs `npx -y <npx options> @4thtech-io/agentlink mcp` as a stdio server. A non-default agent adds `--agent <name>` to `args`. Let `init` or the local app write the entry; the examples below are for checking it or for writing it by hand.
+
+The npx options come between `-y` and the package name, as the installer's launcher passes them: `--prefix=<home>/.agentlink`, `--registry=https://registry.npmjs.org/` and `--@4thtech-io:registry=https://registry.npmjs.org/`. npx then uses the AgentLink folder for its project settings instead of the folder the AI app opened, and fetches AgentLink from the npm registry.
+
+- **The home path is written out in full.** The examples show `/Users/you/.agentlink`; `init` fills in the absolute path of your own home folder (for example `/home/you/.agentlink` on Linux, `C:\Users\you\.agentlink` on Windows). Do the same by hand: not every AI app expands `~` in its settings.
+- **The folder must exist.** npx stops with an error when the `--prefix` folder is missing, and the AI app then cannot start AgentLink. `init` and the local app make `~/.agentlink` (mode 0700) before they write the entry; uninstalling with the installer keeps it, and "Start over on this computer" makes it again, empty, after moving the old one aside. If it is gone (or is a link or a file), `agentlink doctor` names each AI app that needs it, with the fix; `agentlink init --harness <id>` sets AgentLink up again.
+- **Windows.** The entry starts with cmd.exe by its full path and `/d /c` (for example `C:\Windows\System32\cmd.exe /d /c npx …`), and sets `"env": { "NoDefaultCurrentDirectoryInExePath": "1" }` (Codex: an `env` table) so `npx` is found on `PATH` only; OpenCode's entry has no environment. If your Windows user folder's name contains one of `% ^ & | < > " !`, the entry keeps the registry options but not `--prefix`, and `init` tells you.
+- **Earlier entries.** An entry `init` or the app wrote before these options (`npx -y @4thtech-io/agentlink mcp`, or on Windows `cmd /c npx …`) keeps working. `init` offers to bring it up to date as a change you confirm, the app writes the current form whenever it changes the entry, and `agentlink doctor` names each AI app that still has the earlier form. An entry whose `env` has other variables is treated as not AgentLink's and left alone ([06 §7](https://github.com/4thtech/agentlink/blob/main/specs/06-mcp-server.md#7-harness-installation)).
 
 ### Claude Code
 
@@ -35,14 +42,21 @@ User scope, in `~/.claude.json`. Not written by `init` when `CLAUDE_CONFIG_DIR` 
     "agentlink": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@4thtech-io/agentlink", "mcp"],
+      "args": [
+        "-y",
+        "--prefix=/Users/you/.agentlink",
+        "--registry=https://registry.npmjs.org/",
+        "--@4thtech-io:registry=https://registry.npmjs.org/",
+        "@4thtech-io/agentlink",
+        "mcp"
+      ],
       "env": {}
     }
   }
 }
 ```
 
-Equivalent command: `claude mcp add --transport stdio --scope user agentlink -- npx -y @4thtech-io/agentlink mcp`.
+Equivalent command (macOS, Linux; the shell fills in `$HOME`): `claude mcp add --transport stdio --scope user agentlink -- npx -y --prefix="$HOME/.agentlink" --registry=https://registry.npmjs.org/ --@4thtech-io:registry=https://registry.npmjs.org/ @4thtech-io/agentlink mcp`.
 
 Sources: [Claude Code MCP](https://code.claude.com/docs/en/mcp) (`claude mcp add [options] <name> -- <command> [args...]`, user scope stored in `~/.claude.json`, stdio entry shape).
 
@@ -60,7 +74,14 @@ The Claude desktop app (chat) has its own file, separate from Claude Code's `~/.
   "mcpServers": {
     "agentlink": {
       "command": "npx",
-      "args": ["-y", "@4thtech-io/agentlink", "mcp"]
+      "args": [
+        "-y",
+        "--prefix=/Users/you/.agentlink",
+        "--registry=https://registry.npmjs.org/",
+        "--@4thtech-io:registry=https://registry.npmjs.org/",
+        "@4thtech-io/agentlink",
+        "mcp"
+      ]
     }
   }
 }
@@ -77,10 +98,10 @@ Sources: [06 §7](https://github.com/4thtech/agentlink/blob/main/specs/06-mcp-se
 ```toml
 [mcp_servers.agentlink]
 command = "npx"
-args = ["-y", "@4thtech-io/agentlink", "mcp"]
+args = ["-y", "--prefix=/Users/you/.agentlink", "--registry=https://registry.npmjs.org/", "--@4thtech-io:registry=https://registry.npmjs.org/", "@4thtech-io/agentlink", "mcp"]
 ```
 
-Equivalent command: `codex mcp add agentlink -- npx -y @4thtech-io/agentlink mcp`. `init` writes the file itself, as a diff you confirm, and does not call `codex mcp add`. `CODEX_HOME` is not followed.
+Equivalent command (macOS, Linux; the shell fills in `$HOME`): `codex mcp add agentlink -- npx -y --prefix="$HOME/.agentlink" --registry=https://registry.npmjs.org/ --@4thtech-io:registry=https://registry.npmjs.org/ @4thtech-io/agentlink mcp`. `init` writes the file itself, as a diff you confirm, and does not call `codex mcp add`. `CODEX_HOME` is not followed.
 
 Sources: [Codex MCP](https://learn.chatgpt.com/docs/extend/mcp?surface=cli) (`codex mcp add <server-name> -- <stdio server-command>`; `[mcp_servers.<server-name>]` with `command` and `args`).
 
@@ -93,7 +114,14 @@ Sources: [Codex MCP](https://learn.chatgpt.com/docs/extend/mcp?surface=cli) (`co
   "mcpServers": {
     "agentlink": {
       "command": "npx",
-      "args": ["-y", "@4thtech-io/agentlink", "mcp"]
+      "args": [
+        "-y",
+        "--prefix=/Users/you/.agentlink",
+        "--registry=https://registry.npmjs.org/",
+        "--@4thtech-io:registry=https://registry.npmjs.org/",
+        "@4thtech-io/agentlink",
+        "mcp"
+      ]
     }
   }
 }
@@ -112,7 +140,15 @@ Global config, `~/.config/opencode/opencode.json`, under `mcp` (not `mcpServers`
   "mcp": {
     "agentlink": {
       "type": "local",
-      "command": ["npx", "-y", "@4thtech-io/agentlink", "mcp"],
+      "command": [
+        "npx",
+        "-y",
+        "--prefix=/Users/you/.agentlink",
+        "--registry=https://registry.npmjs.org/",
+        "--@4thtech-io:registry=https://registry.npmjs.org/",
+        "@4thtech-io/agentlink",
+        "mcp"
+      ],
       "enabled": true
     }
   }
@@ -130,7 +166,14 @@ Global config, `~/.gemini/config/mcp_config.json` (not the Gemini CLI file `~/.g
   "mcpServers": {
     "agentlink": {
       "command": "npx",
-      "args": ["-y", "@4thtech-io/agentlink", "mcp"]
+      "args": [
+        "-y",
+        "--prefix=/Users/you/.agentlink",
+        "--registry=https://registry.npmjs.org/",
+        "--@4thtech-io:registry=https://registry.npmjs.org/",
+        "@4thtech-io/agentlink",
+        "mcp"
+      ]
     }
   }
 }
@@ -148,7 +191,14 @@ Global config, `~/.cursor/mcp.json`. `init --harness cursor` writes it after you
     "agentlink": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@4thtech-io/agentlink", "mcp"]
+      "args": [
+        "-y",
+        "--prefix=/Users/you/.agentlink",
+        "--registry=https://registry.npmjs.org/",
+        "--@4thtech-io:registry=https://registry.npmjs.org/",
+        "@4thtech-io/agentlink",
+        "mcp"
+      ]
     }
   }
 }
@@ -165,7 +215,14 @@ Cascade's config, `~/.config/devin/mcp_config.json` on macOS and Linux, `%AppDat
   "mcpServers": {
     "agentlink": {
       "command": "npx",
-      "args": ["-y", "@4thtech-io/agentlink", "mcp"]
+      "args": [
+        "-y",
+        "--prefix=/Users/you/.agentlink",
+        "--registry=https://registry.npmjs.org/",
+        "--@4thtech-io:registry=https://registry.npmjs.org/",
+        "@4thtech-io/agentlink",
+        "mcp"
+      ]
     }
   }
 }
@@ -347,7 +404,7 @@ Prompt for AgentLink tools in the server's table, so every call asks. `prompt` a
 ```toml
 [mcp_servers.agentlink]
 command = "npx"
-args = ["-y", "@4thtech-io/agentlink", "mcp"]
+args = ["-y", "--prefix=/Users/you/.agentlink", "--registry=https://registry.npmjs.org/", "--@4thtech-io:registry=https://registry.npmjs.org/", "@4thtech-io/agentlink", "mcp"]
 default_tools_approval_mode = "prompt"
 
 [mcp_servers.agentlink.tools.agentlink_status]

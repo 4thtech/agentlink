@@ -5,6 +5,8 @@
 import { execFile } from 'node:child_process';
 import { statSync } from 'node:fs';
 import { join } from 'node:path';
+import process from 'node:process';
+import { windowsSystemProgram } from '@4thtech-io/node';
 import { PACKAGE_NAME } from '../harness/index.js';
 
 /** `npm` and its fixed arguments. */
@@ -38,19 +40,44 @@ export function isAgentlinkOnPath(
  * printed (no console channel here, and it is not ours to sanitize); a failure is reported in `init`'s
  * own words with the command to retry. `execFile`, never a shell string built from input (the bundle allows only
  * that import, bundle-check): on Windows `npm` is a `.cmd`, run through `cmd.exe` with the same fixed
- * text, since Node refuses to start a `.cmd` directly.
+ * text, since Node refuses to start a `.cmd` directly. There cmd.exe is started by its full path
+ * under the Windows folder, and `NoDefaultCurrentDirectoryInExePath` makes it look up `npm` on PATH
+ * only, not in the current folder.
  */
-export function installGlobally(platform: NodeJS.Platform = process.platform): Promise<boolean> {
+export function installGlobally(
+  platform: NodeJS.Platform = process.platform,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): Promise<boolean> {
   return new Promise((resolve) => {
-    const [file, args] =
-      platform === 'win32'
-        ? ['cmd.exe', ['/d', '/s', '/c', INSTALL_COMMAND]]
-        : ['npm', [...INSTALL_ARGS]];
+    const { file, args, extraEnv } = installCommand(platform, env);
     execFile(
       file,
-      args,
-      { maxBuffer: 64 * 1024 * 1024, timeout: 15 * 60 * 1000, windowsHide: true },
+      [...args],
+      {
+        maxBuffer: 64 * 1024 * 1024,
+        timeout: 15 * 60 * 1000,
+        windowsHide: true,
+        shell: false,
+        ...(extraEnv === undefined ? {} : { env: { ...env, ...extraEnv } }),
+      },
       (error) => resolve(error === null),
     );
   });
+}
+
+/** The program, arguments and added environment of the global install on `platform`. */
+export function installCommand(
+  platform: NodeJS.Platform,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): {
+  readonly file: string;
+  readonly args: readonly string[];
+  readonly extraEnv?: Readonly<Record<string, string>>;
+} {
+  if (platform !== 'win32') return { file: 'npm', args: [...INSTALL_ARGS] };
+  return {
+    file: windowsSystemProgram('cmd.exe', env),
+    args: ['/d', '/s', '/c', INSTALL_COMMAND],
+    extraEnv: { NoDefaultCurrentDirectoryInExePath: '1' },
+  };
 }

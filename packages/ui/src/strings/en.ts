@@ -265,8 +265,12 @@ export const en = {
   'advanced.transaction': 'Transaction: {txHash}',
 
   // ---- devconfig: configuration shown to a developer (X-9, 06 §7, D-78) ------------------------
-  'devconfig.args': '["-y", "@4thtech-io/agentlink", "mcp"]',
-  'devconfig.args.agent': '["-y", "@4thtech-io/agentlink", "mcp", "--agent", "{agentName}"]',
+  // The npx options of 06 §7 "npx options in every entry": {agentlinkFolder} is the absolute path
+  // of the AgentLink folder (`<home>/.agentlink`), filled in by the code that shows it.
+  'devconfig.args':
+    '["-y", "--prefix={agentlinkFolder}", "--registry=https://registry.npmjs.org/", "--@4thtech-io:registry=https://registry.npmjs.org/", "@4thtech-io/agentlink", "mcp"]',
+  'devconfig.args.agent':
+    '["-y", "--prefix={agentlinkFolder}", "--registry=https://registry.npmjs.org/", "--@4thtech-io:registry=https://registry.npmjs.org/", "@4thtech-io/agentlink", "mcp", "--agent", "{agentName}"]',
 } as const satisfies Record<string, string>;
 
 export type StringKey = keyof typeof en;

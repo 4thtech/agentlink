@@ -13,6 +13,12 @@
 //      file, this owner's fixed accounts, by exact name under the one service `agentlink` (`owner`
 //      last, so first run stays refused until every one is gone);
 //   4. marks the records done (a failed write is a failure) and lets the app open first run.
+//   5. (CLI-LAUNCH-HARDENING, 06 §7) only when steps 1–4 all succeeded: makes an EMPTY ~/.agentlink
+//      again (0700, never over anything that is there: a link or a folder that came back is left
+//      as it is), because AI app entries name it as npx's `--prefix` and npx cannot start without
+//      it. It comes after the erase, so the "has not come back with an ID or key file" check and the
+//      owner-item order are untouched; it holds no ID folder and no key file either way. A failure
+//      here changes nothing in the answer: the move and the erase are what count.
 // A failure at any step is answered (`partial`, with the step), never silent. A move that fails
 // erases nothing and the ID is opened again. A retry is a new start over: it moves the folder that is
 // there now (if any) and also finishes every unfinished record found in a backup, so nothing is moved
@@ -35,7 +41,7 @@
 // cancel, a missing sensor or a timeout does not count.
 //
 // I-7: nothing here is logged; answers are fixed codes. The backup path is shown with `~`.
-import { lstat, open, readdir, rename as fsRename } from 'node:fs/promises';
+import { chmod, lstat, mkdir, open, readdir, rename as fsRename } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   NATIVE_PRESENCE_MACOS,
@@ -264,6 +270,23 @@ function parseRecord(text: string | undefined): StartOverRecord | undefined {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Makes `path` as a new, empty folder with mode 0700 (set explicitly, not through the umask). When
+ * anything is already there (a link, a file or a folder) it is left exactly as it is: never
+ * followed, re-moded or replaced. Rejects when the folder could not be made as asked.
+ */
+async function recreateEmpty(path: string): Promise<void> {
+  try {
+    await mkdir(path, { mode: 0o700 });
+  } catch (error) {
+    if (code(error) === 'EEXIST') return;
+    throw error;
+  }
+  if (process.platform !== 'win32') await chmod(path, 0o700);
+  const info = await lstat(path);
+  if (info.isSymbolicLink() || !info.isDirectory()) throw new Error('not a folder');
 }
 
 /** Writes the record (0600) through a temporary file and a rename. */
@@ -535,6 +558,8 @@ export function createStartOverEngine(options: StartOverOptions): StartOverEngin
       (await eraseOwner(keychain)) &&
       // 4: the records are done only when every account is gone, and the write must land.
       (await markDone(todo));
+    // 5: the empty folder AI app entries need (06 §7); best effort, never part of the answer.
+    if (ok) await recreateEmpty(dir).catch(() => undefined);
     await options.reopen?.().catch(() => undefined);
     const backupPath = moved ?? todo[0]?.path;
     const backup = backupPath === undefined ? null : shown(backupPath);

@@ -13,7 +13,8 @@
 //      started and fetched by ci.yml's next step (e2e/test/cli-first-run-smoke.test.ts).
 //   3. `init --harness claude-desktop` into a temporary profile (HOME and USERPROFILE point at it):
 //      the first run prints a one-time code, the second confirms it. On win32 the written entry must
-//      start with `cmd /c npx` (not a bare `npx`).
+//      start with `cmd /d /c npx` (not a bare `npx`) and set NoDefaultCurrentDirectoryInExePath=1;
+//      on every system it passes --prefix and the registry options.
 //   4. MCP over stdio: `mcp` answers an `initialize` request with its server info.
 // Only a temporary profile is touched. Nothing here prints a key, a link or a file's content.
 import { spawn } from 'node:child_process';
@@ -95,9 +96,28 @@ try {
     const config = JSON.parse(readFileSync(join(profile, ...configParts), 'utf8'));
     const entry = config?.mcpServers?.agentlink;
     const words = [entry?.command, ...(entry?.args ?? [])];
-    const wanted = win ? ['cmd', '/c', 'npx'] : ['npx'];
-    if (wanted.some((w, i) => words[i] !== w)) {
+    // Windows: cmd.exe by its full path in the Windows folder, then `/d /c npx`, with
+    // NoDefaultCurrentDirectoryInExePath=1 in the entry's env.
+    const start = win ? words.slice(1, 4) : words.slice(0, 1);
+    const wanted = win ? ['/d', '/c', 'npx'] : ['npx'];
+    if (win && !/^[A-Za-z]:\\Windows\\System32\\cmd\.exe$/i.test(String(words[0]))) {
+      fail('the claude-desktop entry does not start with cmd.exe by its full path');
+    }
+    if (wanted.some((w, i) => start[i] !== w)) {
       fail(`the claude-desktop entry does not start with "${wanted.join(' ')}"`);
+    }
+    if (win && entry?.env?.NoDefaultCurrentDirectoryInExePath !== '1') {
+      fail('the claude-desktop entry does not set NoDefaultCurrentDirectoryInExePath=1');
+    }
+    // The temporary profile's path has no character cmd.exe reads specially: --prefix is kept.
+    if (!words.includes(`--prefix=${join(profile, '.agentlink')}`)) {
+      fail('the claude-desktop entry does not pass --prefix for the AgentLink folder');
+    }
+    for (const option of [
+      '--registry=https://registry.npmjs.org/',
+      '--@4thtech-io:registry=https://registry.npmjs.org/',
+    ]) {
+      if (!words.includes(option)) fail(`the claude-desktop entry does not pass ${option}`);
     }
     console.log(`ok  init wrote an entry that starts with "${wanted.join(' ')}"`);
   }
