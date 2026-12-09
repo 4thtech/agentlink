@@ -1,5 +1,5 @@
 # @talirezun — sync
-**Headline:** 4 Dec: AgentLink 0.5.22 is live on npm: Add proof on your own messages, Base USDC one-tap top-up on the Base test network, clearer credits card with QR code. Signed desktop update live.
+**Headline:** 9 Dec: AgentLink 0.5.23 is live (npm latest, signed desktop update): AI apps now start AgentLink with a pinned, safer launch entry (Denis's PR #883).
 _Updated 2026-12-04 · claude-code / claude-sonnet-5-5 · orchestrator, post-release_
 
 ## Now
@@ -27,6 +27,7 @@ _Updated 2026-12-04 · claude-code / claude-sonnet-5-5 · orchestrator, post-rel
 - None recorded in this file yet.
 
 ## Release history (short)
+- 0.5.23 (9 Dec): safer AI-app launch entry (pinned npm settings, full Windows program paths); doctor warnings. PR #883 by Denis.
 - 0.5.22 (4 Dec): Add proof on your own messages, Base USDC one-tap top-up (Base test network), credits card with QR, relay limits, dependency updates. PR #880, docs #882, wiki #49.
 - 0.5.21 (4 Dec): Ask to confirm, proofs and credits polish, Chiado back on. Wiki #48.
 - 0.5.20 (3 Dec): campaign-2 contracts, testnet reset, fresh free credits, Base Sepolia proofs.
