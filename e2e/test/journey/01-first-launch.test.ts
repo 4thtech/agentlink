@@ -5,6 +5,7 @@
 // Code entry; Connected ✓, then the optional invite step. See world.ts for the gesture counter and
 // the probe, helpers-wizard.ts for the steps and helpers/motion.ts for reduced motion and CLS.
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { fakeClaudeCode } from '../app-world.js';
 import { emulateReducedMotion, expectStableLayout, observeLayoutShift } from '../helpers/motion.js';
