@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import process from 'node:process';
 import { createAiAppsDesk } from '../harness/app-desk.js';
 import { HARNESSES } from '../harness/harnesses.js';
+import { commandPrefix } from '../runtime/cli-prefix.js';
 import { agentDirectory } from '../runtime/agent-dir.js';
 import { isAgentName } from '../runtime/agent-name.js';
 import { pidAlive, readAppHostRecord } from '../runtime/app-host-record.js';
@@ -50,13 +51,13 @@ export const DOCTOR_LOCAL_TEXT = Object.freeze({
    * works, so this is a warning; `harness` is a fixed table id and `agent` a checked agent name.
    */
   appOutdated: (app: string, harness: string, agent: string): string =>
-    `Warning  ${app} starts AgentLink with an older setup. To update it, run \`agentlink init --harness ${harness} --agent ${agent}\` again, or open AgentLink (run \`agentlink\`), go to AI apps, disconnect ${app} and connect it again.`,
+    `Warning  ${app} starts AgentLink with an older setup. To update it, run \`${commandPrefix()} init --harness ${harness} --agent ${agent}\` again, or open AgentLink (run \`agentlink\`), go to AI apps, disconnect ${app} and connect it again.`,
   /** CLI-LAUNCH-HARDENING: the entry passes `--prefix`, and the AgentLink folder is gone. */
   folderMissing: (app: string, harness: string): string =>
-    `Problem  ${app} can't start AgentLink: the AgentLink folder (.agentlink in your home folder) is missing. Run \`agentlink init --harness ${harness}\` to set AgentLink up again; it makes the folder.`,
+    `Problem  ${app} can't start AgentLink: the AgentLink folder (.agentlink in your home folder) is missing. Run \`${commandPrefix()} init --harness ${harness}\` to set AgentLink up again; it makes the folder.`,
   /** CLI-LAUNCH-HARDENING: `.agentlink` is a link (even one to nothing) or a file, not a folder. */
   folderNotFolder: (app: string, harness: string): string =>
-    `Problem  ${app} can't start AgentLink: .agentlink in your home folder is not a plain folder. Remove or rename it, then run \`agentlink init --harness ${harness}\` again.`,
+    `Problem  ${app} can't start AgentLink: .agentlink in your home folder is not a plain folder. Remove or rename it, then run \`${commandPrefix()} init --harness ${harness}\` again.`,
 });
 
 /** The reasons that mean something went wrong, not that the person closed AgentLink. */

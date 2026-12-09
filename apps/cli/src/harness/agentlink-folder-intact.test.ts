@@ -7,7 +7,7 @@ import {
   lstat,
   mkdir,
   mkdtemp,
-  readFile,
+  open,
   readdir,
   readlink,
   realpath,
@@ -84,15 +84,24 @@ async function snapshot(
   const out: Record<string, string> = {};
   const info = await lstat(dir);
   out[base || '.'] = `dir ${(info.mode & 0o7777).toString(8)}`;
-  for (const name of (await readdir(dir)).sort()) {
-    const path = join(dir, name);
-    const rel = base ? `${base}/${name}` : name;
-    const st = await lstat(path);
-    if (st.isSymbolicLink()) out[rel] = `link ${await readlink(path)}`;
-    else if (st.isDirectory()) Object.assign(out, await snapshot(path, rel));
+  const entries = (await readdir(dir, { withFileTypes: true })).sort((a, b) =>
+    a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
+  );
+  for (const entry of entries) {
+    const path = join(dir, entry.name);
+    const rel = base ? `${base}/${entry.name}` : entry.name;
+    if (entry.isSymbolicLink()) out[rel] = `link ${await readlink(path)}`;
+    else if (entry.isDirectory()) Object.assign(out, await snapshot(path, rel));
     else {
-      const hash = encodeHex(sha256(new Uint8Array(await readFile(path))));
-      out[rel] = `file ${(st.mode & 0o7777).toString(8)} ${hash}`;
+      // One open file: its mode and its bytes come from the same handle (no check-then-read gap).
+      const handle = await open(path, 'r');
+      try {
+        const st = await handle.stat();
+        const hash = encodeHex(sha256(new Uint8Array(await handle.readFile())));
+        out[rel] = `file ${(st.mode & 0o7777).toString(8)} ${hash}`;
+      } finally {
+        await handle.close();
+      }
     }
   }
   return out;

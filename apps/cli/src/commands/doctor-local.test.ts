@@ -11,6 +11,7 @@ import { createDispatcher } from '../dispatch.js';
 import { agentlinkEntry } from '../harness/entry.js';
 import { harnessById } from '../harness/harnesses.js';
 import { writeAppHostRecord } from '../runtime/app-host-record.js';
+import { commandPrefix } from '../runtime/cli-prefix.js';
 import { writeLastExit } from '../runtime/last-exit.js';
 import { createDoctorHandler } from './doctor.js';
 import { DOCTOR_LOCAL_TEXT, localDoctorChecks } from './doctor-local.js';
@@ -262,12 +263,13 @@ describe('doctor: AI app entries in an earlier form, and a missing AgentLink fol
     expect(r.lines).toEqual([DOCTOR_LOCAL_TEXT.appOutdated('Claude Code', 'claude-code', 'work')]);
     expect(r.problems).toBe(0);
     expect(r.lines[0]).toMatch(/^Warning {2}Claude Code starts AgentLink with an older setup\./);
-    expect(r.lines[0]).toContain('`agentlink init --harness claude-code --agent work`');
+    expect(r.lines[0]).toContain(`\`${commandPrefix()} init --harness claude-code --agent work\``);
     expect(r.lines[0]).toContain('disconnect Claude Code and connect it again');
     // Read-only, and nothing of the settings beyond the app's name leaks.
     const { readFile } = await import('node:fs/promises');
     expect(await readFile(join(home, '.claude.json'), 'utf8')).toBe(text);
-    const all = r.lines.join('\n');
+    // The fixed command the line tells the person to run is the only place the launcher shows.
+    const all = r.lines.join('\n').replaceAll(commandPrefix(), 'CMD');
     for (const leak of [OTHER, 'npx', '@4thtech-io', '.claude.json', home, '"']) {
       expect(all).not.toContain(leak);
     }
@@ -324,7 +326,7 @@ describe('doctor: AI app entries in an earlier form, and a missing AgentLink fol
     expect(r.lines).toEqual([DOCTOR_LOCAL_TEXT.folderMissing('Claude Code', 'claude-code')]);
     expect(r.problems).toBe(1);
     expect(r.lines[0]).toMatch(/^Problem {2}Claude Code can't start AgentLink/);
-    expect(r.lines[0]).toContain('`agentlink init --harness claude-code`');
+    expect(r.lines[0]).toContain(`\`${commandPrefix()} init --harness claude-code\``);
     expect(r.lines.join('\n')).not.toContain(home);
   });
 
@@ -340,7 +342,7 @@ describe('doctor: AI app entries in an earlier form, and a missing AgentLink fol
     expect(r.lines).toEqual([DOCTOR_LOCAL_TEXT.folderNotFolder('Claude Code', 'claude-code')]);
     expect(r.problems).toBe(1);
     expect(r.lines[0]).toContain(
-      'Remove or rename it, then run `agentlink init --harness claude-code` again.',
+      `Remove or rename it, then run \`${commandPrefix()} init --harness claude-code\` again.`,
     );
     expect(r.lines.join('\n')).not.toContain(home);
   });

@@ -89,7 +89,14 @@ describe('chapter 1: onboarding', () => {
       mcpServers: Record<string, unknown>;
     };
     expect(settings.mcpServers['agentlink']).toMatchObject({
-      args: ['-y', '@4thtech-io/agentlink', 'mcp'],
+      args: [
+        '-y',
+        `--prefix=${join(pc.home, '.agentlink')}`,
+        '--registry=https://registry.npmjs.org/',
+        '--@4thtech-io:registry=https://registry.npmjs.org/',
+        '@4thtech-io/agentlink',
+        'mcp',
+      ],
     });
     expect(settings.mcpServers['other']).toEqual(
       (settingsBefore['mcpServers'] as Record<string, unknown>)['other'],

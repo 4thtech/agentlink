@@ -23,6 +23,8 @@ describe('@4thtech-io/node entry (the 04 §8.1 fence)', () => {
       'AgentFolderLockError',
       // M1-15: the allowed-folder and inbox file guards (fixed-text errors, no seams).
       'AllowedPathError',
+      // CLI-LAUNCH-HARDENING: the Windows install folder's default (a fixed string, no secret).
+      'DEFAULT_WINDOWS_ROOT',
       'KEYCHAIN_SERVICE',
       'LOCAL_APPROVAL_LIFETIME_S',
       'MAX_APPROVAL_BATCH_ITEMS',
@@ -151,6 +153,10 @@ describe('@4thtech-io/node entry (the 04 §8.1 fence)', () => {
       // RELAY-CARD-MIGRATION (REL-0513-FENCE): "Update your contact details" at this user's keychain
       // and own TTY prompt; no owner-store or terminal seam (updateContactDetailsWith stays inside).
       'updateContactDetailsAtTerminal',
+      // CLI-LAUNCH-HARDENING: Windows system programs by full path (fixed names under the system
+      // folder; no key, store or seam), for the CLI's browser and notification launches.
+      'windowsRoot',
+      'windowsSystemProgram',
       // U3-c (card U3-e uses it): removal takes the folder lock exclusive.
       'withAgentFolderExclusive',
       // FILES-AI-1 (D-152): the Attach writer for the runtime's files platform (`contentFile` sends):

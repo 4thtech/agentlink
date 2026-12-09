@@ -513,19 +513,31 @@ describe('start over: the empty ~/.agentlink AI app entries need (CLI-LAUNCH-HAR
 describe('start over keeps every byte of the user data (CLI-LAUNCH-HARDENING)', () => {
   /** Every entry below `dir`: its kind, mode and content hash. */
   async function snapshot(dir: string, base = ''): Promise<Record<string, string>> {
-    const { lstat } = await import('node:fs/promises');
+    const { lstat, open, readlink } = await import('node:fs/promises');
     const out: Record<string, string> = {};
-    for (const name of (await readdir(dir)).sort()) {
-      const path = join(dir, name);
-      const rel = base ? `${base}/${name}` : name;
-      const st = await lstat(path);
-      if (st.isDirectory()) {
+    const entries = (await readdir(dir, { withFileTypes: true })).sort((x, y) =>
+      x.name < y.name ? -1 : x.name > y.name ? 1 : 0,
+    );
+    for (const entry of entries) {
+      const path = join(dir, entry.name);
+      const rel = base ? `${base}/${entry.name}` : entry.name;
+      if (entry.isSymbolicLink()) {
+        const st = await lstat(path);
+        out[rel] = `link ${(st.mode & 0o7777).toString(8)} ${await readlink(path)}`;
+      } else if (entry.isDirectory()) {
+        const st = await lstat(path);
         out[rel] = `dir ${(st.mode & 0o7777).toString(8)}`;
         Object.assign(out, await snapshot(path, rel));
       } else {
-        const hash = encodeHex(sha256(new Uint8Array(await readFile(path))));
-        out[rel] =
-          `${st.isSymbolicLink() ? 'link' : 'file'} ${(st.mode & 0o7777).toString(8)} ${hash}`;
+        // One open file: its mode and its bytes come from the same handle.
+        const handle = await open(path, 'r');
+        try {
+          const st = await handle.stat();
+          const hash = encodeHex(sha256(new Uint8Array(await handle.readFile())));
+          out[rel] = `file ${(st.mode & 0o7777).toString(8)} ${hash}`;
+        } finally {
+          await handle.close();
+        }
       }
     }
     return out;
