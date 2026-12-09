@@ -29,8 +29,8 @@ The npx options come between `-y` and the package name, as the installer's launc
 
 - **The home path is written out in full.** The examples show `/Users/you/.agentlink`; `init` fills in the absolute path of your own home folder (for example `/home/you/.agentlink` on Linux, `C:\Users\you\.agentlink` on Windows). Do the same by hand: not every AI app expands `~` in its settings.
 - **The folder must exist.** npx stops with an error when the `--prefix` folder is missing, and the AI app then cannot start AgentLink. `init` and the local app make `~/.agentlink` (mode 0700) before they write the entry; uninstalling with the installer keeps it, and "Start over on this computer" makes it again, empty, after moving the old one aside. If it is gone (or is a link or a file), `agentlink doctor` names each AI app that needs it, with the fix; `agentlink init --harness <id>` sets AgentLink up again.
-- **Windows.** The entry starts with cmd.exe by its full path and `/d /c` (for example `C:\Windows\System32\cmd.exe /d /c npx …`), and sets `"env": { "NoDefaultCurrentDirectoryInExePath": "1" }` (Codex: an `env` table) so `npx` is found on `PATH` only; OpenCode's entry has no environment. If your Windows user folder's name contains one of `% ^ & | < > " !`, the entry keeps the registry options but not `--prefix`, and `init` tells you.
-- **Earlier entries.** An entry `init` or the app wrote before these options (`npx -y @4thtech-io/agentlink mcp`, or on Windows `cmd /c npx …`) keeps working. `init` offers to bring it up to date as a change you confirm, the app writes the current form whenever it changes the entry, and `agentlink doctor` names each AI app that still has the earlier form. An entry whose `env` has other variables is treated as not AgentLink's and left alone ([06 §7](https://github.com/4thtech/agentlink/blob/main/specs/06-mcp-server.md#7-harness-installation)).
+- **Windows.** The entry starts with cmd.exe by its full path and `/d /c` (for example `C:\Windows\System32\cmd.exe /d /c npx …`), and sets `"env": { "NoDefaultCurrentDirectoryInExePath": "1" }` (Codex: an `env` table; OpenCode: `"environment"`) so `npx` is found on `PATH` only. If your Windows user folder's name contains one of `% ^ & | < > " !`, the entry keeps the registry options but not `--prefix`, and `init` and `agentlink doctor` tell you.
+- **Earlier entries.** An entry `init` or the app wrote before these options (`npx -y @4thtech-io/agentlink mcp`, or on Windows `cmd /c npx …`) keeps working. `init` offers to bring it up to date as a change you confirm, the app writes the current form whenever it changes the entry, and `agentlink doctor` names each AI app that still has the earlier form. An entry whose `env` (OpenCode: `environment`) has other variables is treated as not AgentLink's and left alone; `agentlink doctor` says it isn't managed and how to add AgentLink's entry again ([06 §7](https://github.com/4thtech/agentlink/blob/main/specs/06-mcp-server.md#7-harness-installation)).
 
 ### Claude Code
 
@@ -155,7 +155,9 @@ Global config, `~/.config/opencode/opencode.json`, under `mcp` (not `mcpServers`
 }
 ```
 
-Sources: [OpenCode MCP servers](https://opencode.ai/docs/mcp-servers/) (checked 2026-10-16: `mcp.<name>` with `type: "local"`, `command` array, `enabled`).
+On Windows the array starts with `"C:\\Windows\\System32\\cmd.exe", "/d", "/c"` and the entry adds `"environment": { "NoDefaultCurrentDirectoryInExePath": "1" }`.
+
+Sources: [OpenCode MCP servers](https://opencode.ai/docs/mcp-servers/) (checked 2026-10-16: `mcp.<name>` with `type: "local"`, `command` array, `enabled`, `environment`).
 
 ### Antigravity
 
