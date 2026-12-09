@@ -81,6 +81,19 @@ async function writeClaude(servers: Record<string, unknown>, mode = 0o600): Prom
 }
 
 describe('list: entry-only', () => {
+  it('CLI-LAUNCH-HARDENING: flags prefixLeftOut on Windows for a home name cmd.exe reads specially', async () => {
+    const special = await realpath(await mkdtemp(join(tmpdir(), 'agentlink-a&b-')));
+    try {
+      const at = (h: string, platform: NodeJS.Platform) => desk({ home: h, platform }).list();
+      expect((await at(special, 'win32')).prefixLeftOut).toBe(true);
+      expect(JSON.stringify(await at(special, 'win32'))).not.toContain(special);
+      expect(await at(special, 'darwin')).not.toHaveProperty('prefixLeftOut');
+      expect(await at(home, 'win32')).not.toHaveProperty('prefixLeftOut');
+    } finally {
+      await rm(special, { recursive: true, force: true });
+    }
+  });
+
   it('names the agent each detected app runs; a secret elsewhere in the file reaches nothing', async () => {
     await writeClaude({ other, agentlink: ours('work') });
     await mkdir(join(home, '.codex'));

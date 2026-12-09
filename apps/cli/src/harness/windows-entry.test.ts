@@ -5,6 +5,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { explainJsonConflict, explainTomlConflict } from './conflict.js';
 import { agentlinkEntry, readEntryState, removeEntry, setEntry } from './entry.js';
+import { HarnessError } from './errors.js';
 import {
   HARNESS_IDS,
   WINDOWS_ENTRY_ENV,
@@ -76,6 +77,17 @@ describe('npxOptions', () => {
   });
 });
 
+describe('npxOptions needs an absolute home folder', () => {
+  it('refuses a relative or empty home with a HarnessError', () => {
+    for (const home of ['', 'home/test', './x', '.']) {
+      for (const platform of ['darwin', 'linux', 'win32'] as const) {
+        expect(() => npxOptions(home, platform)).toThrow(HarnessError);
+      }
+    }
+    expect(() => npxOptions(HOME, 'win32')).not.toThrow();
+  });
+});
+
 describe('entries on win32', () => {
   it.each(HARNESS_IDS.filter((id) => id !== 'codex'))('%s uses cmd.exe /d /c npx', (id) => {
     const def = harnessById(id);
@@ -97,12 +109,40 @@ describe('entries on win32', () => {
     expect(posix['env'] ?? {}).toEqual({});
   });
 
-  it('OpenCode has no env in its entry (a known limit, 06 §7)', () => {
+  it('OpenCode sets NoDefaultCurrentDirectoryInExePath=1 in its own `environment` key', () => {
     const def = harnessById('opencode');
     if (def.format.kind !== 'json') throw new Error('json harness expected');
     const entry = def.format.entry(ARGS, 'win32');
+    expect(entry).toEqual({
+      type: 'local',
+      command: [CMD, '/d', '/c', 'npx', ...ARGS],
+      enabled: true,
+      environment: ENV,
+    });
     expect(entry).not.toHaveProperty('env');
-    expect(entry).not.toHaveProperty('environment');
+    // Elsewhere no environment.
+    expect(def.format.entry(ARGS, 'darwin')).not.toHaveProperty('environment');
+  });
+
+  it('OpenCode: the entry without `environment` is ours but outdated; a write adds it', () => {
+    setPlatform('win32');
+    const opencode = harnessById('opencode');
+    const file = (entry: unknown) => `${JSON.stringify({ mcp: { agentlink: entry } }, null, 2)}\n`;
+    const current = { type: 'local', command: [CMD, '/d', '/c', 'npx', ...ARGS], enabled: true };
+    const older = file(current);
+    expect(readEntryState(opencode, older, AT)).toMatchObject({
+      kind: 'agent',
+      agent: 'default',
+      outdated: true,
+    });
+    const written = file({ ...current, environment: ENV });
+    expect(setEntry(opencode, older, 'default', AT)).toBe(written);
+    const state = readEntryState(opencode, written, AT);
+    expect(state).toMatchObject({ kind: 'agent', agent: 'default' });
+    expect(state).not.toHaveProperty('outdated');
+    // Any other environment is not ours.
+    const other = file({ ...current, environment: { ...ENV, TOKEN: 'x' } });
+    expect(readEntryState(opencode, other, AT)).toEqual({ kind: 'foreign' });
   });
 
   it('Codex TOML uses cmd.exe /d /c npx with the npx options and an env table', () => {
@@ -219,6 +259,40 @@ describe('migration of existing entries', () => {
     const args = ['/d', '/c', 'npx', ...ARGS].map((w) => JSON.stringify(w)).join(', ');
     const text = `[mcp_servers.agentlink]\ncommand = ${JSON.stringify(CMD)}\nargs = [${args}]\nenv = { TOKEN = "x" }\n`;
     expect(readEntryState(codex, text, AT)).toEqual({ kind: 'foreign' });
+  });
+
+  it('recognises cmd.exe whatever its letter case (drive letter too), not outdated for that', () => {
+    setPlatform('win32');
+    const desktop = harnessById('claude-desktop');
+    const codex = harnessById('codex');
+    const lowerDrive = `${CMD.charAt(0).toLowerCase()}${CMD.slice(1)}`;
+    for (const command of [CMD.toLowerCase(), CMD.toUpperCase(), lowerDrive]) {
+      const text = file({ command, args: ['/d', '/c', 'npx', ...ARGS], env: ENV });
+      const state = readEntryState(desktop, text, AT);
+      expect(state).toMatchObject({ kind: 'agent', agent: 'default' });
+      expect(state).not.toHaveProperty('outdated');
+      expect(setEntry(desktop, text, 'default', AT)).toBe(
+        file({ command: CMD, args: ['/d', '/c', 'npx', ...ARGS], env: ENV }),
+      );
+      // Codex too.
+      const args = ['/d', '/c', 'npx', ...ARGS].map((w) => JSON.stringify(w)).join(', ');
+      const table = `[mcp_servers.agentlink]\ncommand = ${JSON.stringify(command)}\nargs = [${args}]\nenv = { NoDefaultCurrentDirectoryInExePath = "1" }\n`;
+      expect(readEntryState(codex, table, AT)).toMatchObject({ kind: 'agent', agent: 'default' });
+    }
+    // The bare `cmd` of the oldest form, in any case.
+    const bare = file({ command: 'CMD', args: ['/c', 'npx', ...OLD_ARGS] });
+    expect(readEntryState(desktop, bare, AT)).toMatchObject({ kind: 'agent', outdated: true });
+    // Still fail safe: any other program, folder or name is foreign.
+    for (const command of [
+      `${CMD}x`,
+      CMD.replace('cmd.exe', 'cmd.com'),
+      CMD.replace('System32', 'SysWOW64'),
+      'D:\\Temp\\CMD.EXE',
+      'cmd.exe',
+    ]) {
+      const text = file({ command, args: ['/d', '/c', 'npx', ...ARGS], env: ENV });
+      expect(readEntryState(desktop, text, AT)).toEqual({ kind: 'foreign' });
+    }
   });
 
   it('foreign commands stay foreign', () => {

@@ -309,10 +309,52 @@ describe('doctor: AI app entries in an earlier form, and a missing AgentLink fol
     ]) {
       await writeClaude(foreign);
       const r = await check();
-      expect(r.lines).toEqual([]);
+      // A fixed-text warning that the entry isn't managed, with how to re-add it; never its contents.
+      expect(r.lines).toEqual([DOCTOR_LOCAL_TEXT.appNotManaged('Claude Code', 'claude-code')]);
+      expect(r.problems).toBe(0);
       expect(r.ids).toEqual([{ name: 'work', label: 'work', apps: [] }]);
-      expect(r.lines.join('\n')).not.toContain(OTHER);
+      const all = r.lines.join('\n').replaceAll(commandPrefix(), 'CMD');
+      for (const leak of [OTHER, 'npx', '@4thtech-io', '/x/', 'node', '.claude.json', home]) {
+        expect(all).not.toContain(leak);
+      }
     }
+  });
+
+  it('the not-managed warning is fixed text: a warning naming the app and the command to re-add', () => {
+    const line = DOCTOR_LOCAL_TEXT.appNotManaged('Claude Code', 'claude-code');
+    expect(line).toMatch(/^Warning {2}Claude Code /);
+    expect(line).toContain(`\`${commandPrefix()} init --harness claude-code\``);
+  });
+
+  it('Windows, a home folder name cmd.exe reads specially: a fixed-text warning when an app has our npx entry', async () => {
+    const view = (state: object) => ({
+      app: 'claude-code',
+      name: 'Claude Code',
+      path: '~/.claude.json',
+      state: state as never,
+      quitFirst: false,
+    });
+    const run = (homeAt: string, platform: NodeJS.Platform, state: object) =>
+      localDoctorChecks({
+        home: homeAt,
+        env: {},
+        platform,
+        ids: () => Promise.resolve([{ name: 'work', removing: false }]),
+        liveApps: () => Promise.resolve([]),
+        apps: { list: () => Promise.resolve({ apps: [view(state)], desktopRunning: false }) },
+      });
+    const special = join(home, 'a&b');
+    const r = await run(special, 'win32', { kind: 'agent', agent: 'work' });
+    expect(r.lines).toEqual([DOCTOR_LOCAL_TEXT.prefixLeftOut]);
+    expect(r.problems).toBe(0);
+    expect(r.lines.join('\n')).not.toContain(special);
+    expect(DOCTOR_LOCAL_TEXT.prefixLeftOut).toMatch(/^Warning {2}/);
+    // Not on other systems, not for a plain folder name, not without our npx entry.
+    expect((await run(special, 'darwin', { kind: 'agent', agent: 'work' })).lines).toEqual([]);
+    expect((await run(home, 'win32', { kind: 'agent', agent: 'work' })).lines).toEqual([]);
+    expect(
+      (await run(special, 'win32', { kind: 'agent', agent: 'work', form: 'app' })).lines,
+    ).toEqual([]);
   });
 
   it('an entry that needs the AgentLink folder, when it is gone, is a problem with the fix', async () => {

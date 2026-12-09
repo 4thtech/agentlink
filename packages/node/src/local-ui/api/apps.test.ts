@@ -297,6 +297,26 @@ describe('GET /api/ui/apps', () => {
     expect(JSON.stringify(result.body)).not.toContain('prefix');
   });
 
+  it('CLI-LAUNCH-HARDENING: passes on `prefixLeftOut: true` only when the seam says so', async () => {
+    const w = world();
+    const base = w.context.aiApps;
+    if (base === undefined) throw new Error('seam expected');
+    const withFlag = (flag: unknown) =>
+      ({
+        ...w.context,
+        aiApps: {
+          ...base,
+          list: () => Promise.resolve({ desktopRunning: false, apps: [], prefixLeftOut: flag }),
+        },
+      }) as LocalUiContext;
+    const body = async (flag: unknown) =>
+      (await list.handler(withFlag(flag), q(''))).body as Record<string, unknown>;
+    expect((await body(true))['prefixLeftOut']).toBe(true);
+    for (const flag of [undefined, false, 'yes', 1]) {
+      expect(await body(flag)).not.toHaveProperty('prefixLeftOut');
+    }
+  });
+
   it('is allowed before an owner exists (first run) and refuses any query', async () => {
     const w = world({ owner: false });
     const noClient = Object.fromEntries(
