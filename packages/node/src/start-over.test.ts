@@ -16,6 +16,8 @@ import {
   NATIVE_PRESENCE_MACOS,
   NATIVE_PRESENCE_WINDOWS,
   encodeBase64url,
+  encodeHex,
+  sha256,
 } from '@4thtech-io/crypto';
 import { newWebauthnTestCredential } from '@4thtech-io/crypto/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -239,7 +241,8 @@ describe('start over: the typed phrase and the presence gesture (I-4)', () => {
     );
     const done = await e.finish(SESSION, { nonce: last.nonce }, 'passkey', good);
     expect(done.body).toMatchObject({ status: 'done' });
-    expect(await exists(join(root.home, '.agentlink'))).toBe(false);
+    // Moved: only the new, empty folder for AI app entries is there (CLI-LAUNCH-HARDENING).
+    expect(await readdir(join(root.home, '.agentlink'))).toEqual([]);
     e.close();
   });
 
@@ -275,7 +278,11 @@ describe('start over: the backup move and the keychain erase by exact name', () 
       body: { status: 'done', backup: join('~', BACKUP) },
     });
     expect(order).toEqual(['close', 'reopen']);
-    expect(await exists(join(root.home, '.agentlink'))).toBe(false);
+    // CLI-LAUNCH-HARDENING (06 §7): an empty ~/.agentlink (0700) is there again for AI app entries.
+    expect(await readdir(join(root.home, '.agentlink'))).toEqual([]);
+    if (process.platform !== 'win32') {
+      expect((await stat(join(root.home, '.agentlink'))).mode & 0o777).toBe(0o700);
+    }
     // Nothing deleted: the folder is there, whole, under its new name.
     const backup = join(root.home, BACKUP);
     expect(await readFile(join(backup, 'agents', 'work', 'store.sqlite'), 'utf8')).toBe('history');
@@ -387,8 +394,12 @@ describe('start over: partial failure is reported and safe to retry', () => {
     const second = await nativeRun(e);
     expect(second.body).toEqual({ status: 'done', backup: join('~', BACKUP) });
     expect([...keychain.items.keys()].sort()).toEqual([`0x${'c'.repeat(40)}`, 'owner-x']);
-    // One backup only.
-    expect((await readdir(root.home)).filter((n) => n.startsWith('.agentlink'))).toEqual([BACKUP]);
+    // One backup only, and (CLI-LAUNCH-HARDENING) the new, empty folder for AI app entries.
+    expect((await readdir(root.home)).filter((n) => n.startsWith('.agentlink')).sort()).toEqual([
+      '.agentlink',
+      BACKUP,
+    ]);
+    expect(await readdir(join(root.home, '.agentlink'))).toEqual([]);
     expect((await e.state()).body).toMatchObject({ unfinished: false });
     e.close();
   });
@@ -419,6 +430,140 @@ describe('start over: partial failure is reported and safe to retry', () => {
       done: boolean;
     };
     expect(first.done).toBe(true);
+    e.close();
+  });
+});
+
+describe('start over: the empty ~/.agentlink AI app entries need (CLI-LAUNCH-HARDENING)', () => {
+  it('is made again only after the erase: the owner items still go, and it holds nothing', async () => {
+    await seed();
+    let seenAtErase: boolean | undefined;
+    const real = keychain.delete.bind(keychain);
+    keychain.delete = async (account: string) => {
+      if (account === 'owner') seenAtErase = await exists(join(root.home, '.agentlink'));
+      return real(account);
+    };
+    const e = engine();
+    expect((await nativeRun(e)).body).toEqual({ status: 'done', backup: join('~', BACKUP) });
+    expect(seenAtErase).toBe(false);
+    expect(OWNER_ITEMS.some((a) => keychain.items.has(a))).toBe(false);
+    expect(await readdir(join(root.home, '.agentlink'))).toEqual([]);
+    // The state is finished, and a later start over still works over the empty folder.
+    expect((await e.state()).body).toMatchObject({ unfinished: false });
+    e.close();
+  });
+
+  it.skipIf(process.platform === 'win32')(
+    'a link placed there meanwhile is left alone, never followed; the answer is unchanged',
+    async () => {
+      const { lstat, symlink } = await import('node:fs/promises');
+      await seed();
+      const elsewhere = join(root.root, 'elsewhere');
+      const e = engine({
+        rename: async (from, to) => {
+          await rename(from, to);
+          await symlink(elsewhere, from);
+        },
+      });
+      expect((await nativeRun(e)).body).toEqual({ status: 'done', backup: join('~', BACKUP) });
+      expect((await lstat(join(root.home, '.agentlink'))).isSymbolicLink()).toBe(true);
+      expect(await exists(elsewhere)).toBe(false);
+      e.close();
+    },
+  );
+
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+    'a folder that cannot be made does not fail start over',
+    async () => {
+      await seed();
+      const e = engine({
+        rename: async (from, to) => {
+          await rename(from, to);
+          // The home folder takes no new entry now (the backup itself stays writable).
+          await chmod(root.home, 0o500);
+        },
+      });
+      try {
+        expect((await nativeRun(e)).body).toEqual({ status: 'done', backup: join('~', BACKUP) });
+        expect(await exists(join(root.home, '.agentlink'))).toBe(false);
+        expect(OWNER_ITEMS.some((a) => keychain.items.has(a))).toBe(false);
+      } finally {
+        await chmod(root.home, 0o700);
+      }
+      e.close();
+    },
+  );
+
+  it('a partial start over makes no folder, so the retry answer stays the same', async () => {
+    await seed();
+    const real = keychain.delete.bind(keychain);
+    let failing = true;
+    keychain.delete = (account: string) =>
+      failing && account === AGENT_B ? Promise.reject(new Error('refused')) : real(account);
+    const e = engine();
+    expect((await nativeRun(e)).body).toMatchObject({ status: 'partial', failed: 'keychain' });
+    expect(await exists(join(root.home, '.agentlink'))).toBe(false);
+    failing = false;
+    expect((await nativeRun(e)).body).toEqual({ status: 'done', backup: join('~', BACKUP) });
+    expect(await readdir(join(root.home, '.agentlink'))).toEqual([]);
+    e.close();
+  });
+});
+
+describe('start over keeps every byte of the user data (CLI-LAUNCH-HARDENING)', () => {
+  /** Every entry below `dir`: its kind, mode and content hash. */
+  async function snapshot(dir: string, base = ''): Promise<Record<string, string>> {
+    const { lstat, open, readlink } = await import('node:fs/promises');
+    const out: Record<string, string> = {};
+    const entries = (await readdir(dir, { withFileTypes: true })).sort((x, y) =>
+      x.name < y.name ? -1 : x.name > y.name ? 1 : 0,
+    );
+    for (const entry of entries) {
+      const path = join(dir, entry.name);
+      const rel = base ? `${base}/${entry.name}` : entry.name;
+      if (entry.isSymbolicLink()) {
+        const st = await lstat(path);
+        out[rel] = `link ${(st.mode & 0o7777).toString(8)} ${await readlink(path)}`;
+      } else if (entry.isDirectory()) {
+        const st = await lstat(path);
+        out[rel] = `dir ${(st.mode & 0o7777).toString(8)}`;
+        Object.assign(out, await snapshot(path, rel));
+      } else {
+        // One open file: its mode and its bytes come from the same handle.
+        const handle = await open(path, 'r');
+        try {
+          const st = await handle.stat();
+          const hash = encodeHex(sha256(new Uint8Array(await handle.readFile())));
+          out[rel] = `file ${(st.mode & 0o7777).toString(8)} ${hash}`;
+        } finally {
+          await handle.close();
+        }
+      }
+    }
+    return out;
+  }
+
+  it('the backup holds exactly the original files; the new ~/.agentlink is empty', async () => {
+    await seed();
+    const dir = join(root.home, '.agentlink');
+    for (const sub of ['keystore', 'bin', join('runtime', 'node-v22')]) {
+      await mkdir(join(dir, sub), { recursive: true, mode: 0o700 });
+    }
+    await writeFile(join(dir, 'keystore', `${AGENT_A}.json`), '{"sealed":"key"}', { mode: 0o600 });
+    await writeFile(join(dir, 'bin', 'agentlink'), '#!/bin/sh\n', { mode: 0o755 });
+    await writeFile(join(dir, 'runtime', 'node-v22', 'node'), 'ELF', { mode: 0o755 });
+    await writeFile(join(dir, 'app.json'), '{"current":"work"}', { mode: 0o600 });
+    const before = await snapshot(dir);
+    const e = engine();
+    expect((await nativeRun(e)).body).toEqual({ status: 'done', backup: join('~', BACKUP) });
+    const after = await snapshot(join(root.home, BACKUP));
+    // The only addition is Start over's own record; every original file is byte- and mode-identical.
+    expect(Object.keys(after).filter((k) => !(k in before))).toEqual([START_OVER_RECORD]);
+    const originals = Object.fromEntries(
+      Object.entries(after).filter(([k]) => k !== START_OVER_RECORD),
+    );
+    expect(originals).toEqual(before);
+    expect(await readdir(dir)).toEqual([]);
     e.close();
   });
 });
@@ -556,7 +701,8 @@ describe('start over without a user-verifying sensor: the phrase typed twice (ow
       }
       const done = await typedRun(e, ' Start Over ', c.input);
       expect(done.body).toMatchObject({ status: 'done' });
-      expect(await exists(join(root.home, '.agentlink'))).toBe(false);
+      // Moved: only the new, empty folder for AI app entries is there (CLI-LAUNCH-HARDENING).
+      expect(await readdir(join(root.home, '.agentlink'))).toEqual([]);
       expect(keychain.items.has('owner')).toBe(false);
       e.close();
     }

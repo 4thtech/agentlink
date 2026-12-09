@@ -260,6 +260,8 @@ function appView(view: LocalUiAiAppView): JsonObject | undefined {
     state: word,
     ...(agent === undefined ? {} : { agent }),
     ...(appForm ? { form: 'app' } : {}),
+    // CLI-LAUNCH-HARDENING: an entry in an earlier form (data only; the page shows nothing yet).
+    ...(state.kind === 'agent' && !appForm && state.outdated === true ? { outdated: true } : {}),
     quitFirst: view.quitFirst === true,
     ...(view.checkFailed === true ? { checkFailed: true } : {}),
   };
@@ -283,6 +285,8 @@ async function listApps(context: LocalUiContext, request: LocalUiRequest): Promi
         desktopRunning: listed.desktopRunning === true,
         apps,
         ...(app === 'available' || app === 'move_first' ? { desktopApp: app } : {}),
+        // CLI-LAUNCH-HARDENING: the entries can't name the AgentLink folder (a flag only).
+        ...(listed.prefixLeftOut === true ? { prefixLeftOut: true } : {}),
       },
     };
   } catch {

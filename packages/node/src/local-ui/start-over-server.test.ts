@@ -251,7 +251,8 @@ describe('the start-over gate (08 §1; I-4)', () => {
     expect(done.status).toBe(200);
     expect(JSON.parse(done.body)).toMatchObject({ status: 'done' });
     expect(h.native.calls).toEqual(['create@0', 'release:reset@0']);
-    expect(existsSync(join(h.home, '.agentlink'))).toBe(false);
+    // Moved: only the new, empty folder for AI app entries is there (CLI-LAUNCH-HARDENING).
+    expect(readdirSync(join(h.home, '.agentlink'))).toEqual([]);
     const backups = readdirSync(h.home).filter((n) => n.startsWith('.agentlink.backup-'));
     expect(backups).toHaveLength(1);
     expect(existsSync(join(h.home, backups[0] as string, 'agents', 'default', 'config.json'))).toBe(
@@ -313,7 +314,8 @@ describe('the start-over gate (08 §1; I-4)', () => {
     });
     expect(JSON.parse(done.body)).toMatchObject({ status: 'done' });
     expect(h.native.calls).toEqual([]);
-    expect(existsSync(join(h.home, '.agentlink'))).toBe(false);
+    // Moved: only the new, empty folder for AI app entries is there (CLI-LAUNCH-HARDENING).
+    expect(readdirSync(join(h.home, '.agentlink'))).toEqual([]);
   });
 
   it('first run is not offered by a host that did not start over', async () => {

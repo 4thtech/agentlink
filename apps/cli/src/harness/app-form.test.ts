@@ -3,7 +3,7 @@
 // with no `cmd /c`; the npx form stays recognised; foreign entries and every other byte untouched.
 import { describe, expect, it } from 'vitest';
 import { appEntry, readEntryState, removeEntry, setEntry } from './entry.js';
-import { harnessById } from './harnesses.js';
+import { harnessById, windowsCmd } from './harnesses.js';
 
 const SENTINEL = 'other-server-private-value';
 const MAC = {
@@ -15,7 +15,13 @@ const WIN = {
   node: `${RES}\\node\\node.exe`,
   cli: `${RES}\\core\\node_modules\\@4thtech-io\\agentlink\\dist\\agentlink.js`,
 };
+const HOME = '/home/ana';
+const AT = { home: HOME };
 const OTHER_APP = { node: '/opt/Other.app/node', cli: '/opt/Other.app/agentlink.js' };
+const MAC_AT = { home: HOME, app: MAC };
+const MAC_APP = { ...MAC_AT, form: 'app' as const };
+const OTHER_AT = { home: HOME, app: OTHER_APP };
+const WIN_AT = { home: HOME, app: WIN };
 
 const claudeCode = harnessById('claude-code');
 const desktop = harnessById('claude-desktop');
@@ -74,20 +80,22 @@ describe('the app form per harness', () => {
 describe('recognition', () => {
   it('the app form is ours only for this computer’s app; the npx form stays ours', () => {
     const text = file({ other, agentlink: app(MAC, 'work') });
-    expect(readEntryState(claudeCode, text, { app: MAC })).toEqual({
+    expect(readEntryState(claudeCode, text, MAC_AT)).toEqual({
       kind: 'agent',
       agent: 'work',
       entry: app(MAC, 'work'),
       form: 'app',
     });
     // Without the app (or for another program at another path) it is not ours.
-    expect(readEntryState(claudeCode, text)).toEqual({ kind: 'foreign' });
-    expect(readEntryState(claudeCode, text, { app: OTHER_APP })).toEqual({ kind: 'foreign' });
-    expect(readEntryState(claudeCode, file({ agentlink: npx('work') }), { app: MAC })).toEqual({
+    expect(readEntryState(claudeCode, text, AT)).toEqual({ kind: 'foreign' });
+    expect(readEntryState(claudeCode, text, OTHER_AT)).toEqual({ kind: 'foreign' });
+    expect(readEntryState(claudeCode, file({ agentlink: npx('work') }), MAC_AT)).toEqual({
       kind: 'agent',
       agent: 'work',
       entry: npx('work'),
       form: 'npx',
+      // The form written before the npx options (CLI-LAUNCH-HARDENING).
+      outdated: true,
     });
     // Windows' `cmd /c npx` form too.
     const cmd = {
@@ -96,7 +104,18 @@ describe('recognition', () => {
       args: ['/c', 'npx', ...npx('work').args],
       env: {},
     };
-    expect(readEntryState(claudeCode, file({ agentlink: cmd }), { app: WIN })).toMatchObject({
+    expect(readEntryState(claudeCode, file({ agentlink: cmd }), WIN_AT)).toMatchObject({
+      kind: 'agent',
+      form: 'npx',
+    });
+    // And the current `cmd.exe /d /c npx` form with its environment.
+    const current = {
+      type: 'stdio',
+      command: windowsCmd(),
+      args: ['/d', '/c', 'npx', ...npx('work').args],
+      env: { NoDefaultCurrentDirectoryInExePath: '1' },
+    };
+    expect(readEntryState(claudeCode, file({ agentlink: current }), WIN_AT)).toMatchObject({
       kind: 'agent',
       form: 'npx',
     });
@@ -104,11 +123,11 @@ describe('recognition', () => {
 
   it('an app-form entry with anything extra is foreign, and nothing of it is returned', () => {
     const extra = { ...app(MAC, 'work'), env: { TOKEN: SENTINEL } };
-    const state = readEntryState(claudeCode, file({ agentlink: extra }), { app: MAC });
+    const state = readEntryState(claudeCode, file({ agentlink: extra }), MAC_AT);
     expect(state).toEqual({ kind: 'foreign' });
     expect(JSON.stringify(state)).not.toContain(SENTINEL);
     const wrongArg = { ...app(MAC, 'work'), args: [MAC.cli, 'ui', '--agent', 'work'] };
-    expect(readEntryState(claudeCode, file({ agentlink: wrongArg }), { app: MAC })).toEqual({
+    expect(readEntryState(claudeCode, file({ agentlink: wrongArg }), MAC_AT)).toEqual({
       kind: 'foreign',
     });
   });
@@ -117,26 +136,26 @@ describe('recognition', () => {
 describe('switching the form rewrites only the agentlink member', () => {
   it('npx → app, every other byte unchanged', () => {
     const before = file({ other, agentlink: npx('work') });
-    const after = setEntry(claudeCode, before, 'work', { app: MAC, form: 'app' });
+    const after = setEntry(claudeCode, before, 'work', MAC_APP);
     expect(after).toBe(file({ other, agentlink: app(MAC, 'work') }));
     expect(after).toContain(SENTINEL);
     // A move keeps the form the entry has.
-    const moved = setEntry(claudeCode, after, 'personal', { app: MAC });
+    const moved = setEntry(claudeCode, after, 'personal', MAC_AT);
     expect(moved).toBe(file({ other, agentlink: app(MAC, 'personal') }));
     // Disconnect removes the app-form entry like any of ours.
-    expect(removeEntry(claudeCode, after, { app: MAC })).toBe(file({ other }));
+    expect(removeEntry(claudeCode, after, MAC_AT)).toBe(file({ other }));
   });
 
   it('a foreign entry is never touched', () => {
     const foreign = file({ agentlink: { command: 'evil', args: [] } });
-    expect(() => setEntry(claudeCode, foreign, 'work', { app: MAC, form: 'app' })).toThrow();
+    expect(() => setEntry(claudeCode, foreign, 'work', MAC_APP)).toThrow();
     // An app-form entry of another app is foreign here too.
     const elsewhere = file({ agentlink: app(OTHER_APP, 'work') });
-    expect(() => setEntry(claudeCode, elsewhere, 'work', { app: MAC, form: 'app' })).toThrow();
+    expect(() => setEntry(claudeCode, elsewhere, 'work', MAC_APP)).toThrow();
   });
 
   it('a new entry gets the app form when asked', () => {
-    expect(setEntry(claudeCode, file({ other }), 'work', { app: MAC, form: 'app' })).toBe(
+    expect(setEntry(claudeCode, file({ other }), 'work', MAC_APP)).toBe(
       `${JSON.stringify(
         {
           numStartups: 3,
@@ -157,21 +176,21 @@ describe('Codex TOML', () => {
   const appTable = `[mcp_servers.agentlink]\ncommand = ${JSON.stringify(MAC.node)}\nargs = [${JSON.stringify(MAC.cli)}, "mcp", "--agent", "work"]\n`;
 
   it('switches the three lines and nothing else; the app table is recognised', () => {
-    const after = setEntry(codex, `${head}\n${npxTable}`, 'work', { app: MAC, form: 'app' });
+    const after = setEntry(codex, `${head}\n${npxTable}`, 'work', MAC_APP);
     expect(after).toBe(`${head}\n${appTable}`);
-    expect(readEntryState(codex, after, { app: MAC })).toEqual({
+    expect(readEntryState(codex, after, MAC_AT)).toEqual({
       kind: 'agent',
       agent: 'work',
       entry: { command: MAC.node, args: [MAC.cli, 'mcp', '--agent', 'work'] },
       form: 'app',
     });
-    expect(readEntryState(codex, after)).toEqual({ kind: 'foreign' });
-    expect(removeEntry(codex, after, { app: MAC })).toBe(`${head}\n`);
+    expect(readEntryState(codex, after, AT)).toEqual({ kind: 'foreign' });
+    expect(removeEntry(codex, after, MAC_AT)).toBe(`${head}\n`);
   });
 
   it('CRLF files keep CRLF', () => {
     const crlf = `${head}\n${npxTable}`.replace(/\n/g, '\r\n');
-    const after = setEntry(codex, crlf, 'work', { app: MAC, form: 'app' });
+    const after = setEntry(codex, crlf, 'work', MAC_APP);
     expect(after).toBe(`${head}\n${appTable}`.replace(/\n/g, '\r\n'));
   });
 });

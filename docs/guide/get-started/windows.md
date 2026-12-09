@@ -34,7 +34,9 @@ If PowerShell refuses to run it, run the command from **Command Prompt** (`cmd`)
 
 ## How your AI app starts AgentLink
 
-On Windows, AgentLink adds this to your AI app's settings: `cmd /c npx -y @4thtech-io/agentlink mcp`. The `cmd /c` part is needed because many AI apps cannot start `npx` directly on Windows. If you connected AgentLink with an earlier version and your AI app says it cannot start it ("spawn npx ENOENT"), open AgentLink and connect the app again from [AI apps](../local-app/ai-apps.md), or run `npx -y @4thtech-io/agentlink@latest init` once more. It shows the exact change before it writes anything.
+On Windows, AgentLink adds this to your AI app's settings: `C:\Windows\System32\cmd.exe /d /c npx -y --prefix=C:\Users\you\.agentlink --registry=https://registry.npmjs.org/ --@4thtech-io:registry=https://registry.npmjs.org/ @4thtech-io/agentlink mcp`, with your own user folder in place of `C:\Users\you`, and the setting `NoDefaultCurrentDirectoryInExePath=1` (except in OpenCode). Many AI apps cannot start `npx` directly on Windows, hence `cmd.exe`; the other options make npx use the AgentLink folder and the public npm registry, whatever folder your AI app has open. Let `init` or the AgentLink app write this for you ([configuration reference](https://github.com/4thtech/agentlink/blob/main/docs/technical/reference/harness-configuration.md)).
+
+An AI app connected with an earlier version keeps its older entry, and `agentlink doctor` names it. To update it, or if your AI app says it cannot start AgentLink ("spawn npx ENOENT"), open AgentLink and connect the app again from [AI apps](../local-app/ai-apps.md), or run `npx -y @4thtech-io/agentlink@latest init` once more. It shows the exact change before it writes anything.
 
 If your home folder already has a folder named `agentlink` in another letter case (for example `Agentlink`), setup now uses that folder under its own name instead of stopping at "Confirm it's you". This also applies on a Mac, which ignores letter case by default.
 

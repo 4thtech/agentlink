@@ -42,7 +42,8 @@ export async function chooseCurrentAgent(
 
 /**
  * Whether an AI app already starts `name`: an app's settings hold the `agentlink` entry exactly as
- * `init` would write it for that agent (`present`). Read-only: nothing is written or shown.
+ * `init` would write it for that agent (`present`), or in a form AgentLink wrote before (`update`).
+ * Read-only: nothing is written or shown.
  * `apps`: the apps to look in; absent, the apps found on this computer.
  */
 export function appServes(
@@ -57,7 +58,10 @@ export function appServes(
     const candidate: HarnessContext = name === DEFAULT_AGENT_NAME ? base : { ...base, agent: name };
     for (const def of found) {
       const plan = await planHarness(def, candidate);
-      if (plan.status === 'present') return true;
+      // An entry of ours for this agent in a form written before still starts it.
+      if (plan.status === 'present' || (plan.status === 'change' && plan.update === true)) {
+        return true;
+      }
     }
     return false;
   };

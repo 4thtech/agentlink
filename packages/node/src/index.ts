@@ -143,6 +143,8 @@ export {
 } from './approval-server.js';
 // NOTIFY-ALL-IDS: the OS notification, for `agentlink mcp`'s alerts about another ID.
 export { osNotifier, type OsNotifier } from './approval-os.js';
+// Windows system programs (cmd.exe, rundll32.exe, tasklist.exe) by full path, for the CLI.
+export { DEFAULT_WINDOWS_ROOT, windowsRoot, windowsSystemProgram } from './windows-system.js';
 // M1-11s-b: what the caller wires into the local UI (D-118): the app's in-memory files and the
 // agent's core client. The route registry and the presence gate stay inside the package.
 export type {

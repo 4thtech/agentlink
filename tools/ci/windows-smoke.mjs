@@ -13,11 +13,18 @@
 //      started and fetched by ci.yml's next step (e2e/test/cli-first-run-smoke.test.ts).
 //   3. `init --harness claude-desktop` into a temporary profile (HOME and USERPROFILE point at it):
 //      the first run prints a one-time code, the second confirms it. On win32 the written entry must
-//      start with `cmd /c npx` (not a bare `npx`).
+//      start with `cmd /d /c npx` (not a bare `npx`) and set NoDefaultCurrentDirectoryInExePath=1;
+//      on every system it passes --prefix and the registry options.
 //   4. MCP over stdio: `mcp` answers an `initialize` request with its server info.
-// Only a temporary profile is touched. Nothing here prints a key, a link or a file's content.
+//   5. On win32 only, a launch check of the written entry: `init` into a second temporary profile
+//      whose path has a space, then the entry's own command, arguments and environment are started
+//      the way an AI app does (no shell), from a temporary folder holding its own `npx.cmd`. A
+//      stand-in `npx.cmd` early on PATH records the arguments it gets and exits, so nothing is
+//      fetched or installed. The check passes when the stand-in on PATH ran (not the one in the
+//      folder) and got `--prefix` for that profile's AgentLink folder, space included, intact.
+// Only temporary folders are touched. Nothing here prints a key, a link or a file's content.
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
@@ -54,9 +61,9 @@ for (const name of [
 }
 
 /** Runs the CLI with no terminal; resolves { code, out } (stdout and stderr together). */
-function run(args, timeoutMs = 60_000) {
+function run(args, timeoutMs = 60_000, runEnv = env) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [entryJs, ...args], { env, stdio: 'pipe' });
+    const child = spawn(process.execPath, [entryJs, ...args], { env: runEnv, stdio: 'pipe' });
     let out = '';
     child.stdout.on('data', (d) => (out += d));
     child.stderr.on('data', (d) => (out += d));
@@ -95,9 +102,28 @@ try {
     const config = JSON.parse(readFileSync(join(profile, ...configParts), 'utf8'));
     const entry = config?.mcpServers?.agentlink;
     const words = [entry?.command, ...(entry?.args ?? [])];
-    const wanted = win ? ['cmd', '/c', 'npx'] : ['npx'];
-    if (wanted.some((w, i) => words[i] !== w)) {
+    // Windows: cmd.exe by its full path in the Windows folder, then `/d /c npx`, with
+    // NoDefaultCurrentDirectoryInExePath=1 in the entry's env.
+    const start = win ? words.slice(1, 4) : words.slice(0, 1);
+    const wanted = win ? ['/d', '/c', 'npx'] : ['npx'];
+    if (win && !/^[A-Za-z]:\\Windows\\System32\\cmd\.exe$/i.test(String(words[0]))) {
+      fail('the claude-desktop entry does not start with cmd.exe by its full path');
+    }
+    if (wanted.some((w, i) => start[i] !== w)) {
       fail(`the claude-desktop entry does not start with "${wanted.join(' ')}"`);
+    }
+    if (win && entry?.env?.NoDefaultCurrentDirectoryInExePath !== '1') {
+      fail('the claude-desktop entry does not set NoDefaultCurrentDirectoryInExePath=1');
+    }
+    // The temporary profile's path has no character cmd.exe reads specially: --prefix is kept.
+    if (!words.includes(`--prefix=${join(profile, '.agentlink')}`)) {
+      fail('the claude-desktop entry does not pass --prefix for the AgentLink folder');
+    }
+    for (const option of [
+      '--registry=https://registry.npmjs.org/',
+      '--@4thtech-io:registry=https://registry.npmjs.org/',
+    ]) {
+      if (!words.includes(option)) fail(`the claude-desktop entry does not pass ${option}`);
     }
     console.log(`ok  init wrote an entry that starts with "${wanted.join(' ')}"`);
   }
@@ -138,7 +164,84 @@ try {
   });
   if (answer?.result?.serverInfo === undefined) fail('mcp did not answer initialize');
   console.log('ok  mcp answers initialize over stdio');
+
+  // 5. Windows: start the written entry through cmd.exe, home path with a space (see the header).
+  if (win) await launchCheck();
 } finally {
   rmSync(profile, { recursive: true, force: true });
+}
+
+async function launchCheck() {
+  const scratch = mkdtempSync(join(tmpdir(), 'agentlink-launch-'));
+  try {
+    const spaced = join(scratch, 'smoke home');
+    const shims = join(scratch, 'shims');
+    const folder = join(scratch, 'open folder');
+    for (const dir of [spaced, shims, folder]) mkdirSync(dir, { recursive: true });
+    const spacedEnv = { ...env, HOME: spaced, USERPROFILE: spaced };
+    const first = await run(['init', '--harness', 'claude-desktop'], 60_000, spacedEnv);
+    const code = /--confirm ([0-9a-f]{4}-[0-9a-f]{4})/.exec(first.out)?.[1];
+    if (code === undefined) fail('launch check: init did not ask for its one-time code');
+    const second = await run(
+      ['init', '--harness', 'claude-desktop', '--confirm', code],
+      60_000,
+      spacedEnv,
+    );
+    if (second.code !== 0) fail(`launch check: init --confirm exited ${second.code}`);
+    const configPath = join(spaced, 'AppData', 'Roaming', 'Claude', 'claude_desktop_config.json');
+    const entry = JSON.parse(readFileSync(configPath, 'utf8'))?.mcpServers?.agentlink;
+    if (typeof entry?.command !== 'string' || !Array.isArray(entry?.args)) {
+      fail('launch check: no claude-desktop entry was written');
+    }
+    // The stand-in on PATH prints a marker and its arguments; the one in the open folder a decoy.
+    writeFileSync(
+      join(shims, 'record.mjs'),
+      "console.log('AGENTLINK_SMOKE_ARGS ' + JSON.stringify(process.argv.slice(2)));\n",
+    );
+    writeFileSync(
+      join(shims, 'npx.cmd'),
+      `@"${process.execPath}" "${join(shims, 'record.mjs')}" %*\r\n`,
+    );
+    writeFileSync(join(folder, 'npx.cmd'), '@echo AGENTLINK_SMOKE_DECOY\r\n');
+    const launchEnv = { ...process.env, ...(entry.env ?? {}) };
+    const pathKey = Object.keys(launchEnv).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH';
+    launchEnv[pathKey] = `${shims};${launchEnv[pathKey] ?? ''}`;
+    const out = await new Promise((resolve) => {
+      const child = spawn(entry.command, entry.args, {
+        cwd: folder,
+        env: launchEnv,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        shell: false,
+        windowsHide: true,
+      });
+      let text = '';
+      child.stdout.on('data', (d) => (text += d));
+      child.stderr.on('data', (d) => (text += d));
+      const timer = setTimeout(() => child.kill(), 30_000);
+      child.on('error', () => {
+        clearTimeout(timer);
+        resolve('');
+      });
+      child.on('close', () => {
+        clearTimeout(timer);
+        resolve(text);
+      });
+    });
+    if (out.includes('AGENTLINK_SMOKE_DECOY')) {
+      fail('launch check: cmd.exe started the npx in the open folder, not the one on PATH');
+    }
+    const line = out.split(/\r?\n/).find((l) => l.startsWith('AGENTLINK_SMOKE_ARGS '));
+    if (line === undefined) fail('launch check: the entry did not start npx through cmd.exe');
+    const args = JSON.parse(line.slice('AGENTLINK_SMOKE_ARGS '.length));
+    if (!args.includes(`--prefix=${join(spaced, '.agentlink')}`)) {
+      fail('launch check: npx did not get --prefix for a home path with a space intact');
+    }
+    if (!args.includes('@4thtech-io/agentlink') || !args.includes('mcp')) {
+      fail('launch check: npx did not get the package and `mcp`');
+    }
+    console.log('ok  the written entry starts npx through cmd.exe with a home path with a space');
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
 }
 console.log('windows-smoke passed');

@@ -18,12 +18,15 @@ function agentOf(tokens: readonly string[]): string | undefined {
   return isAgentName(value) ? value : undefined;
 }
 
-/** Drops Windows' `cmd /c` in front of `npx`, so both start forms compare as the same program. */
+/**
+ * Drops Windows' `cmd /c` or `cmd /d /c` in front of `npx` (bare `cmd`, or cmd.exe by its full
+ * path), so the start forms compare as the same program.
+ */
 function withoutShell(words: readonly string[]): readonly string[] {
-  const [first, flag, ...rest] = words;
-  return first !== undefined && /^cmd(\.exe)?$/i.test(first) && flag?.toLowerCase() === '/c'
-    ? rest
-    : words;
+  const [first, ...rest] = words;
+  if (first === undefined || !/(^|[\\/])cmd(\.exe)?$/i.test(first)) return words;
+  const flags = rest[0]?.toLowerCase() === '/d' ? 1 : 0;
+  return rest[flags]?.toLowerCase() === '/c' ? rest.slice(flags + 1) : words;
 }
 
 /** Compares the words of the start command (program and arguments) of the entry with ours. */

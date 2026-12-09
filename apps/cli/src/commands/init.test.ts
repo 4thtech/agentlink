@@ -27,10 +27,24 @@ import { RUNTIME_MESSAGES } from '../runtime/errors.js';
 import { readAgentConfig } from '../runtime/index.js';
 import type { TerminalContext } from '../runtime/guards.js';
 import { HARNESSES } from '../harness/index.js';
+import { npxOptions } from '../harness/harnesses.js';
 import { copy } from '@4thtech-io/mcp-tools/strings/index.js';
 import { INIT_TEXT, createInitHandler, type InitDeps } from './init.js';
 
 const POSIX = process.platform !== 'win32';
+const PKG = '@4thtech-io/agentlink';
+/** The arguments `init` writes for `agent`: -y, the npx options for this home, the package, mcp. */
+const npxArgs = (agent: string): string[] => [
+  '-y',
+  ...npxOptions(home),
+  PKG,
+  'mcp',
+  '--agent',
+  agent,
+];
+const quote = (word: string): string => JSON.stringify(word);
+/** The same arguments as Codex's `args = [...]` line. */
+const tomlArgs = (agent: string): string => `args = [${npxArgs(agent).map(quote).join(', ')}]`;
 const AGENT_ID = `0x${'ab'.repeat(20)}`;
 const NOW = 1_800_000_000;
 const NO_KEYCHAIN_COPY =
@@ -199,10 +213,10 @@ describe('Claude Desktop (M1-9w)', () => {
   const MAC = ['Library', 'Application Support', 'Claude', 'claude_desktop_config.json'];
   const WIN = ['AppData', 'Roaming', 'Claude', 'claude_desktop_config.json'];
   // M1-36b (D5): one app, so the agent is named after it.
-  const ENTRY = {
+  const entry = () => ({
     command: 'npx',
-    args: ['-y', '@4thtech-io/agentlink', 'mcp', '--agent', 'claude-desktop'],
-  };
+    args: npxArgs('claude-desktop'),
+  });
   const cases: [NodeJS.Platform, string[], string][] = [
     ['darwin', MAC, '~/Library/Application Support/Claude/claude_desktop_config.json'],
     ['win32', WIN, '~/AppData/Roaming/Claude/claude_desktop_config.json'],
@@ -218,7 +232,7 @@ describe('Claude Desktop (M1-9w)', () => {
         platform,
       });
       expect(run.code).toBe(EXIT_OK);
-      expect(JSON.parse(await read(...parts))).toEqual({ mcpServers: { agentlink: ENTRY } });
+      expect(JSON.parse(await read(...parts))).toEqual({ mcpServers: { agentlink: entry() } });
       expect(await exists('.claude.json')).toBe(false);
       expect(run.out).toContain(INIT_TEXT.restartDesktop);
       expect(run.out).not.toContain(copy('cli.init.restart', { appName: 'Claude Desktop' }));
@@ -235,7 +249,7 @@ describe('Claude Desktop (M1-9w)', () => {
       await init(['--harness', 'claude-desktop', '--confirm', codeOf(plan)], { platform });
       expect(JSON.parse(await read(...parts))).toEqual({
         theme: 'x',
-        mcpServers: { other: { command: 'y' }, agentlink: ENTRY },
+        mcpServers: { other: { command: 'y' }, agentlink: entry() },
       });
       const backups = (await readdir(dir)).filter((n) => n !== 'claude_desktop_config.json');
       expect(backups).toHaveLength(1);
@@ -282,15 +296,16 @@ describe('the exact diff of each harness', () => {
     expect(plan.out).toContain(copy('cli.init.changesFor', { appName: 'Claude Code' }));
     const lines = plan.out.split('\n');
     const start = lines.indexOf('--- a/~/.claude.json');
-    expect(lines.slice(start, start + 15)).toEqual([
+    expect(lines.slice(start, start + 18)).toEqual([
       '--- a/~/.claude.json',
       '+++ b/~/.claude.json',
-      '@@ -3,0 +4,12 @@',
+      '@@ -3,0 +4,15 @@',
       '+    "agentlink": {',
       '+      "type": "stdio",',
       '+      "command": "npx",',
       '+      "args": [',
       '+        "-y",',
+      ...npxOptions(home).map((option) => `+        ${JSON.stringify(option)},`),
       '+        "@4thtech-io/agentlink",',
       '+        "mcp",',
       '+        "--agent",',
@@ -312,7 +327,7 @@ describe('the exact diff of each harness', () => {
     expect(written.mcpServers.agentlink).toEqual({
       type: 'stdio',
       command: 'npx',
-      args: ['-y', '@4thtech-io/agentlink', 'mcp', '--agent', 'claude-code'],
+      args: npxArgs('claude-code'),
       env: {},
     });
     expect(written.mcpServers.other).toEqual({ command: 'x', env: { KEY: 'v' } });
@@ -337,7 +352,7 @@ describe('the exact diff of each harness', () => {
       mcpServers: {
         agentlink: {
           command: 'npx',
-          args: ['-y', '@4thtech-io/agentlink', 'mcp', '--agent', 'gemini-cli'],
+          args: npxArgs('gemini-cli'),
         },
       },
       theme: 'x',
@@ -358,11 +373,11 @@ describe('the exact diff of each harness', () => {
       '+',
       '+[mcp_servers.agentlink]',
       '+command = "npx"',
-      '+args = ["-y", "@4thtech-io/agentlink", "mcp", "--agent", "codex"]',
+      `+${tomlArgs('codex')}`,
     ]);
     await init(['--confirm', codeOf(plan)]);
     expect(await read('.codex', 'config.toml')).toBe(
-      `${before}\n[mcp_servers.agentlink]\ncommand = "npx"\nargs = ["-y", "@4thtech-io/agentlink", "mcp", "--agent", "codex"]\n`,
+      `${before}\n[mcp_servers.agentlink]\ncommand = "npx"\n${tomlArgs('codex')}\n`,
     );
   });
 
@@ -371,17 +386,59 @@ describe('the exact diff of each harness', () => {
     const plan = await init([]);
     await init(['--confirm', codeOf(plan)]);
     expect(await read('.codex', 'config.toml')).toBe(
-      '[mcp_servers.agentlink]\ncommand = "npx"\nargs = ["-y", "@4thtech-io/agentlink", "mcp", "--agent", "codex"]\n',
+      `[mcp_servers.agentlink]\ncommand = "npx"\n${tomlArgs('codex')}\n`,
     );
     expect(await exists('.codex', 'config.toml')).toBe(true);
+  });
+
+  it('a Codex table written before the npx options is brought up to date, shown first', async () => {
+    await mkdir(join(home, '.codex'));
+    const older = `[mcp_servers.agentlink]\ncommand = "npx"\nargs = ["-y", "${PKG}", "mcp", "--agent", "codex"]\n`;
+    await writeFile(join(home, '.codex', 'config.toml'), older);
+    const plan = await init([]);
+    expect(plan.out).toContain('--- a/~/.codex/config.toml');
+    expect(plan.out).toContain(`+${tomlArgs('codex')}`);
+    expect(plan.out).not.toContain('Codex already has an entry named agentlink');
+    expect(await read('.codex', 'config.toml')).toBe(older);
+    await init(['--confirm', codeOf(plan)]);
+    expect(await read('.codex', 'config.toml')).toBe(
+      `[mcp_servers.agentlink]\ncommand = "npx"\n${tomlArgs('codex')}\n`,
+    );
+  });
+
+  it('says nothing about the AgentLink folder when the entries can name it', async () => {
+    await mkdir(join(home, '.codex'));
+    const plan = await init([]);
+    expect(plan.out).toContain('--prefix=');
+    expect(plan.out).not.toContain(INIT_TEXT.prefixLeftOut);
+  });
+
+  it('Windows, a user folder name cmd.exe reads specially: says plainly the entry is less protected', async () => {
+    // A home whose path has `&`, and the entries written as on Windows.
+    await rm(home, { recursive: true, force: true });
+    home = await realpath(await mkdtemp(join(tmpdir(), 'agentlink-a&b-')));
+    await mkdir(join(home, '.codex'));
+    const real = process.platform;
+    Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+    try {
+      const plan = await init(['--harness', 'codex']);
+      expect(plan.out).toContain(INIT_TEXT.prefixLeftOut);
+      expect(plan.out).not.toContain('--prefix=');
+      expect(plan.out).toContain('--registry=https://registry.npmjs.org/');
+      await init(['--harness', 'codex', '--confirm', codeOf(plan)]);
+      // Already set up: still said, every time init looks at it.
+      const again = await init(['--harness', 'codex']);
+      expect(again.out).toContain(INIT_TEXT.prefixLeftOut);
+    } finally {
+      Object.defineProperty(process, 'platform', { value: real, configurable: true });
+    }
+    expect(INIT_TEXT.prefixLeftOut).toMatch(/^Warning /);
   });
 
   it('a non-default agent adds --agent to the entry, and no secret is ever in a config', async () => {
     await mkdir(join(home, '.codex'));
     const plan = await init(['--agent', 'work-1']);
-    expect(plan.out).toContain(
-      'args = ["-y", "@4thtech-io/agentlink", "mcp", "--agent", "work-1"]',
-    );
+    expect(plan.out).toContain(tomlArgs('work-1'));
     expect(plan.out).toContain('agentlink init --agent work-1 --confirm');
     await init(['--agent', 'work-1', '--confirm', codeOf(plan)]);
     const text = await read('.codex', 'config.toml');
@@ -790,15 +847,15 @@ describe('keychain and agent names', () => {
 // D-78 (06 §7): one harness at a time, identity only, OpenCode and Antigravity, `--config`.
 describe('init --harness and --config (M1-9t)', () => {
   // M1-36b (D5): one app, so the agent is named after it.
-  const OPENCODE_ENTRY = {
+  const opencodeEntry = () => ({
     type: 'local',
-    command: ['npx', '-y', '@4thtech-io/agentlink', 'mcp', '--agent', 'opencode'],
+    command: ['npx', ...npxArgs('opencode')],
     enabled: true,
-  };
-  const ANTIGRAVITY_ENTRY = {
+  });
+  const antigravityEntry = () => ({
     command: 'npx',
-    args: ['-y', '@4thtech-io/agentlink', 'mcp', '--agent', 'antigravity'],
-  };
+    args: npxArgs('antigravity'),
+  });
   const readAbs = (path: string): Promise<string> => readFile(path, 'utf8');
   const existsAbs = (path: string): Promise<boolean> =>
     readFile(path).then(
@@ -860,7 +917,7 @@ describe('init --harness and --config (M1-9t)', () => {
     expect(plan.out).toContain('--- a/~/.config/opencode/opencode.json');
     await init(['--harness', 'opencode', '--confirm', codeOf(plan)]);
     expect(JSON.parse(await read('.config', 'opencode', 'opencode.json'))).toEqual({
-      mcp: { agentlink: OPENCODE_ENTRY },
+      mcp: { agentlink: opencodeEntry() },
     });
   });
 
@@ -876,7 +933,7 @@ describe('init --harness and --config (M1-9t)', () => {
     await init(['--harness', 'opencode', '--confirm', codeOf(plan)]);
     expect(JSON.parse(await read('.config', 'opencode', 'opencode.json'))).toEqual({
       $schema: 'https://opencode.ai/config.json',
-      mcp: { agentlink: OPENCODE_ENTRY, other: { type: 'remote', url: 'x' } },
+      mcp: { agentlink: opencodeEntry(), other: { type: 'remote', url: 'x' } },
     });
   });
 
@@ -884,14 +941,7 @@ describe('init --harness and --config (M1-9t)', () => {
     const plan = await init(['--agent', 'open-1', '--harness', 'opencode']);
     await init(['--agent', 'open-1', '--harness', 'opencode', '--confirm', codeOf(plan)]);
     const written = JSON.parse(await read('.config', 'opencode', 'opencode.json'));
-    expect(written.mcp.agentlink.command).toEqual([
-      'npx',
-      '-y',
-      '@4thtech-io/agentlink',
-      'mcp',
-      '--agent',
-      'open-1',
-    ]);
+    expect(written.mcp.agentlink.command).toEqual(['npx', ...npxArgs('open-1')]);
   });
 
   it('Antigravity: ~/.gemini/config/mcp_config.json gets mcpServers.agentlink, not the Gemini CLI file', async () => {
@@ -900,7 +950,7 @@ describe('init --harness and --config (M1-9t)', () => {
     expect(plan.out).toContain('--- a/~/.gemini/config/mcp_config.json');
     await init(['--harness', 'antigravity', '--confirm', codeOf(plan)]);
     expect(JSON.parse(await read('.gemini', 'config', 'mcp_config.json'))).toEqual({
-      mcpServers: { agentlink: ANTIGRAVITY_ENTRY },
+      mcpServers: { agentlink: antigravityEntry() },
     });
     expect(await exists('.gemini', 'settings.json')).toBe(false);
   });
@@ -925,7 +975,7 @@ describe('init --harness and --config (M1-9t)', () => {
     ]);
     expect(run.code).toBe(EXIT_OK);
     expect(JSON.parse(await readAbs(target))).toEqual({
-      mcpServers: { agentlink: ANTIGRAVITY_ENTRY },
+      mcpServers: { agentlink: antigravityEntry() },
     });
     expect(await exists('.gemini', 'config', 'mcp_config.json')).toBe(false);
   });

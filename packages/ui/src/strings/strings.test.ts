@@ -250,7 +250,10 @@ describe('DESIGN-ADJ-1 (a) copy items', () => {
   });
 
   it('uses the full config args and the package scope (X-9)', () => {
-    expect(en['devconfig.args']).toBe('["-y", "@4thtech-io/agentlink", "mcp"]');
+    expect(en['devconfig.args']).toBe(
+      '["-y", "--prefix={agentlinkFolder}", "--registry=https://registry.npmjs.org/", "--@4thtech-io:registry=https://registry.npmjs.org/", "@4thtech-io/agentlink", "mcp"]',
+    );
+    expect(en['devconfig.args.agent']).toContain('"--prefix={agentlinkFolder}"');
     expect(en['devconfig.args.agent']).toContain('"--agent", "{agentName}"');
     expect(en['onboarding.paste.prompt']).toContain('npx -y @4thtech-io/agentlink init');
     for (const [, v] of strings) expect(v).not.toMatch(/@4thtech\/|@4thtech\b(?!-io)/);

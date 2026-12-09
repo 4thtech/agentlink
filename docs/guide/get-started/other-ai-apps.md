@@ -10,8 +10,10 @@ MCP is the standard way to plug tools into an AI app. AgentLink is an MCP tool, 
 If your app lets you add a local MCP tool, the command to start AgentLink is:
 
 ```
-npx -y @4thtech-io/agentlink mcp
+npx -y --prefix=/Users/you/.agentlink --registry=https://registry.npmjs.org/ --@4thtech-io:registry=https://registry.npmjs.org/ @4thtech-io/agentlink mcp
 ```
+
+Replace `/Users/you` with the full path of your home folder (on Windows, for example `C:\Users\you`). Write it out in full: not every AI app understands `~`. The folder `.agentlink` in your home folder must exist; it does once you have set up AgentLink. The extra options make npx use the AgentLink folder for its settings, whatever folder your AI app has open, and fetch AgentLink from the public npm registry. On Windows the command starts differently; see [Windows](windows.md).
 
 Then protect your approvals as on [Protect your approvals](protect-your-approvals.md). The technical documentation has the details in its [configuration reference](https://github.com/4thtech/agentlink/blob/main/docs/technical/reference/harness-configuration.md) reference.
 

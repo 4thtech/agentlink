@@ -58,24 +58,61 @@ A server can tell that the IDs on one computer share a line. They already come f
 
 It is controlled by one setting, `AGENTLINK_SHARED_RELAYS`. `1`, `on`, `true` or `yes` turn it on. Anything else, including `0`, or nothing at all, leaves it off. A program only joins if its own setting is on, so set it for each AI app you want to share. Programs without it keep their own connections and work as before, next to the others. There is no setting on the app screens yet.
 
-AI apps that use a settings file (Claude Code, Claude Desktop, Gemini CLI, Cursor, Windsurf, Antigravity). Add an `env` block to the AgentLink entry and restart the AI app:
+An AI app entry with this setting is yours to keep current. AgentLink only manages an `agentlink` entry that is exactly the one it writes. Once you add any setting to it, on any system, `init`, the AgentLink app and `agentlink doctor` treat the entry as not AgentLink's: they leave it alone and do not update it to a newer form. `agentlink doctor` only notes that the entry isn't managed by AgentLink; it does not tell you when it is out of date. To keep it current, copy the form below (with your own home folder in full in place of `/Users/you`; not every AI app understands `~`). To hand the entry back to AgentLink, remove the setting and run `agentlink init` again.
+
+AI apps that use a settings file (Claude Code, Claude Desktop, Gemini CLI, Cursor, Windsurf, Antigravity). Add the setting to the AgentLink entry and restart the AI app. On macOS and Linux:
 
 ```json
 "agentlink": {
   "command": "npx",
-  "args": ["-y", "@4thtech-io/agentlink", "mcp"],
+  "args": [
+    "-y",
+    "--prefix=/Users/you/.agentlink",
+    "--registry=https://registry.npmjs.org/",
+    "--@4thtech-io:registry=https://registry.npmjs.org/",
+    "@4thtech-io/agentlink",
+    "mcp"
+  ],
   "env": { "AGENTLINK_SHARED_RELAYS": "1" }
 }
 ```
 
-Codex. In `~/.codex/config.toml`, add under the AgentLink entry:
+On Windows (with your own user folder in place of `C:\Users\you`; in these files each `\` is written twice):
+
+```json
+"agentlink": {
+  "command": "C:\\Windows\\System32\\cmd.exe",
+  "args": [
+    "/d",
+    "/c",
+    "npx",
+    "-y",
+    "--prefix=C:\\Users\\you\\.agentlink",
+    "--registry=https://registry.npmjs.org/",
+    "--@4thtech-io:registry=https://registry.npmjs.org/",
+    "@4thtech-io/agentlink",
+    "mcp"
+  ],
+  "env": { "NoDefaultCurrentDirectoryInExePath": "1", "AGENTLINK_SHARED_RELAYS": "1" }
+}
+```
+
+Claude Code and Cursor also have `"type": "stdio"` in the entry; keep it. A named ID adds `"--agent", "<name>"` after `"mcp"`. The folder `.agentlink` in your home folder must exist (it does once AgentLink is set up).
+
+Codex. In `~/.codex/config.toml` the entry becomes:
 
 ```toml
+[mcp_servers.agentlink]
+command = "npx"
+args = ["-y", "--prefix=/Users/you/.agentlink", "--registry=https://registry.npmjs.org/", "--@4thtech-io:registry=https://registry.npmjs.org/", "@4thtech-io/agentlink", "mcp"]
+
 [mcp_servers.agentlink.env]
 AGENTLINK_SHARED_RELAYS = "1"
 ```
 
-OpenCode. In `opencode.json`, add `"environment": { "AGENTLINK_SHARED_RELAYS": "1" }` to the AgentLink entry.
+On Windows, `command` is `'C:\Windows\System32\cmd.exe'`, `args` starts with `"/d", "/c", "npx"`, and the `env` table also has `NoDefaultCurrentDirectoryInExePath = "1"`.
+
+OpenCode. In `opencode.json`, add `"environment": { "AGENTLINK_SHARED_RELAYS": "1" }` to the AgentLink entry. Its `command` array is `["npx", "-y", "--prefix=/Users/you/.agentlink", "--registry=https://registry.npmjs.org/", "--@4thtech-io:registry=https://registry.npmjs.org/", "@4thtech-io/agentlink", "mcp"]` (on Windows it starts with `"C:\\Windows\\System32\\cmd.exe", "/d", "/c"`, and `environment` also has `"NoDefaultCurrentDirectoryInExePath": "1"`).
 
 The AgentLink desktop app. It reads the setting from its own environment when it starts. On a Mac, run `launchctl setenv AGENTLINK_SHARED_RELAYS 1` and reopen the app. On Windows, add a user environment variable with that name and the value `1`, then reopen the app. When the desktop app starts, it asks an AI app's program to hand the connection over, so the long-running app usually holds it.
 

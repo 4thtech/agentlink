@@ -10,8 +10,9 @@
 //   is exactly AgentLink's for a valid agent name; a foreign entry is a conflict with nothing of it
 //   shown. The file's bytes stay inside the plan's `commit` closure: never a field, an error or a
 //   log line (I-7). Log lines are fixed text.
-// - Fixed content: `npx -y @4thtech-io/agentlink mcp` plus `--agent <name>` (06 §7). Before a write
-//   the agent folder the entry runs is read again and must record the agentId the owner signed for.
+// - Fixed content: `npx -y <npx options> @4thtech-io/agentlink mcp` plus `--agent <name>` (06 §7;
+//   harnesses.ts npxOptions). Before a write the agent folder the entry runs is read again and
+//   must record the agentId the owner signed for.
 // - The file's identity (device and inode) is taken when the plan is made and checked again by the
 //   write together with the bytes (files.ts `changed`).
 // - Claude Desktop rewrites its file on exit: while it runs (best effort, checked when listing,
@@ -46,7 +47,8 @@ import type {
   LocalUiLauncherChange,
 } from '@4thtech-io/node';
 import type { JsonObject } from '@4thtech-io/crypto';
-import { readAgentConfig } from '../runtime/agent-dir.js';
+import { windowsSystemProgram } from '@4thtech-io/node';
+import { ensureAgentlinkFolder, readAgentConfig } from '../runtime/agent-dir.js';
 import { isAgentName } from '../runtime/agent-name.js';
 import {
   locateDesktopApp,
@@ -55,6 +57,7 @@ import {
   type DesktopApp,
 } from './desktop-app.js';
 import {
+  entryNeedsFolder,
   entryOf,
   readEntryState,
   removeEntry,
@@ -70,6 +73,7 @@ import {
   detectHarnesses,
   harnessById,
   isHarnessId,
+  prefixLeftOut,
   type HarnessContext,
   type HarnessDef,
 } from './harnesses.js';
@@ -121,7 +125,7 @@ const runCheck: DesktopCheckRun = (file, args) =>
     execFile(
       file,
       [...args],
-      { timeout: DESKTOP_CHECK_MS, windowsHide: true, encoding: 'utf8' },
+      { timeout: DESKTOP_CHECK_MS, windowsHide: true, encoding: 'utf8', shell: false },
       (error, stdout) => {
         const code = error === null ? 0 : typeof error.code === 'number' ? error.code : Number.NaN;
         resolve({ code, out: typeof stdout === 'string' ? stdout : '' });
@@ -132,7 +136,8 @@ const runCheck: DesktopCheckRun = (file, args) =>
 /**
  * Best effort: is the Claude desktop app running (06 §7)? macOS: `pgrep -x Claude` (exit 0 running,
  * exit 1 not running, anything else: the check failed); Windows: `tasklist` for `Claude.exe`. Fixed
- * programs and arguments, no shell; the output is only matched, never logged.
+ * programs by full path (Windows: under the Windows folder) and arguments, no shell; the output is
+ * only matched, never logged.
  */
 export async function claudeDesktopState(
   platform: NodeJS.Platform = process.platform,
@@ -143,7 +148,7 @@ export async function claudeDesktopState(
     return code === 0 ? 'running' : code === 1 ? 'not_running' : 'unknown';
   }
   if (platform === 'win32') {
-    const { code, out } = await run('tasklist', [
+    const { code, out } = await run(windowsSystemProgram('tasklist.exe'), [
       '/FI',
       'IMAGENAME eq Claude.exe',
       '/NH',
@@ -170,9 +175,16 @@ export async function claudeDesktopRunning(
 function viewState(state: EntryState): LocalUiAiAppEntryState {
   if (state.kind === 'agent') {
     // WP-D7: only the app form is named; an entry without `form` is the npx form, as before.
+    // CLI-LAUNCH-HARDENING: an npx entry in an earlier form, or one that needs the AgentLink
+    // folder (`--prefix`), is flagged; nothing else of the entry is passed on.
     return state.form === 'app'
       ? { kind: 'agent', agent: state.agent, form: 'app' }
-      : { kind: 'agent', agent: state.agent };
+      : {
+          kind: 'agent',
+          agent: state.agent,
+          ...(state.outdated === true ? { outdated: true } : {}),
+          ...(state.prefix === true ? { prefix: true } : {}),
+        };
   }
   return state.kind === 'none' ? { kind: 'none' } : { kind: 'foreign' };
 }
@@ -233,7 +245,10 @@ export function createAiAppsDesk(options: AiAppsDeskOptions): LocalUiAiApps {
         parts,
         path,
         before,
-        state: readEntryState(def, before.text, app === undefined ? {} : { app }),
+        state: readEntryState(def, before.text, {
+          home: options.home,
+          ...(app === undefined ? {} : { app }),
+        }),
       };
     } catch {
       return 'unreadable';
@@ -291,6 +306,8 @@ export function createAiAppsDesk(options: AiAppsDeskOptions): LocalUiAiApps {
         ...(found === undefined
           ? {}
           : { desktopApp: found.status === 'ok' ? 'available' : 'move_first' }),
+        // CLI-LAUNCH-HARDENING: the npx entries for this home can't carry `--prefix` (a flag only).
+        ...(prefixLeftOut(options.home, platform) ? { prefixLeftOut: true } : {}),
       } as const);
     },
 
@@ -316,7 +333,10 @@ export function createAiAppsDesk(options: AiAppsDeskOptions): LocalUiAiApps {
       let text: string;
       let kind: 'connect' | 'move' | 'disconnect' | 'switch';
       let form: EntryForm | undefined;
-      const recognise = appStart === undefined ? {} : { app: appStart };
+      const recognise = {
+        home: options.home,
+        ...(appStart === undefined ? {} : { app: appStart }),
+      };
       try {
         if (state.kind === 'agent' && state.agent === agent) {
           if (wantApp) {
@@ -357,7 +377,7 @@ export function createAiAppsDesk(options: AiAppsDeskOptions): LocalUiAiApps {
         newEntry =
           kind === 'disconnect' || form === undefined
             ? null
-            : (entryOf(def, agent, form, appStart) as JsonObject);
+            : (entryOf(def, agent, form, options.home, appStart) as JsonObject);
       } catch {
         return brief('unreadable');
       }
@@ -406,6 +426,8 @@ export function createAiAppsDesk(options: AiAppsDeskOptions): LocalUiAiApps {
           }
         }
         try {
+          // An npx entry's `--prefix` names the AgentLink folder: made first when missing (0700).
+          if (entryNeedsFolder(def, text, options.home)) await ensureAgentlinkFolder(options.home);
           await writeConfigFile(base, parts, before, text, {
             ...fileOptions,
             now: now(),

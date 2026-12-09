@@ -33,6 +33,7 @@ import { join } from 'node:path';
 import process from 'node:process';
 import { encodeHex, randomBytes } from '@4thtech-io/crypto';
 import { defaultBrowser, type DefaultBrowserSeams } from './default-browser.js';
+import { plainWindowsRoot } from './windows-system.js';
 
 /** Opens `url` in the owner's default browser. Resolves false when nothing could be started. */
 export type BrowserOpener = (url: string) => Promise<boolean>;
@@ -256,20 +257,13 @@ const nodeSeams = (): OsSeams => ({
   },
 });
 
-const WINDOWS_ROOT = /^[A-Za-z]:\\Windows$/i;
-
-function windowsRoot(env: OsSeams['env']): string | undefined {
-  const root = env['SystemRoot'] ?? env['SYSTEMROOT'];
-  return typeof root === 'string' && WINDOWS_ROOT.test(root) ? root : undefined;
-}
-
 function windowsExplorer(env: OsSeams['env']): string {
-  const root = windowsRoot(env);
+  const root = plainWindowsRoot(env);
   return root === undefined ? OS_PROGRAMS.winExplorer : `${root}\\explorer.exe`;
 }
 
 function windowsRundll32(env: OsSeams['env']): string {
-  const root = windowsRoot(env);
+  const root = plainWindowsRoot(env);
   return root === undefined ? OS_PROGRAMS.winRundll32 : `${root}\\System32\\rundll32.exe`;
 }
 

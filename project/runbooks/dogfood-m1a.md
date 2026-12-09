@@ -50,7 +50,15 @@ Do this once per harness, on the computer where that harness lives. After each i
   "mcp": {
     "agentlink": {
       "type": "local",
-      "command": ["npx", "-y", "@4thtech-io/agentlink", "mcp"],
+      "command": [
+        "npx",
+        "-y",
+        "--prefix=/Users/you/.agentlink",
+        "--registry=https://registry.npmjs.org/",
+        "--@4thtech-io:registry=https://registry.npmjs.org/",
+        "@4thtech-io/agentlink",
+        "mcp"
+      ],
       "enabled": true
     }
   }
@@ -69,7 +77,14 @@ Do this once per harness, on the computer where that harness lives. After each i
   "mcpServers": {
     "agentlink": {
       "command": "npx",
-      "args": ["-y", "@4thtech-io/agentlink", "mcp"]
+      "args": [
+        "-y",
+        "--prefix=/Users/you/.agentlink",
+        "--registry=https://registry.npmjs.org/",
+        "--@4thtech-io:registry=https://registry.npmjs.org/",
+        "@4thtech-io/agentlink",
+        "mcp"
+      ]
     }
   }
 }
@@ -77,7 +92,7 @@ Do this once per harness, on the computer where that harness lives. After each i
 
 The docs do not say whether a restart is needed. Restart Antigravity, or reload from its `/mcp` manager, and note which one worked.
 
-For both hand edits, show the diff to the owner before saving and change nothing else in the file.
+For both hand edits, show the diff to the owner before saving and change nothing else in the file. Write your own home folder in full in place of `/Users/you` (not every app expands `~`), and make sure `~/.agentlink` exists (it does after setup); npx cannot start AgentLink without it ([06 §7](../../specs/06-mcp-server.md#7-harness-installation) "npx options in every entry").
 
 Check each harness: ask it "What's my AgentLink status?" It should answer with contacts and new messages (none at first). If not, run `npx -y @4thtech-io/agentlink doctor` in your own terminal.
 

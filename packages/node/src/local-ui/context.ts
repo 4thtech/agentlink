@@ -184,6 +184,13 @@ export type LocalUiAiAppEntryState =
       readonly agent: string;
       /** WP-D7: how the entry starts AgentLink (`npx`, or the desktop app's bundled CLI). */
       readonly form?: LocalUiAiAppForm;
+      /**
+       * CLI-LAUNCH-HARDENING: an npx entry in a form AgentLink wrote before (06 §7 "npx options in
+       * every entry"); `init`, or connecting the app again, brings it up to date.
+       */
+      readonly outdated?: true;
+      /** The npx entry passes `--prefix=<home>/.agentlink`, so that folder must exist. */
+      readonly prefix?: true;
     }
   | { readonly kind: 'foreign' }
   | { readonly kind: 'unreadable' };
@@ -297,6 +304,11 @@ export interface LocalUiAiApps {
     readonly desktopRunning: boolean;
     /** WP-D7: the desktop app, when this computer has one. */
     readonly desktopApp?: LocalUiDesktopAppState;
+    /**
+     * CLI-LAUNCH-HARDENING: Windows, a user folder name with a character the command prompt reads
+     * specially, so the npx entries can't name the AgentLink folder (06 §7). A flag only.
+     */
+    readonly prefixLeftOut?: true;
   }>;
   /**
    * The change that makes `app` run `agent` (connect, or move from another agent), or, when it

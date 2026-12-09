@@ -8,10 +8,24 @@ describe('openerFor', () => {
   it('passes the link as a single argument, never through a shell', () => {
     expect(openerFor('darwin', URL_OK)).toEqual({ command: 'open', args: [URL_OK] });
     expect(openerFor('linux', URL_OK)).toEqual({ command: 'xdg-open', args: [URL_OK] });
-    expect(openerFor('win32', URL_OK)).toEqual({
-      command: 'rundll32',
+    expect(openerFor('win32', URL_OK, { SystemRoot: 'C:\\Windows' })).toEqual({
+      command: 'C:\\Windows\\System32\\rundll32.exe',
       args: ['url.dll,FileProtocolHandler', URL_OK],
     });
+  });
+
+  it('starts rundll32.exe by full path under a plain SystemRoot, else under C:\\Windows', () => {
+    expect(openerFor('win32', URL_OK, { SystemRoot: 'D:\\WINDOWS' })?.command).toBe(
+      'D:\\WINDOWS\\System32\\rundll32.exe',
+    );
+    expect(openerFor('win32', URL_OK, { SYSTEMROOT: 'E:\\Windows' })?.command).toBe(
+      'E:\\Windows\\System32\\rundll32.exe',
+    );
+    for (const odd of [undefined, '', '.', 'Windows', 'C:\\Windows\\..\\Temp', '\\\\host\\share']) {
+      expect(openerFor('win32', URL_OK, { SystemRoot: odd })?.command).toBe(
+        'C:\\Windows\\System32\\rundll32.exe',
+      );
+    }
   });
 
   it('opens only https links, and only on a known platform', () => {

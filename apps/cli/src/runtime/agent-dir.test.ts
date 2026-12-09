@@ -3,9 +3,11 @@ import { execFileSync } from 'node:child_process';
 import {
   chmod,
   link,
+  lstat,
   mkdir,
   mkdtemp,
   readFile,
+  readdir,
   realpath,
   rename,
   rm,
@@ -19,6 +21,7 @@ import { encodeHex, randomBytes } from '@4thtech-io/crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   agentPaths,
+  ensureAgentlinkFolder,
   listAgentNames,
   parseAgentConfig,
   readAgentConfig,
@@ -334,4 +337,50 @@ describe('no clobber (IR-M1-9k-1 F03)', () => {
     );
     expect((await readAgentConfig(home, 'default'))?.config.agentId).toBe(second);
   });
+});
+
+describe('ensureAgentlinkFolder (CLI-LAUNCH-HARDENING, 06 §7)', () => {
+  const root = () => join(home, '.agentlink');
+
+  it('missing: makes the folder, private to this user (0700)', async () => {
+    await ensureAgentlinkFolder(home);
+    const info = await lstat(root());
+    expect(info.isDirectory()).toBe(true);
+    if (process.platform !== 'win32') expect(info.mode & 0o777).toBe(0o700);
+  });
+
+  it('an existing 0700 folder is left exactly as it is', async () => {
+    await mkdir(root(), { mode: 0o700 });
+    await writeFile(join(root(), 'keep'), 'x');
+    const before = await lstat(root());
+    await ensureAgentlinkFolder(home);
+    const after = await lstat(root());
+    expect(after.ino).toBe(before.ino);
+    expect(after.mode).toBe(before.mode);
+    expect(await readdir(root())).toEqual(['keep']);
+  });
+
+  it('a regular file there is refused and left alone', async () => {
+    await writeFile(root(), 'mine');
+    await expect(ensureAgentlinkFolder(home)).rejects.toMatchObject({ code: 'agent_path_invalid' });
+    expect(await readFile(root(), 'utf8')).toBe('mine');
+  });
+
+  it.skipIf(process.platform === 'win32')(
+    'a link there (to a folder or to nothing) is refused, never followed or replaced',
+    async () => {
+      const target = join(home, 'elsewhere');
+      await symlink(target, root());
+      await expect(ensureAgentlinkFolder(home)).rejects.toMatchObject({
+        code: 'agent_path_invalid',
+      });
+      await expect(lstat(target)).rejects.toMatchObject({ code: 'ENOENT' });
+      await mkdir(target, { mode: 0o700 });
+      await expect(ensureAgentlinkFolder(home)).rejects.toMatchObject({
+        code: 'agent_path_invalid',
+      });
+      expect((await lstat(root())).isSymbolicLink()).toBe(true);
+      expect(await readdir(target)).toEqual([]);
+    },
+  );
 });
