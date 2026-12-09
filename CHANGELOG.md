@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+## [0.5.23] - 2026-12-09
+
+### Changed
+
+- The MCP entry that `init` and the local app write for an AI app now passes npx the options the installer's launcher uses (CLI-LAUNCH-HARDENING, S2, 06 §7): `--prefix` set to the AgentLink folder, and the public npm registry. npx then uses the AgentLink folder for its project settings instead of the folder the AI app opened, and always fetches AgentLink from the npm registry. On Windows the entry runs `cmd.exe /d /c npx` with cmd.exe by its full path and sets `NoDefaultCurrentDirectoryInExePath=1` (OpenCode: in its `environment` key) so `npx` is looked up on `PATH` only. If your Windows user folder's name has a character the command prompt reads specially, the entry keeps the registry options but not `--prefix`, and `init` and `agentlink doctor` tell you so. An entry written by an earlier version keeps working; `init` shows the update as a change to confirm.
+- On Windows, AgentLink starts system programs (cmd.exe, rundll32.exe, tasklist.exe) by their full path in the Windows folder: `%SystemRoot%`, else `%windir%`, when it is a plain `X:\Windows`, else `C:\Windows` (CLI-LAUNCH-HARDENING, S2).
+- `agentlink doctor` names each AI app whose AgentLink entry is in the earlier form, as a warning with the fix (run `agentlink init --harness <id> --agent <name>` again, or disconnect and connect the app again in AgentLink), and, as a problem, each AI app whose entry needs the AgentLink folder (`~/.agentlink`) when that folder is missing. It also warns when an AI app's AgentLink entry was not written by AgentLink or was changed by hand, so AgentLink doesn't manage it, and says how to add AgentLink's entry again. `init` and the local app make that folder (private to you) before they write an entry, because npx cannot start AgentLink without it. The setup guides and the configuration reference show the new entry (CLI-LAUNCH-HARDENING).
+- "Start over on this computer" now leaves an empty AgentLink folder in place after moving the old one aside, so AI app entries keep starting AgentLink. `agentlink doctor` also says when `.agentlink` in your home folder is a link or a file instead of a folder. The shared server connection guide says that an AI app entry with an added setting is no longer managed by AgentLink, and shows the current entry form to copy (CLI-LAUNCH-HARDENING).
+- The README, status page, user guide, technical guides and knowledge base describe AgentLink 0.5.22 as released (Add proof on your own messages, a clearer Ask to confirm, Get free test credits, and Add credits with test USDC on the Base test network, Base Sepolia only), and the security model no longer says the top-up is off (REL0522-DOCS, S0).
+
 ## [0.5.22] - 2026-12-04
 
 ### Added
@@ -1617,7 +1627,8 @@ M0 Foundations: specifications (spec pack v0.3), development and audit process, 
 
 - Audit of the CI and release workflows: actions pinned to full commit SHAs, least-privilege token permissions per job, no untrusted event data in scripts, no long-lived npm token, and publishing only from `main` through GitHub Environments with provenance.
 
-[Unreleased]: https://github.com/4thtech/agentlink/compare/v0.5.22...HEAD
+[Unreleased]: https://github.com/4thtech/agentlink/compare/v0.5.23...HEAD
+[0.5.23]: https://github.com/4thtech/agentlink/compare/v0.5.22...v0.5.23
 [0.5.22]: https://github.com/4thtech/agentlink/compare/v0.5.21...v0.5.22
 [0.5.21]: https://github.com/4thtech/agentlink/compare/v0.5.20...v0.5.21
 [0.5.20]: https://github.com/4thtech/agentlink/compare/v0.5.19...v0.5.20
