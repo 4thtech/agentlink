@@ -1,7 +1,8 @@
 // R1: the local checks `agentlink doctor` adds (06 §8; plan "telemetry-free diagnostics"): why
 // AgentLink closed last time, a leftover app-host.json, half-removed IDs and AI-app entries that
-// start an ID that is gone, AI-app entries in an earlier form, and an entry whose AgentLink folder is
-// gone (CLI-LAUNCH-HARDENING). Everything is read-only and local; nothing is sent anywhere. What is
+// start an ID that is gone, AI-app entries in an earlier form, an entry whose AgentLink folder is
+// gone, an `agentlink` entry AgentLink did not write (not managed) and, on Windows, a user folder
+// name the entries can't name for npx (CLI-LAUNCH-HARDENING). Everything is read-only and local; nothing is sent anywhere. What is
 // printed is fixed words, counts, an AI app's fixed display name (and its fixed table id), an ID's
 // display name (sanitized to one line) and a checked ID folder name in a command - never a path, a
 // token, a message or anything else of an AI app's settings.
@@ -11,7 +12,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
 import { createAiAppsDesk } from '../harness/app-desk.js';
-import { HARNESSES } from '../harness/harnesses.js';
+import { HARNESSES, prefixLeftOut } from '../harness/harnesses.js';
 import { commandPrefix } from '../runtime/cli-prefix.js';
 import { agentDirectory } from '../runtime/agent-dir.js';
 import { isAgentName } from '../runtime/agent-name.js';
@@ -55,6 +56,18 @@ export const DOCTOR_LOCAL_TEXT = Object.freeze({
   /** CLI-LAUNCH-HARDENING: the entry passes `--prefix`, and the AgentLink folder is gone. */
   folderMissing: (app: string, harness: string): string =>
     `Problem  ${app} can't start AgentLink: the AgentLink folder (.agentlink in your home folder) is missing. Run \`${commandPrefix()} init --harness ${harness}\` to set AgentLink up again; it makes the folder.`,
+  /**
+   * CLI-LAUNCH-HARDENING: the app's `agentlink` entry is not one AgentLink wrote (or it was changed
+   * by hand), so AgentLink leaves it as it is. Nothing of the entry is printed.
+   */
+  appNotManaged: (app: string, harness: string): string =>
+    `Warning  ${app} has an AgentLink entry that AgentLink didn't write or that was changed by hand, so AgentLink doesn't manage or update it. If you didn't change it on purpose, remove the agentlink entry from ${app}'s settings, then run \`${commandPrefix()} init --harness ${harness}\` to add it again.`,
+  /**
+   * CLI-LAUNCH-HARDENING: Windows, a user folder name with a character the command prompt reads
+   * specially, so the entries can't name the AgentLink folder (harnesses.ts prefixLeftOut).
+   */
+  prefixLeftOut:
+    "Warning  Your Windows user folder's name has a character the command prompt treats specially, so the AgentLink entry in your AI apps can't name the AgentLink folder. Open your AI apps only in folders you trust.",
   /** CLI-LAUNCH-HARDENING: `.agentlink` is a link (even one to nothing) or a file, not a folder. */
   folderNotFolder: (app: string, harness: string): string =>
     `Problem  ${app} can't start AgentLink: .agentlink in your home folder is not a plain folder. Remove or rename it, then run \`${commandPrefix()} init --harness ${harness}\` again.`,
@@ -167,8 +180,18 @@ export async function localDoctorChecks(options: LocalChecksOptions = {}): Promi
     const listed = await apps.list().catch(() => undefined);
     const appsOf = new Map<string, string[]>();
     const folder = await folderState(home);
+    const platform = options.platform ?? process.platform;
+    let npxEntry = false;
     for (const app of listed?.apps ?? []) {
+      if (app.state.kind === 'foreign') {
+        // Only a fixed table id is printed; nothing of the entry is.
+        if (HARNESSES.some((h) => h.id === app.app)) {
+          lines.push(DOCTOR_LOCAL_TEXT.appNotManaged(app.name, app.app));
+        }
+        continue;
+      }
       if (app.state.kind !== 'agent') continue;
+      if (app.state.form !== 'app') npxEntry = true;
       const id = app.state.agent;
       if (!isAgentName(id)) continue;
       // Only fixed table ids are ever printed as `--harness`.
@@ -192,6 +215,7 @@ export async function localDoctorChecks(options: LocalChecksOptions = {}): Promi
       lines.push(DOCTOR_LOCAL_TEXT.appMissingId(app.name));
       problems += 1;
     }
+    if (npxEntry && prefixLeftOut(home, platform)) lines.push(DOCTOR_LOCAL_TEXT.prefixLeftOut);
     // The app's "Used by" shows the AI apps with a live session too (agent-peek); doctor agrees.
     const nameOfApp = (id: string): string =>
       HARNESSES.find((h) => h.id === id)?.appName ?? 'Another AI app';

@@ -16,8 +16,8 @@
 //
 // On Windows `npx` is `npx.cmd`, which many apps cannot spawn directly ("spawn npx ENOENT"), so every
 // entry there starts with `cmd /d /c npx …` (startWords), with cmd.exe by its full path in the
-// Windows folder, and sets NoDefaultCurrentDirectoryInExePath=1 (startEnv) where the app's entry
-// format takes an environment, so cmd.exe looks up `npx` on PATH only. Entries written before
+// Windows folder, and sets NoDefaultCurrentDirectoryInExePath=1 (startEnv) in the entry's
+// environment (OpenCode: its `environment` key), so cmd.exe looks up `npx` on PATH only. Entries written before
 // these changes stay recognised (entry.ts) and are brought to this form by the next write.
 //
 // Nothing here puts a secret in a config: the entry holds the command and its arguments only.
@@ -158,16 +158,19 @@ const CMD_SPECIAL = /[%^&|<>"!]/;
  * registry pinned for every package and for the @4thtech-io scope. With them npx reads its project
  * settings and local packages from the AgentLink folder, never from the folder an AI app starts the
  * entry in. On Windows the entry runs through cmd.exe: a folder path that cmd.exe would read
- * specially is left out (the registry options stay), so the entry still starts.
+ * specially is left out (the registry options stay), so the entry still starts. `home` must be an
+ * absolute path (`unsafe_path` otherwise): a relative `--prefix` would follow the open folder.
  */
 export function npxOptions(home: string, platform: NodeJS.Platform = process.platform): string[] {
+  if (home === '' || !isAbsolute(home)) throw new HarnessError('unsafe_path');
   const prefix = prefixLeftOut(home, platform) ? [] : [`--prefix=${join(home, '.agentlink')}`];
   return [...prefix, `--registry=${NPM_REGISTRY}`, `--@4thtech-io:registry=${NPM_REGISTRY}`];
 }
 
 /**
  * True when the entries for `home` cannot carry `--prefix` (Windows, a home path with a character
- * cmd.exe reads specially). `init` then tells the user plainly (INIT_TEXT.prefixLeftOut).
+ * cmd.exe reads specially). `init` and `agentlink doctor` then say so in fixed words, and the local
+ * app's list marks it (`prefixLeftOut`).
  */
 export function prefixLeftOut(home: string, platform: NodeJS.Platform = process.platform): boolean {
   return platform === 'win32' && CMD_SPECIAL.test(join(home, '.agentlink'));
@@ -223,8 +226,8 @@ export type EntryEnv = Readonly<Record<string, string>> | undefined;
 // The entries each harness gets (06 §7): one shape per harness (any program, its arguments and the
 // environment it sets), and the npx form built from it, shared by `edit` and `format`. Claude Code,
 // Claude Desktop, Cursor, Windsurf, Gemini CLI and Antigravity take an `env` object of strings;
-// Codex an `env` table (toml-config.ts). OpenCode's entry carries no environment here (its own key
-// is not verified for this use), so its Windows entry runs without it: a known limit (06 §7).
+// Codex an `env` table (toml-config.ts); OpenCode an `environment` object of strings
+// (opencode.ai/docs/mcp-servers, the same key the shared server connection guide uses).
 type Shape = (command: string, args: readonly string[], env?: EntryEnv) => Plain;
 const withEnv = (env: EntryEnv): Plain => (env === undefined ? {} : { env: { ...env } });
 const claudeCodeShape: Shape = (command, args, env) => ({
@@ -234,10 +237,11 @@ const claudeCodeShape: Shape = (command, args, env) => ({
   env: { ...env },
 });
 const stdioShape: Shape = (command, args, env) => ({ command, args: [...args], ...withEnv(env) });
-const openCodeShape: Shape = (command, args) => ({
+const openCodeShape: Shape = (command, args, env) => ({
   type: 'local',
   command: [command, ...args],
   enabled: true,
+  ...(env === undefined ? {} : { environment: { ...env } }),
 });
 const cursorShape: Shape = (command, args, env) => ({
   type: 'stdio',
@@ -313,7 +317,7 @@ export const HARNESSES: readonly HarnessDef[] = Object.freeze<HarnessDef[]>([
   },
   {
     // https://opencode.ai/docs/mcp-servers/ (checked 2026-10-16): `mcp.<name>` with `type: "local"`,
-    // `command` as one array (program and arguments) and `enabled`.
+    // `command` as one array (program and arguments), `enabled` and, on Windows, `environment`.
     id: 'opencode',
     appName: 'OpenCode',
     parts: ['.config', 'opencode', 'opencode.json'],

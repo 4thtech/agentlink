@@ -73,6 +73,7 @@ import {
   detectHarnesses,
   harnessById,
   isHarnessId,
+  prefixLeftOut,
   type HarnessContext,
   type HarnessDef,
 } from './harnesses.js';
@@ -305,6 +306,8 @@ export function createAiAppsDesk(options: AiAppsDeskOptions): LocalUiAiApps {
         ...(found === undefined
           ? {}
           : { desktopApp: found.status === 'ok' ? 'available' : 'move_first' }),
+        // CLI-LAUNCH-HARDENING: the npx entries for this home can't carry `--prefix` (a flag only).
+        ...(prefixLeftOut(options.home, platform) ? { prefixLeftOut: true } : {}),
       } as const);
     },
 

@@ -285,6 +285,8 @@ async function listApps(context: LocalUiContext, request: LocalUiRequest): Promi
         desktopRunning: listed.desktopRunning === true,
         apps,
         ...(app === 'available' || app === 'move_first' ? { desktopApp: app } : {}),
+        // CLI-LAUNCH-HARDENING: the entries can't name the AgentLink folder (a flag only).
+        ...(listed.prefixLeftOut === true ? { prefixLeftOut: true } : {}),
       },
     };
   } catch {

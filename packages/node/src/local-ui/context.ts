@@ -304,6 +304,11 @@ export interface LocalUiAiApps {
     readonly desktopRunning: boolean;
     /** WP-D7: the desktop app, when this computer has one. */
     readonly desktopApp?: LocalUiDesktopAppState;
+    /**
+     * CLI-LAUNCH-HARDENING: Windows, a user folder name with a character the command prompt reads
+     * specially, so the npx entries can't name the AgentLink folder (06 §7). A flag only.
+     */
+    readonly prefixLeftOut?: true;
   }>;
   /**
    * The change that makes `app` run `agent` (connect, or move from another agent), or, when it

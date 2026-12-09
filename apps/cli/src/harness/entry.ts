@@ -18,9 +18,11 @@
 //   entry pointing at any other program stays foreign. The npx forms stay recognised as before.
 // - The npx form carries the npx options of harnesses.ts npxOptions (a fixed `--prefix` under this
 //   home folder and the pinned registry); on Windows it is `<cmd.exe> /d /c npx …` and sets
-//   NoDefaultCurrentDirectoryInExePath=1 where the app's format takes an environment. The forms
-//   written before (without the options, Windows' bare `cmd`, without `/d` or the environment)
-//   stay ours; a write brings the entry to the current form. A `--prefix` naming any other folder
+//   NoDefaultCurrentDirectoryInExePath=1 in the entry's environment (OpenCode: `environment`). The
+//   forms written before (without the options, Windows' bare `cmd`, without `/d` or the
+//   environment, OpenCode without `environment`) stay ours; a write brings the entry to the
+//   current form. The cmd word (cmd.exe by its full path, or the earlier bare `cmd`) is matched
+//   ignoring letter case, as Windows does for paths; any other program or folder stays foreign. A `--prefix` naming any other folder
 //   is foreign, and so is an entry whose environment holds anything else: that environment may be
 //   the user's (or hold a secret), and AgentLink neither shows it nor drops it, so the entry is a
 //   conflict with manual steps, like any entry AgentLink did not write.
@@ -175,10 +177,12 @@ interface NpxStart {
  * (either system's) or without them (written before); for `default` in a JSON config also with
  * `--agent default`. Starts: `npx …`; on Windows the current `<cmd.exe> /d /c npx …` with
  * WINDOWS_ENTRY_ENV, and the earlier `<cmd.exe> /c npx …` and bare `cmd /c npx …` without an
- * environment. So an entry written before a change of form (or copied between systems) is still
- * ours; the next write brings it to this system's current form.
+ * environment (OpenCode also `<cmd.exe> /d /c npx …` without one: its form before `environment`).
+ * So an entry written before a change of form (or copied between systems) is still ours; the next
+ * write brings it to this system's current form.
  */
-function npxStartsFor(json: boolean, agent: string, home: string): NpxStart[] {
+function npxStartsFor(def: HarnessDef, agent: string, home: string): NpxStart[] {
+  const json = def.format.kind === 'json';
   if (!isAgentName(agent)) throw new HarnessError('unsafe_path');
   const named = agent === DEFAULT_AGENT_NAME ? undefined : agent;
   const options = [...PLATFORMS.map((platform) => npxOptions(home, platform)), []];
@@ -196,6 +200,7 @@ function npxStartsFor(json: boolean, agent: string, home: string): NpxStart[] {
       { words: startWords(args, 'win32'), env: startEnv('win32') },
       { words: [windowsCmd(), '/c', 'npx', ...args], env: undefined },
       { words: ['cmd', '/c', 'npx', ...args], env: undefined },
+      ...(def.id === 'opencode' ? [{ words: startWords(args, 'win32'), env: undefined }] : []),
     ]) {
       starts.set(JSON.stringify(start), start);
     }
@@ -205,9 +210,31 @@ function npxStartsFor(json: boolean, agent: string, home: string): NpxStart[] {
 
 /** The npx forms of `agent` as entries of this harness (npxStartsFor). */
 function oursFor(def: HarnessDef, agent: string, home: string): Plain[] {
-  return npxStartsFor(def.format.kind === 'json', agent, home).map(({ words, env }) =>
-    shapeWords(def, words, env),
-  );
+  return npxStartsFor(def, agent, home).map(({ words, env }) => shapeWords(def, words, env));
+}
+
+/**
+ * The cmd word as AgentLink writes it when `word` names the same program ignoring letter case
+ * (Windows paths are case-insensitive): cmd.exe by its full path (windowsCmd) or the earlier bare
+ * `cmd`. Any other word is returned unchanged, so it can only match exactly (fail safe).
+ */
+function cmdWord(word: unknown): unknown {
+  if (typeof word !== 'string') return word;
+  const lower = word.toLowerCase();
+  if (lower === windowsCmd().toLowerCase()) return windowsCmd();
+  if (lower === 'cmd') return 'cmd';
+  return word;
+}
+
+/** `entry` with its program word in AgentLink's letter case (cmdWord); nothing else changes. */
+function withCmdWord(entry: Json): Json {
+  if (!isPlain(entry)) return entry;
+  const command = entry['command'];
+  if (Array.isArray(command)) {
+    if (command.length === 0) return entry;
+    return { ...entry, command: [cmdWord(command[0]) as Json, ...command.slice(1)] };
+  }
+  return { ...entry, command: cmdWord(command) as Json };
 }
 
 /** The form of an entry that is exactly one of ours, or `undefined`. */
@@ -247,9 +274,11 @@ function parseJsonConfig(def: HarnessDef, text: string): ParsedJson {
 function jsonState(def: HarnessDef, text: string, options: EntryOptions): EntryState {
   const { servers } = parseJsonConfig(def, text);
   if (servers === undefined || !Object.hasOwn(servers, 'agentlink')) return NONE;
-  const entry = servers['agentlink'] as Json;
-  const agent = candidateAgent(wordsOf(entry));
+  const written = servers['agentlink'] as Json;
+  const agent = candidateAgent(wordsOf(written));
   if (agent === undefined) return FOREIGN;
+  // The cmd word in our letter case (cmdWord); compared and kept like that.
+  const entry = withCmdWord(written);
   const form = formOf(def, agent, entry, options);
   if (form === undefined) return FOREIGN;
   // A copy of an entry known to be exactly ours: it holds no other value of the file.
@@ -286,6 +315,7 @@ function npxFlags(
 
 const TOML_HEADER = '[mcp_servers.agentlink]';
 const TOML_ARGS = /^args = (\[.*\])$/;
+const TOML_COMMAND = /^command = (".*")$/;
 
 interface TomlTable {
   /** The index of the header line in `lines` (split on `\n`; a CRLF line keeps its `\r`). */
@@ -304,7 +334,11 @@ interface TomlTable {
  * Codex: the one `[mcp_servers.agentlink]` table, when it is exactly the lines we write (header,
  * `command`, `args`, and on Windows `env`). An `env` with anything else is foreign.
  */
-function tomlTable(text: string, options: EntryOptions): TomlTable | 'none' | 'foreign' {
+function tomlTable(
+  def: HarnessDef,
+  text: string,
+  options: EntryOptions,
+): TomlTable | 'none' | 'foreign' {
   const paths = scanToml(text).paths;
   const ours = paths.filter((p) => p.path[0] === 'mcp_servers');
   // `mcp_servers = { … }` as one value: an agentlink entry inside it cannot be told apart.
@@ -338,8 +372,21 @@ function tomlTable(text: string, options: EntryOptions): TomlTable | 'none' | 'f
   if (!Array.isArray(words)) return 'foreign';
   const agent = candidateAgent(words);
   if (agent === undefined) return 'foreign';
-  const found = lines.slice(at, at + count).join('\n');
-  for (const { words: start, env } of npxStartsFor(false, agent, options.home)) {
+  // The `command` line with the cmd word in our letter case (cmdWord); other lines as written.
+  const table = lines.slice(at, at + count);
+  const commandLine = TOML_COMMAND.exec(table[1] ?? '');
+  if (commandLine?.[1] !== undefined) {
+    let command: unknown;
+    try {
+      command = JSON.parse(commandLine[1]);
+    } catch {
+      return 'foreign';
+    }
+    if (typeof command !== 'string') return 'foreign';
+    table[1] = `command = ${JSON.stringify(cmdWord(command))}`;
+  }
+  const found = table.join('\n');
+  for (const { words: start, env } of npxStartsFor(def, agent, options.home)) {
     const [command = 'npx', ...rest] = start;
     if (agentlinkTable(command, rest, env).join('\n') === found) {
       const entry = { command, args: rest, ...(env === undefined ? {} : { env: { ...env } }) };
@@ -367,7 +414,7 @@ export function readEntryState(
   if (text === undefined) return NONE;
   if (def.format.kind === 'json') return jsonState(def, text, options);
   if (text === '') return NONE;
-  const table = tomlTable(text, options);
+  const table = tomlTable(def, text, options);
   if (table === 'none') return NONE;
   if (table === 'foreign') return FOREIGN;
   return Object.freeze({
@@ -418,12 +465,13 @@ function rewriteJson(def: HarnessDef, text: string, entry: Plain | undefined): s
 
 /** Codex: the table lines replaced (`agent`) or removed (`undefined`); other lines unchanged. */
 function rewriteToml(
+  def: HarnessDef,
   text: string,
   agent: string | undefined,
   form: EntryForm,
   options: EntryOptions,
 ): string {
-  const table = tomlTable(text, options);
+  const table = tomlTable(def, text, options);
   if (table === 'none' || table === 'foreign') throw new HarnessError('changed');
   const crlf = text.includes('\r\n');
   const lines = text.split('\n');
@@ -463,7 +511,7 @@ export function setEntry(
   if (text === undefined) throw new HarnessError('changed');
   return def.format.kind === 'json'
     ? rewriteJson(def, text, entryOf(def, agent, form, options.home, options.app))
-    : rewriteToml(text, agent, form, options);
+    : rewriteToml(def, text, agent, form, options);
 }
 
 /** The config text without AgentLink's entry. Only an entry AgentLink wrote is removed. */
@@ -476,5 +524,5 @@ export function removeEntry(
   if (state.kind !== 'agent' || text === undefined) throw new HarnessError('changed');
   return def.format.kind === 'json'
     ? rewriteJson(def, text, undefined)
-    : rewriteToml(text, undefined, 'npx', options);
+    : rewriteToml(def, text, undefined, 'npx', options);
 }
