@@ -1,5 +1,9 @@
 # @4thtech-io/log
 
+## 0.5.23
+
+No changes in this release.
+
 ## 0.5.22
 
 No changes in this release.

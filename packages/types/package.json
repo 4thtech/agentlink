@@ -1,6 +1,6 @@
 {
   "name": "@4thtech-io/types",
-  "version": "0.5.22",
+  "version": "0.5.23",
   "private": true,
   "description": "Shared types and zod schemas.",
   "license": "MIT",
