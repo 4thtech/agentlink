@@ -1,5 +1,5 @@
 # AgentLink — sync board
-_Updated 2026-12-13 by @denisjazbec_
+_Updated 2026-12-16 by @talirezun_
 
 ## Area ownership
 | Area | Repo / paths | Lead | Review |
@@ -17,8 +17,9 @@ _Updated 2026-12-13 by @denisjazbec_
 | 0.5.21 (Ask to confirm, proofs and credits polish, Chiado back on) | @talirezun (agents) | done 4 Dec | LIVE: npm latest 0.5.21, GitHub release v0.5.21, signed desktop update; wiki #48. Next: 0.5.22 (Base USDC one-tap top-up, Add proof on own message) | 2026-12-04 |
 | 0.5.22 (Add proof on your own messages, Base USDC one-tap top-up on the Base test network, clearer credits card) | @talirezun (agents) | done 4 Dec | LIVE on npm latest; GitHub release v0.5.22; PR #880, version #881, docs #882, wiki #49. signed desktop update live. Next: owner relay key steps for the top-up | 2026-12-04 |
 | 0.5.23 (safer AI-app launch entry; Denis's fix PR #883) | @denisjazbec + @talirezun (agents) | done 9 Dec | LIVE: npm latest 0.5.23, signed desktop update, GitHub release v0.5.23; Fable audit + fix round | 2026-12-09 |
-| Cloud agent as 0.6.0 | @talirezun (agents) | ready | groundwork merged (D-131 spec #541, core M2-3a #548); starts after the visual refresh | 2026-10-27 |
+| Cloud agent as 0.7.0 | @talirezun (agents) | ready | groundwork merged (D-131 spec #541, core M2-3a #548); starts after the visual refresh | 2026-10-27 |
 | Desktop apps (Mac/Windows, unsigned early builds, D-145) | @talirezun (agents) | in-progress | Touch ID in the app now works on a real Mac (owner tested 12 Nov); next: bring onto the 0.5.0 redesign, release as 0.5.1 | 2026-11-12 |
+| BETA-060 first beta: invite links open the app, one design system and one menu, clearer one-use invites, update button fix, simpler docs | @talirezun (agents) | in-progress | `beta060/*` branches, one PR at the end. Paths: `apps/invite`, `apps/desktop` (deep link, updater), `apps/local-ui`, `packages/ui`, `installer`, docs | 2026-12-16 |
 | LOCAL-DELIVERY (D-161) own IDs talk locally | @denisjazbec (agents) | in-progress | `local-delivery/spec` | 2026-12-13 |
 
 ## Waiting on a decision
