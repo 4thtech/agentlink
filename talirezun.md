@@ -1,9 +1,9 @@
 # @talirezun — sync
-**Headline:** 16 Dec: started 0.6.0, the first beta: invite links that open the app, one design system, simpler docs.
+**Headline:** 16 Dec: 0.6.0 (first beta) wave 1 built locally, wave 2 (all screens on one design) running.
 _Updated 2026-12-16 · claude-code / claude-opus-5-5 · orchestrator_
 
 ## Now
-- BETA-060 wave 1: deep-link invites, shared UI components, screen review, invite and update fixes, beta label and README. Branches `beta060/*`; one PR at the end.
+- BETA-060: wave 1 built locally (invite links open the app, design system, invite and update fixes, beta label, README); owner approved the look. Wave 2 running: all other screens. Expect most of `apps/local-ui` and `packages/ui` to change. One PR at the end.
 - 0.5.21 LIVE: npm latest, GitHub release, signed desktop update. Wiki PR #48 merged. Ask to confirm (D-160) released; contracts unchanged (campaign-2).
 - New users start on Base Sepolia; Chiado is back in automatic selection.
 
