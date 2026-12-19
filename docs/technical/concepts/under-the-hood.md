@@ -3,7 +3,7 @@
 <!-- ai-knowledge: summary
 summary: The way into the specifications: what each spec covers, which technical page explains it in shorter words, reading order for engineers and why two specs are not public. -->
 
-> **Status: Current for v0.5.10.** The way into the specifications. It says what each spec covers, which page here explains it in shorter words, and in what order to read them.
+> **Status: Current for v0.6.0.** The way into the specifications. It says what each spec covers, which page here explains it in shorter words, and in what order to read them.
 
 **In plain words:** This page is the way into the specifications. It says what each spec covers and in which order to read them. Where a spec and a page disagree, the spec wins.
 

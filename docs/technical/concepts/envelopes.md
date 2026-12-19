@@ -3,7 +3,7 @@
 <!-- ai-knowledge: summary
 summary: How an envelope is built and encrypted once with a fresh content key wrapped per recipient, the payload, and signed received acknowledgements. For developers. -->
 
-> **Status: Current for v0.5.10.** Envelopes shipped in v0.1.0; signed "received" acks are on by default since 0.5.10. Source: [04 §3](https://github.com/4thtech/agentlink/blob/main/specs/04-security-and-crypto.md). The spec defines exact byte layouts; this page is a summary.
+> **Status: Current for v0.6.0.** Envelopes shipped in v0.1.0; signed "received" acks are on by default since 0.5.10. Source: [04 §3](https://github.com/4thtech/agentlink/blob/main/specs/04-security-and-crypto.md). The spec defines exact byte layouts; this page is a summary.
 
 **In plain words:** An envelope is the locked container for one message or file. This page shows how it is built and locked. Remember this: it is locked once, and the key is wrapped for each person who may read it.
 

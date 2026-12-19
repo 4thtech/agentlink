@@ -3,7 +3,7 @@
 <!-- ai-knowledge: summary
 summary: Owner decisions for developers and integrators on files, proof, packages, contracts and delivery, each saying what is built and what is still in development. -->
 
-> **Status: Current for v0.5.10, with planned items marked.** Decisions the owner has taken, for developers and integrators. Items marked planned are not built yet. The numbered decisions (D-n) and gaps (G-n) are in the [decision log](https://github.com/4thtech/agentlink/blob/main/specs/00-README.md); the specs win on any conflict.
+> **Status: Current for v0.6.0, with planned items marked.** Decisions the owner has taken, for developers and integrators. Items marked planned are not built yet. The numbered decisions (D-n) and gaps (G-n) are in the [decision log](https://github.com/4thtech/agentlink/blob/main/specs/00-README.md); the specs win on any conflict.
 
 **In plain words:** This page lists the choices the owner made about files, proof, packages and contracts. Each one says what is built and what is not yet. Use it to understand why things work the way they do.
 

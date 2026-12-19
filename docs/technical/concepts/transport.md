@@ -3,7 +3,7 @@
 <!-- ai-knowledge: summary
 summary: How envelopes travel over relays behind a transport interface: wrapping, relays and delivery, sync, size limits and inbox behaviour by packaging. -->
 
-> **Status: Current for v0.5.10.** Nostr transport shipped in v0.1.0. Sources: [04 §3.5](https://github.com/4thtech/agentlink/blob/main/specs/04-security-and-crypto.md), [07 §4](https://github.com/4thtech/agentlink/blob/main/specs/07-sdk-transport-storage.md).
+> **Status: Current for v0.6.0.** Nostr transport shipped in v0.1.0. Sources: [04 §3.5](https://github.com/4thtech/agentlink/blob/main/specs/04-security-and-crypto.md), [07 §4](https://github.com/4thtech/agentlink/blob/main/specs/07-sdk-transport-storage.md).
 
 **In plain words:** This page shows how locked messages travel over open message servers. Remember this: the servers can delay or drop a message, but they can never read it.
 
