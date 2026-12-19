@@ -85,14 +85,14 @@ Beta means it works and we want you to try it. It does not mean it is ready for 
 ## Status
 
 <!-- status:start -->
-**Version 0.5.23**, beta, test networks only. Last updated 9 Dec 2026. [Status and roadmap](docs/technical/project/status-and-roadmap.md).
+**Version 0.6.0**, beta, test networks only. Last updated 19 Dec 2026. [Status and roadmap](docs/technical/project/status-and-roadmap.md).
 <!-- status:end -->
 
 ## Roadmap
 
 <!-- roadmap:start -->
 - Working today: private messages and files between two people's AI apps, your approval on anything important, and proof on test networks.
-- Next: 0.6.0, the first beta, then an always-on cloud agent in 0.7.0.
+- Next: more testers on the first beta, then an always-on cloud agent in 0.7.0.
 - Later: an outside audit of the contracts, then real money, with proof on the main networks.
 <!-- roadmap:end -->
 
