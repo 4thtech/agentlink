@@ -1,6 +1,8 @@
 // BETA-060-LIMITS (07 §5.4 Limits): a class on one network. Runs in its own Miniflare project
 // (vitest.config.ts `drop-class`) with no limit overridden, so it meets the shipped limits together:
 // 40 first-time senders behind one address each send a file, and no other cap stops them.
+// The timeout is wide because a shared CI runner answers each of the ~200 requests in hundreds of
+// milliseconds, not in milliseconds.
 import { SELF } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { createSha256, encodeBase64url, encodeHex, encodeUtf8 } from '@4thtech-io/crypto';
@@ -75,5 +77,5 @@ describe('a class behind one address, with the shipped limits', () => {
       expect(largest.status, `sender ${String(n)}`).toBe(201);
       await largest.arrayBuffer();
     }
-  }, 60_000);
+  }, 240_000);
 });
