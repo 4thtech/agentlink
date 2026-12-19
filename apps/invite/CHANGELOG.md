@@ -1,5 +1,15 @@
 # @4thtech-io/invite
 
+## 0.0.44
+
+### Patch Changes
+
+- 790a860: Opening an invite link opens the AgentLink app with the invite ready to accept; the same page offers the install for Mac, Windows and Linux (BETA-060-DEEPLINK).
+- Updated dependencies [790a860]
+  - @4thtech-io/core@0.6.0
+  - @4thtech-io/crypto@0.6.0
+  - @4thtech-io/types@0.6.0
+
 ## 0.0.43
 
 ### Patch Changes
