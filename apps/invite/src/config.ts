@@ -10,7 +10,7 @@ export const DOCS_BASE = 'https://wiki.4thtech.io/products/agentlink';
 export const DOCS_LINKS = {
   /** "Start here" (docs/guide/start-here.md), on the wiki since the 0.5.1 release. */
   guide: `${DOCS_BASE}/start-here`,
-  /** "Windows" (docs/guide/apps/desktop-app.md). */
+  /** "Windows" (docs/guide/get-started/windows.md). */
   windows: `${DOCS_BASE}/get-started/windows`,
 } as const;
 
