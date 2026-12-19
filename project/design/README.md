@@ -125,6 +125,7 @@ Every wave-4 screen takes motion and loading from the kit in `@4thtech-io/ui` (`
 4. **Fidelity.** Implement a delivered screen as delivered, with the controls of `DESIGN.md`. Any deviation, whether technical, accessibility or security (e.g. the CSP forbids something), is written up in the PR and needs the owner's OK.
 5. **Intake.** The orchestrator routes design-to-code work to Sonnet, and anything touching keys, passkeys, approvals or the deposit page to Opus (S1/S2 per `project/process/audit-rules.md`).
 6. **Keep the handoff in sync.** A PR that changes 11 updates `claude-design-handoff.md` in the same PR, or says in the PR why it doesn't need to. On conflict, 11 wins.
+7. **Design tooling (impeccable).** The optional design skill *impeccable* is installed locally by each person (source: https://impeccable.style); it is not part of this repository and nothing in the repo depends on it. When you install it, turn its telemetry off. The rules above apply to anything it suggests: `DESIGN.md` and `packages/ui` stay the reference, and `node tools/check-ui-consistency.mjs` must pass.
 
 ## How the owner delivers
 
