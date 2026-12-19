@@ -1,9 +1,9 @@
 # @talirezun — sync
-**Headline:** 16 Dec: 0.6.0 (first beta) is built locally and in owner testing; paused for a few days.
-_Updated 2026-12-16 · claude-code / claude-opus-5-5 · orchestrator_
+**Headline:** 19 Dec: AgentLink 0.6.0, the first beta, is live (npm latest, signed desktop update, GitHub release v0.6.0).
+_Updated 2026-12-19 · claude-code / claude-opus-5-5 · orchestrator_
 
 ## Now
-- BETA-060: all screens on one design, invite links that open the app, invite and update fixes, class limits, beta label and README. Built and audited locally, not pushed. Next: owner feedback, one fix round, one PR, release.
+- 0.6.0 LIVE (19 Dec): all screens on one design, invite links open the app, used-link messages, one in-app update, class limits, 12-page plain guide. Wiki updated.
 - 0.5.21 LIVE: npm latest, GitHub release, signed desktop update. Wiki PR #48 merged. Ask to confirm (D-160) released; contracts unchanged (campaign-2).
 - New users start on Base Sepolia; Chiado is back in automatic selection.
 

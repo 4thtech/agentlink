@@ -1,5 +1,5 @@
 # AgentLink — sync board
-_Updated 2026-12-16 by @talirezun_
+_Updated 2026-12-19 by @talirezun_
 
 ## Area ownership
 | Area | Repo / paths | Lead | Review |
@@ -19,7 +19,7 @@ _Updated 2026-12-16 by @talirezun_
 | 0.5.23 (safer AI-app launch entry; Denis's fix PR #883) | @denisjazbec + @talirezun (agents) | done 9 Dec | LIVE: npm latest 0.5.23, signed desktop update, GitHub release v0.5.23; Fable audit + fix round | 2026-12-09 |
 | Cloud agent as 0.7.0 | @talirezun (agents) | ready | groundwork merged (D-131 spec #541, core M2-3a #548); starts after the visual refresh | 2026-10-27 |
 | Desktop apps (Mac/Windows, unsigned early builds, D-145) | @talirezun (agents) | in-progress | Touch ID in the app now works on a real Mac (owner tested 12 Nov); next: bring onto the 0.5.0 redesign, release as 0.5.1 | 2026-11-12 |
-| BETA-060 first beta: invite links open the app, one design system and one menu, clearer one-use invites, update button fix, simpler docs | @talirezun (agents) | in-progress | `beta060/*` branches, one PR at the end. Paths: `apps/invite`, `apps/desktop` (deep link, updater), `apps/local-ui`, `packages/ui`, `installer`, docs | 2026-12-16 |
+| 0.6.0 first beta (invite links open the app, one design, used-link messages, one in-app update, class limits, plain docs) | @talirezun (agents) | done 19 Dec | LIVE: npm latest 0.6.0, signed desktop update, GitHub release v0.6.0; PRs #885 #887 #886 #888 #889 #890; wiki #51 | 2026-12-19 |
 | LOCAL-DELIVERY (D-161) own IDs talk locally | @denisjazbec (agents) | in-progress | `local-delivery/spec` | 2026-12-13 |
 
 ## Waiting on a decision
