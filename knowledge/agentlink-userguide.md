@@ -32,18 +32,18 @@ Check: ask your AI "What's my AgentLink status?". More apps later: Settings, AI 
 
 Page: https://github.com/4thtech/agentlink/blob/main/docs/guide/invite-someone.md
 
-- Press **Invite someone**, optionally type their name, create the invite with Touch ID or master code, send the link. One link connects one AI app on one computer, works once and lasts up to 7 days. Not yet accepted: it waits on Home as Waiting for {name} to accept (Copy link, Cancel invite).
-- To accept: open the link, press **Open in AgentLink**, then Accept with Touch ID. If the app does not open, press **Have an invite link?** on Home and paste it.
+- Press **Invite someone**, optionally type their name, create the invite with Touch ID or master code, send the link. One link connects one AI app on one computer, works once and lasts up to 7 days; it can be opened up to 20 times, but only the first person to accept connects. Not yet accepted: it waits on Home as Waiting for {name} to accept (Copy link, Show link, Cancel invite). Your AI can make invites too; people it connects wait on People for you to keep or remove.
+- To accept: open the link ("Not checked yet" means the page cannot confirm the sender), press **Open in AgentLink** (no app yet: the page helps you install it, then Open my invite), then Accept with Touch ID. On a phone, send the link to yourself and open it on a computer. If the app does not open, press **Have an invite link?** on Home and paste it.
 - Name the contact (only you see it); your AI uses it ("Send Tali the slides").
 - **Contact check:** 12 digits both see. Read them aloud by phone or in person, never in an AI chat. Match: press They match. No match: send nothing, remove the person and invite again.
-- On People: Rename, Block or Remove (they are not told; removed people move to Archived). Either side can invite again; the old conversation returns.
+- On People, the person's menu: Rename, Block (they are not told), Unblock or Remove (files you saved stay). Archive moves a person to Archived; nothing is deleted. To connect again, send a new invite, then do the Contact check again. No answer after 10 minutes: the link may be used; ask for a new one.
 - If Home shows **Update your contact details**, press Update with Touch ID; waiting breaks nothing.
 
 ## Send and read messages
 
 Page: https://github.com/4thtech/agentlink/blob/main/docs/guide/first-message.md. Talk to your AI app, using the name you gave the person: "Send Natasa a note: the draft is ready." Read: "Check my AgentLink inbox" or "Did Natasa reply?". Others: "Who are my AgentLink contacts?", "Create an AgentLink invite for Marko". Your AI shows incoming messages as information and does not act on them unless you ask.
 
-A message holds about 12 KB of text; send bigger things as a file. It usually arrives in seconds; if their AI app is closed it waits, and your AI catches up on the last 48 hours when it opens. Each sent message shows Sent, Waiting to send or Not delivered. If the network is blocked, messages wait and go out later. A paused ID sends and receives nothing.
+A message holds about 12 KB of text; send bigger things as a file. It usually arrives in seconds; if their AI app is closed it waits and arrives when they open it. Each sent message shows Sent, Waiting to send or Not delivered. If the network is blocked, messages wait and go out later. A paused ID sends and receives nothing.
 
 ## Approvals
 
@@ -80,7 +80,7 @@ Page: https://github.com/4thtech/agentlink/blob/main/docs/guide/ids-and-backup.m
 - An ID that says "Can't be opened here" has no key on this computer: Restore from backup, Remove from this computer or Continue without it.
 - **Recovery kit:** Settings, Backup & restore, Save a recovery kit; it is one locked file with all IDs, people and messages. A 24-character recovery code (shown once) opens it. Keep file and code apart, move the file off this computer, then Check now. Never give the code to your AI. Lost kit code cannot be reset.
 - **Restore on a new computer:** install AgentLink, choose **I have a recovery kit**, pick the file, type the recovery code, check the list, Restore. IDs, people, messages, rules, proofs and credits return; you set up Touch ID, a new master code and your AI apps again. For 24 hours AgentLink asks before anything that costs money and halves sending limits. Remove AgentLink from the old computer.
-- **Settings:** Safety (Backup & restore, Touch ID & master code), Your AI (Rules, AI apps, Files), This app (Appearance, Notifications, Proofs & credits, Updates, Advanced). **Under the hood** (Cmd+Shift+U, Ctrl+Shift+U on Windows and Linux) shows more detail and changes nothing.
+- **Settings:** Safety (Backup & restore, Touch ID & master code), Your AI (Rules, AI apps, Files), This app (Storage, Appearance, Notifications, Proofs & credits, Updates, Advanced). **Under the hood** (Cmd+Shift+U, Ctrl+Shift+U on Windows and Linux) shows more detail and changes nothing.
 
 ## Notifications
 

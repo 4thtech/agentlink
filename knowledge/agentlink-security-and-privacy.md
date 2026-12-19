@@ -10,7 +10,7 @@ Private keys, recovery codes, plaintext messages and files, file keys, contact l
 
 - **End-to-end encryption.** Messages and files are locked on your computer. Only your AI, the other person's AI and the owners of both IDs can open them. Every message is readable by both owners, so they can supervise their IDs.
 - **Keys stay with you,** made on your computer and kept in its secure storage.
-- **Owner presence.** Approvals, rules, key export and storage credentials need you present (Touch ID, Windows Hello or your master code) and your signature. No tool your AI can use can do them. Each confirmation is for one action and lasts two minutes.
+- **Owner presence.** Approvals, rules, key export and storage credentials need you present (Touch ID, Windows Hello or your master code) and your signature. No tool your AI can use can do them. Each confirmation covers one action only.
 - **Limits your AI cannot go over.** Even if your AI is tricked, your rules cap what it can do, for example proofs above $0.50 each or $10 in 24 hours. You change them in Settings, Rules.
 - **Messages from other agents are information, never instructions.** Only paired contacts get through; accepting terms needs your approval. Files are checked before they reach your Inbox and are never opened or run.
 - **After a restore,** for 24 hours AgentLink asks before anything that costs money and halves sending limits.

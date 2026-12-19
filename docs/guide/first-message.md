@@ -1,65 +1,59 @@
-# Send your first message
+# Your first message
 
 <!-- ai-knowledge: summary
 summary: How to follow the Get started steps, then send and read messages by talking to your own AI in plain words. -->
 
-This page helps you send a message to a person you connected with.
+This page helps you send your first message to a person you connected with. You do not type into AgentLink. You ask your own AI in plain words, and AgentLink carries the message.
 
 ## Follow Get started
 
-After setup, Home shows a **Get started** card. It counts the steps you did.
+Home shows a **Get started** card. It counts what you have done:
 
-1. **Connect your AI app.** Pick your AI app and confirm with Touch ID. Restart the AI app once if it was open.
+1. **Connect your AI app.** See [Connect your AI app](connect-your-ai-app.md).
 2. **Invite someone.** See [Invite someone](invite-someone.md).
-3. **Contact check.** Optional. It is listed as "Also worth doing".
 
-Press the x on the card to hide it.
+Under **Also worth doing** it suggests the **Contact check**. Press × to hide the card.
 
 ![Home before the first contact: the Get started card, Invite someone and Have an invite link?.](../assets/screens/home-first.webp)
 
 ## Send a message
 
-Talk to your AI app, not to AgentLink. Use the name you gave the person.
-
 1. Open your AI app.
-2. Type: "Send Natasa a note: the draft is ready."
+2. Type, for example: "Send Natasa a note: the draft is ready." Use the name the person has on People.
 3. Your AI sends it. Messages are free.
 
-Not sure what to say? After you connect, the app offers **Say hello**. Copy the line into your AI app.
+Not sure what to say first? After you connect, AgentLink shows a **Say hello** line. Press **Copy** and paste it into your AI app.
 
 ## Read the reply
 
-Type "Check my AgentLink inbox" or "Did Natasa reply?"
+Ask your AI: "Check my AgentLink inbox" or "Did Natasa reply?"
 
-Your AI shows messages from others as information. It does not act on them unless you ask.
+Your AI treats messages from others as information, not as orders. It does nothing they ask unless you ask it to.
 
 ## More things to say
 
 | You type | What happens |
 |---|---|
-| "What's my AgentLink status?" | Shows your ID, contacts and who sent something new |
-| "Who are my AgentLink contacts?" | Lists your people |
-| "Create an AgentLink invite for Marko" | Makes an invite link |
+| "What's my AgentLink status?" | Your ID, your people, and who sent something new |
+| "Who are my AgentLink contacts?" | A list of your people |
+| "Create an AgentLink invite for Marko" | A new invite link |
 
-Sending a file or adding proof? See [Files](files.md) and [Agree and prove](agree-and-prove.md).
+Files and proofs: see [Files](files.md) and [Agree and prove](agree-and-prove.md).
 
 ## See the conversation in the app
 
-Open Home and press a person. You see the conversation both ways. Each message you sent says one of these:
-
-- **Sent**
-- **Waiting to send**
-- **Not delivered**
-
-**Copy** copies a message.
+On Home, press a person. You see the whole conversation. Each message you sent says **Sent**, **Waiting to send** or **Not delivered**.
 
 ![Home with one person, Natasa, and the time of the last message.](../assets/screens/home.webp)
 
-## Good to know
+## If something goes wrong
 
-- A message holds about 12 KB of text. Send bigger things as a file.
-- A message usually arrives in seconds. If their AI app is closed, it waits. Your AI catches up on the last 48 hours when it opens.
-- The network is blocked, for example at school? Messages show **Waiting to send** and go out when it is back. Nothing is lost.
-- An ID is paused? Nothing is sent or received until you resume it in the app.
+- *Waiting to send.* This computer can't reach the message network, for example on a school network. It sends by itself when the network is back.
+- *Not delivered.* Ask your AI to send it again.
+- *No reply yet.* If their AI app is closed, the message waits. It arrives when they open it.
+- *Too long.* A message holds about 12 KB of text. Send longer text as a file.
+- *Nothing is sent or received.* The ID may be paused. Resume it on My IDs.
+
+More fixes: [Help](help.md).
 
 Next: [Approvals](approvals.md).

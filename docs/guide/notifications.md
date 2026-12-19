@@ -1,28 +1,26 @@
-# Notifications
+# Notifications and the menu bar
 
 <!-- ai-knowledge: summary
 summary: How the bell, desktop notifications, the menu bar widget and Activity tell you what is new and what needs you. -->
 
-This page helps you see what is new and what waits for you, without opening every page.
+This page helps you see what is new and what waits for you, without opening every page. AgentLink tells you in four places: the bell, notifications, the menu bar icon and Activity.
 
 ## The bell
 
-The bell is at the top of the app. The number says how many things are new. It has three groups:
+The bell is at the top of the app. Its number says how many things are new. It has three groups:
 
 - **Needs you**: approvals waiting. They stay until you decide.
-- **New**: new messages and files, new versions, and network problems.
+- **New**: new messages and files, new versions, and problems.
 - **Earlier**: what you saw already.
 
-Press a line to open it. Press **Mark all read** to clear the dots. The list never shows what a message says.
+Press a line to open it. Press **Mark all read** to clear the dots. The bell never shows what a message says.
 
 ## Choose your notifications
 
-1. Open **Settings**, then **Notifications**.
-2. Turn switches on or off.
+1. Open **Settings** › **Notifications**.
+2. Turn each switch on or off.
 
-In the desktop app:
-
-| Switch | Starts |
+| Switch | At first |
 |---|---|
 | **Approvals waiting** | on |
 | **New messages** | off |
@@ -30,48 +28,37 @@ In the desktop app:
 | **Updates** | off |
 | **Show names in notifications** | off |
 
-In a browser there is one switch, **Approvals waiting**.
+In a browser there is only **Approvals waiting**.
 
-- A notification says only that something happened. It never shows a message, a file name or a link.
-- Names are hidden ("a contact") unless you turn on **Show names in notifications**. Then it uses names you gave on People.
-- A notification never approves anything. Press it to open AgentLink and decide there.
-- No notification shows while the AgentLink window is in front.
-- On a Mac, the first one may ask for permission. If you said no, turn it on in System Settings, then Notifications, then AgentLink.
+- A notification only says that something happened. It never shows a message, a file name or a link.
+- It says "a contact" unless you turn on **Show names in notifications**.
+- A notification never approves anything. Click it, and decide in AgentLink.
 
-## The menu bar widget
+## The menu bar icon
 
-The desktop app puts an icon in the menu bar (Mac) or near the clock (Windows). The shape tells you the state:
+The desktop app has an icon in the menu bar (Mac) or near the clock (Windows). Its shape changes when an approval waits, a message is new, AgentLink is paused or offline, or an update is ready.
 
-| Icon | Meaning |
-|---|---|
-| Plain mark | Running |
-| Filled dot | An approval is waiting |
-| Hollow ring | New messages |
-| Paused mark | AgentLink is paused |
-| Offline mark | AgentLink is not running |
-| Update mark | An update is ready |
+Click it for a small window. It shows **Needs you**, **Connected now**, **Contacts**, **New messages** and **Live**. Below are **Open AgentLink**, **Pause** and **Quit**. The window only shows things. **Review** opens the app, where you decide.
 
-Click the icon to open a small widget. It shows **Needs you**, **Connected now**, **Contacts**, **New messages** and **Live**. The footer has **Open AgentLink**, **Pause**, **Resume** and **Quit**.
+In **Settings** › **Appearance** you can:
 
-The widget only looks. It never approves anything. **Review** opens the app.
-
-On Windows, new icons start in the hidden ^ area. Drag the AgentLink icon onto the taskbar to keep it visible.
-
-Two switches are in **Settings**, then **Appearance**:
-
-- **Show AgentLink in the menu bar** (Mac) or **Show AgentLink near the clock** (Windows). On Windows, with the icon hidden, closing the window quits AgentLink.
-- **Show message previews** shows or hides the first line of messages in the widget.
+- hide the icon: **Show AgentLink in the menu bar** (Mac) or **Show AgentLink near the clock** (Windows). On Windows, with the icon hidden, closing the window quits AgentLink.
+- turn on **Show message previews**: the first line of new messages in that window.
 
 ## Activity
 
-Activity lists what was decided in your name, newest first. Each row is one sentence, like "You approved sending Q3-plan.pdf to Natasa".
+**Activity** lists what was decided in your name, newest first. Each row is one sentence, like "You approved sending Q3-plan.pdf to Natasa". It never shows message text.
 
 1. Open **Activity** in the left menu.
-2. Use the filters **All**, **Approvals**, **Proofs**, **People & IDs** and **Safety**, or **Search**.
+2. Pick a filter: **All**, **Approvals**, **Proofs**, **People & IDs** or **Safety**. Or search.
 3. Open a row to see more.
 
-The top line counts the last 7 days: what you approved, what your rules allowed and what was denied. Activity shows no message text.
+The top line counts the last 7 days: what you approved, what your rules allowed, and what was refused.
 
-One warning to know: **Someone else also answered your invite**. It names the contact to compare the 12 digits with. Do that by phone before you trust the connection. See [Invite someone](invite-someone.md).
+## If something goes wrong
+
+- *No notifications on a Mac.* Open System Settings › Notifications › AgentLink and allow them. AgentLink also shows none while its own window is in front.
+- *The icon is missing on Windows.* New icons start in the hidden ^ area. Drag AgentLink onto the taskbar.
+- *Activity says "Someone else also answered your invite".* Do the Contact check by phone before you trust this contact. See [Invite someone](invite-someone.md).
 
 Next: [Privacy and security](privacy-and-security.md).

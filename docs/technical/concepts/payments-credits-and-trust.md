@@ -176,7 +176,7 @@ Governance runs through an OpenZeppelin `AccessManager` with one role per power 
 
 - **Upgrades.** The vault stays upgradeable. A malicious upgrade could change the rules, which is why every upgrade and every module registration waits 7 days: users can withdraw and revoke any token approval to the vault first. The schedule is public (`OperationScheduled` on the AccessManager); watch it (05 §5.1, §6).
 - **Testnet delays are shorter.** On testnets the delays are scaled (7 days → 4 h, 48 h → 1 h) so upgrades can be rehearsed. The mainnet deploy script refuses any delay below the table (05 §5.1).
-- **Stablecoin issuers.** The issuers of USDC and USDT can freeze funds in their tokens, including the vault's balance. AgentLink cannot prevent this ([Pricing](https://github.com/4thtech/agentlink/blob/main/docs/guide/agree-and-prove.md#advanced-what-digital-dollars-means)).
+- **Stablecoin issuers.** The issuers of USDC and USDT can freeze funds in their tokens, including the vault's balance. AgentLink cannot prevent this ([Credits](https://github.com/4thtech/agentlink/blob/main/docs/guide/agree-and-prove.md#credits)).
 - **Integrator withdrawals during a pause.** Pause does not block `withdrawIntegratorFees`, so it cannot stop a withdrawal of a balance inflated by a bug. This path is in the external audit scope; an alert on `IntegratorFeesWithdrawn` is the compensating control (05 §5.1, §6).
 - **Standing approvals.** Clients approve the vault only for the exact amount of a direct payment and prefer EIP-3009, because a standing allowance would be exposed to a later upgrade (05 §2.4).
 

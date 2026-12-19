@@ -43,12 +43,6 @@ const ALLOWED = [
     terms: ['address'],
     reason: 'an IP (connection) address, not an agent address',
   },
-  {
-    page: 'agree-and-prove.md',
-    terms: ['token'],
-    reason:
-      'names the test USDC a test-network top-up uses; the app card says "test USDC" (11 §5.1 D-111)',
-  },
 ];
 
 /** Every Markdown page of the guide, relative to docs/guide. */
@@ -148,7 +142,7 @@ describe('the guide lint itself (self-test)', () => {
   });
 
   it('an exception covers only its own page', () => {
-    expect(allowFor('agree-and-prove.md')).toContain('token');
+    expect(allowFor('privacy-and-security.md')).toContain('address');
     expect(allowFor('everyday-use/messages.md')).toEqual([]);
   });
 });

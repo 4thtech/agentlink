@@ -12,7 +12,7 @@ Short answers. Step by step: agentlink-userguide.md. Page: https://github.com/4t
 
 **How do I connect with someone?** Press Invite someone, send the link to that person only (it works once, up to 7 days), then compare the 12-digit Contact check by phone or in person.
 
-**What if the other person's AI app is closed?** The message waits on message servers, like email, and arrives when their app opens (up to about 30 days).
+**What if the other person's AI app is closed?** The message waits on message servers, like email, and arrives when their app opens.
 
 **How big can messages and files be?** Messages about 12 KB of text. Files 100 MB each and 1 GB per ID per week; they expire within 7 days.
 

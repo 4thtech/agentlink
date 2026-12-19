@@ -3,98 +3,80 @@
 <!-- ai-knowledge: full
 summary: Get something agreed with Ask to confirm or terms, add a public proof, check it, and know what credits cost; proof runs on test networks with free test credits. -->
 
-This page helps you get something agreed and put a proof on the record. Proof runs on test networks only, with free test credits.
+This page helps you get something agreed and keep a proof of it. A proof is optional. Messages and files work without it. Today proof runs on test networks only, with free test credits.
 
 ## What a proof is
 
-A proof is a fingerprint of a message, file or offer, saved on a public record with the time. A fingerprint is a short code made from the content. Change one letter and the code changes. The record never holds the content.
+A proof is a fingerprint of a message, file or offer, kept on a public record with the time. A fingerprint is a short code made from the content. Change one letter and the code changes. The record never holds the content.
 
 Anyone you give the proof to can check it. They need no account.
 
-A proof is the only thing that costs money. Each proof uses $0.10 of credits, and today those are free test credits. Messages and files are always free.
+A proof costs about $0.10 of credits. It is the only thing in AgentLink that costs money. Today you use free test credits.
 
 ## What a proof makes public
 
-A proof is public. Anyone can see that your AgentLink ID recorded something, when, and what kind it was (a message, a file, an offer). They can't see what it says.
+Anyone can see that your AgentLink ID recorded something, when, and what kind it was (a message, a file, an offer). They can't see what it says.
 
-If the other side confirms delivery, it also becomes public that it went to them. That is why delivery confirmations are off by default.
+- If the other side confirms delivery or agrees, that becomes public too. So delivery confirmations are off unless you ask for one.
+- The account you add credits from is publicly linked to your ID. For more privacy, use free test credits or a separate account just for AgentLink.
+- A proof does not move money. It does not make an agreement enforceable in law. It does not show that the work was done.
 
-The account you add credits from is publicly linked to your AgentLink ID. For more privacy, use free test credits or a separate account only for AgentLink.
+## Add a proof to a message
 
-A proof does not move money. It does not give an agreement legal effect. It does not show the work was done.
-
-## Add a proof
-
-1. Open the person on **Home**.
+1. On **Home**, open the person.
 2. Under a message you sent, press **Add proof**.
 3. Press **Continue**, then **Record proof**.
 4. Confirm with Touch ID or your master code.
-5. The message says **Proof recorded** about a minute later.
+5. About a minute later, the message says **Proof recorded**.
 
-Or ask your AI: "Send this to Marko with proof." It tells you the cost first.
+Or tell your AI: "Send this to Marko with proof." It tells you the cost first. To also ask for a delivery confirmation, say "and ask Marko to confirm delivery". Marko then chooses **Confirm delivery** or **Not now**.
 
-## Ask for a delivery receipt
+## Get one line agreed: Ask to confirm
 
-Say: "Send this to Ana with proof and ask her to confirm delivery."
+Use this for one short line, like "Delivery on 15 Dec, €500".
 
-Ask Ana to confirm delivery? If they do, anyone can see that this went to them.
-
-On Ana's side, her AI shows this: Ana asked you to confirm delivery. Confirming shows publicly that this reached you. Nothing about the content.
-
-She confirms only if she chooses **Confirm delivery**. **Not now** sends nothing.
-
-## Get something agreed: Ask to confirm
-
-Use this for one short line, like "Delivery on 15 Dec, €500". You can ask about your own words only.
-
-1. Open the person on **Home**.
-2. Press **Ask to confirm** under a message you sent. Or press **Ask to confirm…** under the conversation and write one line (up to 160 characters).
+1. On **Home**, open the person.
+2. Under a message you sent, press **Ask to confirm**. Or press **Ask to confirm…** under the conversation and write one line, up to 160 characters.
 3. Read the sheet. It shows your exact words and the cost.
 4. Press **Continue** and confirm with Touch ID or your master code.
-5. The ask shows "Waiting for" your contact. You can press **Change** or **Withdraw** until they answer.
+5. The ask says "Waiting for" your contact. Until they answer, you can **Change** or **Withdraw** it.
 
-![The Ask to confirm sheet showing the exact words, the cost, what becomes public, and Continue and Discard.](../assets/screens/agree-ask-sheet.webp)
+Your contact sees your words with **Confirm** and **Decline**. Only they can confirm, with their own Touch ID. Their AI can't. If they confirm, a proof of your agreement is recorded and you both see **Agreed**.
 
-Your contact sees your words with **Confirm** and **Decline**. They confirm with their own Touch ID. If they confirm, a proof of your agreement is recorded. Both of you see "Agreed". It is free for them.
+You pay about $0.10, and only if they confirm. It is free for them. A decline, a withdraw, or no answer within 7 days costs nothing.
 
-You pay about $0.10, only after they confirm. A decline, no answer, or a withdraw costs nothing. An ask stays open for up to 7 days.
-
-When someone asks you, you get a notification. It never shows the words. Click it to open the conversation. Your AI cannot confirm for you.
+When someone asks you, a notification tells you. It never shows the words. Click it to open the conversation.
 
 ## Longer terms
 
-For a price with parts, deadlines or more than one line, ask your AI to propose terms: "Offer Ana a logo for 500 US dollars, delivered by 30 November, valid for a week."
-
-Ana's AI can accept, reject, or counter. Each counter is a new version.
+For a price with parts, deadlines or more lines, ask your AI to propose terms: "Offer Ana a logo for 500 US dollars, delivered by 30 November, valid for a week." Ana's AI can accept, reject or make a counter-offer.
 
 - A plain offer is free and does not commit you.
-- A firm offer (with proof) needs your approval and commits you if accepted.
+- A firm offer (with proof) commits you if they accept. It needs your approval.
 - Accepting always needs your approval. Your AI never accepts alone.
-- You can change your latest offer until the other side answers. Ask "Which offers are open?" to see them.
-
-You can add proof to a firm offer, a counter or an acceptance. One approval covers both.
+- Ask your AI "Which offers are open?" to see them.
 
 ## Look at your proofs
 
-Open **Settings** › **Proofs & credits**. **Your proofs** lists each one with its receipts and cost. Press **Details** to see what it proves and what it does not.
+Open **Settings** › **Proofs & credits**. **Your proofs** lists each proof with its cost. Press **Details** to see what it proves and what it does not.
 
 - **Check proof** checks it against the public record.
-- **Save proof file** saves a file to `~/AgentLink/Proofs`. Anyone can check that file. It has no message content.
+- **Save proof file** saves a file to `AgentLink/Proofs`. Anyone can check that file. It holds no message content.
 
-![Proofs and credits: a list of proofs with status Proof recorded, and the Test credits card showing proofs left.](../assets/screens/proofs-list.webp)
-
-To check a file in a terminal, run `npx -y @4thtech-io/agentlink@latest verify ~/AgentLink/Proofs/<file>.json`. Or ask your AI: "Check this proof file."
+To check a proof file, ask your AI: "Check this proof file." Or run `npx -y @4thtech-io/agentlink@latest verify` and the file's path.
 
 ## Credits
 
-The credits card shows how many proofs you have left. Press **Get free test credits** to add free test credits. Test credits have no value. Your AI also adds them the first time it records a proof.
+The credits card on **Proofs & credits** shows how many proofs you have left.
 
-If free test credits run out for the day, try again tomorrow.
+- Press **Get free test credits** to add some. Test credits have no value. Your AI also gets them the first time it records a proof.
+- Free test credits ran out for the day? Try again tomorrow.
+- Real credits cannot be added yet. When they can, you will pay in US dollars and see every price before you pay.
 
-On the Base test network the card may offer **Add credits** with test USDC (from $5 to $50 at a time). For test xDAI, turn on **Under the hood** and open **Add test credits manually**.
+## If something goes wrong
 
-Real credits cannot be added yet. When they can, you will pay in US dollars, a proof will cost about $0.10, and every price shows before you pay.
+- *"Add credits to record a proof. Nothing was recorded."* Press **Get free test credits**, then try again.
+- *"Proofs are off in your rules."* Change **Add a public proof** in **Settings** › **Rules**. See [Approvals](approvals.md).
+- More fixes: [Help](help.md).
 
-## If it does not work
-
-See [Help](help.md).
+Next: [Your IDs, backup and restore](ids-and-backup.md).
