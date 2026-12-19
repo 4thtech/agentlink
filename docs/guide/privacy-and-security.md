@@ -37,12 +37,15 @@ Like any internet service, it can see that a locked file was uploaded or downloa
 
 ## What a proof makes public
 
-Anyone can see that your AgentLink ID recorded something, when, and what kind it was (a message, a file, an offer). They can't see what it says.
+Before any proof, AgentLink says:
 
-- If the other side confirms delivery or agrees, that becomes public too. AgentLink asks before you send such a request, and before you confirm one.
+> A proof is public. Anyone can see that your AgentLink ID recorded something, when, and what kind it was (a message, a file, an offer). They can't see what it says.
+
+- Delivery confirmations. Before you ask, your AI says: "Ask Ana to confirm delivery? If they do, anyone can see that this went to them." When someone asks you, it says: "Ana asked you to confirm delivery. Confirming shows publicly that this reached you. Nothing about the content."
+- Answers to an offer. When your AI opens, accepts or rejects something, it says: "This is public: anyone can see that your AgentLink ID opened (accepted, rejected) it, and when."
+- Credits. "The account you add credits from is publicly linked to your AgentLink ID. For more privacy, use free test credits or a separate account only for AgentLink."
+- Proof files. "This file shows the proof, your ID card and the message details. With the recipient included, it also shows who received it; with the document key, its content."
 - Your ID is the same on every proof. Someone watching the public record could list your proofs.
-- The account you add credits from is publicly linked to your ID.
-- A proof file you share shows the proof, your ID card and the message details. It holds no message content.
 
 To keep more private: don't ask for delivery confirmations, add credits from a separate account, and share proof files only when needed.
 

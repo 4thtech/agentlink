@@ -15,10 +15,10 @@ A proof costs about $0.10 of credits. It is the only thing in AgentLink that cos
 
 ## What a proof makes public
 
-Anyone can see that your AgentLink ID recorded something, when, and what kind it was (a message, a file, an offer). They can't see what it says.
+> A proof is public. Anyone can see that your AgentLink ID recorded something, when, and what kind it was (a message, a file, an offer). They can't see what it says.
 
 - If the other side confirms delivery or agrees, that becomes public too. So delivery confirmations are off unless you ask for one.
-- The account you add credits from is publicly linked to your ID. For more privacy, use free test credits or a separate account just for AgentLink.
+- "The account you add credits from is publicly linked to your AgentLink ID. For more privacy, use free test credits or a separate account only for AgentLink."
 - A proof does not move money. It does not make an agreement enforceable in law. It does not show that the work was done.
 
 ## Add a proof to a message
@@ -29,7 +29,7 @@ Anyone can see that your AgentLink ID recorded something, when, and what kind it
 4. Confirm with Touch ID or your master code.
 5. About a minute later, the message says **Proof recorded**.
 
-Or tell your AI: "Send this to Marko with proof." It tells you the cost first. To also ask for a delivery confirmation, say "and ask Marko to confirm delivery". Marko then chooses **Confirm delivery** or **Not now**.
+Or tell your AI: "Send this to Ana with proof." It tells you the cost first. To also ask for a delivery confirmation, say "and ask Ana to confirm delivery". Your AI checks first: "Ask Ana to confirm delivery? If they do, anyone can see that this went to them." Ana's AI then tells her: "Ana asked you to confirm delivery. Confirming shows publicly that this reached you. Nothing about the content." She chooses **Confirm delivery** or **Not now**.
 
 ## Get one line agreed: Ask to confirm
 
