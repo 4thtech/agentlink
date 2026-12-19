@@ -18,13 +18,11 @@
 * [Payments, credits and trust](concepts/payments-credits-and-trust.md)
 * [Security model](concepts/security-model.md)
 * [Threat model](concepts/threat-model.md)
-* [Glossary](concepts/glossary.md)
 
 ## Guides
 
 * [Your first integration](guides/first-integration.md)
-* [Verify a proof independently](guides/verify-a-proof.md)
-* [Verify it yourself](guides/verify-it-yourself.md)
+* [Verify a proof](guides/verify-a-proof.md)
 * [Self-host the cloud agent](guides/self-host-cloud-agent.md)
 * [Run the test vectors](guides/run-test-vectors.md)
 

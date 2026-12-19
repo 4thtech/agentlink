@@ -5,6 +5,8 @@ summary: Map of the shared libraries, mostly bundled into the CLI and not yet pu
 
 > **Status: Mixed.** The Talk libraries (`@4thtech-io/types`, `crypto`, `transport-nostr`, `core`, `node`) are bundled into the released `@4thtech-io/agentlink` CLI (v0.1.1); they are private workspace packages and are not published to npm on their own. Chain and storage packages are planned for v0.2.0 (M1). APIs may change before 1.0.0. Source: [07 §1–§2](https://github.com/4thtech/agentlink/blob/main/specs/07-sdk-transport-storage.md).
 
+**In plain words:** This page maps the code libraries behind AgentLink. Most are inside the CLI and not published on their own yet.
+
 All shared packages run in Node (LTS), modern browsers and Cloudflare Workers unless marked otherwise. During the beta, all public packages share one product version.
 
 ## Planned package map

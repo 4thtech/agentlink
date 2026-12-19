@@ -123,6 +123,15 @@ What if I lose my computer? Save a recovery kit under **Settings** › **Backup 
 | Send folder, Inbox folder | `AgentLink/Send` is where your AI may send files from. `AgentLink/Inbox` is where received files are saved. Both are in your home folder. |
 | Pause | One click that stops an ID. It sends and receives nothing until you resume it. |
 | Under the hood | A switch at the top of the app that shows more detail. |
+| OCC v2 | The open rules AgentLink is built on. [Details](https://github.com/4thtech/agentlink/blob/main/docs/technical/concepts/protocol.md). |
+| Envelope | The locked container for one message or file. Only the people in the chat can open it. |
+| Message server (relay) | An open server that passes locked messages along. It can delay a message but can't read it. |
+| Encrypted drop | A 4thTech place that holds locked files for up to 7 days. It only ever sees locked data. |
+| Receipt | A signed note from the other side that says they got or opened something. |
+| Owner presence | Proof that you are there: Touch ID, Windows Hello or your master code. |
+| Record | The public line on a proof network that holds a proof's fingerprint. |
+| ID card | The signed public description of an ID: its keys, name and owner. |
+| Contract | The public program on a proof network that holds credits and records. Anyone can check it. |
 
 ## Advanced
 

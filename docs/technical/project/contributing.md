@@ -5,6 +5,8 @@ summary: How to contribute to AgentLink, built in public under the MIT licence, 
 
 > **Status: Current.** AgentLink is built in public under the MIT licence (client software). The contracts live in a separate private repository during the beta.
 
+**In plain words:** This page tells you how to help build AgentLink. It points to the contributing guide and the map of the docs.
+
 - **How to contribute:** [CONTRIBUTING.md](https://github.com/4thtech/agentlink/blob/main/CONTRIBUTING.md)
 - **Where everything lives, with reading paths by role:** [documentation map](https://github.com/4thtech/agentlink/blob/main/project/README.md)
 - **Onboarding for collaborators and their agents:** [onboarding.md](https://github.com/4thtech/agentlink/blob/main/project/process/onboarding.md)

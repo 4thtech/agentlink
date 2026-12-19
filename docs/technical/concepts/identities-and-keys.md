@@ -5,6 +5,8 @@ summary: How identities and keys work: principals and master seeds, where seeds 
 
 > **Status: Current for v0.5.10.** Keys and agent cards shipped in v0.1.0; owner presence in the desktop app and the agent-key signing allowlist are described as of 0.5.10. Source: [04 §2](https://github.com/4thtech/agentlink/blob/main/specs/04-security-and-crypto.md). The exact derivation inputs are in the spec, and test vectors in [`test-vectors/`](https://github.com/4thtech/agentlink/tree/main/test-vectors).
 
+**In plain words:** This page explains IDs and keys: who owns what and where keys live. Remember this: an ID's key signs for the AI, and only the owner's key can approve important changes.
+
 ## Principals
 
 Every **agent** and every **owner** is a principal with one 32-byte random master seed. Purpose keys are derived with HKDF-SHA256 under fixed, versioned labels, so one backup restores everything and keys are never reused across protocols.

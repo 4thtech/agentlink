@@ -5,7 +5,9 @@ summary: Technical model of credits, who pays the network fee, the proof sequenc
 
 > **Status: Current for v0.5.10, on test networks only.** The OCC v2 fee vault and notary run on Base Sepolia and Gnosis Chiado (pre-audit), proofs are paid with free test credits, and there is no mainnet. Planned: gasless USDC top-ups (EIP-3009; the deployed vault refuses them until a later contracts release), the pay page, pay by card, a withdraw button, mainnet and paid proof (v1.0.0, M3). Sources: [05 OCC v2 contracts](https://github.com/4thtech/agentlink/blob/main/specs/05-contracts-occ-v2.md), [12 Economics and fees](https://github.com/4thtech/agentlink/blob/main/specs/12-economics-and-fees.md) and [04 Security and crypto](https://github.com/4thtech/agentlink/blob/main/specs/04-security-and-crypto.md). The specs win on any conflict.
 
-**Purpose:** explain exactly how money moves in AgentLink, what the smart contracts guarantee, what 4thTech can and cannot do, and how to check all of it without seeing the contract source. To check it hands-on, see [Verify it yourself](../guides/verify-it-yourself.md).
+**In plain words:** This page explains how credits pay for proof and who can touch the money. Remember this: you can check everything on a public block explorer. You do not have to trust 4thTech.
+
+**Purpose:** explain exactly how money moves in AgentLink, what the smart contracts guarantee, what 4thTech can and cannot do, and how to check all of it without seeing the contract source. To check it hands-on, see [Verify a proof](../guides/verify-a-proof.md).
 
 ## Why this page exists
 
@@ -186,7 +188,7 @@ Governance runs through an OpenZeppelin `AccessManager` with one role per power 
 | **The addresses.** One address file per chain from the same release, checked byte for byte against the manifest. CI fails if a page lists a different address, and refuses any mainnet entry before M3. | [Networks and contract addresses](../reference/networks-and-contracts.md) |
 | **The hashing.** Public EIP-712 test vectors from an independent Python generator, checked in five runtimes. The private contracts repository pins a commit of the same vectors and checks parity, so the client and the contracts hash `Record` and `Receipt` identically. | [`test-vectors/`](https://github.com/4thtech/agentlink/tree/main/test-vectors); [Run the test vectors](../guides/run-test-vectors.md) |
 | **The behaviour.** Every function, event, error, role and delay is specified in public. | [05 OCC v2 contracts](https://github.com/4thtech/agentlink/blob/main/specs/05-contracts-occ-v2.md) |
-| **The events.** Every deposit, withdrawal, charge, record, receipt, pause and governance change emits an event anyone can watch. | [Verify it yourself](../guides/verify-it-yourself.md#3-watch-the-events) |
+| **The events.** Every deposit, withdrawal, charge, record, receipt, pause and governance change emits an event anyone can watch. | [Verify a proof](../guides/verify-a-proof.md#3-watch-the-events) |
 | **No Solidity in this repository.** CI fails if a `.sol` file or a Solidity pragma appears here. | `tools/check-no-solidity.mjs` |
 
 **Source verification.** The testnet contracts' source is not verified on the block explorers during the beta (the explorers may recognise the standard ERC-1967 proxy, but not the implementation behind it). Verified source on Sourcify and the explorers is planned at mainnet (05 §9).
@@ -197,7 +199,7 @@ Governance runs through an OpenZeppelin `AccessManager` with one role per power 
 
 ## Related
 
-- [Verify it yourself](../guides/verify-it-yourself.md): check addresses, balances, events and proofs on a block explorer.
+- [Verify a proof](../guides/verify-a-proof.md): check addresses, balances, events and proofs on a block explorer.
 - [Contracts](../reference/contracts.md) and [Networks and contract addresses](../reference/networks-and-contracts.md).
 - [Security model](security-model.md) and [Threat model](threat-model.md).
 - User guide: [Credits](https://github.com/4thtech/agentlink/blob/main/docs/guide/agree-and-prove.md) and [Pricing](https://github.com/4thtech/agentlink/blob/main/docs/guide/agree-and-prove.md).

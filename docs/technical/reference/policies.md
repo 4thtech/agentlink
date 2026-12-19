@@ -5,6 +5,8 @@ summary: Reference for the owner's policy, the rule book for one ID: defaults, r
 
 > **Status: Current for v0.5.10.** Source: [06 §3](https://github.com/4thtech/agentlink/blob/main/specs/06-mcp-server.md) and the schema in `packages/types/src/policy.ts`.
 
+**In plain words:** This page lists every rule the owner can set for an ID, with its default. Remember this: rules change only with an owner signature, never by an AI.
+
 **Purpose:** the reference for every policy key, its default and what it allows.
 
 ## What a policy is

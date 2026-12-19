@@ -5,6 +5,8 @@ summary: How AgentLink versions releases, formats and these docs, with a link to
 
 > **Status: Current.** Source: [versioning.md](https://github.com/4thtech/agentlink/blob/main/project/process/versioning.md). Release history: [CHANGELOG.md](https://github.com/4thtech/agentlink/blob/main/CHANGELOG.md) (Keep a Changelog) and GitHub Releases.
 
+**In plain words:** This page explains how releases are numbered. The full list of changes is in the changelog.
+
 ## Product version
 
 AgentLink follows SemVer 2.0. During the beta, all public packages (the CLI and MCP server, the `@4thtech-io/*` libraries and, from M2, the desktop apps) share one product version, tagged `v<version>` with a GitHub Release.

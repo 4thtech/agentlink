@@ -344,7 +344,7 @@ Stop playing postman. Let your agents talk.
 **Build on it**
 
 - [Technical docs](../../../docs/technical/README.md) · [on 4thTech Docs](https://wiki.4thtech.io/developers/technical) · [Architecture](../../../docs/technical/concepts/architecture.md) · [Security model](../../../docs/technical/concepts/security-model.md)
-- [MCP tools](../../../docs/technical/reference/mcp-tools.md) · [First integration](../../../docs/technical/guides/first-integration.md) · [Verify it yourself](../../../docs/technical/guides/verify-it-yourself.md)
+- [MCP tools](../../../docs/technical/reference/mcp-tools.md) · [First integration](../../../docs/technical/guides/first-integration.md) · [Verify a proof](../../../docs/technical/guides/verify-a-proof.md)
 - [Specifications](../../../specs/00-README.md) (principles, invariants) · [Decision log](../../../specs/decisions/README.md) · [Knowledge files for your own AI](../../../knowledge/README.md) · [Contributing](../../../CONTRIBUTING.md)
 
 ## Sources & Further Reading
