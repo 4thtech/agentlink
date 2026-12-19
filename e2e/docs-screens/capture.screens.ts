@@ -53,6 +53,30 @@ const VIEWPORT = { width: 1280, height: 800 };
 const SCALE = 2;
 const QUALITY = 0.82;
 /** Only these shots are written when set (comma-separated names), for a quick refresh of one page. */
+/** The pictures the 12 guide pages (and the README) use; every other shot of the story is skipped. */
+const USED = new Set([
+  'agree-ask-sheet',
+  'connected-name-contact',
+  'connected',
+  'conversation-file-reader',
+  'get-started-connected',
+  'get-started-pick-app',
+  'home-first',
+  'home-under-the-hood',
+  'home',
+  'id-remove',
+  'id-rename',
+  'invite-page',
+  'invite-someone',
+  'master-code',
+  'my-ids',
+  'people-all-ids',
+  'proofs-list',
+  'recovery-kit-saved',
+  'restore-3-what-comes-back',
+  'rules',
+  'storage',
+]);
 const ONLY = process.env['DOCS_SCREENS_ONLY']?.split(',').filter(Boolean);
 
 const closers: (() => Promise<unknown>)[] = [];
@@ -117,6 +141,7 @@ async function shot(
   name: string,
   options: { fullPage?: boolean; above?: Locator } = {},
 ): Promise<void> {
+  if (!USED.has(name)) return;
   if (ONLY !== undefined && !ONLY.includes(name)) return;
   await page.evaluate(() => document.fonts.ready);
   // Passing notices ("Your new contact accepted your invite") belong to a moment, not to the page.
@@ -295,9 +320,7 @@ describe('docs screens', () => {
         .getByText(/invites you to connect your AIs$/)
         .first()
         .waitFor();
-      await shot(b, 'accept-invite', {
-        above: b.getByRole('button', { name: 'Done', exact: true }).last(),
-      });
+      await shot(b, 'accept-invite');
       await b.getByRole('button', { name: ACCEPT_WITH }).click();
       await until('Natasa is paired with Tali', () => pairedWith(mcpB, 'Tali'), 60_000);
       await until('Tali is paired with Natasa', () => pairedWith(mcpA, 'Natasa'), 60_000);
