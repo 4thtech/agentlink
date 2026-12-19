@@ -1,5 +1,9 @@
-/* Settings › Backup & restore (WP-R4; design-1112 §6.2). Cards on Surface 1; tokens only. */
-.bk-page h1,
+/* Settings › Backup & restore (WP-R4; design-1112 §6.2; BETA-060-DESIGN): the shared page header,
+   cards and setting rows (components.css). Here: the status line, the two lists and the save steps.
+   Tokens only. */
+.bk-page {
+  gap: var(--al-space-7);
+}
 .bk-page h2,
 .bk-page h3,
 .bk-page p,
@@ -7,91 +11,62 @@
 .bk-page ol {
   margin: 0;
 }
-.bk-card {
-  padding: 0;
-  overflow: hidden;
-}
 .bk-status {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--al-space-4);
-  padding: var(--al-space-5);
 }
 .bk-status-ic {
   flex: none;
-  display: grid;
-  place-items: center;
-  inline-size: 56px;
-  block-size: 56px;
-  border-radius: 999px;
-  border: var(--al-border-width-thin) solid;
+  margin-block-start: var(--al-space-1);
 }
-.bk-status.is-good .bk-status-ic {
-  background: var(--al-color-status-success-bg);
+.bk-status.is-good > .bk-status-ic {
   color: var(--al-color-status-success-icon);
-  border-color: var(--al-color-status-success-border);
 }
-.bk-status.is-warn .bk-status-ic {
-  background: var(--al-color-status-warning-bg);
+.bk-status.is-warn > .bk-status-ic {
   color: var(--al-color-status-warning-icon);
-  border-color: var(--al-color-status-warning-border);
 }
 .bk-status-text {
-  order: 0;
   flex: 1 1 280px;
   min-inline-size: 0;
   display: flex;
   flex-direction: column;
   gap: var(--al-space-1);
 }
-.bk-cols {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  list-style: none;
-  padding: 0;
-  border-block-start: var(--al-border-width-thin) solid var(--al-color-border-subtle);
+.bk-status-text > p {
+  max-inline-size: 60ch;
+  color: var(--al-color-fg-muted);
+  text-wrap: pretty;
 }
-.bk-col {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--al-space-3);
-  padding: var(--al-space-5);
+.bk-status-text strong {
+  color: var(--al-color-fg-default);
 }
-.bk-col + .bk-col {
-  border-inline-start: var(--al-border-width-thin) solid var(--al-color-border-subtle);
+.bk-facts {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--al-space-2);
 }
-.bk-num {
-  display: inline-grid;
-  place-items: center;
-  inline-size: 24px;
-  block-size: 24px;
-  margin-inline-end: var(--al-space-2);
-  border-radius: 999px;
-  background: var(--al-color-fg-default);
-  color: var(--al-color-fg-inverse);
-  font-size: 13px;
-}
-.bk-link {
-  color: var(--al-color-fg-link);
-  text-decoration: underline;
-  background: none;
-  border: 0;
-  padding: 0;
-  font: inherit;
+.bk-more > summary {
+  inline-size: fit-content;
   cursor: pointer;
+  color: var(--al-color-fg-muted);
+}
+.bk-more > summary:hover {
+  color: var(--al-color-fg-default);
+}
+.bk-more > .bk-lists {
+  padding-block-start: var(--al-space-5);
 }
 .bk-lists {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--al-space-4);
+  gap: var(--al-space-7);
 }
 .bk-list {
-  padding: var(--al-space-5);
   display: flex;
   flex-direction: column;
-  gap: var(--al-space-3);
+  gap: var(--al-space-4);
 }
 .bk-list ul {
   list-style: none;
@@ -103,55 +78,45 @@
 .bk-list li {
   display: flex;
   align-items: flex-start;
-  gap: var(--al-space-2);
+  gap: var(--al-space-3);
 }
 .bk-list .al-icon {
-  flex: none;
-  margin-block-start: 4px;
+  margin-block-start: var(--al-space-1);
 }
 .bk-yes {
   color: var(--al-color-status-success-icon);
 }
 .bk-next {
-  color: var(--al-color-accent-fg);
-}
-.bk-rows {
-  display: flex;
-  flex-direction: column;
-}
-.bk-row-ic {
-  flex: none;
-  display: grid;
-  place-items: center;
-  inline-size: 44px;
-  block-size: 44px;
-  border-radius: var(--al-radius-md);
-  background: var(--al-color-bg-sunken);
-  color: var(--al-color-fg-muted);
-}
-.bk-row-text {
-  flex: 1;
-  min-inline-size: 0;
-}
-.bk-row .al-btn,
-.bk-row .bk-link {
-  color: var(--al-color-fg-link);
-  text-decoration: underline;
-  flex: none;
-  text-decoration: none;
+  color: var(--al-color-fg-subtle);
 }
 /* The desktop app mounts its native Touch ID switch here (NativeSettings, desktop integration). */
 .bk-native-slot:empty {
   display: none;
 }
-/* Save a kit: the code shown once, then the checklist. */
-.bk-export p {
-  margin: 0;
+
+/* Save a kit: the button beside the status; then the gate, the code shown once and the checklist take
+   the card's full width. The code and the steps are parts of that card, never cards inside it. */
+.bk-status > .bk-export {
+  flex: 0 1 auto;
 }
 .bk-export[data-backup-export='confirm'],
 .bk-export[data-backup-export='working'],
 .bk-export[data-backup-export='saved'] {
   flex: 1 1 100%;
+  padding-block-start: var(--al-space-5);
+  border-block-start: var(--al-border-width-thin) solid var(--al-color-border-subtle);
+}
+.bk-status > .bk-export[data-backup-export='idle'] .bk-actions,
+.bk-status > .bk-export[data-backup-export='done'] .bk-actions {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--al-space-2);
+}
+.bk-export .al-secret {
+  max-inline-size: none;
+  padding: 0;
+  border: 0;
+  background: none;
 }
 .bk-file {
   overflow-wrap: anywhere;
@@ -168,10 +133,8 @@
 .bk-steps {
   list-style: none;
   padding: 0;
-  margin: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--al-space-2);
 }
 .bk-step {
   display: flex;
@@ -179,41 +142,18 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--al-space-3);
-  padding: var(--al-space-3);
-  border: var(--al-border-width-thin) solid var(--al-color-border-subtle);
-  border-radius: var(--al-radius-md);
+  padding-block: var(--al-space-4);
+  border-block-start: var(--al-border-width-thin) solid var(--al-color-border-subtle);
 }
 .bk-step-acts {
   display: flex;
   gap: var(--al-space-2);
 }
-@media (max-width: 900px) {
-  .bk-cols,
+@media (max-width: 760px) {
   .bk-lists {
     grid-template-columns: minmax(0, 1fr);
   }
-  .bk-col + .bk-col {
-    border-inline-start: 0;
-    border-block-start: var(--al-border-width-thin) solid var(--al-color-border-subtle);
+  .bk-status > .bk-export .bk-actions {
+    align-items: flex-start;
   }
-  .bk-row {
-    flex-wrap: wrap;
-  }
-}
-.bk-status > .bk-export {
-  flex: 0 1 auto;
-  margin-inline-start: auto;
-}
-.bk-status > .bk-export[data-backup-export='idle'] .bk-actions,
-.bk-status > .bk-export[data-backup-export='done'] .bk-actions {
-  flex-direction: column;
-  align-items: flex-end;
-}
-.bk-status > .bk-export[data-backup-export='confirm'],
-.bk-status > .bk-export[data-backup-export='working'],
-.bk-status > .bk-export[data-backup-export='saved'] {
-  margin-inline-start: 0;
-}
-.bk-facts dd {
-  margin: 0;
 }

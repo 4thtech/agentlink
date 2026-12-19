@@ -45,8 +45,6 @@ export const CONTACTS_STRINGS = {
   waitingDetail: 'Waiting for them to answer the invite. The 12 digits show here once it does.',
   mismatchChip: '12 digits did not match',
   safetyCode: 'Contact check',
-  safetyExplain:
-    'Compare these 12 digits with the other person by call or in person; if they match, it’s really them.',
   wasName: (former: string): string => `(was ${former})`,
   nowCalls: (name: string): string => `Now calls itself ${name}`,
   keepBoth: 'Keep both',
@@ -196,9 +194,12 @@ export function sameNameTag(tag: string | undefined, connectedAt: string): strin
   return tag === undefined ? `connected ${connectedAt}` : `ID tag ${tag}`;
 }
 
-/** The safety-code nudge (UX audit 3b). `name` is the name-rule output. */
+/**
+ * The safety-code nudge (UX audit 3b), the check's one explanation (BETA-060-FINAL: said once).
+ * `name` is the name-rule output.
+ */
 export function nudge(name: string): string {
-  return `Want to be sure it’s really ${name}? Call them or meet, and compare these 12 digits. It takes about 30 seconds. Both screens should show the same code.`;
+  return `Want to be sure it’s really ${name}? Compare these 12 digits by call or in person. If they match, it’s really them.`;
 }
 
 export function mismatchBody(name: string): string {

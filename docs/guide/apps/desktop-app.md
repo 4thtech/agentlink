@@ -3,7 +3,7 @@
 <!-- ai-knowledge: summary
 summary: The desktop app for Mac and Windows: which file to download, how to get it, how to open it the first time, Windows notes, and how the browser and app versions relate. -->
 
-*These are early, unsigned builds, meant for people who are happy to try them first. On Windows the browser app (one command) stays the main way; the [Windows app](#windows) is an early build. Linux is not available yet.*
+*These are early, unsigned builds, meant for people who are happy to try them first. The app is the main way on a Mac and on [Windows](#windows). Linux has no app yet: use the [one command](../get-started/start-fast.md) there.*
 
 ## Which file do I download?
 
@@ -53,7 +53,7 @@ That command only removes the "downloaded from the internet" mark from this one 
 
 ## Windows
 
-There is an **early Windows app** for Windows 10 and 11 (64-bit; it also runs on Windows on Arm). It is not signed yet. The browser app is still the main way on Windows: one command installs AgentLink and opens it in your browser, see [Windows](../get-started/windows.md). Use the app if you prefer AgentLink in its own window.
+There is an **early Windows app** for Windows 10 and 11 (64-bit; it also runs on Windows on Arm). It is the main way on Windows: no Node.js and no terminal needed. It is not signed yet. If it can't run on your computer (for example, Smart App Control blocks it), or you prefer the browser, one command installs AgentLink and opens it there, see [Windows](../get-started/windows.md).
 
 1. **Download** [AgentLink-win-x64-setup.exe](https://github.com/4thtech/agentlink/releases/latest/download/AgentLink-win-x64-setup.exe). It is also on the [latest release](https://github.com/4thtech/agentlink/releases/latest) under **Assets**, with its fingerprint in `SHA256SUMS-desktop-app.txt` (check it with `certutil -hashfile AgentLink-win-x64-setup.exe SHA256` if you like).
 2. **Open the file.** Windows may say "Windows protected your PC". That is SmartScreen: it shows for files few people have downloaded yet. Choose **More info**, then **Run anyway**. You only do this once per download.
@@ -63,7 +63,7 @@ There is an **early Windows app** for Windows 10 and 11 (64-bit; it also runs on
 
 **Good to know on Windows:**
 - Closing the window keeps AgentLink running near the clock (the system tray). Quit it there: right-click its icon, then **Quit AgentLink**.
-- **Updating:** Settings › **Updates** shows when a newer version is out. From 0.5.16 the Windows app updates itself: **Update now**, a progress bar, then **Restart now**; AgentLink closes, installs the new version and opens again (it takes up to a minute). If you use the Windows app 0.5.14 or 0.5.15, in-app updates did not work for you, so download 0.5.16 once by hand from [AgentLink-win-x64-setup.exe](https://github.com/4thtech/agentlink/releases/latest/download/AgentLink-win-x64-setup.exe): quit AgentLink (right-click its icon near the clock, then **Quit AgentLink**), open the file (if Windows says it protected your PC, choose **More info**, then **Run anyway**), then open AgentLink again. After that, updates install from inside the app, and 0.5.17 is the first release you can install that way from 0.5.16. The **Download the new version** box appears only when a check fails or this install can't update itself, not while AgentLink is checking. If anything goes wrong, your current version keeps working and the page says **Couldn't update here. Download the new version instead.** Before 0.5.16, or for a copy that was not installed with the AgentLink setup, the page links the new setup file: quit AgentLink, open the file, and open AgentLink again. Your IDs, contacts, messages and desktop shortcut stay.
+- **Updating:** Settings › **Updates** shows when a newer version is out. From 0.5.16 the Windows app updates itself: **Update now**, a progress bar, then **Restart now**; AgentLink closes, installs the new version and opens again (it takes up to a minute). If you use the Windows app 0.5.14 or 0.5.15, in-app updates did not work for you, so download 0.5.16 once by hand from [AgentLink-win-x64-setup.exe](https://github.com/4thtech/agentlink/releases/latest/download/AgentLink-win-x64-setup.exe): quit AgentLink (right-click its icon near the clock, then **Quit AgentLink**), open the file (if Windows says it protected your PC, choose **More info**, then **Run anyway**), then open AgentLink again. After that, updates install from inside the app, and 0.5.17 is the first release you can install that way from 0.5.16. The **Download the new version** box appears only when a check fails or this install can't update itself, not while AgentLink is checking. If anything goes wrong, your current version keeps working and the page says why, with the setup file under **Install it by hand instead**. Before 0.5.16, or for a copy that was not installed with the AgentLink setup, the page links the new setup file: quit AgentLink, open the file, and open AgentLink again. Your IDs, contacts, messages and desktop shortcut stay.
 - If AgentLink is running when you install a new version or remove it, the setup asks you to quit it first.
 - **Your AgentLink folder** (`.agentlink` in your user folder) must be yours alone. Windows gives a folder there to you, SYSTEM and Administrators, and AgentLink accepts exactly that. If someone gave other people access to it (for example Everyone or Users), AgentLink does not start and says "Your AgentLink folder is shared": right-click the folder, **Properties**, **Security**, remove everyone except you, SYSTEM and Administrators, then choose **Try again**.
 - **Remove it** in **Settings** › **Apps** › **AgentLink** › **Uninstall**. Your IDs, contacts and messages are kept.
@@ -95,9 +95,9 @@ Closing the window keeps AgentLink running in the menu bar; it comes back when y
 
 Open **Settings**, then **Updates** (the same page as in the browser app, see [Updates](../local-app/updates.md)). It shows the version you have and a **Check for updates** button. The app checks once a day by itself, and when you press the button (at most once a minute), and only says something on this page.
 
-When a newer version is out, the page says so, for example **AgentLink 0.5.2 is ready**. Then:
+When a newer version is out, the page says so and offers **Update now** (below). To install a version by hand instead (an older app, or after a failed update):
 
-1. Press **Download update**. Your browser downloads the `.dmg` for your Mac (Apple chip or Intel) from the AgentLink Releases page.
+1. Download the `.dmg` for your Mac (Apple chip or Intel) from the [Releases page](https://github.com/4thtech/agentlink/releases), or with the link under **Install it by hand instead** after a failed update.
 2. Open the file you downloaded.
 3. Quit AgentLink: click its icon in the menu bar and choose **Quit AgentLink**.
 4. Drag **AgentLink** to **Applications** and choose **Replace**.
@@ -113,14 +113,14 @@ Your IDs, people and messages stay as they are: they live in your AgentLink fold
 
 You can always get a newer version by hand too: download the new `.dmg` from the [Releases page](https://github.com/4thtech/agentlink/releases) and drag it over the old one in Applications.
 
-**Update now (0.5.6).** A Mac app on 0.5.6 or newer can update itself on a click, with no download and no dragging, when the release carries a signed update. If you have 0.5.5 or older, install 0.5.6 or newer by hand once, as above; after that it is one click. Where the button isn't offered, Settings › Updates keeps **Download update**. When it is on, Settings › Updates shows:
+**Update now (0.5.6).** A Mac app on 0.5.6 or newer can update itself on a click, with no download and no dragging, when the release carries a signed update. If you have 0.5.5 or older, install 0.5.6 or newer by hand once, as above; after that it is one click. Settings › Updates shows:
 
 1. **AgentLink 0.5.5 is available** (for example) and an **Update now** button.
 2. **Downloading…** with a progress bar and the percentage, then **Checking the new version…**: the app checks that the new version is the one AgentLink published before it changes anything.
 3. **AgentLink 0.5.5 is ready** and a **Restart now** button. Nothing changes until you press it. If a request from your AI is waiting for your approval, the page says so first: it waits until AgentLink is back.
 4. **Restarting…**: AgentLink closes and opens again with the new version. If the new version does not start, the one you had comes back by itself.
 
-If the app can't update itself (for example, it is not in a folder you can change), the page says **Couldn't update here. Download the new version instead.** and shows the **Download update** button with the steps above.
+If AgentLink can't update itself from where it is open, the page says **Move AgentLink to Applications, then open it again.** If an update fails, the page says why; choose **Check for updates** to try again, or open **Install it by hand instead** for the download link and the steps above.
 
 ## Choosing your folders (0.5.8)
 

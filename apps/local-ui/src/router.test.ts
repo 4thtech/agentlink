@@ -10,6 +10,7 @@ import { createElement as h, act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setConnectionState } from './layout/index.js';
+import { resetSettingsModeForTests } from './layout/settings-mode.js';
 import {
   ADVANCED_SECTIONS,
   REDIRECTS,
@@ -31,6 +32,7 @@ let host: HTMLElement;
 let root: Root;
 
 beforeEach(() => {
+  resetSettingsModeForTests();
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -90,8 +92,6 @@ const EXPECTED: ReadonlyArray<readonly [string, string, string | null]> = [
   ['/settings/notifications', 'Notifications', 'Settings'],
   ['/settings/rules', 'Rules', 'Settings'],
   ['/settings/proofs', 'Proofs & credits', 'Settings'],
-  ['/advanced/rules', 'Rules', null],
-  ['/advanced/proofs', 'Proofs & credits', null],
   ['/advanced/network', 'Message network', null],
   ['/advanced/diagnostics', 'Diagnostics', null],
   ['/advanced/map', 'Connections map', null],
@@ -123,7 +123,13 @@ describe('routes', () => {
     expect(host.querySelector('header.al-top')).not.toBeNull();
     expect(host.querySelector('footer.al-statusbar')).not.toBeNull();
     expect(host.querySelector('main h1')?.textContent).toBe(heading);
-    if (section !== null) expect(currentSection()).toBe(section);
+    // BETA-060-DESIGN: in Settings the menu is the settings list, so the mark is on the page itself.
+    if (section === 'Settings') {
+      expect(rail()?.getAttribute('aria-label')).toBe('Settings pages');
+      expect(host.querySelector('nav.al-rail a[aria-current="page"]')?.getAttribute('href')).toBe(
+        path,
+      );
+    } else if (section !== null) expect(currentSection()).toBe(section);
   });
 
   it.each(FOCUSED)(
@@ -190,6 +196,9 @@ describe('routes', () => {
     ['/settings/contacts', '/people'],
     ['/settings/passkeys', '/settings/backup'],
     ['/advanced', '/advanced/network'],
+    // BETA-060: one home for Rules and for Proofs & credits.
+    ['/advanced/rules', '/settings/rules'],
+    ['/advanced/proofs', '/settings/proofs'],
   ])('keeps the old path %s working: it goes to %s', async (from, to) => {
     expect(REDIRECTS[from]).toBe(to);
     await mountAt(from);
@@ -258,22 +267,28 @@ describe('the sections (nav.ts)', () => {
     expect(sectionOf('/ids/work')).toBe('agents');
   });
 
-  it('shows the Settings side list (no tab strip) on a Settings sub-page only', async () => {
+  // BETA-060-DESIGN (owner): one menu at a time. In Settings (its index too) the settings list is the
+  // menu, with Back on top; the app menu is not there as well.
+  it('in Settings the settings list replaces the app menu', async () => {
     await mountAt('/settings/rules');
-    expect(host.querySelector('.al-subnav')).toBeNull();
+    expect(host.querySelectorAll('nav.al-rail')).toHaveLength(1);
     const side = host.querySelector('nav[aria-label="Settings pages"]');
-    const hrefs = [...(side?.querySelectorAll('a.set-side-link') ?? [])].map((a) =>
-      a.getAttribute('href'),
-    );
+    const hrefs = [...(side?.querySelectorAll('a') ?? [])].map((a) => a.getAttribute('href'));
+    expect(hrefs.slice(0, 2)).toEqual(['/', '/settings']);
     expect(hrefs).toEqual(expect.arrayContaining(SETTINGS_PAGES.map((p) => p.path)));
     expect(side?.querySelector('a[aria-current="page"]')?.getAttribute('href')).toBe(
       '/settings/rules',
     );
-    expect(side?.querySelector('a.set-back')?.getAttribute('href')).toBe('/settings');
     await mountAt('/settings');
-    expect(host.querySelector('nav[aria-label="Settings pages"]')).toBeNull();
+    expect(host.querySelector('nav[aria-label="Sections"]')).toBeNull();
+    expect(
+      host
+        .querySelector('nav[aria-label="Settings pages"] a[aria-current="page"]')
+        ?.getAttribute('href'),
+    ).toBe('/settings');
     await mountAt('/agents');
     expect(host.querySelector('nav[aria-label="Settings pages"]')).toBeNull();
+    expect(host.querySelector('nav[aria-label="Sections"]')).not.toBeNull();
   });
 
   it('changes page on a click without a reload and moves the current mark', async () => {

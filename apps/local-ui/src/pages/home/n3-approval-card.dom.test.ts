@@ -9,9 +9,9 @@
 // - The desktop app on a Mac with Touch ID turned on sends the native kind and never says
 //   "passkey", "browser" or "Safari".
 // - IR-UX1113-N2-1 lows #1 (one decision in flight) and #2 (a refused proof is not "wasn't used").
-import { act, createElement, type ReactElement } from 'react';
+import { act, createElement, type ComponentProps, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   ApprovalItem,
   ApprovalsClient,
@@ -25,7 +25,7 @@ import { PresenceSeamsContext, type PresenceSeams } from '../contacts/presence-b
 import { DESKTOP_MARKER } from '../../presence/desktop.js';
 import { SaveFile } from '../inbox/save.js';
 import type { SaveApi, SavePresence } from '../inbox/save-api.js';
-import { HomeApprovals } from './home-approvals.js';
+import { COLLAPSE_GUARD_MS, HomeApprovals, useCollapseGuard } from './home-approvals.js';
 import { holdSheetApproval } from './sheet-approvals.js';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -128,6 +128,25 @@ const click = async (name: string | RegExp): Promise<void> => {
   await settle();
 };
 
+/** The page as Home builds it: the guard on its root, the list, and something below the list. */
+const below = vi.fn();
+function Page({
+  withBelow,
+  ...props
+}: Omit<ComponentProps<typeof HomeApprovals>, 'onCollapse'> & {
+  readonly withBelow: boolean;
+}): ReactElement {
+  const guard = useCollapseGuard();
+  return createElement(
+    'div',
+    { onClickCapture: guard.onClickCapture },
+    createElement(HomeApprovals, { ...props, onCollapse: guard.arm }),
+    withBelow
+      ? createElement('button', { type: 'button', onClick: below }, 'Below the list')
+      : null,
+  );
+}
+
 async function mount(
   items: readonly ApprovalItem[],
   {
@@ -135,11 +154,13 @@ async function mount(
     pro = false,
     seams = { platform: 'mac' },
     reply,
+    withBelow = false,
   }: {
     passkey?: boolean;
     pro?: boolean;
     seams?: PresenceSeams;
     reply?: DecideAnswer;
+    withBelow?: boolean;
   } = {},
 ): Promise<Calls> {
   const { client, calls } = fakeClient(items, reply);
@@ -151,7 +172,8 @@ async function mount(
         ...seams,
       },
     },
-    createElement(HomeApprovals, {
+    createElement(Page, {
+      withBelow,
       items,
       owner: passkey ? { ready: true, passkey: PASSKEY } : { ready: true },
       client,
@@ -359,6 +381,101 @@ describe('IR-N3-1 fixes', () => {
     const calls = await mount([termsItem(2)]);
     await click('Deny with Touch ID');
     expect(calls.decide.map((c) => c.decision)).toEqual(['deny']);
+  });
+
+  it('BETA-060: Review is the orange button while it unlocks Approve, then Approve is; Deny never is', async () => {
+    await mount([termsItem(9)]);
+    const orange = (): string[] =>
+      buttons()
+        .filter((b) => /primary/.test(b.className))
+        .map((b) => (b.textContent ?? '').trim());
+    expect(orange()).toEqual(['Review']);
+    await click('Review');
+    expect(orange()).toEqual(['Approve with Touch ID']);
+  });
+
+  it("BETA-060: Review takes the summary's place: nothing is drawn twice, every fact is there", async () => {
+    await mount([termsItem(9)]);
+    await click('Review');
+    const text = host.textContent ?? '';
+    const times = (x: string): number => text.split(x).length - 1;
+    for (const once of [
+      A.cardTitle,
+      'Send a message to Ana T',
+      'Accept the terms Ana proposed',
+      'Clause 1',
+      'Clause 9',
+      'Approving this commits you to these terms.',
+      A.cannotApprove,
+    ]) {
+      expect(times(once), once).toBe(1);
+    }
+    for (const row of [A.who, A.cost, A.expires, A.why]) {
+      expect(
+        [...host.querySelectorAll('.al-approval-rows dt')].map((d) => d.textContent),
+      ).toContain(row);
+    }
+    // The decision comes after what it is about.
+    const rows = host.querySelector('.al-approval-rows');
+    const approve = button('Approve with Touch ID');
+    expect(
+      (rows?.compareDocumentPosition(approve) ?? 0) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).not.toBe(0);
+    await click('Hide details');
+    expect(labels().some((l) => /^Approve/.test(l))).toBe(false);
+  });
+
+  it('audit L3, L6: with Review open the headline keeps the cost, and one line says why it is alone', async () => {
+    const base = termsItem(2);
+    const paid: ApprovalItem = {
+      ...base,
+      paid: true,
+      ...(base.details === undefined ? {} : { details: { ...base.details, cost: '$0.10' } }),
+    };
+    await mount([paid]);
+    await click('Review');
+    expect(host.querySelector('.al-approval-what')?.textContent).toContain('· $0.10');
+    expect(host.textContent).toContain(A.paidAlone);
+    expect(host.textContent).not.toContain(A.termsAlone);
+  });
+
+  it('audit L4: after Review closes, a pointer click on the list or below it waits; the keyboard does not', async () => {
+    const calls = await mount([termsItem(2), item('B')], { withBelow: true });
+    await click('+1 more waiting');
+    const press = async (b: HTMLElement, detail: number): Promise<void> => {
+      await act(async () => {
+        b.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail }));
+      });
+    };
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1_000);
+    try {
+      await click(/^Review$/);
+      await press(button('Hide details'), 1);
+      const next = buttons().filter((b) => b.textContent === 'Deny with Touch ID')[1];
+      if (next === undefined) throw new Error('no second card');
+      await press(next, 2);
+      expect(calls.decide).toHaveLength(0);
+      // Below the list too (an open conversation's Decline, when the card was the last one).
+      below.mockClear();
+      await press(button('Below the list'), 2);
+      expect(below).not.toHaveBeenCalled();
+      await press(button('Below the list'), 0);
+      expect(below).toHaveBeenCalledTimes(1);
+      now.mockReturnValue(1_000 + COLLAPSE_GUARD_MS);
+      await press(button('Below the list'), 1);
+      expect(below).toHaveBeenCalledTimes(2);
+      await press(next, 1);
+      await settle();
+      expect(calls.decide).toHaveLength(1);
+      // A keyboard or assistive click (no click count) right after a close works at once.
+      await press(button(/^Review$/), 0);
+      await press(button('Hide details'), 0);
+      await press(button('Deny with Touch ID'), 0);
+      await settle();
+      expect(calls.decide).toHaveLength(2);
+    } finally {
+      now.mockRestore();
+    }
   });
 
   it('#2 the capped terms point to Review, not Details', async () => {

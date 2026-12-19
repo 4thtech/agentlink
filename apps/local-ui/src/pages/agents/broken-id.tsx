@@ -7,7 +7,7 @@
 // - Continue without it: the notice goes for this visit; the ID stays marked "Can't be opened here"
 //   and the other IDs keep working.
 // The row comes from the shared live read (api/live.ts); labels are text only (I-5).
-import { Button, PageNotice } from '@4thtech-io/ui';
+import { Button, ButtonLink, PageNotice } from '@4thtech-io/ui';
 import type { ReactElement } from 'react';
 import type { AgentRow } from './data.js';
 import { AGENTS_STRINGS as S } from './strings.js';
@@ -32,9 +32,9 @@ export function BrokenIdNotice({
         title={S.brokenTitle(row.label)}
         actions={
           <>
-            <a className="al-btn al-btn-primary al-btn-sm al-press" href={RESTORE_HREF}>
+            <ButtonLink variant="primary" size="sm" className="al-press" href={RESTORE_HREF}>
               {S.restoreFromBackup}
-            </a>
+            </ButtonLink>
             <Button size="sm" variant="secondary" onClick={() => onRemove(row)}>
               {S.removeFromComputer}
             </Button>

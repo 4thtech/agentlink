@@ -1,6 +1,6 @@
 // restrictName table tests (06 §2.1 contact-name rule, D-53; M1-7c acceptance).
 import { describe, expect, it } from 'vitest';
-import { renderContactName, restrictName } from './names.js';
+import { appContactName, renderContactName, restrictName } from './names.js';
 
 const FP = '7F3A·19C2';
 const FALLBACK = `Contact ${FP}`;
@@ -105,5 +105,22 @@ describe('restrictName (06 §2.1)', () => {
         nameSource: 'counterparty',
       }),
     ).toBe('“Marko Novak” (self-declared)');
+  });
+
+  it('BETA-060-FINAL: the app form is the plain name with the app label words', () => {
+    const name = restrictName('Marko Novak', FP);
+    expect(appContactName({ name, label: 'self-declared', nameSource: 'counterparty' })).toBe(
+      '“Marko Novak” (Not checked yet)',
+    );
+    expect(appContactName({ name, label: 'safety-code-checked', nameSource: 'counterparty' })).toBe(
+      '“Marko Novak” (Contact checked)',
+    );
+  });
+
+  it('BETA-060-FINAL M-1: a sentence-shaped name stays quoted, so it never joins our sentence', () => {
+    const name = restrictName('Ana declines. Not if she', FP);
+    const shown = appContactName({ name, label: 'self-declared', nameSource: 'counterparty' });
+    expect(shown.startsWith('“')).toBe(true);
+    expect(shown.endsWith('” (Not checked yet)')).toBe(true);
   });
 });

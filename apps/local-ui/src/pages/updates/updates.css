@@ -1,29 +1,25 @@
-/* Settings > Updates (DESK051-UPD; same surfaces and tokens as Settings > Storage, design-1112 §3.1). */
+/* Settings > Updates: the shared page header, cards and setting rows (components.css). Here: the
+   body of an update card, its steps and the fixed command. Tokens only. */
+.upd-page {
+  gap: var(--al-space-7);
+}
 .upd-page h1,
 .upd-page h2,
 .upd-page p,
 .upd-page ol {
   margin: 0;
 }
-.upd-text {
-  flex: 1 1 220px;
-  min-inline-size: 0;
+.upd-body {
   display: flex;
   flex-direction: column;
-  gap: var(--al-space-1);
+  align-items: flex-start;
+  gap: var(--al-space-3);
 }
 .upd-steps {
   display: flex;
   flex-direction: column;
   gap: var(--al-space-1);
   padding-inline-start: var(--al-space-5);
-}
-.upd-version {
-  font-size: 17px;
-  font-weight: 600;
-}
-.upd-page a.al-btn {
-  text-decoration: none;
 }
 /* REL051-UPD2: a fixed command with Copy (browser app). */
 .upd-cmd {
@@ -45,4 +41,8 @@
 /* UPD-5: the note before Restart now when a request waits for the owner. */
 .upd-warn {
   color: var(--al-color-status-warning-fg);
+}
+/* BETA-060-BUGS: the manual download after a failed update: a quiet, closed part. */
+.upd-hand > summary {
+  cursor: pointer;
 }

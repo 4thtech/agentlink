@@ -37,7 +37,7 @@ import {
   type Progress,
   type SetupState,
 } from '../start/setup-state.js';
-import { Button, PageNotice, type PayPlatform } from '@4thtech-io/ui';
+import { Button, PageHeader, PageNotice, type PayPlatform } from '@4thtech-io/ui';
 import { inDesktopApp } from '../../desktop.js';
 import { desktopPlatform, nativeSensor } from '../../presence/desktop.js';
 import { readNativeStatus, type NativeStatus } from '../../presence/native-api.js';
@@ -314,24 +314,20 @@ function useOpenIdLabel(): string | undefined {
 
 export function ApprovalsHead({ end }: { end?: ReactNode } = {}): ReactElement {
   const forId = useOpenIdLabel();
+  const lead =
+    forId === undefined ? undefined : (
+      <span data-approval-for>
+        {S.forId}
+        <bdi>{forId}</bdi>
+      </span>
+    );
+  // Every card says that the AI can't approve it (ApprovalFoot); the header does not repeat it.
   return (
-    <>
-      {end === undefined ? (
-        <h1 className="al-text-title-1">{S.appTitle}</h1>
-      ) : (
-        <div className="ap-title-row">
-          <h1 className="al-text-title-1">{S.appTitle}</h1>
-          {end}
-        </div>
-      )}
-      <p className="al-lede">{S.cannotApprove}</p>
-      {forId === undefined ? null : (
-        <p className="al-lede" data-approval-for>
-          {S.forId}
-          <bdi>{forId}</bdi>
-        </p>
-      )}
-    </>
+    <PageHeader
+      title={S.appTitle}
+      {...(lead === undefined ? {} : { lead })}
+      {...(end === undefined ? {} : { actions: end, className: 'ap-title-row' })}
+    />
   );
 }
 

@@ -5,19 +5,19 @@ summary: The page listing your proofs (with details, Check proof and Save proof 
 
 *Open it from Settings (Proofs & credits) or, with Under the hood on, from the Advanced group. Proof details, the new credits card and Add test credits manually are new in 0.5.21. Get free test credits and Add credits with test USDC on Base are new in 0.5.22.*
 
-This page lists your proofs and shows your credits as the number of proofs you have left. In this pre-alpha release proof runs on test networks, with free test credits.
+This page lists your proofs and shows your credits as the number of proofs you have left. In this beta release proof runs on test networks, with free test credits.
 
 <figure><img src="../../assets/screens/proofs-list.webp" alt="Proofs & credits: Your proofs, newest first, with an agreement and a message, each Paid and Proof recorded, and the Test credits card with the proofs left."><figcaption><p>Your proofs and your test credits.</p></figcaption></figure>
 
 ## Your proofs
 
-The list is headed "Your proofs, newest first". Each row says what the proof is ("Message to Ana", "File from Marko", "Agreement with Ana" for an [Ask to confirm](agreements.md); "· version 2" and up only after a change), the contact by the name the conversation shows, when, its receipts (such as Delivered or Accepted, or "No receipts yet") and its cost: Held while it is being recorded, Paid once it is, or Not charged. If you have no proofs yet, the page suggests what to ask your AI.
+Under your credits, **Your proofs** lists them, newest first. Each row says what the proof is ("Message to Ana", "File from Marko", "Agreement with Ana" for an [Ask to confirm](agreements.md); "· version 2" and up only after a change), when, its receipts (such as Delivered or Accepted, or "No receipts yet") and its cost: Held while it is being recorded, Paid once it is, or Not charged. Its status is on the right. If you have no proofs yet, the page suggests what to ask your AI.
 
 **Details** opens one proof:
 
 - **What this proves**: "This was recorded at this time, and nobody has changed it since." For an agreement: "Both sides agreed to these exact terms at these times."
 - **What it doesn't prove**: "That what was sent is true, or that the work was done." For an agreement: "Legal enforceability, authority to agree, or that the work was delivered."
-- Its receipts ("No receipts yet. Receipts appear when Marko's app confirms delivery." until they arrive), and **Open in conversation** to see the message. If the contact's name is one they chose themselves, a separate "Not checked yet" line says so, and the title stays plain ("Message to Marko").
+- Its receipts ("No receipts yet. Receipts appear when Marko's app confirms delivery." until they arrive), and **Open in conversation** to see the message. If the contact's name is one they chose themselves, "Not checked yet" beside the date says so, and the title stays plain ("Message to Marko").
 - **Check proof** checks it on this computer against the public record. The usual answer is "Recorded, and unchanged since. This check doesn't cover the content or who sent it." (the proof file has no content, so the check confirms the record only); "This proof doesn't check out." means it failed, and "Couldn't check right now. Try again in a minute." appears only when the check could not run.
 - **Save proof file** writes a proof file to your AgentLink Proofs folder ("Saved to AgentLink/Proofs."). "The file shows the proof, your ID card and the message details. It does not include the content." Anyone can check that file, as in [Agreements and proof](../everyday-use/agreements-and-proof.md#save-and-check-a-proof-file).
 
@@ -25,7 +25,7 @@ The list is headed "Your proofs, newest first". Each row says what the proof is 
 
 ## Your credits
 
-The card shows **Test credits** and how many proofs you have left, worked out from the price of one proof on the network your credits are on. Under it: "Test credits are free. Each proof uses $0.10." (the price comes from the network; before it is known the card says only "Test credits are free."). It also says "Your credits stay yours; 4thTech never holds them." When you have none left, the card offers **Get free test credits**.
+The card at the top says how many proofs you have left and the dollars in credits, worked out from the price of one proof on the network your credits are on. Under it: "Test credits are free. Each proof uses $0.10." (the price comes from the network; before it is known the card says only "Test credits are free."). It also says "Your credits stay yours; 4thTech never holds them." When you have none left, the card offers **Get free test credits**.
 
 *New in 0.5.22.* **Get free test credits** adds the same free test credits that your AI's first proof gets, without waiting for a proof. While it works the button says "Getting free test credits…", then "Free test credits are on the way. They show up in a moment." If the free supply is used up for the day it says "Free test credits are used up for today. Try again tomorrow, or add credits." and if it did not work, "Couldn't get free test credits right now. Try again in a minute." This is for test networks only and moves none of your own money. You don't have to press it: your AI still adds free test credits for itself the first time it records a proof.
 

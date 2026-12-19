@@ -62,7 +62,20 @@ export const UPDATES_STRINGS = {
   restartNow: 'Restart now',
   busy: 'An AI request is waiting for your approval. If you restart now, it waits until AgentLink is back.',
   restarting: 'Restarting…',
-  cantUpdate: 'Couldn’t update here. Download the new version instead.',
+  // BETA-060-BUGS: the desktop app's one action is Update now. A copy that can't update where it is
+  // open says what to do; a manual download is a quiet link after a real failure, with the reason.
+  cantHere: 'AgentLink can’t update itself from where it is open now.',
+  moveHere: 'Move AgentLink to Applications, then open it again.',
+  keepName: 'Keep one copy, and keep its name AgentLink.',
+  failedTitle: 'AgentLink couldn’t update itself.',
+  failedDownload:
+    'The new version couldn’t be downloaded, or AgentLink isn’t allowed to replace itself here.',
+  failedChecks: 'The new version didn’t pass AgentLink’s checks, so it wasn’t installed.',
+  failedSwitch: 'AgentLink couldn’t switch to the new version.',
+  stillHave: (v: string): string => `You still have AgentLink ${v}.`,
+  tryAgain: 'To try again, choose Check for updates.',
+  byHand: 'Install it by hand instead',
+  byHandLink: (v: string): string => `Download AgentLink ${v}`,
   // UPD-BUTTON-FIX: Update now or Restart now was refused or failed (one plain line, no detail).
   updateFailed: 'Couldn’t start the update just now. Try again.',
   restartFailed: 'Couldn’t restart just now. Try again, or quit AgentLink and open it again.',

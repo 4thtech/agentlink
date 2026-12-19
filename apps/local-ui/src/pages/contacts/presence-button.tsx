@@ -23,6 +23,7 @@ import {
   useRef,
   useState,
   type ReactElement,
+  type ReactNode,
 } from 'react';
 import { UseCodeInstead } from '../first-run/backup-code.js';
 import { detectPlatform } from '../first-run/passkey.js';
@@ -56,6 +57,8 @@ export interface PresenceButtonProps {
   readonly notUsed: string;
   /** The proof, once, for one request. */
   readonly onProof: (proof: PresenceProof) => void;
+  /** The caller's other choices under the button; not shown while the master code prompt is open. */
+  readonly after?: ReactNode;
   /** Reads the passkey this browser can use. */
   readonly owner: OwnerClient;
   /** Seams (tests): the passkey gesture, the platform, the native status and the user agent. */
@@ -143,6 +146,7 @@ export function PresenceButton({
   variant = 'primary',
   notUsed,
   onProof,
+  after,
   owner,
   gesture: ownGesture,
   platform: ownPlatform,
@@ -243,6 +247,7 @@ export function PresenceButton({
         )}
       </div>
       {message === undefined ? null : <InlineError>{message}</InlineError>}
+      {after}
     </div>
   );
 }

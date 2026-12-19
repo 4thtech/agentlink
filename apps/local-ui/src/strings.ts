@@ -39,6 +39,16 @@ export const SHELL_STRINGS = {
   expandMenu: 'Expand menu',
   collapseMenu: 'Collapse menu',
   collapse: 'Collapse',
+  /** BETA-060-DESIGN: in Settings the settings list takes the app menu's place, with Back on top. */
+  back: 'Back',
+  allSettings: 'All settings',
+  /** The one invite pair, the same everywhere (layout/invite-actions.tsx). */
+  inviteSomeone: 'Invite someone',
+  haveInviteLink: 'Have an invite link?',
+  /** The sun and moon in the top bar, and the Go to entry. */
+  toLightTheme: 'Switch to light theme',
+  toDarkTheme: 'Switch to dark theme',
+  switchTheme: 'Switch theme',
   advanced: 'Advanced',
   help: 'Help',
   helpGetStarted: 'Get started',

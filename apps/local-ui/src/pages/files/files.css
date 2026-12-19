@@ -3,22 +3,30 @@
 .fl-page {
   display: flex;
   flex-direction: column;
-  gap: var(--al-space-6);
+  gap: var(--al-space-7);
+  inline-size: 100%;
 }
-.fl-panel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--al-space-5);
-  max-inline-size: calc(var(--al-layout-max-content) / 2);
-  padding: var(--al-space-6);
-  border: var(--al-border-width-thin) solid var(--al-color-border-default);
-  border-radius: var(--al-radius-lg);
-  background: var(--al-color-bg-surface);
-}
-.fl-panel > h2,
-.fl-panel > p,
+.fl-page h1,
+.fl-page h2,
 .fl-confirm h2,
 .fl-confirm p {
+  margin: 0;
+}
+/* The tab bar is the one choice bar width. */
+.fl-page > div > .al-seg,
+.fl-page > .al-seg {
+  display: grid;
+  inline-size: calc(var(--al-space-8) * 11);
+  max-inline-size: 100%;
+}
+/* Padded lines inside a card of rows (the explanation, the folder chooser, the note). */
+.fl-extra {
+  display: flex;
+  flex-direction: column;
+  gap: var(--al-space-3);
+  padding: var(--al-space-4) var(--al-space-5);
+}
+.fl-extra > p {
   margin: 0;
 }
 .fl-list {
@@ -27,7 +35,9 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--al-space-3);
+}
+.fl-list > li + li {
+  border-block-start: var(--al-border-width-thin) solid var(--al-color-border-subtle);
 }
 .fl-row-main {
   flex: 1 1 auto;
@@ -47,9 +57,8 @@
   flex-direction: column;
   gap: var(--al-space-3);
   margin: 0;
-  padding: var(--al-space-4);
-  border: var(--al-border-width-thin) solid var(--al-color-border-default);
-  border-radius: var(--al-radius-lg);
+  padding: 0;
+  border: 0;
 }
 .fl-warnings legend {
   padding: 0 var(--al-space-2);
@@ -61,18 +70,12 @@
   display: flex;
   flex-direction: column;
   gap: var(--al-space-2);
-  padding: var(--al-space-4);
-  border-radius: var(--al-radius-lg);
+  padding: var(--al-space-4) var(--al-space-5);
   min-inline-size: 0;
 }
 .fl-row-li {
   list-style: none;
   min-inline-size: 0;
-  border-radius: var(--al-radius-lg);
-}
-.fl-card {
-  padding: var(--al-space-3);
-  border-radius: var(--al-radius-xl);
 }
 .fl-item-head {
   display: flex;
@@ -80,16 +83,14 @@
   gap: var(--al-space-3);
   min-inline-size: 0;
 }
+/* Your own file's name, wrapped. A contact's file name sits in UntrustedContent (I-5). */
 .fl-name {
   min-inline-size: 0;
-  padding: var(--al-space-1) var(--al-space-2);
-  border-radius: var(--al-radius-sm);
-  background: var(--al-color-bg-sunken);
+  font-weight: var(--al-font-weight-medium);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
-.fl-item p,
-.fl-note p {
+.fl-item p {
   margin: 0;
 }
 .fl-meta,
@@ -107,12 +108,6 @@
   display: inline-flex;
   align-items: center;
   gap: var(--al-space-1);
-}
-.fl-note {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--al-space-2);
 }
 .fl-sr-only {
   position: absolute;
@@ -142,14 +137,10 @@
   display: flex;
   flex-direction: column;
   gap: var(--al-space-3);
-  padding: var(--al-space-3) var(--al-space-4);
-  border: var(--al-border-width-thin) solid var(--al-color-border-default);
-  border-radius: var(--al-radius-lg);
-  background: var(--al-color-bg-surface);
+  padding: var(--al-space-4) var(--al-space-5);
 }
 .fl-line[data-pending] {
-  border-style: dashed;
-  border-color: var(--al-color-accent-default);
+  background: var(--al-color-accent-subtle);
 }
 .fl-line-icon {
   display: inline-flex;
@@ -173,11 +164,11 @@
 .fl-line-path {
   overflow-wrap: anywhere;
 }
-.fl-line-chip {
+.fl-line-state {
   display: flex;
   align-items: flex-start;
 }
-.fl-line-chip > * {
+.fl-line-state > * {
   flex: 0 0 auto;
 }
 .fl-row-actions {
@@ -188,7 +179,7 @@
   justify-content: flex-end;
   gap: var(--al-space-2);
 }
-.fl-chooser-btn {
+.fl-chooser-anchor {
   display: inline-flex;
 }
 @media (max-width: 40rem) {

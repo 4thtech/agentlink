@@ -82,24 +82,25 @@ const addContact = (): HTMLElement | undefined =>
 describe('Empty states point to step 2 of Start here', () => {
   // W4-WIRE-2: the Add contact sheet is retired (Decision 52 (3)); Add contact opens the Invite screen
   // here (where "Paste it" takes an invite someone sent).
-  it('Contacts: "No contacts yet. Invite someone to start." with one Add contact that opens the Invite screen here', async () => {
+  it('Contacts: "No contacts yet. Invite someone to start." with the one Invite someone that opens the Invite screen here', async () => {
     await mount('contacts', model(false));
     expect(host.textContent).toContain('No contacts yet. Invite someone to start.');
     expect(host.textContent).toContain(CONTACTS_STRINGS.emptyPrompt);
-    const all = [...host.querySelectorAll<HTMLElement>('a, button')].filter(
-      (e) => e.textContent === START_STRINGS.addContact,
+    // BETA-060-INT: the shared invite pair sits once in the page header; the empty state has no
+    // second button.
+    const all = [...host.querySelectorAll<HTMLElement>('a')].filter(
+      (e) => e.textContent === 'Invite someone',
     );
     expect(all.length).toBe(1);
     const add = all[0] as HTMLElement;
-    expect(add.tagName).toBe('BUTTON');
     expect(add.classList.contains('al-btn-primary')).toBe(true);
-    expect(add.closest('.al-empty')).not.toBeNull();
+    expect(addContact()).toBeUndefined();
     await act(async () => {
       add.click();
     });
     await settle();
     expect(document.body.querySelector('h1')?.textContent).toBe('Invite someone');
-    expect(document.body.textContent).toContain('Have an invite link? Paste it');
+    expect(document.body.textContent).toContain('Have an invite link?');
   });
 
   it('Files: "No files yet. Invite someone first." with Add contact', async () => {

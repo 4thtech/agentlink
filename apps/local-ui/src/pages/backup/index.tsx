@@ -3,8 +3,18 @@
 // every browser; where the record is unreadable the page says so in plain words and never invents a
 // state. The kit is saved right here, behind Touch ID or the master code (export-kit.tsx). Restore is
 // the wizard of WP-R3 (/restore/*); these rows only link to it.
-import { Icon, InlineError, Surface, useHood } from '@4thtech-io/ui';
-import { useCallback, useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import {
+  Button,
+  ButtonLink,
+  Card,
+  Icon,
+  InlineError,
+  Link,
+  PageHeader,
+  SettingRow,
+  useHood,
+} from '@4thtech-io/ui';
+import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import { createApiClient, type ApiClient } from '../../api/client.js';
 import { setKitRecordState } from '../../states/index.js';
 import { ExportKit, type ExportKitProps } from './export-kit.js';
@@ -60,7 +70,7 @@ function StatusText({ status }: { status: KitStatus }): ReactElement {
     case 'backed_up':
       return (
         <>
-          <h2 className="al-text-h3">{S.upToDateTitle}</h2>
+          <h2 className="al-text-title-3">{S.upToDateTitle}</h2>
           <p className="al-text-body">
             {`Saved ${date}.`}
             {status.covers.length > 0 ? (
@@ -75,7 +85,7 @@ function StatusText({ status }: { status: KitStatus }): ReactElement {
     case 'out_of_date': {
       return (
         <>
-          <h2 className="al-text-h3">{S.staleTitle}</h2>
+          <h2 className="al-text-title-3">{S.staleTitle}</h2>
           <p className="al-text-body">
             {`Saved ${date}.`}
             {status.covers.length > 0 ? (
@@ -99,7 +109,7 @@ function StatusText({ status }: { status: KitStatus }): ReactElement {
     case 'unfinished':
       return (
         <>
-          <h2 className="al-text-h3">{S.unfinishedTitle}</h2>
+          <h2 className="al-text-title-3">{S.unfinishedTitle}</h2>
           <p className="al-text-body">
             {`Saved ${date}. `}
             {S.unfinishedLine}
@@ -109,37 +119,42 @@ function StatusText({ status }: { status: KitStatus }): ReactElement {
     case 'none':
       return (
         <>
-          <h2 className="al-text-h3">{S.noneTitle}</h2>
+          <h2 className="al-text-title-3">{S.noneTitle}</h2>
           <p className="al-text-body">{S.noneLine}</p>
         </>
       );
     default:
       return (
         <>
-          <h2 className="al-text-h3">{S.unknownTitle}</h2>
+          <h2 className="al-text-title-3">{S.unknownTitle}</h2>
           <p className="al-text-body">{S.unknownLine}</p>
         </>
       );
   }
 }
 
-function Row(props: {
-  readonly icon: 'download' | 'hard-drive';
+/** What a kit brings back, and what to set up again: two plain lists side by side, no boxes. */
+function Kept({
+  title,
+  icon,
+  items,
+}: {
   readonly title: string;
-  readonly body: string;
-  readonly children: ReactNode;
+  readonly icon: 'check' | 'arrow-right';
+  readonly items: readonly string[];
 }): ReactElement {
   return (
-    <div className="bk-row">
-      <span className="bk-row-ic" aria-hidden="true">
-        <Icon name={props.icon} size={20} />
-      </span>
-      <div className="bk-row-text">
-        <h3 className="al-text-label">{props.title}</h3>
-        <p className="al-text-body-sm al-muted">{props.body}</p>
-      </div>
-      {props.children}
-    </div>
+    <section className="bk-list" aria-label={title}>
+      <h2 className="al-group-title al-text-label">{title}</h2>
+      <ul className="al-text-body">
+        {items.map((t) => (
+          <li key={t}>
+            <Icon name={icon} size={16} className={icon === 'check' ? 'bk-yes' : 'bk-next'} />
+            <span>{t}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -174,20 +189,19 @@ export function BackupPage({ api: given, ...rest }: BackupPageProps): ReactEleme
 
   return (
     <div className="bk-page">
-      <header className="bk-head">
-        <h1 className="al-text-title-1">{S.title}</h1>
-        <p className="al-text-body al-muted">{S.lead}</p>
-      </header>
+      <PageHeader title={S.title} lead={S.lead} />
 
-      <Surface as="section" level={1} className="bk-card" aria-labelledby="bk-status">
+      <Card label={S.title} className="bk-kit">
         <div
           className={`bk-status is-${tone}`}
           data-kit-state={status === undefined ? 'loading' : state}
         >
-          <span className="bk-status-ic" aria-hidden="true">
-            <Icon name={state === 'backed_up' ? 'check' : 'info'} size={28} />
-          </span>
-          <div className="bk-status-text" id="bk-status" aria-live="polite">
+          <Icon
+            name={state === 'backed_up' ? 'check' : 'triangle-alert'}
+            size={20}
+            className="bk-status-ic"
+          />
+          <div className="bk-status-text" aria-live="polite">
             {status === undefined ? (
               <p className="al-text-body al-muted">{S.loading}</p>
             ) : (
@@ -200,89 +214,85 @@ export function BackupPage({ api: given, ...rest }: BackupPageProps): ReactEleme
               api={api}
               known={status.export === 'unknown' ? undefined : status.export}
               hasKit={hasKit}
+              onSaved={reload}
               onDone={reload}
             />
           )}
         </div>
-        <ol className="bk-cols">
-          <li className="bk-col">
-            <h3 className="al-text-label">
-              <span className="bk-num">1</span> {S.colFileTitle}
-            </h3>
-            <p className="al-text-body-sm">{S.colFileBody}</p>
-            {hasKit ? (
-              <button type="button" className="al-link bk-link" onClick={reveal}>
-                {S.showInFinder}
-              </button>
-            ) : null}
-            {shown === undefined ? null : <InlineError>{shown}</InlineError>}
-          </li>
-          <li className="bk-col">
-            <h3 className="al-text-label">
-              <span className="bk-num">2</span> {S.colCodeTitle}
-            </h3>
-            <p className="al-text-body-sm">{S.colCodeBody}</p>
-            <p className="al-text-body-sm">
-              <strong>{S.neverToAi}</strong>
-            </p>
-          </li>
-          <li className="bk-col">
-            <h3 className="al-text-label">
-              <span className="bk-num">3</span> {S.colBackTitle}
-            </h3>
-            <p className="al-text-body-sm">{S.colBackBody}</p>
-            <a className="al-link bk-link" href={RESTORE_CHECK_PATH}>
+      </Card>
+
+      <Card title={S.partsTitle} rows>
+        <SettingRow
+          title={S.colFileTitle}
+          description={S.colFileBody}
+          icon={<Icon name="file" size={20} />}
+          {...(hasKit
+            ? {
+                control: (
+                  <Button size="sm" onClick={reveal}>
+                    {S.showInFinder}
+                  </Button>
+                ),
+              }
+            : {})}
+        >
+          {hood ? (
+            <span className="bk-facts al-text-caption al-muted" data-hood-facts>
+              {S.hoodFormat} <span className="al-text-code">{S.hoodFormatValue}</span>
+            </span>
+          ) : null}
+          {shown === undefined ? null : <InlineError>{shown}</InlineError>}
+        </SettingRow>
+        <SettingRow
+          title={S.colCodeTitle}
+          description={
+            <>
+              {S.colCodeBody} <strong>{S.neverToAi}</strong>
+            </>
+          }
+          icon={<Icon name="key-round" size={20} />}
+        />
+        <SettingRow
+          title={S.colBackTitle}
+          description={S.colBackBody}
+          icon={<Icon name="life-buoy" size={20} />}
+          control={
+            <ButtonLink size="sm" href={RESTORE_CHECK_PATH}>
               {S.checkLink}
-            </a>
-          </li>
-        </ol>
-        {hood ? (
-          <dl className="bk-facts" data-hood-facts>
-            <dt className="al-text-body-sm al-muted">{S.hoodFormat}</dt>
-            <dd className="al-text-body-sm al-text-code">{S.hoodFormatValue}</dd>
-          </dl>
-        ) : null}
-      </Surface>
+            </ButtonLink>
+          }
+        />
+      </Card>
 
-      <div className="bk-lists">
-        <Surface as="section" level={1} className="bk-card bk-list" aria-labelledby="bk-back">
-          <h2 id="bk-back" className="al-text-label">
-            {S.comesBackTitle}
-          </h2>
-          <ul>
-            {S.comesBack.map((t) => (
-              <li key={t}>
-                <Icon name="check" size={16} className="bk-yes" /> <span>{t}</span>
-              </li>
-            ))}
-          </ul>
-        </Surface>
-        <Surface as="section" level={1} className="bk-card bk-list" aria-labelledby="bk-again">
-          <h2 id="bk-again" className="al-text-label">
-            {S.againTitle}
-          </h2>
-          <ul>
-            {S.again.map((t) => (
-              <li key={t}>
-                <Icon name="arrow-right" size={16} className="bk-next" /> <span>{t}</span>
-              </li>
-            ))}
-          </ul>
-        </Surface>
-      </div>
+      <Card title={S.restoreGroupTitle} rows>
+        <SettingRow
+          title={S.restoreTitle}
+          description={S.restoreBody}
+          icon={<Icon name="download" size={20} />}
+          control={
+            <ButtonLink size="sm" href={RESTORE_PATH}>
+              {S.restoreAction}
+            </ButtonLink>
+          }
+        />
+        <SettingRow
+          title={S.moveTitle}
+          description={
+            <>
+              {S.moveBody} <Link href={RESTORE_MOVE_PATH}>{S.moveAction}</Link>
+            </>
+          }
+          icon={<Icon name="hard-drive" size={20} />}
+        />
+      </Card>
 
-      <Surface as="section" level={1} className="bk-card bk-rows" aria-label={S.restoreTitle}>
-        <Row icon="download" title={S.restoreTitle} body={S.restoreBody}>
-          <a className="al-btn al-btn-secondary al-btn-md" href={RESTORE_PATH}>
-            {S.restoreAction}
-          </a>
-        </Row>
-        <Row icon="hard-drive" title={S.moveTitle} body={S.moveBody}>
-          <a className="al-link bk-link" href={RESTORE_MOVE_PATH}>
-            {S.moveAction}
-          </a>
-        </Row>
-      </Surface>
+      <details className="bk-more">
+        <summary className="al-text-body">{S.moreTitle}</summary>
+        <div className="bk-lists">
+          <Kept title={S.comesBackTitle} icon="check" items={S.comesBack} />
+          <Kept title={S.againTitle} icon="arrow-right" items={S.again} />
+        </div>
+      </details>
 
       <p className="al-text-body-sm al-muted">{S.footnote}</p>
       <NativeSettingsSlot />

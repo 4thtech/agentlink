@@ -9,11 +9,15 @@ import './start.css';
 
 export function FinishSetupCard(): ReactElement {
   return (
-    <section className="st-card st-finish al-reveal" aria-labelledby="st-finish-h" data-no-id="">
+    <section
+      className="al-group-card st-finish al-reveal"
+      aria-labelledby="st-finish-h"
+      data-no-id=""
+    >
       <h2 id="st-finish-h" className="al-text-title-2">
         {T.title}
       </h2>
-      <p className="al-lede">{T.body}</p>
+      <p className="al-text-body al-muted">{T.body}</p>
       <div>
         <Button
           variant="primary"

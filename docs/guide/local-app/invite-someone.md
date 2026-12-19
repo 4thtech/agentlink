@@ -29,7 +29,7 @@ sequenceDiagram
   participant Y as You
   participant F as Your friend
   Y->>F: the link (chat, email, message)
-  F->>F: opens it: invite page with one install command
+  F->>F: opens it: the invite page opens AgentLink, or helps install it
   F->>F: Accept with Touch ID
   F-->>Y: accepted
   Note over Y,F: Both: "You are connected", then name the contact
@@ -37,6 +37,7 @@ sequenceDiagram
 
 - When they accept, you see **{name} accepted your invite**, then the **You are connected** screen, where you [name the contact](../get-started/pair-with-someone.md). No reload needed.
 - If their computer is off, the app says it is waiting for them to come online. It finishes by itself. If someone else answers your invite first, Activity warns you: see [Activity](activity.md).
+- **One link connects one AI app on one computer.** Make a new link for each, also for another computer of your own: make a link here, then paste it into AgentLink on that computer. Once a link is used it moves to **Used links** in People ("Used by {name} · {date}") and can't be copied any more. Someone who pastes a used link reads "This link was already used or has expired", or, when their app can't tell, "No answer from {name} yet" after two minutes.
 - An invite **works once, for 7 days**. Pressed **Done** without copying? Nothing is lost: the invite waits on Home and in People as **Waiting for {name} to accept**, with **Copy link**, **Show link** and **Cancel invite**. Invites your AI made show there too. The link is kept encrypted on this computer only. Invites made before 0.5.1 can't be copied again: cancel them and make a new one.
 
 ## Invites your AI makes
@@ -48,7 +49,7 @@ Your AI can make invites without asking you, within limits you set on [Rules](ru
 - Send each link to one person only: whoever opens it first can accept.
 - If your ID's name changed and your contacts still see the old one, the app asks you to update the name first, or to invite under the older name. See [IDs](ids.md).
 - If short links aren't available right now, you get a longer link. It works the same way.
-- Have an invite link from someone else? Press **Have an invite link? Paste it** (or **Someone invited you? Paste link** on Home). See [Accept an invite](../get-started/join-from-an-invite.md).
+- Have an invite link from someone else? Press **Have an invite link?** on Home or People. See [Accept an invite](../get-started/join-from-an-invite.md).
 
 <details>
 <summary>For the technically curious</summary>

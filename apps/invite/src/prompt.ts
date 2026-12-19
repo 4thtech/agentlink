@@ -63,6 +63,9 @@ const CANONICAL_LINK = /^https:\/\/agentlink\.4thtech\.io\/i#[A-Za-z0-9_-]{1,218
  */
 const SHORT_LINK = /^https:\/\/agentlink\.4thtech\.io\/i#2\.[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/;
 
+/** True for the canonical short link (format 2) only. */
+export const isShortLink = (link: string): boolean => SHORT_LINK.test(link);
+
 /** True for the canonical invite link, long (format 1) or short (format 2). */
 export const isCanonicalLink = (link: string): boolean =>
   CANONICAL_LINK.test(link) || SHORT_LINK.test(link);
@@ -104,14 +107,15 @@ export function buildCommands(inviteUrl: string): InviteCommands | undefined {
 export const buildAskAi = (inviteUrl: string): string => fill(ASK_AI_TEMPLATE, inviteUrl);
 
 /**
- * WP-D9 (plan Decision 4): the scheme link of "Open in the AgentLink app". The desktop app accepts
+ * WP-D9 (plan Decision 4), BETA-060-DEEPLINK: the scheme link of "Open in AgentLink". The desktop app accepts
  * only this prefix and rebuilds the canonical link from the payload with the same patterns.
  */
 export const APP_LINK_PREFIX = 'agentlink://join#';
 
 /**
  * WP-D9: `agentlink://join#<payload>` for a canonical link (the checked payload and nothing else).
- * The link is opened by the person's own click and handled on this computer; it reaches no server.
+ * Opened once by the page itself (app-open.ts) or by the person's click, and handled on this
+ * computer; it reaches no server.
  * Anything else is refused.
  */
 export function buildAppLink(inviteUrl: string): string {

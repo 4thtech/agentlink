@@ -19,9 +19,14 @@
 //
 // Everything here is derived from the parsed stored action (pending.ts), never from the row's
 // stored summary or any text the agent passed in (IR-M1-8c-1 F-4).
-import { renderContactName, type AgentLinkClient } from '@4thtech-io/core';
+import { appContactName, renderContactName, type AgentLinkClient } from '@4thtech-io/core';
 import { canonicalize, type JsonObject, type JsonValue } from '@4thtech-io/crypto';
-import { RESTRICTED_NAME_FALLBACK, isUsdAmount, parseUsd } from '@4thtech-io/types';
+import {
+  RESTRICTED_NAME_FALLBACK,
+  isUsdAmount,
+  parseUsd,
+  type ContactDisplayName,
+} from '@4thtech-io/types';
 import { isApprovalId } from '../../approval/next-step.js';
 import { FROM_YOUR_AI, terminalOneLine, untrustedRegion } from '../../terminal/sanitize.js';
 import { formatDate, formatTime, formatUsd } from '@4thtech-io/mcp-tools/strings/index.js';
@@ -110,7 +115,16 @@ interface Party {
   readonly name?: string;
 }
 
-async function contactLabel(client: AgentLinkClient, action: JsonObject): Promise<Party> {
+/** Who the card names: the 06 form for the terminal, the app form (11 §5.2) for the app. */
+function shownName(display: ContactDisplayName, app: boolean): string {
+  return app ? appContactName(display) : renderContactName(display);
+}
+
+async function contactLabel(
+  client: AgentLinkClient,
+  action: JsonObject,
+  app: boolean,
+): Promise<Party> {
   const context = asObject(action['context']);
   const scope = asObject(context?.['scope']);
   const counterparty = asObject(context?.['counterparty']) ?? asObject(scope?.['counterparty']);
@@ -121,10 +135,10 @@ async function contactLabel(client: AgentLinkClient, action: JsonObject): Promis
   if (typeof agentId !== 'string') return { who: OWNER_TEXT.noContact };
   try {
     const contact = await client.contacts.get(agentId);
-    const name = terminalOneLine(renderContactName(contact.display));
+    const name = terminalOneLine(shownName(contact.display, app));
     return name === '' ? { who: OWNER_TEXT.notAContact } : { who: name, name };
   } catch {
-    return (await inviterLabel(client, action)) ?? { who: OWNER_TEXT.notAContact };
+    return (await inviterLabel(client, action, app)) ?? { who: OWNER_TEXT.notAContact };
   }
 }
 
@@ -137,6 +151,7 @@ async function contactLabel(client: AgentLinkClient, action: JsonObject): Promis
 async function inviterLabel(
   client: AgentLinkClient,
   action: JsonObject,
+  app: boolean,
 ): Promise<Party | undefined> {
   if (action['tool'] !== 'agentlink_accept_invite') return undefined;
   const link = asObject(action['args'])?.['inviteUrl'];
@@ -146,7 +161,7 @@ async function inviterLabel(
     const fingerprint = terminalOneLine(ownerFingerprint.short);
     if (fingerprint === '') return undefined;
     const fallback = `${RESTRICTED_NAME_FALLBACK} ${ownerFingerprint.short}`;
-    const name = display.name === fallback ? '' : terminalOneLine(renderContactName(display));
+    const name = display.name === fallback ? '' : terminalOneLine(shownName(display, app));
     const who = OWNER_TEXT.inviter(name, fingerprint);
     return name === '' ? { who } : { who, name };
   } catch {
@@ -191,13 +206,15 @@ export function recipientName(who: string): string | null | undefined {
 export async function cardFacts(
   client: AgentLinkClient,
   request: PendingRequest,
+  /** BETA-060-FINAL: the card is for the app (its label words), not the terminal. */
+  options: { readonly app?: boolean } = {},
 ): Promise<CardFacts> {
   const tool = request.action['tool'];
   const ask = isAskAction(request.action);
   const what = ask
     ? ASK_WHAT
     : ((typeof tool === 'string' ? WHAT[tool] : undefined) ?? OWNER_TEXT.unknownWhat);
-  const party = await contactLabel(client, request.action);
+  const party = await contactLabel(client, request.action, options.app === true);
   const who = party.who;
   const cost = costOf(request.action);
   const summary = terminalOneLine(`${what} · ${who} · ${cost}`);

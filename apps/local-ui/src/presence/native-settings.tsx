@@ -10,7 +10,7 @@
 // the OS prompt is up the card says so (with Cancel); after success the switch is fully on (the
 // accent colour). Errors and Cancel go back cleanly to where it was, with a plain message that is
 // announced. The status is read again after every answer so the switch shows what is really stored.
-import { Button } from '@4thtech-io/ui';
+import { Button, Switch } from '@4thtech-io/ui';
 import { useEffect, useReducer, useRef, useState, type FormEvent, type ReactElement } from 'react';
 import { BackupCodeField } from '../pages/first-run/backup-code.js';
 import { desktopPlatform, nativeConfirmLabel } from './desktop.js';
@@ -33,7 +33,8 @@ import { NativeWaitNotice } from './native-wait.js';
 import { NATIVE_STRINGS as N, nativeOutcomeText } from './strings.js';
 import './native-settings.css';
 
-const SWITCH_WORD = { off: 'Off', pending: '', on: 'On' } as const;
+/** The in-between state (the master code, then the sensor): the switch stays off until it is done. */
+const PENDING_NOTE = 'Confirming…';
 
 export function NativeSettings({
   userAgent,
@@ -108,34 +109,17 @@ export function NativeSettings({
   return (
     <section className="st-native" aria-label={title} data-native-settings="" data-look={look}>
       <div className="st-native-row">
-        <span className="st-row-text">
-          <span className="st-row-title" id="st-native-title">
-            {title}
-          </span>
-          <span className="st-row-line">
-            {sw.stored === 'on' ? N.settingsOn(platform) : N.settingsOff}
-          </span>
-        </span>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={look === 'on'}
-          aria-labelledby="st-native-title"
-          aria-describedby={sw.step === 'code' ? 'st-native-why' : undefined}
-          aria-busy={look === 'pending' ? true : undefined}
-          data-look={look}
-          className={`al-switch${look === 'on' ? ' is-on' : ''}${look === 'pending' ? ' is-pending' : ''}`}
+        <Switch
+          label={title}
+          description={sw.stored === 'on' ? N.settingsOn(platform) : N.settingsOff}
+          checked={look === 'on'}
           disabled={working || broken}
-          onClick={() => {
+          {...(look === 'pending' ? { note: PENDING_NOTE } : {})}
+          onChange={() => {
             setCode('');
             dispatch({ type: 'toggle' });
           }}
-        >
-          <span className="al-switch-knob" aria-hidden="true" />
-          <span className="al-switch-state al-text-caption" aria-hidden="true">
-            {SWITCH_WORD[look]}
-          </span>
-        </button>
+        />
       </div>
       {broken && sw.step === 'idle' ? (
         <div className="st-native-body">

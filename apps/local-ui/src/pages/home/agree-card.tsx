@@ -6,13 +6,13 @@
 //   a button, a label or a status), then Confirm and Decline. Asks beyond the 5 shown per contact
 //   are listed without Confirm (04 §3.4 "Caps").
 // - Confirm prepares the accept (`/api/ui/terms/review {envelopeId, requestId}`, no presence) and
-//   opens the confirm sheet, built from the CommitmentCard's parts (al-commit card, the untrusted
-//   quote, the cost row, the public line): the owner's presence signs one approval over exactly the
+//   opens the confirm sheet, a flat part of the same card (BETA-060-DESIGN; the untrusted
+//   quote once, what confirming means, the cost, the public line): the owner's presence signs one approval over exactly the
 //   reviewed `actionDigest` (`/api/ui/terms/confirm`). Nothing confirms from a notification, a link
 //   or the AI ("Your AI can't confirm this for you.").
 // - Decline is free and needs no presence (one `reject` on an unrecorded ask).
 // After the answer the card shows the state line (ask-badge.tsx). Nothing here logs.
-import { Button, Icon, InlineError, UntrustedContent } from '@4thtech-io/ui';
+import { Button, InlineError, UntrustedContent } from '@4thtech-io/ui';
 import { useId, useRef, useState, type ReactElement } from 'react';
 import type { OwnerApiResult, OwnerPresence } from '../../api/client.js';
 import { notify } from '../../notices/index.js';
@@ -24,6 +24,7 @@ import type { AgreeContext } from './agree-ask.js';
 import { AGREE_STRINGS as A } from './agree-strings.js';
 import { newRequestId, type AskInfo } from './agree-state.js';
 import { AskBadge } from './ask-badge.js';
+import { useHoldSheetApproval } from './sheet-approvals.js';
 
 function presenceOf(proof: PresenceProof): OwnerPresence {
   switch (proof.kind) {
@@ -53,13 +54,23 @@ function confirmError(result: OwnerApiResult, proof: PresenceProof): string {
   }
 }
 
-/** The confirm sheet (CommitmentCard parts): the stored words, what confirming means, presence. */
+/** The one title of the card, the same line before and while the owner confirms. */
+function Title({ id, name }: { readonly id?: string; readonly name: string }): ReactElement {
+  return (
+    <h4 className="hm-agree-title al-text-title-3" {...(id === undefined ? {} : { id })}>
+      {A.asksYou(name)}
+    </h4>
+  );
+}
+
+/** The confirm sheet (a flat part of the ask's card): the stored words, what confirming means, presence. */
 function ConfirmSheet({
   name,
   review,
   agree,
   onDone,
   onChanged,
+  onDecline,
   onCancel,
 }: {
   readonly name: string;
@@ -68,6 +79,8 @@ function ConfirmSheet({
   readonly onDone: () => void;
   /** The ask changed since the review: read it again. */
   readonly onChanged: () => void;
+  /** The same Decline as on the card: free, no presence. */
+  readonly onDecline: () => void;
   readonly onCancel: () => void;
 }): ReactElement {
   const id = useId();
@@ -97,48 +110,34 @@ function ConfirmSheet({
       });
   };
   return (
-    <article
-      className="al-card al-commit hm-ask-confirm al-reveal"
-      role="dialog"
-      aria-labelledby={`${id}-h`}
-    >
-      <header className="al-commit-head">
-        <Icon name="commitment" size={18} />
-        <div>
-          <h3 id={`${id}-h`} className="al-text-title-2">
-            {A.confirmTitle(name)}
-          </h3>
-        </div>
-      </header>
-      <div className="al-commit-body">
-        <UntrustedContent from={name} kind="offer">
-          {review.untrusted.statement}
-        </UntrustedContent>
-        <p className="al-text-body">{A.commits}</p>
-        <p className="al-text-body-sm">{A.aiCant}</p>
-        <dl className="al-approval-rows">
-          <div className="al-arow">
-            <dt className="al-text-label">{A.costLabel}</dt>
-            <dd className="al-text-body">{A.freeForYou(name)}</dd>
+    <article className="hm-agree al-reveal" role="dialog" aria-labelledby={`${id}-h`}>
+      <Title id={`${id}-h`} name={name} />
+      <UntrustedContent from={name}>{review.untrusted.statement}</UntrustedContent>
+      <p className="al-text-body">{A.commits}</p>
+      <p className="al-text-body">{A.freeForYou(name)}</p>
+      <p className="al-text-body-sm al-muted">{A.receiptLine}</p>
+      <p className="al-text-body-sm al-muted">{A.aiCant}</p>
+      <PresenceButton
+        withSensor={A.confirmWith}
+        withCode={A.confirmWithCode}
+        statement={A.confirmStatement}
+        busy={busy}
+        error={error}
+        notUsed={C.passkeyNotUsed}
+        onProof={onProof}
+        owner={agree.owner}
+        // Not beside the master code prompt: its own Cancel comes back to this step.
+        after={
+          <div className="al-approval-actions hm-agree-no">
+            <Button onClick={onDecline} disabled={busy}>
+              {A.decline}
+            </Button>
+            <Button variant="ghost" onClick={onCancel} disabled={busy}>
+              {A.notNow}
+            </Button>
           </div>
-        </dl>
-        <p className="al-commit-public al-text-caption al-muted">{A.receiptLine}</p>
-      </div>
-      <div className="al-approval-actions hm-f">
-        <PresenceButton
-          withSensor={A.confirmWith}
-          withCode={A.confirmWithCode}
-          statement={A.confirmStatement}
-          busy={busy}
-          error={error}
-          notUsed={C.passkeyNotUsed}
-          onProof={onProof}
-          owner={agree.owner}
-        />
-        <Button variant="ghost" size="sm" onClick={onCancel} disabled={busy}>
-          {A.cancel}
-        </Button>
-      </div>
+        }
+      />
     </article>
   );
 }
@@ -160,14 +159,20 @@ export function AgreeCard({
   /** Beyond the 5 asks shown per contact: listed without Confirm until earlier ones are answered. */
   readonly capped?: boolean;
 }): ReactElement {
-  const id = useId();
   const [requestId] = useState(newRequestId);
   const [review, setReview] = useState<AgreeReview | undefined>(undefined);
+  const [prepared, setPrepared] = useState<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
   const live = useRef(true);
   const statement = ask.untrusted?.statement;
   const open = ask.state === 'waiting';
+  // This card is where the owner answers the ask, also after Not now: Home shows no second approval
+  // card for the accept it prepared. With the conversation closed, Home shows it, so it is never stuck.
+  // BETA-060-FINAL (review low): held only while this card can answer it (open, not capped, with
+  // actions); a card with no buttons never hides the accept from Home.
+  const answerable = open && !capped && agree !== undefined;
+  useHoldSheetApproval(answerable ? prepared : undefined);
 
   const prepare = (): void => {
     if (agree === undefined) return;
@@ -176,8 +181,10 @@ export function AgreeCard({
     void agree.api.review(envelopeId, requestId).then((answer) => {
       setBusy(false);
       if (!live.current) return;
-      if (answer.ok && answer.value.kind === 'confirm') setReview(answer.value);
-      else {
+      if (answer.ok && answer.value.kind === 'confirm') {
+        setPrepared(answer.value.approvalId);
+        setReview(answer.value);
+      } else {
         setError(A.failed);
         if (!answer.ok && answer.error !== 'offline') agree.onChanged();
       }
@@ -197,37 +204,29 @@ export function AgreeCard({
 
   return (
     <article
-      className="al-card hm-ask-card"
-      aria-labelledby={`${id}-h`}
+      className="hm-agree"
+      aria-label={A.asksYou(name)}
       data-ask-envelope={envelopeId}
       {...(open && !capped ? { 'data-ask-open': '' } : {})}
     >
-      <header className="hm-ask-head hm-f">
-        <Icon name="commitment" size={16} />
-        <h4 id={`${id}-h`} className="al-text-body-sm hm-ask-title">
-          {A.asksYou(name)}
-        </h4>
-      </header>
+      {/* One title: while the confirm sheet is open its own names what this is. */}
+      {review !== undefined && agree !== undefined ? null : <Title name={name} />}
       {/* 0.5.21 owner preview: the words once. While the confirm sheet is open it shows them, so
           the card's quote steps aside (never the card's and the sheet's together). */}
       {statement === undefined || review !== undefined ? null : (
-        <UntrustedContent from={name} kind="offer">
-          {statement}
-        </UntrustedContent>
+        <UntrustedContent from={name}>{statement}</UntrustedContent>
       )}
       {open && !capped && agree !== undefined && review === undefined ? (
-        <div className="hm-msg-actions hm-f">
-          <Button size="sm" icon="approval" disabled={busy} onClick={prepare}>
+        <div className="al-approval-actions">
+          <Button variant="primary" disabled={busy} onClick={prepare}>
             {A.confirm}
           </Button>
-          <Button variant="ghost" size="sm" disabled={busy} onClick={decline}>
+          <Button disabled={busy} onClick={decline}>
             {A.decline}
           </Button>
         </div>
       ) : open ? null : (
-        <div className="hm-msg-actions hm-f">
-          <AskBadge ask={ask} name={name} />
-        </div>
+        <AskBadge ask={ask} name={name} />
       )}
       {error === undefined ? null : <InlineError>{error}</InlineError>}
       {review === undefined || agree === undefined ? null : (
@@ -244,6 +243,11 @@ export function AgreeCard({
             setReview(undefined);
             setError(A.confirmChanged);
             agree.onChanged();
+          }}
+          onDecline={() => {
+            // The sheet goes first, so a gesture still open there can no longer confirm.
+            setReview(undefined);
+            decline();
           }}
           onCancel={() => setReview(undefined)}
         />

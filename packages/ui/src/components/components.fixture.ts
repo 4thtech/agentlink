@@ -183,18 +183,30 @@ export const fixtures: Record<string, () => ReactElement> = {
     h(ui.ToastStack, { items: [{ id: 1, text: 'Saved' }], onDismiss: () => undefined, ms: 0 }),
   'EmptyState/default': () =>
     h(ui.EmptyState, { title: 'No files yet', prompt: 'Send the contract to Marko' }),
-  'AppShell/default': () =>
+  'PageHeader/default': () =>
+    h(ui.PageHeader, {
+      title: 'Backup & restore',
+      lead: 'One sentence.',
+      actions: h(ui.ButtonLink, { href: '/people', variant: 'primary' }, 'Invite someone'),
+    }),
+  'Card/rows': () =>
     h(
-      ui.AppShell,
-      {
-        agent: 'work-agent',
-        nav: [
-          { icon: 'activity', label: 'Activity', active: true },
-          { icon: 'users', label: 'Contacts', count: 2 },
-        ],
-        version: '0.1.0',
-      },
-      h('p', null, 'Content'),
+      ui.Card,
+      { title: 'Safety', rows: true },
+      h(ui.SettingRow, {
+        title: 'Backup & restore',
+        description: 'No recovery kit yet',
+        icon: h(ui.Icon, { name: 'life-buoy' }),
+        status: h(ui.StatusChip, { tone: 'warning', children: 'Not backed up' }),
+        href: '/settings/backup',
+      }),
+      h(ui.SettingRow, {
+        title: 'The kit file',
+        control: h(ui.Button, { size: 'sm' }, 'Show in Finder'),
+      }),
     ),
-  'TrayMenu/default': () => h(ui.TrayMenu, { os: 'macos', approvals: 2 }),
+  'Card/plain': () => h(ui.Card, { label: 'Status' }, h('p', null, 'Text')),
+  'Link/default': () => h(ui.Link, { href: '/settings' }, 'Settings'),
+  'SwitchTrack/on': () => h(ui.SwitchTrack, { on: true }),
+  'SwitchTrack/off': () => h(ui.SwitchTrack, { on: false }),
 };

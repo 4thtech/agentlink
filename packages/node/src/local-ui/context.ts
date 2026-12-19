@@ -18,11 +18,12 @@ import {
   acceptInviteAction,
   decodeInviteLink,
   evaluate,
-  renderContactName,
+  appContactName,
   type AcceptInviteAction,
   type ConnectingContact,
   type CreatedInvite,
   type OpenInvite,
+  type UsedInvite,
   type PendingContact,
   type PolicyDecision,
 } from '@4thtech-io/core';
@@ -890,6 +891,11 @@ export interface LocalUiInviteAcceptPort {
    * expiry, `sent`, `again`; never a card, key or pairing ID). Optional so older fakes stay valid.
    */
   connecting?(): Promise<readonly ConnectingContact[]>;
+  /**
+   * BETA-060-BUGS: the newest used invites (ID, who it connected, when; never a link). Optional so
+   * older fakes stay valid.
+   */
+  used?(): Promise<readonly UsedInvite[]>;
   check(link: string): Promise<PendingContact>;
   /**
    * SEC-INVITE-CAPS (owner decision 18 Nov 2026): the unsigned `invite.create` for Create invite.
@@ -928,6 +934,7 @@ export function inviteAcceptPort(client: AgentLinkClient): LocalUiInviteAcceptPo
     resolve: (link) => client.pairing.resolveInviteLink(link),
     list: () => client.pairing.openInvites(),
     connecting: () => client.contacts.connecting(),
+    used: () => client.pairing.usedInvites(),
     // SEC-INVITE-CAPS (owner decision 18 Nov 2026): Create invite needs the owner's presence.
     prepareCreate: () => client.ownerActions.prepareInviteCreate(),
     createOwner: (signed, input) => client.createOwnerInvite(signed, input),
@@ -1027,7 +1034,7 @@ export interface LocalUiTermsPort {
 export interface LocalUiUnsentAsk {
   readonly approvalId: string;
   readonly contactId: string;
-  /** renderContactName of the contact (quoted, with its identity label); null when not a contact. */
+  /** appContactName of the contact (with its identity label, 11 §5.2); null when not a contact. */
   readonly name: string | null;
   /** Unix seconds: when the owner approved it. */
   readonly at: number;
@@ -1080,7 +1087,7 @@ export function termsPort(
         return {
           approvalId: a.approvalId,
           contactId: a.contactId,
-          name: contact === undefined ? null : renderContactName(contact.display),
+          name: contact === undefined ? null : appContactName(contact.display),
           at: a.at,
         };
       });
@@ -1118,7 +1125,7 @@ export interface LocalUiProofAddPort {
   }): ReturnType<OwnerProof['prepare']>;
   send(approvalId: string): ReturnType<OwnerProof['send']>;
   cancel(approvalId: string): ReturnType<OwnerProof['cancel']>;
-  /** The contact's shown name by the 11 §5.2 rule (renderContactName); null when not a contact. */
+  /** The contact's shown name by the 11 §5.2 rule (appContactName); null when not a contact. */
   contactName(contactId: string): Promise<string | null>;
 }
 
@@ -1130,7 +1137,7 @@ export function proofAddPort(client: AgentLinkClient): LocalUiProofAddPort {
     cancel: (approvalId) => client.ownerProof().cancel(approvalId),
     async contactName(contactId) {
       const contact = (await client.contacts.list()).find((c) => c.id === contactId);
-      return contact === undefined ? null : renderContactName(contact.display);
+      return contact === undefined ? null : appContactName(contact.display);
     },
   });
 }

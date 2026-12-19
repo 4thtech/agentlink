@@ -9,9 +9,7 @@ import type { ApiClient, ApiResult } from '../../api/client.js';
 import { resetHealthFeedForTests } from '../../layout/health-feed.js';
 import type { ApprovalItem, ListAnswer } from '../approvals/client.js';
 import compactCss from './compact.css?raw';
-import { HomePage } from '../home/index.js';
 import { CompactPage, type CompactPageProps } from './index.js';
-import { COMPACT_STRINGS as S } from './strings.js';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -214,14 +212,14 @@ describe('Compact: layout (b11 §25.1)', () => {
     expect(block('contacts')?.textContent).toContain('+55 more');
   });
 
-  it('no contacts: "No contacts yet." with Add contact', async () => {
+  it('no contacts: "No contacts yet." with Invite someone', async () => {
     const { props, openMain } = setup({
       contacts: ok(contacts(0)),
       pulse: ok({ now: SEC, contacts: [] }),
     });
     await mount(props);
     expect(block('contacts')?.textContent).toContain('No contacts yet.');
-    act(() => find('Add contact').click());
+    act(() => find('Invite someone').click());
     expect(openMain).toHaveBeenCalledWith('/contacts?invite'); // W4-WIRE: the Invite screen
   });
 
@@ -427,44 +425,5 @@ describe('Compact: accessibility and motion', () => {
     expect(host.querySelectorAll('[style]')).toHaveLength(0);
     expect(compactCss).toMatch(/min-inline-size:\s*0|max-inline-size:\s*100%/);
     expect(compactCss).not.toMatch(/(?:min-)?(?:width|inline-size):\s*(?:3[2-9]\d|[4-9]\d\d)px/);
-  });
-});
-
-describe('Home: Open compact window', () => {
-  it('has a secondary button with the external-link icon that opens the compact window', async () => {
-    const { props } = setup();
-    const open = vi.fn();
-    await act(async () => {
-      root.render(
-        h(HomePage, {
-          api: props.api,
-          approvals: props.approvals,
-          startHere: {
-            protect: async () => true,
-            contacts: async () => [],
-            sent: async () => true,
-            kitSaved: () => true,
-            agent: async () => ({
-              named: true,
-              connected: true,
-              appName: 'Claude Code',
-              running: true,
-            }),
-            replied: async () => true,
-          },
-          platform: 'mac',
-          now: props.now,
-          openCompact: open,
-        } as never),
-      );
-    });
-    const btn = [...host.querySelectorAll('button')].find(
-      (b) => b.textContent === S.openCompact,
-    ) as HTMLElement;
-    expect(btn).toBeDefined();
-    expect(btn.className).toContain('al-btn-secondary');
-    expect(btn.querySelector('svg')).not.toBeNull();
-    act(() => btn.click());
-    expect(open).toHaveBeenCalledTimes(1);
   });
 });

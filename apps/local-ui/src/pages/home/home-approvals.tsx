@@ -14,8 +14,8 @@
 //
 // Nothing here signs (D-118); every server value is React text (I-5); the badge hears how many
 // still wait (a number only).
-import { AgentIcon, Banner, Icon, VT_CLASS } from '@4thtech-io/ui';
-import { useEffect, useState, type ReactElement } from 'react';
+import { AgentIcon, Banner, Button, VT_CLASS } from '@4thtech-io/ui';
+import { useEffect, useRef, useState, type MouseEvent, type ReactElement } from 'react';
 import { announceDecided, announceWaiting } from '../approvals/badge.js';
 import {
   decisionText,
@@ -59,12 +59,12 @@ function kindOf(item: ApprovalItem): string {
   return S.kindRequest;
 }
 
-/** Under the hood: ID, kind, exact expiry, and whether it costs money. */
+/** Under the hood, one quiet line: ID, kind, exact expiry, and whether it costs money. */
 function Meta({ item }: { readonly item: ApprovalItem }): ReactElement {
   return (
-    <p className="hm-ap-meta hm-f al-text-code al-reveal">
+    <p className="hm-msg-meta al-text-caption al-reveal">
       <span>
-        {S.approvalId} {item.approvalId}
+        {S.approvalId} <span className="al-text-code">{item.approvalId}</span>
       </span>
       <span>
         {S.approvalKind} {kindOf(item)}
@@ -124,6 +124,32 @@ function Pick({
   );
 }
 
+/** After a Review closes, what is below moves up: for this long a pointer click there is ignored. */
+export const COLLAPSE_GUARD_MS = 300;
+
+/**
+ * The second click of a double click on "Hide details" must not press what moved up under the
+ * pointer: another card's button, or a button of the conversation below the list. So the guard sits
+ * on the page that holds the list. It drops the click, never sends it elsewhere, and ends by itself.
+ * Only a pointer click has a click count: the keyboard and assistive technology (0) are never held up.
+ */
+export function useCollapseGuard(): {
+  readonly arm: () => void;
+  readonly onClickCapture: (event: MouseEvent) => void;
+} {
+  const until = useRef(0);
+  return {
+    arm: () => {
+      until.current = performance.now() + COLLAPSE_GUARD_MS;
+    },
+    onClickCapture: (event) => {
+      if (event.detail === 0 || performance.now() >= until.current) return;
+      event.preventDefault();
+      event.stopPropagation();
+    },
+  };
+}
+
 export function HomeApprovals({
   items,
   owner,
@@ -134,6 +160,7 @@ export function HomeApprovals({
   askerSeed,
   askerLabel,
   onChanged,
+  onCollapse,
 }: {
   readonly items: readonly ApprovalItem[];
   readonly owner: OwnerState;
@@ -147,6 +174,8 @@ export function HomeApprovals({
   readonly askerLabel?: string | undefined;
   /** A decision was applied: read the list again. */
   readonly onChanged: () => void;
+  /** A Review closed and the page moved up: the page's `useCollapseGuard` starts. */
+  readonly onCollapse: () => void;
 }): ReactElement | null {
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
@@ -249,6 +278,32 @@ export function HomeApprovals({
     onChanged();
   };
 
+  const card = (item: ApprovalItem): ReactElement => (
+    <div key={item.approvalId} className="hm-ap-item">
+      {canPick(item) ? (
+        <Pick
+          item={item}
+          picked={picked.has(item.approvalId)}
+          disabled={reviewing}
+          onToggle={() => toggle(item)}
+        />
+      ) : null}
+      <div className="hm-ap-body">
+        <SingleApproval
+          item={item}
+          owner={owner}
+          client={client}
+          sheet={sheet}
+          compact
+          onDecided={() => decided(item)}
+          onLeft={() => left(item)}
+          onCollapse={onCollapse}
+        />
+        {pro ? <Meta item={item} /> : null}
+      </div>
+    </div>
+  );
+
   return (
     <section aria-label={S.approvalsLabel} className={`hm-approvals ${VT_CLASS.approval}`}>
       {asker === undefined || asker === '' ? null : (
@@ -259,72 +314,25 @@ export function HomeApprovals({
           <span>{asker}</span>
         </p>
       )}
-      {pro ? (
-        <div className="hm-ap-top hm-f">
-          {canPick(first) ? (
-            <Pick
-              item={first}
-              picked={picked.has(first.approvalId)}
-              disabled={reviewing}
-              onToggle={() => toggle(first)}
-            />
-          ) : null}
-          <Meta item={first} />
-        </div>
-      ) : null}
-      <SingleApproval
-        key={first.approvalId}
-        item={first}
-        owner={owner}
-        client={client}
-        sheet={sheet}
-        compact
-        onDecided={() => decided(first)}
-        onLeft={() => left(first)}
-      />
+      {card(first)}
+      {open ? more.map(card) : null}
       {more.length === 0 ? null : (
-        <button
-          type="button"
-          className="hm-ap-more"
-          aria-expanded={open}
-          onClick={() => {
-            // IR-N3-1 #3: closing the list drops the picks on the cards it hides.
-            if (open) setPicked((p) => new Set([...p].filter((id) => id === first.approvalId)));
-            setOpen((o) => !o);
-          }}
-        >
-          {fmt(open ? S.hideMore : S.moreWaiting, { count: more.length })}
-          <Icon name={open ? 'chevron-down' : 'chevron-right'} size={14} />
-        </button>
-      )}
-      {open && more.length > 0 ? (
-        <div className="hm-ap-list hm-c al-expand">
-          {more.map((item) => (
-            <div key={item.approvalId} className="hm-ap-item">
-              {canPick(item) ? (
-                <Pick
-                  item={item}
-                  picked={picked.has(item.approvalId)}
-                  disabled={reviewing}
-                  onToggle={() => toggle(item)}
-                />
-              ) : null}
-              <div className="hm-ap-body hm-c">
-                {pro ? <Meta item={item} /> : null}
-                <SingleApproval
-                  item={item}
-                  owner={owner}
-                  client={client}
-                  sheet={sheet}
-                  compact
-                  onDecided={() => decided(item)}
-                  onLeft={() => left(item)}
-                />
-              </div>
-            </div>
-          ))}
+        <div className="hm-ap-more">
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={open ? 'chevron-down' : 'chevron-right'}
+            aria-expanded={open}
+            onClick={() => {
+              // IR-N3-1 #3: closing the list drops the picks on the cards it hides.
+              if (open) setPicked((p) => new Set([...p].filter((id) => id === first.approvalId)));
+              setOpen((o) => !o);
+            }}
+          >
+            {fmt(open ? S.hideMore : S.moreWaiting, { count: more.length })}
+          </Button>
         </div>
-      ) : null}
+      )}
       {pro && (open || bulk.length > 0) ? (
         <div className="hm-ap-bar hm-f">
           {bulk.length > 0 ? (
@@ -341,7 +349,7 @@ export function HomeApprovals({
               send={approveSelected}
             />
           ) : null}
-          {open ? <span className="hm-ap-note al-text-body-sm">{S.paidAlone}</span> : null}
+          {open ? <span className="al-text-body-sm al-muted">{S.paidAlone}</span> : null}
         </div>
       ) : null}
       {notice === undefined ? null : (

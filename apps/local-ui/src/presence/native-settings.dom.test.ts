@@ -211,7 +211,8 @@ describe('Settings: every outcome is visible (DESK-NATIVE-DEBUG)', () => {
 // sensor button works only with a code typed; after the OS prompt the switch is fully on. Errors and
 // Cancel go back to off with a plain message.
 describe('Settings: the switch guides the owner (DESK051-C2)', () => {
-  const look = (): string | null => toggle()?.getAttribute('data-look') ?? null;
+  const look = (): string | null =>
+    host.querySelector('section.st-native')?.getAttribute('data-look') ?? null;
   const sensorButton = (): HTMLButtonElement | undefined =>
     [...host.querySelectorAll('button')].find((x) => x.textContent === nativeConfirmLabel('mac'));
 
@@ -251,8 +252,9 @@ describe('Settings: the switch guides the owner (DESK051-C2)', () => {
     await act(async () => toggle()?.click());
     await flush();
     expect(look()).toBe('pending');
-    expect(toggle()?.classList.contains('is-pending')).toBe(true);
-    expect(toggle()?.classList.contains('is-on')).toBe(false);
+    // The shared switch stays off while the owner confirms; the row says so.
+    expect(toggle()?.getAttribute('aria-checked')).toBe('false');
+    expect(host.querySelector('.al-switch-note')?.textContent).toBe('Confirming…');
     expect(host.textContent).toContain(NATIVE_STRINGS.whyOn('mac'));
     expect(host.querySelector('input[type="password"]')).not.toBeNull();
     // The sensor button waits for the master code.

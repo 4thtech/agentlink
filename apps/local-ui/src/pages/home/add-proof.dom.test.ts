@@ -74,7 +74,6 @@ function agreeCtx(): AgreeContext {
   const client = createApiClient({ fetch: fetchFn, token: 't' });
   return {
     contactId: BOB,
-    ours: 'Your AI',
     api: createAgreeApi({ fetch: fetchFn, token: 't', owner: client.owner }),
     owner: createOwnerClient({ fetch: fetchFn, token: 't' }),
     onChanged: () => undefined,
@@ -179,8 +178,8 @@ describe('Add proof: where it shows', () => {
     expect(ask?.className).toContain('al-btn-secondary');
   });
 
-  it('the composer "Ask to confirm…" gets the same visible style, behaviour unchanged', async () => {
-    await render([msg({})]);
+  it('the composer "Ask to confirm…" gets the same visible style, when no message offers the ask', async () => {
+    await render([msg({ id: 'env_QUEUEDAAAAAAAAAAAAAA', status: 'queued', text: 'q' })]);
     expect(button(A.askComposer)?.className).toContain('al-btn-secondary');
   });
 
@@ -228,14 +227,12 @@ describe('Add proof: where it shows', () => {
     expect(link?.getAttribute('href')).toBe('/settings/rules');
   });
 
-  it('details line: "None" leads to the same Add proof action', async () => {
+  // BETA-060-DESIGN (owner): the details line is a quiet line of facts; the action is there once.
+  it('Under the hood shows Add proof and Ask to confirm once per message', async () => {
     await render([msg({})], {}, [], true);
-    const inDetails = [...host.querySelectorAll('.hm-msg-meta button')].find(
-      (b) => b.textContent?.trim() === P.action,
-    );
-    expect(inDetails).toBeTruthy();
-    await click(inDetails);
-    expect(host.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(buttons(P.action)).toHaveLength(1);
+    expect(buttons(A.askAction)).toHaveLength(1);
+    expect(host.querySelector('.hm-msg-meta')?.querySelector('button, a')).toBeNull();
   });
 });
 
@@ -475,13 +472,13 @@ describe('Add proof: review follow-ups', () => {
     expect(dialog?.contains(document.activeElement)).toBe(true);
   });
 
-  it('Recording shows on both the row and the details line for the same message', async () => {
+  it('Recording shows once for the message, Under the hood too', async () => {
     await render([msg({})], {}, [], true);
     await click(button(P.action));
     await click(button(P.continue));
     await click(button(P.record));
     await click(button('PAY-STUB-OK'));
     expect(buttons(P.action)).toHaveLength(0);
-    expect(host.textContent?.match(/Recording proof/g)?.length).toBe(2);
+    expect(host.textContent?.match(/Recording proof/g)?.length).toBe(1);
   });
 });

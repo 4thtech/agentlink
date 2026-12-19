@@ -3,7 +3,7 @@
 // copies a report (versions, statuses and counts only), and below it today's About: licence and the
 // public links. App and agent names are text only, bidi-isolated (I-5). The "last heartbeat" column
 // of the prototype joins when K1 reports it; until then the column says the status, never a time.
-import { Button, Surface } from '@4thtech-io/ui';
+import { Button, Card, Link, PageHeader } from '@4thtech-io/ui';
 import { useEffect, useState, useSyncExternalStore, type ReactElement } from 'react';
 import type { ApiResult } from '../../api/client.js';
 import { getLive, subscribeLive, type LiveSnapshot } from '../../api/live.js';
@@ -89,25 +89,22 @@ export function DiagnosticsPage({
 
   return (
     <div className="dg-page">
-      <div className="dg-head">
-        <header className="dg-title">
-          <span className="al-text-label dg-eyebrow">{S.eyebrow}</span>
-          <h1 className="al-text-title-1">{S.title}</h1>
-          <p className="al-text-body al-muted">
-            {S.app} {version ?? S.versionUnknown} · {S.subtitle}
-          </p>
-        </header>
-        <Button variant="secondary" className="dg-copy" onClick={onCopy}>
-          {S.copy}
-        </Button>
-      </div>
+      <PageHeader
+        title={S.title}
+        lead={`${S.app} ${version ?? S.versionUnknown} · ${S.subtitle}`}
+        actions={
+          <Button variant="secondary" className="dg-copy" onClick={onCopy}>
+            {S.copy}
+          </Button>
+        }
+      />
       <p className="dg-note al-text-body-sm" role="status" aria-live="polite">
         {note}
       </p>
       {rows.length === 0 ? (
         <p className="al-text-body al-muted">{S.none}</p>
       ) : (
-        <div className="dg-table-wrap">
+        <Card rows label={S.tableLabel} className="dg-table-wrap">
           <table className="dg-table" aria-label={S.tableLabel}>
             <thead>
               <tr>
@@ -125,31 +122,30 @@ export function DiagnosticsPage({
                   <td>
                     <bdi>{cleanLine(r.agent)}</bdi>
                   </td>
-                  <td className="al-text-code">{r.word}</td>
+                  <td>{r.word}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
+        </Card>
       )}
       <p className="al-text-body-sm al-muted">{S.footnote}</p>
-      <Surface as="section" level={1} className="dg-about" aria-labelledby="dg-about">
-        <h2 id="dg-about" className="al-text-h3">
-          {S.aboutTitle}
-        </h2>
-        <p className="al-text-body">{A.intro}</p>
-        <p className="al-text-body al-muted">{A.licenceBody}</p>
-        <ul className="ab-links">
-          {ABOUT_LINKS.map((l) => (
-            <li key={l.href}>
-              <a href={l.href} target="_blank" rel="noopener noreferrer">
-                {l.label}
-              </a>
-            </li>
-          ))}
-        </ul>
-        <p className="al-text-caption al-muted">{A.madeBy}</p>
-      </Surface>
+      <Card title={S.aboutTitle}>
+        <div className="dg-about-body">
+          <p className="al-text-body">{A.intro}</p>
+          <p className="al-text-body al-muted">{A.licenceBody}</p>
+          <ul className="ab-links">
+            {ABOUT_LINKS.map((l) => (
+              <li key={l.href}>
+                <Link href={l.href} external>
+                  {l.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <p className="al-text-body-sm al-muted">{A.madeBy}</p>
+        </div>
+      </Card>
     </div>
   );
 }

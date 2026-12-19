@@ -93,7 +93,7 @@ function item(c: string, hours: number, over: Record<string, unknown> = {}) {
     commitment: false,
     details: {
       headline: `Headline ${c}`,
-      who: 'Ana (self-declared)',
+      who: '“Ana” (Not checked yet)',
       what: 'Send a message',
       cost: 'Free',
       expires: '12 Oct 2026 14:02 UTC',
@@ -216,7 +216,7 @@ function expectAllFacts(card: HTMLElement | null, c: string): void {
   const text = card?.textContent ?? '';
   for (const fact of [
     `Headline ${c}`,
-    'Ana (self-declared)',
+    '“Ana” (Not checked yet)',
     'Send a message',
     'Free',
     '12 Oct 2026 14:02 UTC',
@@ -558,6 +558,10 @@ describe('the stylesheet (B-11 §26.1, §26.3, §22.3)', () => {
 
   it('what the AI wrote wraps, keeping every space and line break (found in the 360 px shots)', () => {
     const pre = rules.find((r) => /\.al-untrusted\s+pre/.test(r.sel));
+    // BETA-060: on Home's card too, which is not inside `.al-approvals`.
+    expect(pre?.sel).toBe('.al-approval .al-untrusted pre');
+    const content = rules.find((r) => r.sel === '.al-approval .al-content-text');
+    expect(content?.body).toMatch(/white-space\s*:\s*pre-wrap/);
     expect(pre?.body).toMatch(/white-space\s*:\s*pre-wrap/);
     expect(pre?.body).toMatch(/overflow-wrap\s*:\s*anywhere/);
   });

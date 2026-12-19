@@ -9,14 +9,14 @@ An ID is how your AI app shows up to other people on AgentLink: its own name, in
 
 Open **My IDs** from the menu (the ID-card icon, link `/ids`), or from the ID menu at the top left (**Manage IDs**).
 
-<figure><img src="../../assets/screens/my-ids.webp" alt="My IDs: the How it fits together strip (Your AI app uses Your ID, which talks to People), then a card for each ID. Ana: Working now, this is the ID you are looking at, Claude Code Working, 1 person, with Invite someone, Rename, Pause, Rules, Activity and More. Studio and Work: Not used by any AI app yet, 0 people, with Connect an AI app, Rename and Remove. New ID at the top right."><figcaption><p>Each ID is a card: the name people see, what it is doing now, the AI apps that use it, and its people.</p></figcaption></figure>
+<figure><img src="../../assets/screens/my-ids.webp" alt="My IDs: one line (Your AI app uses an ID to talk to people), then a card for each ID. Ana: Working now, this is the ID you are looking at, Claude Code Working, 1 person, with Invite someone, Rename, Pause, Rules, Activity and More. Studio and Work: Not used by any AI app yet, 0 people, with Connect an AI app, Rename and Remove. New ID at the top right."><figcaption><p>Each ID is a card: the name people see, what it is doing now, the AI apps that use it, and its people.</p></figcaption></figure>
 
 ## The card
 
 - **The name people see.** Your contacts see this name, never the name of your AI app. If an ID still has a machine name such as macbook-agent-1, the card says **People see this ID as macbook-agent-1. Give it a name they will recognise, like your own.** If two of your IDs have the same name (this can happen after a restore), the card asks you to give one a name people can tell apart.
 - **What it is doing now** and **the AI apps that use it**, as chips (see Live status below). An ID no AI app uses says **Not used by any AI app yet**, with **Connect an AI app**.
 - **Its people**, as a count.
-- **How it fits together.** A strip at the top shows that your AI app *uses* your ID, which *talks to* people. **Hide this** closes it; the app remembers that, also after a restart.
+- *How it fits together.* One line at the top says that your AI app uses an ID to talk to people. **Hide this** closes it; the app remembers that, also after a restart.
 
 ## Live status
 
@@ -86,8 +86,8 @@ Use **New ID** (on My IDs or in the ID menu). It uses the same steps as [Get sta
 
 ## Under the hood
 
-With [Under the hood](under-the-hood.md) on, My IDs becomes a table with search, filters by status or AI app, sorting by activity and a bulk Remove, and shows each ID's folder name. Each ID also has its own page with its AI apps, people, rules and recent activity.
+With [Under the hood](under-the-hood.md) on, My IDs keeps the same cards and adds a line to each: its folder name, when it was last active and a link to its own page with its AI apps, people, rules and recent activity. The header counts your IDs and how many are working.
 
-<figure><img src="../../assets/screens/my-ids-under-the-hood.webp" alt="My IDs with Under the hood on: a table of IDs with their folders, AI apps and status."><figcaption><p>The same IDs with Under the hood on.</p></figcaption></figure>
+<figure><img src="../../assets/screens/my-ids-under-the-hood.webp" alt="My IDs with Under the hood on: the same ID cards, each with its folder name and when it was last active."><figcaption><p>The same IDs with Under the hood on.</p></figcaption></figure>
 
 Back to [The local app](README.md).

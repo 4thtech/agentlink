@@ -1,36 +1,113 @@
-// W4-SHELL-V2 (Decision 48; W4 UX v2 "Section menu"; prototype v23): the section menu. On a wide
-// window, a minimized rail of icons with an arrow on top that expands it (labels appear; the state is
-// kept by the app, ui-settings.ts). On a phone (600 px and under), a bar under the top bar names the
-// page; its arrow opens the sections as a sheet. Home · Agents · Activity · Settings; the Advanced
-// group only while Under the hood is on. Links are real links (the router takes plain clicks; a
-// modified click opens a tab), the current one marked with aria-current="page".
-import { CountBadge } from '@4thtech-io/ui';
-import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
-import { ADVANCED_SECTIONS, SECTIONS, sectionOf, titleOf, type Section } from '../nav.js';
+// W4-SHELL-V2 (Decision 48; W4 UX v2 "Section menu"; prototype v23): the one menu on the left. On a
+// wide window, a rail of icons with a button that expands it (labels appear; the state is kept by the
+// app, ui-settings.ts). On a phone (600 px and under), a bar under the top bar names the page; its
+// arrow opens the same list as a sheet.
+//
+// BETA-060-DESIGN (owner): one menu at a time. The app menu holds Home, People, My IDs, Activity and
+// Settings, and the Advanced group while Under the hood is on. In Settings the settings list takes
+// its place, with Back on top (settings-mode.ts); there is no second column. Both are the same rail:
+// the same rows, widths, icons, tooltips and keys. Links are real links (the router takes plain
+// clicks; a modified click opens a tab), the current one marked with aria-current="page".
+import { CountBadge, VT_CLASS } from '@4thtech-io/ui';
+import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import {
+  ADVANCED_HOME,
+  ADVANCED_SECTIONS,
+  SECTIONS,
+  SETTINGS_PATH,
+  sectionOf,
+  settingsPages,
+  titleOf,
+  type Section,
+} from '../nav.js';
+import { settingsGroups } from '../pages/settings/groups.js';
+import { PageIcon, titleFor } from '../pages/settings/page-meta.js';
+import { SETTINGS_STRINGS } from '../pages/settings/strings.js';
 import { SHELL_STRINGS as S } from '../strings.js';
-import { VT_CLASS } from '@4thtech-io/ui';
+import type { SettingsMode } from './settings-mode.js';
 import { ShellIcon } from './shell-icons.js';
 
 interface MenuProps {
   readonly path: string;
   readonly hood: boolean;
+  /** In Settings the menu is the settings list. Absent or off: the app menu. */
+  readonly settings?: SettingsMode | undefined;
+}
+
+interface Item {
+  readonly key: string;
+  readonly href: string;
+  readonly label: string;
+  readonly icon: ReactElement;
+  readonly current: boolean;
+  readonly count?: number;
+}
+interface Group {
+  readonly key: string;
+  /** The group's name; the first group of the app menu has none. */
+  readonly label?: string;
+  readonly items: readonly Item[];
+}
+
+function appGroups(path: string, hood: boolean, waiting: number): readonly Group[] {
+  const current = sectionOf(path);
+  const item = (s: Section): Item => ({
+    key: s.id,
+    href: s.path,
+    label: s.label,
+    icon: <ShellIcon name={s.icon} size={20} />,
+    current: current === s.id,
+    ...(s.id === 'home' ? { count: waiting } : {}),
+  });
+  return [
+    { key: 'app', items: SECTIONS.map(item) },
+    ...(hood ? [{ key: 'advanced', label: S.advanced, items: ADVANCED_SECTIONS.map(item) }] : []),
+  ];
+}
+
+function settingsList(path: string): readonly Group[] {
+  const here = path === ADVANCED_HOME ? '/settings/advanced' : path;
+  return [
+    {
+      key: 'all',
+      items: [
+        {
+          key: SETTINGS_PATH,
+          href: SETTINGS_PATH,
+          label: S.allSettings,
+          icon: <ShellIcon name="settings" size={20} />,
+          current: here === SETTINGS_PATH,
+        },
+      ],
+    },
+    ...settingsGroups(settingsPages()).map((g) => ({
+      key: g.id,
+      label: SETTINGS_STRINGS.groups[g.id],
+      items: g.pages.map((p) => ({
+        key: p.path,
+        href: p.path,
+        label: titleFor(p.path, p.label),
+        icon: <PageIcon path={p.path} />,
+        current: here === p.path,
+      })),
+    })),
+  ];
 }
 
 function RailLink({
-  section,
-  current,
+  item,
   expanded,
-  count = 0,
+  className = '',
 }: {
-  section: Section;
-  current: boolean;
-  expanded: boolean;
-  count?: number;
+  readonly item: Item;
+  readonly expanded: boolean;
+  readonly className?: string;
 }): ReactElement {
+  const { label, current, count = 0 } = item;
   return (
     <a
-      href={section.path}
-      className={current ? 'al-rail-item is-current' : 'al-rail-item'}
+      href={item.href}
+      className={`al-rail-item ${className}${current ? ' is-current' : ''}`.trim()}
       aria-current={current ? 'page' : undefined}
       // Expanded, the name is the visible label plus the badge's hidden words (WCAG 2.5.3: it starts
       // with what is shown). Collapsed, the icon has no text, so the name is set here.
@@ -38,22 +115,48 @@ function RailLink({
         expanded
           ? undefined
           : count > 0
-            ? `${section.label}, ${String(count)} ${S.approvalsWaiting}`
-            : section.label
+            ? `${label}, ${String(count)} ${S.approvalsWaiting}`
+            : label
       }
-      title={expanded ? undefined : section.label}
+      title={expanded ? undefined : label}
     >
-      <ShellIcon name={section.icon} size={20} />
-      {expanded ? <span className="al-rail-label al-slide-in">{section.label}</span> : null}
+      {item.icon}
+      {expanded ? <span className="al-rail-label al-slide-in">{label}</span> : null}
       {/* The shared tick badge (UI-REFRESH-o-b): approvals waiting, on Home. */}
       {count > 0 ? (
         <CountBadge
           count={count}
           label={S.approvalsWaiting}
-          className="al-nav-count al-rail-count al-text-code"
+          className="al-nav-count al-rail-count"
         />
       ) : null}
     </a>
+  );
+}
+
+function RailToggle({
+  expanded,
+  onToggle,
+  words,
+}: {
+  readonly expanded: boolean;
+  readonly onToggle: () => void;
+  /** Whether "Collapse" shows beside the icon (not next to Back). */
+  readonly words: boolean;
+}): ReactElement {
+  const label = expanded ? S.collapseMenu : S.expandMenu;
+  return (
+    <button
+      type="button"
+      className="al-rail-item al-rail-fold"
+      aria-expanded={expanded}
+      aria-label={label}
+      title={label}
+      onClick={onToggle}
+    >
+      <ShellIcon name="panel" size={20} />
+      {expanded && words ? <span className="al-rail-label al-slide-in">{S.collapse}</span> : null}
+    </button>
   );
 }
 
@@ -68,60 +171,73 @@ export interface SectionRailProps extends MenuProps {
 export function SectionRail({
   path,
   hood,
+  settings,
   expanded,
   onToggle,
   waiting = 0,
 }: SectionRailProps): ReactElement {
-  const current = !hood && path === '/advanced/network' ? 'settings' : sectionOf(path);
+  const inSettings = settings?.on === true;
+  const groups = inSettings ? settingsList(path) : appGroups(path, hood, waiting);
+  const rows = (g: Group): ReactNode =>
+    g.items.map((item) => <RailLink key={item.key} item={item} expanded={expanded} />);
   return (
     <nav
-      aria-label={S.sections}
+      // A new list is a new landmark, so it is announced as one.
+      key={inSettings ? 'settings' : 'app'}
+      aria-label={inSettings ? SETTINGS_STRINGS.navLabel : S.sections}
       className={`al-rail al-chrome ${VT_CLASS.rail}`}
       data-expanded={expanded ? 'true' : 'false'}
+      data-menu={inSettings ? 'settings' : 'app'}
     >
-      <button
-        type="button"
-        className="al-rail-item al-rail-toggle"
-        aria-expanded={expanded}
-        aria-label={expanded ? S.collapseMenu : S.expandMenu}
-        onClick={onToggle}
-      >
-        <ShellIcon name="chev-r" size={20} className={expanded ? 'al-rot is-on' : 'al-rot'} />
-        {expanded ? <span className="al-rail-label al-slide-in">{S.collapse}</span> : null}
-      </button>
-      {SECTIONS.map((s) => (
-        <RailLink
-          key={s.id}
-          section={s}
-          current={current === s.id}
-          expanded={expanded}
-          {...(s.id === 'home' ? { count: waiting } : {})}
-        />
-      ))}
-      {hood ? (
-        <div className="al-rail-group al-reveal" role="group" aria-label={S.advanced}>
-          <div className="al-rail-sep" aria-hidden="true" />
-          {expanded ? <span className="al-rail-head al-text-label">{S.advanced}</span> : null}
-          {ADVANCED_SECTIONS.map((s) => (
-            <RailLink key={s.id} section={s} current={current === s.id} expanded={expanded} />
-          ))}
+      {inSettings ? (
+        <div className="al-rail-top">
+          {/* Approvals still show here: the count that sits on Home is on the way back to it. */}
+          <RailLink
+            item={{
+              key: 'back',
+              href: settings.back,
+              label: S.back,
+              icon: <ShellIcon name="chev-l" size={20} />,
+              current: false,
+              count: waiting,
+            }}
+            expanded={expanded}
+            className="al-rail-back"
+          />
+          <RailToggle expanded={expanded} onToggle={onToggle} words={false} />
         </div>
-      ) : null}
+      ) : (
+        <RailToggle expanded={expanded} onToggle={onToggle} words />
+      )}
+      {groups.map((g) =>
+        g.label === undefined ? (
+          rows(g)
+        ) : (
+          <div key={g.key} className="al-rail-group al-reveal" role="group" aria-label={g.label}>
+            {expanded ? (
+              <span className="al-rail-head al-text-label">{g.label}</span>
+            ) : (
+              <span className="al-rail-sep" aria-hidden="true" />
+            )}
+            {rows(g)}
+          </div>
+        ),
+      )}
     </nav>
   );
 }
 
-/** The phone bar and its sheet (600 px and under). */
 /**
- * The phone bar and its sheet (600 px and under). Opening moves focus to the current section (else
- * the first); Escape or a click outside closes it and gives focus back to the bar; choosing a section
- * closes it.
+ * The phone bar and its sheet (600 px and under). Opening moves focus to the current page (else the
+ * first link); Escape or a click outside closes it and gives focus back to the bar; choosing closes
+ * it.
  */
-export function SectionSheet({ path, hood }: MenuProps): ReactElement {
+export function SectionSheet({ path, hood, settings }: MenuProps): ReactElement {
   const [open, setOpen] = useState(false);
   const bar = useRef<HTMLButtonElement>(null);
   const sheet = useRef<HTMLElement>(null);
-  const current = !hood && path === '/advanced/network' ? 'settings' : sectionOf(path);
+  const inSettings = settings?.on === true;
+  const groups = inSettings ? settingsList(path) : appGroups(path, hood, 0);
   const close = useCallback((restore: boolean): void => {
     setOpen(false);
     if (restore) bar.current?.focus();
@@ -149,17 +265,6 @@ export function SectionSheet({ path, hood }: MenuProps): ReactElement {
       document.removeEventListener('mousedown', outside);
     };
   }, [open, close]);
-  const item = (s: Section): ReactElement => (
-    <a
-      key={s.id}
-      href={s.path}
-      className={current === s.id ? 'al-secsheet-item is-current' : 'al-secsheet-item'}
-      aria-current={current === s.id ? 'page' : undefined}
-      onClick={() => close(false)}
-    >
-      {s.label}
-    </a>
-  );
   return (
     <div className="al-topnav al-chrome">
       <button
@@ -170,23 +275,42 @@ export function SectionSheet({ path, hood }: MenuProps): ReactElement {
         aria-controls="al-section-sheet"
         onClick={() => setOpen((v) => !v)}
       >
-        <span>{titleOf(path)}</span>
+        <span>{titleFor(path, titleOf(path))}</span>
         <ShellIcon name="chev-d" size={18} className={open ? 'al-rot is-on' : 'al-rot'} />
       </button>
       {open ? (
         <nav
           ref={sheet}
           id="al-section-sheet"
-          aria-label={S.sections}
+          aria-label={inSettings ? SETTINGS_STRINGS.navLabel : S.sections}
           className="al-secsheet al-expand"
         >
-          {SECTIONS.map(item)}
-          {hood ? (
-            <>
-              <span className="al-secsheet-head al-text-label">{S.advanced}</span>
-              {ADVANCED_SECTIONS.map(item)}
-            </>
+          {inSettings ? (
+            <a href={settings.back} className="al-secsheet-item" onClick={() => close(false)}>
+              <ShellIcon name="chev-l" size={18} />
+              {S.back}
+            </a>
           ) : null}
+          {groups.flatMap((g) => [
+            ...(g.label === undefined
+              ? []
+              : [
+                  <span key={g.key} className="al-secsheet-head al-text-label">
+                    {g.label}
+                  </span>,
+                ]),
+            ...g.items.map((item) => (
+              <a
+                key={item.key}
+                href={item.href}
+                className={item.current ? 'al-secsheet-item is-current' : 'al-secsheet-item'}
+                aria-current={item.current ? 'page' : undefined}
+                onClick={() => close(false)}
+              >
+                {item.label}
+              </a>
+            )),
+          ])}
         </nav>
       ) : null}
     </div>

@@ -41,22 +41,23 @@ export const HOME_STRINGS = {
   files: '{count} files',
   oneFile: '1 file',
   notDelivered: 'Not delivered',
+  // The person's row while an ask from them waits for you (D-160; the bell's words, 11 §5.16).
+  asksYou: 'Asks you to confirm',
+  asksYouMany: 'Asks you to confirm {count} things',
   moreFor: 'More for {name}',
 
-  // People table (pro).
-  colPerson: 'Person',
+  // Under the hood adds these facts under a person's row (BETA-060-DESIGN: the same list, more lines).
+  lastMessageAt: 'Last message',
   colHandledBy: 'Handled by',
-  colLastMessage: 'Last message',
   colDelivery: 'Delivery',
   colProofs: 'Proofs',
-  colFiles: 'Files',
-  colOpen: 'Open',
   searchPeople: 'Search people',
   allAgents: 'All IDs',
   askerApp: '{name} · {app} is asking',
   askerId: '{name} is asking',
 
   // The conversation.
+  selectMessages: 'Select messages',
   conversationTitle: 'Conversation · your AIs talk, you watch',
   yourAi: 'You ({name})',
   yourAgent: 'You',

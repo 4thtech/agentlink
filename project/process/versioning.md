@@ -64,9 +64,10 @@ A format version changes only with a spec change, a decision-log entry, new test
 | Local app, second release | `0.4.0` (released 27 Oct 2026) | Messages and Files pages, the Touch ID upgrade, the paid-action confirmation, the status bar and duplicate-contact help (owner decision, Tali, 27 Oct 2026) |
 | Local app, third release | `0.4.1` (released 28 Oct 2026) | The visual refresh of the local app (cards UI-REFRESH a to t), Approvals inside the app and removal of the old stand-alone approval page |
 | The app redesign, one recovery kit, restore in the app | `0.5.0` | Released 12 Nov 2026 (D-147) |
-| M2, cloud agent first | `0.6.0` | The self-hosted cloud agent, Claude on the web and phones (D-131) |
+| First beta | `0.6.0` | The first beta (owner decision, 11 Dec 2026) |
+| M2, cloud agent first | `0.7.0` | The self-hosted cloud agent, Claude on the web and phones (D-131); moved from 0.6.0 to 0.7.0 by the owner on 11 Dec 2026 |
 | M2, rest | later `0.x.0` | Console, desktop apps and the other M2 work; numbers set when planned (proposed, owner confirms at merge). The rest of the M2 cloud work ships in later 0.x releases, not in 0.5.0 (D-131 (n), decided by the owner, 2026-10-26) |
-| M3 mainnet beta | `1.0.0` | First strict SemVer promise |
+| M3 Mainnet | `1.0.0` | First strict SemVer promise |
 
 Patch releases (`0.1.1`, …) fix defects in between. Work toward a milestone ships as `0.x.0-next.N` on `next`; only the milestone version and later patches reach `latest`. Hotfix branches wait until first needed.
 

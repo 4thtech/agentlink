@@ -1,7 +1,8 @@
 /* The invite page and the root page (b11 §33.1, D-116). One first-party style file (CSP style-src
    'self'): no web font, no external URL, no inline style. The values are the --al- tokens of
    packages/ui (tokens.css) for the light and dark themes, copied here because this page cannot load
-   the app's files; the type is the app's font stack without the Geist files (not self-hosted here). */
+   the app's files; the type is the app's font stack without the Geist files (not self-hosted here).
+   BETA-060-INVITE-PAGE: sizes, corners, buttons, choice bar and chip are those of DESIGN.md. */
 :root {
   --bg: #f5f6f7;
   --surface: #ffffff;
@@ -19,9 +20,13 @@
   --focus: #c2410c;
   --mark: #0e1013;
   --seal: #ea5a10;
-  --shadow: 0 1px 0 rgba(14, 16, 19, 0.04);
-  --radius: 10px;
-  --radius-sm: 6px;
+  --raised: #ffffff;
+  --accent-text: #b23a09;
+  --chip-bg: #eef0f2;
+  --radius-xs: 2px;
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -42,7 +47,9 @@
     --focus: #ff8a4c;
     --mark: #e7e9ec;
     --seal: #ff6a1a;
-    --shadow: 0 1px 0 rgba(0, 0, 0, 0.5);
+    --raised: #171a1e;
+    --accent-text: #ff8a4c;
+    --chip-bg: #1a1d21;
   }
 }
 * {
@@ -54,7 +61,7 @@ body {
   background: var(--bg);
   color: var(--text);
   font:
-    16px/24px 'Geist',
+    14px/20px 'Geist',
     ui-sans-serif,
     system-ui,
     -apple-system,
@@ -91,192 +98,170 @@ body {
 .mark .seal {
   fill: var(--seal);
 }
-.host,
 .mono {
   font-family: 'Geist Mono', ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
-}
-.host {
-  font-size: 13px;
-  color: var(--muted);
-  overflow-wrap: anywhere;
-  text-align: right;
 }
 main {
   max-width: 600px;
   margin: 0 auto;
-  padding: 24px 16px 48px;
-}
-.eyebrow,
-.caps {
-  font-size: 11px;
-  line-height: 16px;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-}
-.eyebrow {
-  margin: 0 0 8px;
+  padding: 32px 16px 48px;
 }
 h1 {
   font-size: 28px;
   line-height: 34px;
   font-weight: 600;
   letter-spacing: -0.02em;
-  margin: 0 0 8px;
+  margin: 0 0 12px;
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 h2 {
   font-size: 20px;
   line-height: 28px;
   font-weight: 600;
   letter-spacing: -0.015em;
-  margin: 32px 0 12px;
-}
-h3 {
-  font-size: 16px;
-  line-height: 24px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
   margin: 0 0 4px;
 }
+h3 {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  margin: 0;
+}
 p {
-  margin: 0 0 8px;
+  margin: 0 0 12px;
 }
 .lead {
-  font-size: 18px;
-  line-height: 28px;
+  font-size: 16px;
+  line-height: 24px;
   color: var(--muted);
 }
 .muted {
   color: var(--muted);
 }
-.small {
-  font-size: 14px;
-  line-height: 20px;
-}
-#state {
-  margin: 0 0 12px;
-}
-.card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  padding: 16px;
-  margin: 16px 0 0;
-}
-.who {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-}
-.name {
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.badge {
-  font-size: 13px;
-  line-height: 18px;
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--radius-sm);
-  padding: 0 6px;
-  color: var(--muted);
-}
-.row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-}
-.code-chip {
-  background: var(--sunken);
-  border-radius: var(--radius-sm);
-  padding: 0 8px;
-  font-size: 14px;
-}
-/* The three ways to accept: one card each, in order (REL051-INV: the command first). */
-.way {
-  margin-top: 12px;
-  padding: 16px 20px;
-}
-.way:focus-within {
-  border-color: var(--border-strong);
-}
 a {
   color: var(--link);
   text-underline-offset: 2px;
 }
-.actions {
+/* A state with no invite to open: one message, one next step. */
+.state h1 {
+  margin-bottom: 8px;
+}
+.state p {
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--muted);
+}
+.facts {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
-  margin: 12px 0 0;
+  gap: 8px 12px;
+  margin: 0;
+  color: var(--muted);
 }
-.btn {
-  min-height: 44px;
-  min-width: 96px;
-  padding: 0 20px;
-  border: 0;
+/* The app's neutral status chip: solid, with a word in it. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--accent);
-  color: var(--accent-fg);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 120ms cubic-bezier(0.2, 0, 0, 1);
+  background: var(--chip-bg);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
 }
-/* WP-D9: the app links in the command card look like the secondary buttons. */
-a.btn {
+/* The inviter's short ID tag: one quiet line (08 §4). */
+.id-tag {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+#step {
+  margin-top: 24px;
+}
+#way-app p:last-child {
+  margin: 0;
+}
+#install {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+/* One secondary and one primary button, as in the app, at its touch height. */
+.btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  text-decoration: none;
-}
-.btn.secondary {
-  background: transparent;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--raised);
   color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--border-strong);
-}
-.btn.secondary:hover {
-  background: var(--sunken);
-}
-.btn.secondary:active {
-  background: var(--border);
-}
-.primary {
-  border-color: var(--accent);
-  background: var(--accent-subtle);
+  font: inherit;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 120ms cubic-bezier(0.2, 0, 0, 1);
 }
 .btn:hover {
+  background: var(--sunken);
+}
+.btn.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+.btn.primary:hover {
+  border-color: var(--accent-hover);
   background: var(--accent-hover);
 }
-.btn:active {
+.btn.primary:active {
   background: var(--accent-pressed);
 }
-/* WP-2: which computer the command is for (b11 §22 segmented control: recessed track, raised
-   choice, a check before the chosen word so colour is never the only sign). */
-.seg {
+.btn:disabled {
+  border-color: var(--border);
+  background: transparent;
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  margin: 12px 0 0;
-  padding: 4px;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+/* WP-2: the computer to install on, drawn as the app's choice bar (a check beside the chosen word,
+   so colour is never the only sign). */
+.seg {
+  display: flex;
+  gap: 2px;
+  margin: 12px 0;
+  padding: 2px;
   background: var(--sunken);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
 }
 .seg-option {
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   min-height: 44px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: var(--radius-sm);
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-xs);
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 14px;
   font-weight: 500;
   cursor: pointer;
   transition: background-color 120ms cubic-bezier(0.2, 0, 0, 1);
@@ -285,132 +270,190 @@ a.btn {
   color: var(--text);
 }
 .seg-option[aria-pressed='true'] {
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--border-strong);
+  border-color: var(--accent-text);
+  background: var(--accent-subtle);
+  color: var(--accent-text);
 }
 .seg-option[aria-pressed='true']::before {
-  content: '\2713\00a0';
+  content: '';
+  width: 5px;
+  height: 9px;
+  margin-top: -3px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
 }
-.preview {
-  display: block;
-  margin: 12px 0 0;
-  padding: 8px 12px;
-  background: var(--sunken);
+.card {
+  padding: 20px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  font-size: 13px;
-  line-height: 20px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-/* REL051-INV: the command, shown whole (the link inside it is already shortened), wrapping at any
-   character, never scrolling sideways. */
-.how .preview {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font-size: 14px;
-  color: var(--text);
+  border-radius: var(--radius-lg);
   background: var(--surface);
 }
-/* REL051-INV: the command card's three numbered steps. */
+/* REL051-INV: the numbered steps. */
 .how {
   list-style: none;
   counter-reset: how;
-  margin: 16px 0 0;
+  margin: 0;
   padding: 0;
 }
 .how > li {
   counter-increment: how;
   position: relative;
-  padding: 0 0 0 36px;
-  margin: 0 0 14px;
-  font-size: 15px;
-  line-height: 22px;
+  margin: 0 0 16px;
+  padding: 0 0 0 24px;
 }
 .how > li:last-child {
   margin-bottom: 0;
 }
 .how > li::before {
-  content: counter(how);
+  content: counter(how) '.';
   position: absolute;
   left: 0;
-  top: -1px;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--accent-fg);
-  font-size: 13px;
+  color: var(--muted);
   font-weight: 600;
-  line-height: 24px;
-  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
-.how .actions {
-  margin-top: 10px;
-}
-.btn.big {
-  min-width: 160px;
-  min-height: 48px;
-  font-size: 17px;
-}
-.note {
-  margin: 0 0 4px;
-  padding: 12px 16px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-}
-.mac-app {
-  margin: 16px 0 0;
-  padding: 12px 0 0;
-  border-top: 1px solid var(--border);
-}
-.mac-app span {
+.how span {
   display: block;
 }
-.mac-app .mac-links {
+.how .actions {
+  display: flex;
+  margin: 8px 0;
+}
+#way-download .how {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+#mac-app p:last-child,
+#win-app p:last-child {
+  margin: 0;
+}
+/* The command, whole (the link inside it is already shortened), wrapping at any character, never
+   scrolling sideways. */
+.preview {
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  background: var(--sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  line-height: 20px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* "Other ways": closed until the person opens it. */
+summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  min-height: 44px;
+  margin-top: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin: 0 2px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+}
+details[open] > summary::before {
+  transform: translateY(-2px) rotate(45deg);
+}
+.rows {
+  padding: 0 20px;
+}
+.way {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 16px;
+  align-items: start;
+  padding: 16px 0;
+}
+.way + .way {
+  border-top: 1px solid var(--border);
+}
+.way > * {
+  grid-column: 1;
+  margin: 0;
+}
+.way > .btn {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  min-width: 88px;
+}
+.way > .preview {
+  grid-column: 1 / -1;
+  margin-top: 8px;
+}
+/* "Copied" is on the button, so here it is only read out. A failure is shown, next to the bottom of
+   the window, wherever the button was. */
+#copy-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+#copy-status[data-state='failed']:not(:empty) {
+  position: sticky;
+  bottom: 16px;
+  width: auto;
+  height: auto;
+  margin-top: 12px;
+  padding: 12px 16px;
+  clip-path: none;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--raised);
+}
+.help {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  line-height: 18px;
+}
+.help h2 {
+  margin-bottom: 8px;
+  color: var(--text);
+  font-size: 16px;
+  line-height: 24px;
+  letter-spacing: -0.01em;
+}
+.help p {
+  margin: 0 0 8px;
+}
+.links {
   display: flex;
   flex-wrap: wrap;
   gap: 0 24px;
-}
-.mac-links a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  font-weight: 500;
-}
-.next {
-  margin: 16px 0 0;
-  font-weight: 500;
-}
-.links {
-  margin: 0 0 8px;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 24px;
 }
 .links a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  font-weight: 500;
-}
-.links a::after {
-  content: '\00a0\2197';
-}
-button:focus-visible,
-a:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
 }
 footer {
-  margin-top: 32px;
-  padding-top: 16px;
-  border-top: 1px solid var(--border);
+  margin-top: 16px;
+  font-size: 13px;
+  line-height: 18px;
+}
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 [hidden] {
   display: none !important;
@@ -419,21 +462,20 @@ footer {
   main {
     padding-top: 48px;
   }
-  h1 {
-    font-size: 40px;
-    line-height: 44px;
-    letter-spacing: -0.025em;
-  }
   .top {
     padding: 8px 24px;
   }
 }
 @media (max-width: 480px) {
-  .how .btn.big {
-    width: 100%;
+  .card {
+    padding: 16px;
   }
-  .how > li {
-    padding-left: 32px;
+  .rows {
+    padding: 0 16px;
+  }
+  .btn.primary,
+  .actions .btn {
+    width: 100%;
   }
 }
 @media (prefers-reduced-motion: reduce) {

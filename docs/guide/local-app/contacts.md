@@ -7,7 +7,7 @@ summary: The People page: your contacts across your IDs, archived people, two pe
 
 **People** lists the people your AI can message: *"The people your AI can message. You connect by invite, and only you and they can read what is sent."* Each row shows the name, **Last message … · connected …**, and **Check contact** (or **Contact checked**). The top line counts people and invites waiting. For how contacts work, see [Manage contacts](../everyday-use/contacts.md).
 
-<figure><img src="../../assets/screens/people-all-ids.webp" alt="People: Invite someone and Someone invited you? Paste link at the top, the All my IDs filter, Find a person, Sort by Recent or Most active, and 1 person. The row for Bo reads Last message just now, connected Nov 12, with Ana and Check contact. Archived (1) is collapsed below."><figcaption><p>People with the All my IDs filter, one person and the collapsed Archived group.</p></figcaption></figure>
+<figure><img src="../../assets/screens/people-all-ids.webp" alt="People: Invite someone and Have an invite link? at the top, the All my IDs filter, Find a person, Sort by Recent or Most active, and 1 person. The row for Bo reads Last message just now, connected Nov 12, with Ana and Check contact. Archived (1) is collapsed below."><figcaption><p>People with the All my IDs filter, one person and the collapsed Archived group.</p></figcaption></figure>
 
 <figure><img src="../../assets/screens/contact.webp" alt="Natasa's page: Not checked yet, Connected Nov 12, 2026, and the Contact check with They match, They don't match and Skip."><figcaption><p>A person's page. This screenshot is from 0.4.14; the page itself is unchanged in 0.5.0.</p></figcaption></figure>
 
@@ -41,7 +41,7 @@ A blocked person shows **Blocked**, also after you removed them. If you accept a
 Every **Invite someone** in the app (Home, Get started, Go to, this page) opens one Invite screen, with two ways in.
 
 - **Invite someone** shows your short link, ready to **Copy**, **Email** or **Share**, and a preview of what your friend sees. The link is under 80 characters. It is encrypted on your computer and kept as ciphertext on the encrypted drop until it is used, cancelled or expires (at most 7 days). If the drop can't be reached within 10 seconds, you get the long link instead. Older long links still work. Send it only to the person you mean: anyone with the link can connect once. Under the hood shows the long link and a QR code.
-- **Have an invite link? Paste it** accepts an invite someone sent you, with Touch ID, without making one of your own. When it works, both computers show **You and** their name **are connected** with the 12 digits to compare.
+- **Have an invite link?** accepts an invite someone sent you, with Touch ID, without making one of your own. When it works, both computers show **You and** their name **are connected** with the 12 digits to compare.
 
 ## Open invites
 

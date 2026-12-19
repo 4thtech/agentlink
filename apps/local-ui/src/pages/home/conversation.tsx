@@ -247,21 +247,18 @@ function Details({
   out,
   agent,
   name,
-  addProof,
 }: {
   readonly item: MessageItem;
   readonly out: boolean;
   readonly agent: string;
   readonly name: string;
-  /** PROOF-ADD-OWN-b: "None" leads to Add proof (own sent message without a proof). */
-  readonly addProof?: AddProofContext | undefined;
 }): ReactElement {
   const receipt = !out ? S.receiptTheirs : receiptWord(item, name);
   const relays = out ? relaysWord(item) : undefined;
   return (
-    <p className="hm-msg-meta hm-f al-text-code al-reveal">
+    <p className="hm-msg-meta al-text-caption al-reveal">
       <span>
-        {S.msgId} <span className="hm-v">{item.id}</span>
+        {S.msgId} <span className="hm-v al-text-code">{item.id}</span>
       </span>
       <span>{exactTime(item.at)}</span>
       <span>{sizeText(item.size)}</span>
@@ -277,12 +274,6 @@ function Details({
         <span className={item.proof ? 'hm-v is-proof' : 'hm-v'}>
           {item.proof ? S.proofYes : S.proofNo}
         </span>
-        {addProof !== undefined && ownProofable(item, out) ? (
-          <>
-            {' '}
-            <AddProofAction envelopeId={item.id} name={name} ctx={addProof} inDetails />
-          </>
-        ) : null}
       </span>
     </p>
   );
@@ -313,7 +304,17 @@ export function Conversation({
   attach,
   agree,
   addProof: addProofProp,
+  selecting = false,
+  onSelecting,
+  asking = false,
+  onAsking,
 }: {
+  /** RET-4: Select mode, started from the person's ⋯ menu (BETA-060-DESIGN). */
+  readonly selecting?: boolean;
+  readonly onSelecting?: ((on: boolean) => void) | undefined;
+  /** D-160: the sheet for new words to confirm is open (from the button below or the ⋯ menu). */
+  readonly asking?: boolean;
+  readonly onAsking?: ((on: boolean) => void) | undefined;
   /** PROOF-ADD-OWN-b: "Add proof" on your own sent messages (absent, or removed: none). */
   readonly addProof?: AddProofContext | undefined;
   /**
@@ -346,8 +347,6 @@ export function Conversation({
   readonly files?: FilesContext | undefined;
 }): ReactElement {
   const [loading, setLoading] = useState(false);
-  // RET-4: Select mode (checkboxes, then "Delete {n} messages").
-  const [selecting, setSelecting] = useState(false);
   const [recording, setRecording] = useState<ReadonlySet<string>>(() => new Set());
   const addProof = useMemo<AddProofContext | undefined>(
     () =>
@@ -368,10 +367,13 @@ export function Conversation({
       else next.add(id);
       return next;
     });
-  const stopSelecting = (): void => {
-    setSelecting(false);
-    setPicked(new Set());
-  };
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // The menu that started it is closed: go on at the first box.
+    if (selecting) list.current?.querySelector<HTMLElement>('.hs-pick')?.focus();
+    else setPicked(new Set());
+  }, [selecting]);
+  const stopSelecting = (): void => onSelecting?.(false);
   if (thread.state === 'loading') {
     return (
       <div className="hm-thread hm-c" role="status" aria-busy="true">
@@ -418,18 +420,25 @@ export function Conversation({
       .filter((e) => e.at >= cutoff)
       .map((event) => ({ at: event.at, row: undefined, event })),
   ].sort((a, b) => a.at - b.at);
+  const offersAsk = ({ item, out }: (typeof items)[number]): boolean =>
+    out &&
+    actions !== undefined &&
+    !(item.ask?.side === 'asker') &&
+    item.status === 'sent' &&
+    statementFits(item.text) &&
+    !asked.has(item.text);
   const more = thread.inbox.next !== undefined || thread.sent.next !== undefined;
   const ours = app === undefined || app === '' ? S.yourAgent : fmt(S.yourAi, { name: app });
   const composer = attach !== undefined && !removed;
   const body = (
-    <div className="hm-thread hm-c">
+    <div ref={list} className="hm-thread hm-c">
       {idSeed === undefined || agent === '' ? null : (
         <p className="hm-thread-id hm-f al-text-caption al-muted" data-thread-id="">
           <AgentIcon label={agent} seed={idSeed} />
           <span>{agent}</span>
         </p>
       )}
-      {onDelete === undefined || timeline.length === 0 ? null : selecting ? (
+      {onDelete === undefined || timeline.length === 0 || !selecting ? null : (
         <div className="hs-select-bar">
           <Button
             variant="danger"
@@ -445,12 +454,6 @@ export function Conversation({
           </Button>
           <Button variant="ghost" size="sm" onClick={stopSelecting}>
             {H.cancel}
-          </Button>
-        </div>
-      ) : (
-        <div className="hs-select-bar">
-          <Button variant="ghost" size="sm" onClick={() => setSelecting(true)}>
-            {H.select}
           </Button>
         </div>
       )}
@@ -492,7 +495,7 @@ export function Conversation({
                     </span>
                   </p>
                   {pro ? (
-                    <p className="hm-msg-meta hm-f al-text-code al-reveal">
+                    <p className="hm-msg-meta al-text-caption al-reveal">
                       <span>{exactTime(at)}</span>
                       <span>{event.kind}</span>
                     </p>
@@ -529,13 +532,7 @@ export function Conversation({
                 </li>
               );
             }
-            const canAsk =
-              out &&
-              myAsk === undefined &&
-              actions !== undefined &&
-              item.status === 'sent' &&
-              statementFits(item.text) &&
-              !asked.has(item.text);
+            const canAsk = offersAsk(row);
             return (
               <li
                 key={`${out ? 'o' : 'i'}-${item.id}`}
@@ -553,11 +550,24 @@ export function Conversation({
                     onChange={() => toggle(item.id)}
                   />
                 ) : null}
+                {/* Who and when, with what you can do with the message beside it (quiet: people.css). */}
+                <div className="hm-msg-head hm-msg-actions hm-f">
+                  <span className="hm-msg-who">
+                    {out ? ours : fmt(S.theirAi, { name })} · {shortTime(item.at)}
+                  </span>
+                  {item.text === '' ? null : <CopyText text={item.text} />}
+                  {removed ||
+                  addProof === undefined ||
+                  myAsk !== undefined ||
+                  !ownProofable(item, out) ? null : (
+                    <AddProofAction envelopeId={item.id} name={name} ctx={addProof} />
+                  )}
+                  {canAsk && actions !== undefined ? (
+                    <AskButton messageId={item.id} name={name} agree={actions} />
+                  ) : null}
+                </div>
                 {out ? (
                   <>
-                    <span className="hm-msg-who">
-                      {ours} · {shortTime(item.at)}
-                    </span>
                     {item.text === '' ? null : (
                       <div
                         className="hm-bubble al-optimistic"
@@ -573,17 +583,12 @@ export function Conversation({
                       myAsk.preparedBy === 'you' ? (
                         <OwnAsk statement={myAsk.untrusted.statement} />
                       ) : (
-                        <UntrustedContent from={ours} kind="offer">
-                          {myAsk.untrusted.statement}
-                        </UntrustedContent>
+                        <UntrustedContent yourAi>{myAsk.untrusted.statement}</UntrustedContent>
                       )
                     ) : null}
                   </>
                 ) : (
                   <>
-                    <span className="hm-msg-who">
-                      {fmt(S.theirAi, { name })} · {shortTime(item.at)}
-                    </span>
                     {item.text === '' ? null : (
                       <UntrustedContent from={name} kind="message">
                         {item.text}
@@ -594,20 +599,10 @@ export function Conversation({
                 {files === undefined ? null : (
                   <MessageFiles item={item} out={out} person={name} agent={agent} files={files} />
                 )}
-                <div className="hm-msg-actions hm-f">
+                <div className="hm-msg-state hm-f">
                   {out ? <Delivery item={item} name={name} removed={removed} /> : null}
                   <ReceivedAgain item={item} out={out} />
                   {item.proof && myAsk === undefined ? <MessageProof /> : null}
-                  {item.text === '' ? null : <CopyText text={item.text} />}
-                  {removed ||
-                  addProof === undefined ||
-                  myAsk !== undefined ||
-                  !ownProofable(item, out) ? null : (
-                    <AddProofAction envelopeId={item.id} name={name} ctx={addProof} />
-                  )}
-                  {canAsk && actions !== undefined ? (
-                    <AskButton messageId={item.id} name={name} agree={actions} />
-                  ) : null}
                 </div>
                 {myAsk === undefined ? null : (
                   <AskStatus
@@ -618,23 +613,25 @@ export function Conversation({
                     agree={actions}
                   />
                 )}
-                {pro ? (
-                  <Details
-                    item={item}
-                    out={out}
-                    agent={agent}
-                    name={name}
-                    addProof={removed ? undefined : addProof}
-                  />
-                ) : null}
+                {pro ? <Details item={item} out={out} agent={agent} name={name} /> : null}
               </li>
             );
           })}
         </ol>
       )}
-      {actions === undefined ? null : <ComposerAsk name={name} agree={actions} />}
-      <p className="hm-note al-text-body-sm">{fmt(S.encrypted, { name })}</p>
-      <p className="hm-note al-text-body-sm">{composer ? S.attachHint : S.replyHint}</p>
+      {actions === undefined ? null : (
+        <ComposerAsk
+          name={name}
+          agree={actions}
+          open={asking}
+          button={!items.some(offersAsk)}
+          onOpen={() => onAsking?.(true)}
+          onClose={() => onAsking?.(false)}
+        />
+      )}
+      <p className="hm-note al-text-caption">
+        {composer ? S.attachHint : S.replyHint} {fmt(S.encrypted, { name })}
+      </p>
     </div>
   );
   if (!composer || attach === undefined) return body;

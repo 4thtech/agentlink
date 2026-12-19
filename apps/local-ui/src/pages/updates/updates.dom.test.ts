@@ -71,30 +71,28 @@ describe('Settings > Updates', () => {
     expect(host.querySelector('a')).toBeNull();
   });
 
-  it('a newer version: "is ready", Download update to the exact file, and the steps', async () => {
+  // BETA-060-BUGS: the desktop app never offers a browser download as its update. A copy the shell
+  // can't update where it is open says what to do.
+  it('a Mac copy that can’t update where it is open: move it to Applications, the file only as a quiet link', async () => {
     await mount(() => Promise.resolve(ok(AVAILABLE)));
-    expect(text()).toContain('AgentLink 0.5.2 is ready');
-    const link = [...host.querySelectorAll('a')].find((a) => a.textContent === 'Download update');
-    expect(link?.getAttribute('href')).toBe(DMG);
-    expect(link?.getAttribute('target')).toBe('_blank');
-    expect(link?.getAttribute('rel')).toBe('noopener noreferrer');
-    expect(text()).toContain('Open the file you downloaded.');
-    expect(text()).toContain(
-      'Quit AgentLink: click its icon in the menu bar and choose Quit AgentLink.',
-    );
-    expect(text()).toContain('Drag AgentLink to the Applications folder and choose Replace.');
-    expect(host.querySelectorAll('ol li')).toHaveLength(4);
-    expect(text()).toContain('Open AgentLink again.');
+    expect(text()).toContain('AgentLink 0.5.2 is available');
+    expect(text()).toContain('Move AgentLink to Applications, then open it again.');
+    expect(host.querySelector('a.al-btn')).toBeNull();
+    const link = host.querySelector(`a[href="${DMG}"]`);
+    expect(link?.closest('details')?.open).toBe(false);
+    expect(button('Update now')).toBeUndefined();
     expect(text()).toContain('Your IDs, people and messages stay as they are.');
   });
 
   // WIN-DESK-2: the Windows app links the exact setup.exe and says how to get past SmartScreen.
-  it('the Windows setup file gets the Windows steps', async () => {
+  it('a Windows copy that can’t update itself: why, and the setup file as a quiet link', async () => {
     const exe =
       'https://github.com/4thtech/agentlink/releases/download/v0.5.2/AgentLink-0.5.2-win-x64-setup.exe';
     await mount(() => Promise.resolve(ok({ ...AVAILABLE, download: exe })));
-    const link = [...host.querySelectorAll('a')].find((a) => a.textContent === 'Download update');
-    expect(link?.getAttribute('href')).toBe(exe);
+    const link = host.querySelector(`a[href="${exe}"]`);
+    expect(link).not.toBeNull();
+    expect(link?.className).not.toContain('al-btn');
+    expect(text()).toContain('couldn’t update itself');
     expect(text()).toContain('Quit AgentLink: right-click its icon near the clock');
     expect(text()).toContain('More info');
     expect(text()).toContain('Run anyway');
@@ -146,7 +144,7 @@ describe('Settings > Updates', () => {
       button('Check for updates')?.click();
     });
     await settle();
-    expect(text()).toContain('AgentLink 0.5.2 is ready');
+    expect(text()).toContain('AgentLink 0.5.2 is available');
   });
 
   it.each([

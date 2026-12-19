@@ -52,8 +52,8 @@ describe('evaluateFragment: a short link', () => {
     expect(init?.body).toBeUndefined();
     expect(init?.headers).toBeUndefined();
     if (view.kind !== 'ready') return;
-    expect(view.inviter.name).toBe(BASE_INVITE.name);
-    expect(view.inviter.expiresAt).toBe(BASE_EXPIRES_AT);
+    expect(view.inviter?.name).toBe(BASE_INVITE.name);
+    expect(view.inviter?.expiresAt).toBe(BASE_EXPIRES_AT);
   });
 
   it('sends only the 22-character lookupId: never the key, the link or the invite', async () => {
@@ -255,10 +255,11 @@ describe('evaluateFragment: long links are unchanged', () => {
 
 describe('the copy for the new states (11 §5)', () => {
   it('has the exact words', () => {
-    expect(strings.states.unavailable).toBe(
-      'This invite is no longer available. It may have expired, been used or been cancelled. Ask the person who sent it for a new one.',
+    const { unavailable, unreachable } = strings.states;
+    expect(`${unavailable.title} ${unavailable.next}`).toBe(
+      'This link was already used or has expired. Each link connects once. Ask for a new one.',
     );
-    expect(strings.states.unreachable).toBe(
+    expect(`${unreachable.title} ${unreachable.next}`).toBe(
       "Couldn't get the invite right now. Check your connection, then try again.",
     );
     expect(strings.retry).toBe('Try again');

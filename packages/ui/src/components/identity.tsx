@@ -33,20 +33,29 @@ const STATUS: Readonly<Record<Status, readonly [tone: Tone, icon: string, word: 
   offline: ['neutral', 'wifi-off', 'Offline'],
 };
 
-export interface StatusChipProps {
-  status: Status;
+interface StatusChipCommon {
   detail?: string;
-  children?: ReactNode;
   className?: string;
 }
 
-/** Icon plus uppercase mono word for a message, proof or agent status. */
-export function StatusChip({ status, detail, children, className }: StatusChipProps): ReactElement {
-  const [tone, icon, word] = STATUS[status] ?? STATUS.sent;
+/** A known status (its own word, icon and tone), or a tone with the page's own words. */
+export type StatusChipProps = StatusChipCommon &
+  (
+    | { status: Status; tone?: undefined; icon?: undefined; children?: ReactNode }
+    | { tone: Tone; status?: undefined; icon?: string; children: ReactNode }
+  );
+
+/** A status: a solid chip with a word, never colour alone and never a button. */
+export function StatusChip(props: StatusChipProps): ReactElement {
+  const { detail, children, className } = props;
+  const [tone, icon, word] =
+    props.status === undefined
+      ? ([props.tone, props.icon, ''] as const)
+      : (STATUS[props.status] ?? STATUS.sent);
   return (
     <span className={cx('al-chip', `al-tone-${tone}`, className)}>
-      <Icon name={icon} size={12} strokeWidth={2.25} />
-      <span className="al-text-label">{children ?? word}</span>
+      {icon === undefined ? null : <Icon name={icon} size={12} strokeWidth={2.25} />}
+      <span className="al-chip-word al-text-caption">{children ?? word}</span>
       {detail === undefined ? null : (
         <span className="al-chip-detail al-text-body-sm">{detail}</span>
       )}

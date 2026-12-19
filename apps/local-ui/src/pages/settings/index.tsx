@@ -5,7 +5,15 @@
 // value, and nothing private (key, address, path of this computer) shows. The footer's version is
 // the running package's, from the health read.
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactElement } from 'react';
-import { PageNotice } from '@4thtech-io/ui';
+import {
+  ButtonLink,
+  Card,
+  PageHeader,
+  PageNotice,
+  SettingRow,
+  StatusChip,
+  type Tone as ChipTone,
+} from '@4thtech-io/ui';
 import { getLive, subscribeLive } from '../../api/live.js';
 import { createApiClient, type ApiResult } from '../../api/client.js';
 import { ShellIcon } from '../../layout/shell-icons.js';
@@ -62,7 +70,8 @@ export function lineFor(
       const b = s?.backup;
       if (b === undefined) return { line: S.backup.fallback };
       if (b.kind === 'none') {
-        return { line: S.backup.none, state: S.backup.notBackedUp, tone: 'warn' };
+        // The notice on top says what it means; the row says only where it stands.
+        return { line: S.backup.fallback, state: S.backup.notBackedUp, tone: 'warn' };
       }
       if (b.unfinished === true) {
         return {
@@ -131,27 +140,30 @@ export function lineFor(
   }
 }
 
+/** A state that is good or needs the owner is a chip; a plain fact is plain words (DESIGN.md). */
+const CHIP: Readonly<Record<Exclude<Tone, 'plain'>, ChipTone>> = {
+  good: 'success',
+  warn: 'warning',
+};
+
 function Row(props: {
   readonly path: string;
   readonly title: string;
   readonly line: Line;
-  readonly tile?: Tone;
 }): ReactElement {
-  const { tile } = props;
+  const { state, tone = 'plain', line } = props.line;
   return (
-    <a className="set-row" href={props.path}>
-      <span className={`set-row-ic${tile === undefined ? '' : ` is-${tile}`}`} aria-hidden="true">
-        <PageIcon path={props.path} />
-      </span>
-      <span className="set-row-text">
-        <span className="set-row-title">{props.title}</span>
-        {props.line.line === '' ? null : <span className="set-row-line">{props.line.line}</span>}
-      </span>
-      {props.line.state === undefined ? null : (
-        <span className={`set-state is-${props.line.tone ?? 'plain'}`}>{props.line.state}</span>
-      )}
-      <ShellIcon name="chev-r" size={18} className="set-chev" />
-    </a>
+    <SettingRow
+      href={props.path}
+      title={props.title}
+      description={line}
+      icon={<PageIcon path={props.path} />}
+      {...(state === undefined
+        ? {}
+        : {
+            status: tone === 'plain' ? state : <StatusChip tone={CHIP[tone]}>{state}</StatusChip>,
+          })}
+    />
   );
 }
 
@@ -167,9 +179,9 @@ function KitCard(props: {
       icon="life-buoy"
       title={props.title}
       actions={
-        <a className="al-btn al-btn-primary" href="/settings/backup">
+        <ButtonLink variant="primary" href="/settings/backup">
           {props.action}
-        </a>
+        </ButtonLink>
       }
     >
       <p>{props.line}</p>
@@ -246,55 +258,45 @@ export function SettingsPage({
   const kitNeedsOwner = kit !== undefined && (kit.kind === 'none' || kit.stale);
   return (
     <div className="set-page">
-      <div className="set-head">
-        <h1 className="al-text-title-1">{S.title}</h1>
-        <label className="set-search">
-          <ShellIcon name="search" size={16} />
-          <input
-            type="search"
-            value={query}
-            placeholder={S.search.label}
-            aria-label={S.search.label}
-            autoComplete="off"
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape' && query !== '') {
-                e.preventDefault();
-                setQuery('');
-              }
-            }}
-          />
-        </label>
-      </div>
+      <PageHeader
+        title={S.title}
+        actions={
+          <label className="al-input-wrap set-search">
+            <span className="al-input-prefix">
+              <ShellIcon name="search" size={16} />
+            </span>
+            <input
+              type="search"
+              className="al-input"
+              value={query}
+              placeholder={S.search.label}
+              aria-label={S.search.label}
+              autoComplete="off"
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape' && query !== '') {
+                  e.preventDefault();
+                  setQuery('');
+                }
+              }}
+            />
+          </label>
+        }
+      />
       {kitNeedsOwner ? (
         <KitNotice state={state} />
       ) : owner === undefined || state?.nativeOn === true ? null : (
         <OwnerPanel owner={owner} canPasskey={passkeys} />
       )}
       {shown.map((g) => (
-        <section key={g.id} className="set-group" aria-labelledby={`set-g-${g.id}`}>
-          <h2 id={`set-g-${g.id}`} className="set-group-title al-text-label">
-            {S.groups[g.id]}
-          </h2>
-          <div className="set-list">
-            {g.rows.map((r) => (
-              <Row
-                key={r.path}
-                path={r.path}
-                title={r.title}
-                line={r.line}
-                {...(r.path === '/settings/backup' || r.path === '/settings/touch-id'
-                  ? r.line.tone === undefined
-                    ? {}
-                    : { tile: r.line.tone }
-                  : {})}
-              />
-            ))}
-          </div>
-        </section>
+        <Card key={g.id} title={S.groups[g.id]} rows>
+          {g.rows.map((r) => (
+            <Row key={r.path} path={r.path} title={r.title} line={r.line} />
+          ))}
+        </Card>
       ))}
       {shown.length === 0 ? (
-        <p className="set-empty" role="status">
+        <p className="set-empty al-text-body al-muted" role="status">
           {S.search.empty}
         </p>
       ) : null}

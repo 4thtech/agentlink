@@ -89,9 +89,12 @@ export type RefusalCode =
   | 'wrong_host'
   | 'size_mismatch'
   | 'hash_mismatch'
-  | 'download_failed';
+  | 'download_failed'
+  /** BETA-060-BUGS: the release has no update document for this app's key (HTTP 404). */
+  | 'not_published';
 
 const MESSAGES: Readonly<Record<RefusalCode, string>> = Object.freeze({
+  not_published: 'there is no update document for this app',
   root_not_pinned: 'updates are not set up in this build (no pinned update key)',
   oversize: 'the update document is too large',
   malformed: 'the update document is not in the expected form',

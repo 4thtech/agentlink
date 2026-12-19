@@ -10,6 +10,7 @@
 // a token or a path.
 import {
   Banner,
+  Card,
   Button,
   CountBadge,
   EmptyState,
@@ -19,7 +20,6 @@ import {
   Segmented,
   Skeleton,
   StatusChip,
-  Surface,
   SuccessMoment,
   UntrustedContent,
   useRowPresence,
@@ -294,14 +294,14 @@ function FeedFrame<T extends { readonly id: string; readonly at: number }>({
   empty,
   row,
   note,
-  card = false,
+  label,
 }: {
   readonly feed: ReturnType<typeof useFeed<T>>;
   readonly empty: { readonly title: string; readonly hint: string; readonly icon: string };
   readonly row: (item: T, arrived: boolean) => ReactElement;
   readonly note?: ReactElement;
-  /** The list sits on a raised card (Received: where files land). */
-  readonly card?: boolean;
+  /** The list's name, for its card. */
+  readonly label: string;
 }): ReactElement {
   const { state } = feed;
   const inviteFirst = useInviteFirst();
@@ -339,17 +339,11 @@ function FeedFrame<T extends { readonly id: string; readonly at: number }>({
         <Banner tone="warning">{asOf(CLOCK.format(new Date(state.staleAt)))}</Banner>
       )}
       {note}
-      {card ? (
-        <Surface level={2} className="fl-card">
-          <ul className="fl-list">
-            {state.items.map((item) => row(item, state.arrived.includes(item.id)))}
-          </ul>
-        </Surface>
-      ) : (
+      <Card label={label} rows>
         <ul className="fl-list">
           {state.items.map((item) => row(item, state.arrived.includes(item.id)))}
         </ul>
-      )}
+      </Card>
       {state.next === null ? null : (
         <div className="fl-actions">
           <Button disabled={state.more} onClick={feed.more}>
@@ -361,12 +355,12 @@ function FeedFrame<T extends { readonly id: string; readonly at: number }>({
   );
 }
 
-/** A name another party chose: plain text, wrapped, in the recessed well (I-5). */
+/** Your own file's name: plain text, wrapped. A contact's file name is only ever UntrustedContent. */
 function Name({ children }: { readonly children: string }): ReactElement {
   return (
-    <code className="fl-name al-text-code">
+    <span className="fl-name al-text-body">
       <bdi>{children}</bdi>
-    </code>
+    </span>
   );
 }
 
@@ -392,19 +386,23 @@ function UntrustedNote(): ReactElement | null {
   const [hidden, setHidden] = useState(noteSeen);
   if (hidden) return null;
   return (
-    <div className="fl-note">
-      <Banner tone="info">{IO.untrustedNote}</Banner>
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={() => {
-          markNoteSeen();
-          setHidden(true);
-        }}
-      >
-        {IO.gotIt}
-      </Button>
-    </div>
+    <Banner
+      tone="info"
+      action={
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            markNoteSeen();
+            setHidden(true);
+          }}
+        >
+          {IO.gotIt}
+        </Button>
+      }
+    >
+      {IO.untrustedNote}
+    </Banner>
   );
 }
 
@@ -471,7 +469,7 @@ function ShowInFinder({
   );
 }
 
-/** A list row on Surface 1; a row that just arrived enters with the shared entrance. */
+/** A list row inside the one card; a row that just arrived enters with the shared entrance. */
 function Row({
   arrived,
   children,
@@ -483,9 +481,7 @@ function Row({
   return (
     <li ref={presence.ref} className="fl-row-li">
       {presence.highlight}
-      <Surface level={1} className="fl-item">
-        {children}
-      </Surface>
+      <div className="fl-item">{children}</div>
     </li>
   );
 }
@@ -520,7 +516,7 @@ function ReceivedRow({
           drawn at step 0 that animated for ever. */}
       {item.state === 'saved' && item.savedName !== null ? (
         <p className="fl-state al-text-body-sm">
-          {IO.savedAs} <Name>{item.savedName}</Name>
+          {IO.savedAs} <UntrustedContent from={item.from} fileName={item.savedName} compact />
           <span className="al-text-caption al-muted"> {IO.mayHaveMoved}</span>
         </p>
       ) : null}
@@ -667,7 +663,7 @@ export function ReceivedPanel({
     <>
       <FeedFrame
         feed={feed}
-        card
+        label={IO.tabReceived}
         empty={{ title: IO.receivedEmptyTitle, hint: IO.receivedEmptyHint, icon: 'inbox' }}
         note={<UntrustedNote />}
         row={(item, arrived) => (
@@ -715,6 +711,7 @@ export function SentPanel({
     <>
       <FeedFrame
         feed={feed}
+        label={IO.tabSent}
         empty={{ title: IO.sentEmptyTitle, hint: IO.sentEmptyHint, icon: 'arrow-right' }}
         row={(item) => <SentRow key={item.id} item={item} moving={moving?.get(item.id)} />}
       />

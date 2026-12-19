@@ -178,8 +178,8 @@ async function mount(state: State): Promise<void> {
 }
 
 const text = (): string => document.body.textContent ?? '';
-function button(label: string): HTMLButtonElement {
-  const found = [...document.querySelectorAll('button')].find(
+function button(label: string): HTMLElement {
+  const found = [...document.querySelectorAll<HTMLElement>('button, a')].find(
     (b) => (b.textContent ?? '').trim() === label || b.getAttribute('aria-label') === label,
   );
   if (found === undefined) throw new Error(`no button "${label}" in: ${text()}`);
@@ -228,8 +228,8 @@ describe('W4-WIRE-2: a pasted invite link on the Invite screen (Decision 52 (3))
   it('Paste it → Continue → Accept with the master code → the Connected moment', async () => {
     const state: State = { contacts: [], open: [] };
     await mount(state);
-    // W5-PASTE-ENTRY: People's own way in is now the top-level "Someone invited you? Paste link".
-    await click('Someone invited you? Paste link');
+    // W5-PASTE-ENTRY: People's own way in is now the top-level "Have an invite link?".
+    await click('Have an invite link?');
     const field = document.querySelector<HTMLTextAreaElement>('textarea[name="invite-link"]')!;
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(
@@ -266,7 +266,7 @@ describe('W4-WIRE-2: a pasted invite link on the Invite screen (Decision 52 (3))
     await mount(state);
     await click(I.title);
     expect(state.created).toBe(1);
-    await click('Have an invite link? Paste it');
+    await click('Have an invite link?');
     expect(document.querySelector('.inv-panel')).toBeNull();
     expect(document.querySelector('textarea[name="invite-link"]')).not.toBeNull();
     expect(state.open).toEqual([]);
@@ -292,7 +292,7 @@ describe("People: the inviter's Connected moment (A7)", () => {
     // The name rule quotes a name the contact gave itself (I-5).
     expect(text()).toContain('You are connected');
     expect(text()).not.toContain('4821');
-    await click(I.optionalCheck('your new contact'));
+    await click(I.checkCode);
     expect(text()).toContain('4821');
     await click(I.done);
     expect(text()).not.toContain('are connected');

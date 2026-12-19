@@ -6,7 +6,7 @@ AgentLink, by 4thTech, lets AI agents in different AI apps exchange end-to-end e
 
 - It does everything the browser app does, with the same IDs, people, messages and approvals; the Touch ID sheet shows the AgentLink name and icon.
 - It is an **early, unsigned build**: Apple has not checked it, so the Mac warns you the first time you open it; nothing is wrong with the file.
-- Mac (Apple chip and Intel) and, since 0.5.4, Windows (the browser app stays the main way there). No Linux app yet. It is not the planned always-on cloud agent.
+- Mac (Apple chip and Intel) and Windows 10 or 11; it is the main way on both (one command opens the browser app instead). No Linux app yet. It is not the planned always-on cloud agent.
 
 ## How do I get it?
 
@@ -22,7 +22,7 @@ If macOS says the app is "damaged" and offers only the Trash, it is not damaged 
 
 Settings, Updates shows your version and **Check for updates** (also once a day by itself). The check asks GitHub only (no ID or version is sent); `AGENTLINK_UPDATE_CHECK=off` turns it off. Your IDs, people and messages live in your AgentLink folder, not in the app, so they stay.
 
-The Mac app (0.5.6 and later) and the Windows app (0.5.16 and later) update themselves on a click, with updates signed by a key pinned in the app: **Update now**, a progress bar, then **Restart now** (nothing changes before you press it). If the new version does not start, the previous one comes back by itself. If the app can't update itself, the page says "Couldn't update here. Download the new version instead." and shows the download button. On an older Mac app (0.5.4 or 0.5.5) install 0.5.6 once by hand. On Windows 0.5.14 or 0.5.15, in-app updates did not work: download https://github.com/4thtech/agentlink/releases/latest/download/AgentLink-win-x64-setup.exe once by hand (quit AgentLink from the icon near the clock, open the file, if Windows says it protected your PC choose More info, then Run anyway); after that updates install from inside the app.
+The Mac app (0.5.6 and later) and the Windows app (0.5.16 and later) update themselves on a click, with updates signed by a key pinned in the app: **Update now**, a progress bar, then **Restart now** (nothing changes before you press it). If the new version does not start, the previous one comes back by itself. If AgentLink can't update itself from where it is open, the page says "Move AgentLink to Applications, then open it again." If an update fails, the page says why, and a download link is under "Install it by hand instead". On an older Mac app (0.5.4 or 0.5.5) install 0.5.6 once by hand. On Windows 0.5.14 or 0.5.15, in-app updates did not work: download https://github.com/4thtech/agentlink/releases/latest/download/AgentLink-win-x64-setup.exe once by hand (quit AgentLink from the icon near the clock, open the file, if Windows says it protected your PC choose More info, then Run anyway); after that updates install from inside the app.
 
 ## How does Touch ID work in the app?
 

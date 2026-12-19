@@ -85,10 +85,9 @@ describe('the pages', () => {
         expect(html).not.toMatch(/javascript:/i);
         // WP-2, REL051-INV: the only outside URLs are the two help links to 4thTech Docs (the
         // build constants of config.ts), each a plain link in a new tab with no referrer. The Mac
-        // app's links have no href in the HTML (its release switch is off). WP-D9: the two app
-        // links of the command card are in the file only as empty, hidden placeholders with no
-        // address and no text; only a build with the desktop app links flag on (src/flags.ts)
-        // fills and shows them. WIN-DESK-2: the Windows app's link (#win-app-link) is in the file
+        // app's links have no href in the HTML. WP-D9, BETA-060-DEEPLINK: the two app links are in
+        // the file only as empty placeholders in hidden blocks, with no address and no text; the
+        // script fills them for a checked invite. WIN-DESK-2: the Windows app's link (#win-app-link) is in the file
         // with no href too, inside the hidden #win-app block; the script fills it only on Windows.
         expect([...html.matchAll(/https?:\/\/[^\s"'<>]*/gi)].map((m) => m[0])).toEqual([
           DOCS_LINKS.guide,
@@ -97,25 +96,36 @@ describe('the pages', () => {
         const anchors = [...html.matchAll(/<a\b[^>]*>/gi)].map((m) => m[0]);
         expect(anchors).toHaveLength(7);
         expect(anchors.filter((a) => /id="win-app-link"/.test(a))).toEqual([
-          '<a id="win-app-link" target="_blank" rel="noopener noreferrer">',
+          '<a id="win-app-link" class="btn" target="_blank" rel="noopener noreferrer">',
         ]);
-        expect(html).toMatch(/<p id="win-app" class="mac-app small" hidden>/);
+        expect(html).toMatch(/<div id="win-app" hidden>/);
         const appAnchors = [
-          '<a id="open-app" class="btn secondary">',
-          '<a id="get-app" class="btn secondary" rel="noopener noreferrer">',
+          '<a id="open-app" class="btn primary">',
+          '<a id="open-installed" class="btn">',
         ];
-        expect(anchors.filter((a) => /id="(open|get)-app"/.test(a))).toEqual(appAnchors);
+        expect(anchors.filter((a) => /id="open-(app|installed)"/.test(a))).toEqual(appAnchors);
         for (const a of anchors.filter((x) => !appAnchors.includes(x))) {
           expect(a).toMatch(/\btarget="_blank"/);
           expect(a).toMatch(/\brel="noopener noreferrer"/);
         }
         expect(anchors.filter((a) => /\bhref=/.test(a))).toHaveLength(2);
         expect(html).toMatch(
-          /<p id="app-links" class="actions" hidden>\s*<a id="open-app" class="btn secondary"><\/a>\s*<a id="get-app" class="btn secondary" rel="noopener noreferrer"><\/a>\s*<\/p>/,
+          /<div id="way-app" hidden>\s*<p><a id="open-app" class="btn primary"><\/a><\/p>\s*<p id="app-help" class="muted"><\/p>\s*<\/div>/,
         );
-        const command = /<article id="way-command"[\s\S]*?<\/article>/.exec(html)?.[0] ?? '';
-        expect(command).toContain('id="app-links"');
-        expect(html).not.toMatch(/agentlink:\/\/|Open in the AgentLink app|Get the app/);
+        expect(html).toMatch(
+          /<span id="installed" class="actions" hidden\s*><a id="open-installed" class="btn"><\/a\s*><\/span>/,
+        );
+        // BETA-060-INVITE-PAGE: the app first, then this computer's install, then the other ways,
+        // in one section that starts closed.
+        const at = ['way-app', 'install', 'way-download', 'way-command', 'more', 'way-link'].map(
+          (id) => html.indexOf(`id="${id}"`),
+        );
+        expect(at).not.toContain(-1);
+        expect(at).toEqual([...at].sort((a, b) => a - b));
+        expect([...html.matchAll(/<details\b[^>]*>/gi)].map((m) => m[0])).toEqual([
+          '<details id="more">',
+        ]);
+        expect(html).not.toMatch(/agentlink:\/\/|Open in AgentLink|Open my invite/);
         // One first-party style file (CSP style-src 'self') and the site's own favicon (F33).
         const links = [...html.matchAll(/<link\b[^>]*>/gi)].map((m) => m[0]);
         expect(links).toEqual([
@@ -139,35 +149,54 @@ describe('the pages', () => {
           'retry',
           'inviter',
           'invite-heading',
-          'inviter-name',
+          'inviter-facts',
           'inviter-label',
-          'inviter-fingerprint',
           'inviter-expiry',
+          'state-title',
+          'state-next',
           'step',
-          'step-heading',
-          'way-ai',
-          'way-command',
-          'way-link',
-          'step-text',
-          'step-help',
+          'way-app',
+          'app-help',
+          'open-app',
+          'way-phone',
+          'copy-phone',
+          'install',
+          'install-heading',
+          'install-help',
           'os-mac',
           'os-windows',
           'os-linux',
-          'os-node',
-          'open-help',
-          'phone-note',
+          'way-download',
           'mac-app',
           'mac-app-arm64',
           'mac-app-x64',
-          'help-again',
-          'link-text',
-          'copy-ai',
+          'win-app',
+          'win-app-link',
+          'install-step',
+          'first-open',
+          'installed',
+          'installed-help',
+          'open-installed',
+          'way-command',
+          'step-text',
+          'open-help',
+          'step-help',
           'copy',
+          'more',
+          'way-link',
           'copy-link',
-          'app-links',
-          'open-app',
-          'get-app',
-          'next',
+          'way-terminal',
+          'terminal-text',
+          'copy-terminal',
+          'way-node',
+          'node-text',
+          'copy-node',
+          'way-ai',
+          'copy-ai',
+          'copy-status',
+          'help-privacy',
+          'help-unchecked',
+          'help-again',
         ]) {
           expect(html, id).toMatch(new RegExp(`id="${id}"`));
         }
@@ -177,7 +206,6 @@ describe('the pages', () => {
         expect(step).not.toBe('');
         expect(inviter).not.toContain('step-text');
         expect(step).not.toContain('inviter-');
-        expect(step).not.toContain('id="next"');
         // Sections are siblings, never nested.
         expect(html.indexOf(step)).toBeGreaterThan(html.indexOf(inviter) + inviter.length - 1);
       });
@@ -185,7 +213,8 @@ describe('the pages', () => {
       it('starts with the invite parts hidden', () => {
         expect(html).toMatch(/<section id="inviter" hidden/);
         expect(html).toMatch(/<section id="step" hidden/);
-        expect(html).toMatch(/<p id="next"[^>]* hidden/);
+        expect(html).toMatch(/<div id="install" hidden/);
+        expect(html).toMatch(/<p id="help-privacy" hidden/);
       });
     });
   }

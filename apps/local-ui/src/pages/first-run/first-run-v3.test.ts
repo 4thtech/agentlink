@@ -370,7 +370,9 @@ describe('W4-WIZARD (was U3-g name and protect): step 2', () => {
     await settle();
     await click(PICK_STEP.next('Claude Code'), false);
     await settle();
-    expect(text()).toContain('Home base');
+    expect(host.querySelector<HTMLInputElement>('input[name="agent-name"]')?.value).toBe(
+      'Home base',
+    );
   });
 
   it('refuses more than 32 code points before asking the server', async () => {

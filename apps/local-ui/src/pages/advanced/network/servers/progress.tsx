@@ -20,7 +20,7 @@ export function ProgressCard({
   const plain = working || p.total === 0;
   return (
     <section
-      className="nw-card"
+      className="al-group-card nw"
       aria-label={S.changedTitle}
       data-servers-progress={working ? 'working' : 'done'}
     >

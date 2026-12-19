@@ -8,7 +8,7 @@ PR-sized task cards for AgentLink (OCC v2), derived from `specs/10-build-plan.md
 - **Card counts are not committed.** Read them with `node tools/docs-status/index.mjs --counts` (`repo-reference.md`); no PR edits a count.
 - **No assignees here.** Who works on what, and live status, is on the `sync` branch board (`board.md`). This file never names an assignee.
 
-Contents: §1 How to read a card · §2 M0 Foundations (incl. legacy OPS-L items and the D-25 continuous-delivery group) · §3 M1 Local beta on testnets (phases M1a and M1b; incl. owner design drops D1–D3) · §4 M2 Owner console, desktop apps, self-host, design · §5 M3 Mainnet beta · §6 M4/M5 epics · §7 Dependency overview · §8 Spec gaps and inconsistencies · §9 Owner actions
+Contents: §1 How to read a card · §2 M0 Foundations (incl. legacy OPS-L items and the D-25 continuous-delivery group) · §3 M1 Local beta on testnets (phases M1a and M1b; incl. owner design drops D1–D3) · §4 M2 Owner console, desktop apps, self-host, design · §5 M3 Mainnet · §6 M4/M5 epics · §7 Dependency overview · §8 Spec gaps and inconsistencies · §9 Owner actions
 
 ---
 
@@ -8388,7 +8388,7 @@ Cards from the UX-v2 onboarding plan after the owner's two-computer test of 2026
 - **Depends on:** UX1113 (#802), the 0.5.0 version PR (#803)
 - **Spec:** D-147, 11 §5
 - **Scope:**
-  - README Status and Roadmap, the guide (Your IDs and your people, My IDs, People, Settings, Backup & restore, Touch ID & master code, Rules, Activity, help), knowledge and llms.txt for 0.5.0, each fact checked against the released strings; the cloud agent becomes 0.6.0 in the public docs.
+  - README Status and Roadmap, the guide (Your IDs and your people, My IDs, People, Settings, Backup & restore, Touch ID & master code, Rules, Activity, help), knowledge and llms.txt for 0.5.0, each fact checked against the released strings; the cloud agent becomes 0.6.0 in the public docs (since 11 Dec 2026: 0.7.0; 0.6.0 is the first beta).
   - RB-21: owner test builds on the e2e harness (keychain stand-in file, in-memory relay), not a bare temp HOME; MAINTAINING.md: the wiki PR verifier and merge.
 - **Acceptance:**
   - `pnpm lint` (docs preflight, docs-status check) and the docs tests green; no page claims an unreleased feature.
@@ -8691,7 +8691,7 @@ Goal (10 M2): owner console, signed desktop apps for macOS, Windows and Linux (D
 
 ### Cloud agent template (`apps/cloud-agent`)
 
-**0.5.0 slice (D-131; D-131 says 0.4.0, renumbered to 0.5.0 by the owner on 27 Oct).** The cloud agent ships first, as 0.5.0, for Claude on the web and in the Claude iOS and Android apps; ChatGPT web follows later. Two chains meet at M2-3c: **M2-3t → M2-3t-w → M2-3a → M2-3b → M2-3c** and **CLOUD-SPEC → M2-3f-1 → M2-3c**; then **M2-3c → M2-3d → M2-3e → AUDIT-CLOUD → release 0.5.0**. Fable audits: M2-3a, M2-3f-1, M2-3f-2, M2-3c, M2-3d and AUDIT-CLOUD, plus M2-3i for `cloud update` (keys, owner presence, OAuth and the D-131 (11) crypto exception); Opus review for the others. The console chain (M2-2*) is not on this path.
+**Amended 11 Dec 2026 (owner): 0.6.0 is the first beta and the cloud agent ships as 0.7.0; the text below is the earlier plan.** **0.5.0 slice (D-131; D-131 says 0.4.0, renumbered to 0.5.0 by the owner on 27 Oct).** The cloud agent ships first, as 0.5.0, for Claude on the web and in the Claude iOS and Android apps; ChatGPT web follows later. Two chains meet at M2-3c: **M2-3t → M2-3t-w → M2-3a → M2-3b → M2-3c** and **CLOUD-SPEC → M2-3f-1 → M2-3c**; then **M2-3c → M2-3d → M2-3e → AUDIT-CLOUD → release 0.5.0**. Fable audits: M2-3a, M2-3f-1, M2-3f-2, M2-3c, M2-3d and AUDIT-CLOUD, plus M2-3i for `cloud update` (keys, owner presence, OAuth and the D-131 (11) crypto exception); Opus review for the others. The console chain (M2-2*) is not on this path.
 
 #### CLOUD-SPEC · cloud agent spec for 0.5.0 (D-131 says 0.4.0; renumbered to 0.5.0 by the owner on 27 Oct)
 - **Status:** in review · **Size:** M · **Tier:** Opus · **Security:** S2 (by path: 04)
@@ -9677,7 +9677,7 @@ D-145 replaces the M2-11a comparison with a decision and splits M2-11a to M2-11f
 
 ---
 
-## 5. M3 — Mainnet beta
+## 5. M3 — Mainnet
 
 Goal (10 M3): audited contracts on Base and Gnosis, governance in Safes with timelocks, paid notarization with credits and gasless USDC. Gate: `M3-GATE` (first paid notarizations, zero security incidents). Mainnet contract deploys, upgrades, configuration and production secrets are manual and owner-only in every model (`release-and-deployment.md` §3).
 
@@ -10182,7 +10182,7 @@ The public docs live in `docs/` (`guide/` and `technical/`), published into the 
 - **Acceptance:**
   - As DOCS-M1a, for v0.3.0; the desktop and cloud setup pages are followed end to end by an external tester (times recorded).
 
-#### DOCS-M3 · Public docs pass for v1.0.0 (mainnet beta) and versioned docs (new)
+#### DOCS-M3 · Public docs pass for v1.0.0 (mainnet) and versioned docs (new)
 - **Status:** backlog · **Size:** M · **Tier:** Sonnet · **Security:** S1
 - **Repo/path:** agentlink · docs/
 - **Depends on:** DOCS-M2, M3-6, M3-10, M3-14

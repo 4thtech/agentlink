@@ -1,7 +1,8 @@
 // W4-SHELL-V2 (Decisions 49–51; W4 UX v2 "three layers"; prototype v23 A4/A8/A9/A10/A11): the shared
 // frame. One top bar across the window (the mark, the agent chip with its live dropdown, Go to, the
 // "?" Help menu and the Under the hood switch); under it, while Under the hood is on, the live status
-// strip; then the section menu (a minimized rail, or a sheet on a phone) beside the page; the status
+// strip; then the one menu (the sections, or in Settings the settings list; a rail, or a sheet on a
+// phone; BETA-060-DESIGN) beside the page; the status
 // bar at the bottom (the connection in words, the version). Same routes in both layers: turning
 // Under the hood on or off morphs the same screen in place (a View Transition, U0), never another
 // route tree. Get started (`/start/<step>`) and the join screen are a focused column with no chrome.
@@ -16,8 +17,7 @@ import {
   type ReactNode,
 } from 'react';
 import { getLive } from '../api/live.js';
-import { sectionOf, titleOf } from '../nav.js';
-import { isSettingsSubpage, SettingsFrame } from '../pages/settings/side-nav.js';
+import { titleOf } from '../nav.js';
 import {
   PrefsHood,
   getPrefs,
@@ -55,6 +55,7 @@ import { readHealth as defaultReadHealth } from './health.js';
 import { VT_CLASS } from '@4thtech-io/ui';
 import { morph, toggleHood } from './hood.js';
 import { SectionRail, SectionSheet } from './section-menu.js';
+import { settingsMode } from './settings-mode.js';
 import { ShellDialogs, openShellDialog } from './shell-dialogs.js';
 import { StatusStrip, useStripReady } from './status-strip.js';
 import { ContactToasts } from './contact-toasts.js';
@@ -209,6 +210,8 @@ function useShellKeys(): void {
 
 export interface LayoutProps {
   readonly path: string;
+  /** The path is a page of this app; only such a path is kept for Settings' Back link. */
+  readonly routed?: boolean;
   readonly children?: ReactNode;
   /** Test seam: whether to show the "Switch to …" next step. Default: needsPasskeySwitch. */
   readonly nextStep?: () => Promise<boolean>;
@@ -228,6 +231,7 @@ export interface LayoutProps {
 
 export function Layout({
   path,
+  routed = false,
   children,
   nextStep = needsPasskeySwitch,
   platform: givenPlatform,
@@ -318,7 +322,7 @@ export function Layout({
     </SetupGate>
   );
   const { cls: statusClass, bar: statusWord } = healthWord(connection);
-  const settings = sectionOf(path) === 'settings' || path === '/advanced/network';
+  const settings = settingsMode(path, hood, routed);
   return (
     <PrefsHood>
       <a href="#al-main" className="al-skip al-text-body-sm" onClick={skipToContent}>
@@ -327,17 +331,18 @@ export function Layout({
       <div className="al-app" data-hood={hood ? 'on' : 'off'}>
         <TopBar connection={connection} onHood={toggleHood} path={path} />
         {settled && hood ? <StatusStrip connection={connection} /> : null}
-        {settled ? <SectionSheet path={path} hood={hood} /> : null}
+        {settled ? <SectionSheet path={path} hood={hood} settings={settings} /> : null}
         <div className="al-app-body" hidden={!settled}>
           <SectionRail
             path={path}
             hood={hood}
+            settings={settings}
             expanded={expanded}
             onToggle={() => morph(() => setMenuExpanded(!expanded))}
             waiting={waiting}
           />
           <main className={`al-shell-content al-app-main ${VT_CLASS.main}`} id="al-main">
-            <div className="al-route" {...(settings ? { 'data-settings': '' } : {})}>
+            <div className="al-route" {...(settings.on ? { 'data-settings': '' } : {})}>
               {/* N2: the offline banner, after 5 s offline. Home says it in its own words. */}
               {path === '/' ? null : <HealthBanner />}
               {/* WIN-ACL-NOTICE: the Windows app could not check the data folder's access. */}
@@ -349,17 +354,13 @@ export function Layout({
                 {/* The one-time Tidy up note (b11 §29.7), on Home. */}
                 {path === '/' ? <TidyNote /> : null}
                 {/* FIRSTRUN-EXIT: before an owner exists, a page that needs one says so (the
-                    Settings side menu stays, so Updates is one click away). */}
-                {settings && isSettingsSubpage(path) ? (
-                  <SettingsFrame path={path}>{gated}</SettingsFrame>
-                ) : (
-                  gated
-                )}
+                    settings menu stays, so Updates is one click away). */}
+                {gated}
               </StartHereContext.Provider>
             </div>
           </main>
         </div>
-        <footer className="al-statusbar al-chrome al-text-code" hidden={!settled}>
+        <footer className="al-statusbar al-chrome" hidden={!settled}>
           {/* One polite live region: announced when the state changes, never per poll (B-11 §15). */}
           <span className="al-sb-item" role="status" aria-live="polite" aria-atomic="true">
             <span key={connection} className="al-sb-state">

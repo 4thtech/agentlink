@@ -11,7 +11,6 @@ export const APPS_STRINGS = {
   notConnected: 'Not connected',
   connectedTo: (label: string): string => `Connected to ${label}`,
   connectedToAnother: 'Uses another ID',
-  uses: (label: string): string => `Uses ${label}`,
   /** W8-S5 (F7; 11 §5.8 "AI app states"). */
   usesRemoved: 'Uses a removed ID',
   byHand: 'Set up by hand',

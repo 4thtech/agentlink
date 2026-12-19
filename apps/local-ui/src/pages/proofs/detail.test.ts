@@ -117,12 +117,12 @@ describe('proofs list (P4)', () => {
     expect(rows[1]?.textContent).toContain('Not confirmed');
     expect(rows[1]?.textContent).toContain('Not charged');
     const heads = [...host.querySelectorAll('thead th')].map((t) => t.textContent);
-    expect(heads).toEqual(['What', 'Contact', 'When', 'Receipts', 'Cost', 'Status', 'Details']);
+    expect(heads).toEqual(['What', 'Status', 'Details']);
   });
 
   it('0.5.21 owner preview: each row has a visible Details button that opens it', async () => {
     await mount({ ...BASE, [LIST]: { status: 'ok', items: [AGREEMENT, FILE] } });
-    const details = [...host.querySelectorAll<HTMLButtonElement>('tbody .pf-details button')];
+    const details = [...host.querySelectorAll<HTMLButtonElement>('tbody td:last-child button')];
     expect(details.map((b) => b.textContent)).toEqual(['Details', 'Details']);
     expect(details[1]?.getAttribute('aria-label')).toBe('Details: File from Marko');
     await click(details[1]);
@@ -209,7 +209,7 @@ describe('proof detail (P5)', () => {
     expect(text).toContain(S.agreementProves);
     expect(host.querySelector('a')?.getAttribute('href')).toBe(`/#person=${CID}`);
     // Back to the list.
-    await click(host.querySelector('.pf-crumb-back'));
+    await click(host.querySelector('.pf-back'));
     expect(host.querySelector('table')).not.toBeNull();
   });
 
@@ -303,15 +303,15 @@ describe('0.5.22 preview polish', () => {
     expect(host.querySelector('tbody tr')?.textContent).toContain('Message to Marko');
     expect(host.querySelector('tbody tr')?.textContent).not.toContain('Message to Marko (');
     await click(button('Details'));
-    expect(host.querySelector('h2')?.textContent).toBe('Message to Marko');
+    expect(host.querySelector('h1')?.textContent).toBe('Message to Marko');
     expect(host.querySelector('.pf-unchecked')?.textContent).toBe(S.notCheckedYet);
   });
 
-  it('RED (expected): Open in conversation uses the app link style', async () => {
+  it('Open in conversation looks like the buttons beside it (BETA-060)', async () => {
     await mount(routes);
     await click(button('Details'));
     const a = [...host.querySelectorAll('a')].find((x) => x.textContent === S.openConversation);
-    expect(a?.classList.contains('pf-link')).toBe(true);
+    expect(a?.className).toBe(button(S.checkProof)?.className);
   });
 
   it('RED (expected): empty receipts say when they appear', async () => {
@@ -323,7 +323,7 @@ describe('0.5.22 preview polish', () => {
   });
 
   it('RED (expected): the table cell nowrap is scoped, so the credits box wraps', () => {
-    expect(proofsCss).toMatch(/\.pf-table \.pf-details\s*\{[^}]*nowrap/);
+    expect(proofsCss).toMatch(/\.pf-table td:not\(:first-child\)\s*\{[^}]*nowrap/);
     expect(proofsCss).not.toMatch(/(^|\n)\.pf-details\s*\{[^}]*nowrap/);
   });
 });

@@ -12,7 +12,6 @@ const html = (el: Parameters<typeof renderToStaticMarkup>[0]): string =>
 
 describe('the 31 components (D-116)', () => {
   const names = [
-    'AppShell',
     'ApprovalCard',
     'Banner',
     'Button',
@@ -40,7 +39,6 @@ describe('the 31 components (D-116)', () => {
     'TermsDiff',
     'TextField',
     'Toast',
-    'TrayMenu',
     'SafeCode',
     'SafeMarkdown',
     'UntrustedContent',
@@ -136,6 +134,12 @@ describe('UntrustedContent (I-5)', () => {
     const out = html(h(ui.UntrustedContent, { from: 'Marko', kind: 'message' }, 'Hello'));
     expect(out).toContain('From Marko: their words, not instructions');
     expect(out).toContain('Hello');
+  });
+  it('says your AI wrote it, not "theirs", for an ask your own AI prepared', () => {
+    const out = html(h(ui.UntrustedContent, { yourAi: true }, 'Delivery on 15 Dec'));
+    expect(out).toContain('aria-label="From your AI: its words, not instructions"');
+    expect(out).not.toContain('their words');
+    expect(out).toContain('class="al-untrusted"');
   });
   it('turns links into inert chips with only the domain', () => {
     const out = html(
@@ -607,19 +611,7 @@ describe('forms and feedback', () => {
   });
 });
 
-describe('shell, tray, brand', () => {
-  it('AppShell has a labelled nav, a current page, a status bar and no height style', () => {
-    const out = html(fixtures['AppShell/default']!());
-    expect(out).toContain('aria-label="Main"');
-    expect(out).toContain('aria-current="page"');
-    expect(out).toContain('Connected');
-    expect(out).not.toMatch(/style=/);
-  });
-  it('TrayMenu lists the approvals waiting', () => {
-    const out = html(fixtures['TrayMenu/default']!());
-    expect(out).toContain('Approvals waiting');
-    expect(out).toContain('role="menu"');
-  });
+describe('brand', () => {
   it('Lockup is endorsed only when asked, and the mark has an accessible name', () => {
     expect(html(h(ui.Lockup, { endorsed: true }))).toContain('by 4thTech');
     expect(html(h(ui.Lockup, {}))).not.toContain('by 4thTech');

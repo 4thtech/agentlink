@@ -52,6 +52,8 @@ Invites work once and expire after 7 days at most. Ask for a new one. If you mad
 **The invite link I got is very long.**
 If the encrypted drop could not be reached within 10 seconds, you get the long link instead. It works the same. Older long links keep working.
 
+If the invite page doesn't open the AgentLink app, press **Open in AgentLink**. If nothing happens, open AgentLink once yourself, so your computer learns about it, then press the button again, or open **Other ways** on the page, press **Copy link** and paste it in AgentLink (**Have an invite link?** on Home). On Mac and Windows this needs the desktop app; if you use AgentLink in your browser, paste the link. On Linux, run the [installer](../get-started/start-fast.md) again once: it lets your browser open invite links.
+
 **The invite page says the invite is damaged.**
 The link was cut off or changed on the way, for example by a chat app. Ask the sender to copy it again in full.
 

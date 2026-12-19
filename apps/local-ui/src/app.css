@@ -34,32 +34,35 @@ main.al-shell-content:focus {
 }
 
 /* U3-g (b11 §28): first run has no chrome; the page is one centred column. */
-main.al-first-run {
+main.al-first-run:has(> .st-wizard, > .rs-wizard) {
+  padding: 0;
+}
+main.al-first-run:not(:has(> .st-wizard, > .rs-wizard)) {
   min-block-size: 100vh;
   padding: var(--al-space-8) var(--al-space-5);
   box-sizing: border-box;
 }
 
-/* Shared tones (design-1112): the state pills, tags and notices of Settings, My IDs and Rules. */
-.set-state.is-good,
-.set-state.is-warn,
-.ag-kit,
-.rl-tag {
+/* Shared tones (design-1112): the state pills, tags and notices of My IDs and Rules. */
+.ag-kit {
   border: var(--al-border-width-thin) solid;
-  border-radius: 999px;
+  border-radius: var(--al-radius-md);
 }
-.set-state.is-good,
 .ag-kit.is-ok {
   background: var(--al-color-status-success-bg);
   color: var(--al-color-status-success-fg);
   border-color: var(--al-color-status-success-border);
 }
-.set-state.is-warn,
-.ag-kit.is-none,
-.rl-tag {
+.ag-kit.is-none {
   background: var(--al-color-status-warning-bg);
   color: var(--al-color-status-warning-fg);
   border-color: var(--al-color-status-warning-border);
+}
+
+/* The column of Settings › Appearance and Notifications (rows of Switch and Segmented). */
+.set-stack > h1,
+.set-stack > p {
+  margin: 0;
 }
 
 /* R1-UI-12: the app stopped (or the link expired): a titled page with plain steps to open it again. */
@@ -77,18 +80,10 @@ main.al-first-run {
 }
 
 /* Shared rules, hoisted from the pages (one copy; each page chunk is gzipped alone). */
-.al-report-diag,
-.rl-row-title {
+.al-report-diag {
   display: flex;
   align-items: center;
   gap: var(--al-space-2);
-}
-.st-native,
-.set-list {
-  border: var(--al-border-width-thin) solid var(--al-color-border-default);
-  border-radius: var(--al-radius-lg);
-  background: var(--al-color-bg-surface);
-  overflow: hidden;
 }
 .st-native-actions,
 .ag-chips {
@@ -96,35 +91,18 @@ main.al-first-run {
   flex-wrap: wrap;
   gap: var(--al-space-2);
 }
-.set-row-line,
 .rs-hood {
-  font-size: 13px;
+  font-size: var(--al-text-body-sm-size);
   color: var(--al-color-fg-subtle);
 }
-.ad-head,
-.set-group,
 .hm-archived,
-.ti-head,
 .ag-apps,
 .ag-plain,
-.upd-head,
-.sto-head,
-.inv-head,
-.inv-connected-head,
-.inv-name,
-.bk-head {
+.inv-name {
   display: flex;
   flex-direction: column;
   gap: var(--al-space-2);
 }
-.ad-eyebrow,
-.ls-eyebrow,
-.dg-eyebrow {
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--al-color-fg-subtle);
-}
-.set-side,
 .ct-rename,
 .ct-confirm,
 .ct-presence,
@@ -158,15 +136,13 @@ main.al-first-run {
   flex-direction: column;
   gap: var(--al-space-3);
 }
-.hm-start-app,
 .al-presence-action,
 .upd-cmd-row,
 .inv-clip,
 .inv-clip-offer,
 .inv-clip-opt,
 .inv-pending-actions,
-.hs-select-bar,
-.rl-ask-over {
+.hs-select-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -201,7 +177,7 @@ main.al-first-run {
 }
 .cp-block[data-attention='true'],
 .wg-blk[data-attention='true'] {
-  border-inline-start: var(--al-space-2) solid var(--al-color-accent-default);
+  border-color: var(--al-color-accent-default);
 }
 .cp-needs-head,
 .rs-spin {
@@ -217,40 +193,9 @@ main.al-first-run {
   display: flex;
   flex-direction: column;
   gap: var(--al-space-5);
-  max-inline-size: var(--al-layout-max-content);
-}
-.ti-hero,
-.ti-code-head,
-.upd-row,
-.upd-failed,
-.sto-failed {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--al-space-4);
-}
-.ti-hero-text,
-.sto-coming-text {
-  flex: 1 1 260px;
-  min-inline-size: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--al-space-1);
-}
-.ti-code-ic,
-.upd-ic,
-.sto-ic {
-  flex: none;
-  display: grid;
-  place-items: center;
-  inline-size: 40px;
-  block-size: 40px;
-  border-radius: var(--al-radius-md);
-  background: var(--al-color-bg-raised);
-  color: var(--al-color-fg-muted);
+  inline-size: 100%;
 }
 .ti-row,
-.sto-id-head,
 .hs-actions,
 .bk-actions {
   display: flex;
@@ -269,13 +214,9 @@ main.al-first-run {
 }
 .wg :focus-visible,
 .jn-not-now:focus-visible,
-.al-setup-exit-link:focus-visible,
 .st-tile:focus-visible,
 .st-back:focus-visible,
-.st-skip:focus-visible,
 .st-card-hide:focus-visible,
-.inv-link-button:focus-visible,
-.inv-back:focus-visible,
 .inv-more:focus-visible,
 .inv-menu-item:focus-visible,
 .rs-kit:has(input:focus-visible),
@@ -283,29 +224,11 @@ main.al-first-run {
   outline: 2px solid var(--al-color-focus-ring);
   outline-offset: 2px;
 }
-.jn-who-row,
-.ls-controls,
 .act-sort,
-.inv-friend-who,
 .bk-tick {
   display: flex;
   align-items: center;
   gap: var(--al-space-3);
-}
-.ls-head,
-.dg-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--al-space-3);
-}
-.ls-title,
-.dg-title {
-  display: flex;
-  flex-direction: column;
-  gap: var(--al-space-2);
-  flex: 1 1 320px;
 }
 .al-act-count[aria-pressed='true'],
 .rs-kit:has(input:checked) {
@@ -313,8 +236,7 @@ main.al-first-run {
   box-shadow: 0 0 0 1px var(--al-color-accent-default);
 }
 .ct-detail,
-.ag-detail,
-.rl-limits {
+.ag-detail {
   display: flex;
   flex-direction: column;
   gap: var(--al-space-5);
@@ -331,8 +253,7 @@ main.al-first-run {
 .ct-waiting,
 .ag-card-head,
 .ag-detail-head,
-.ag-check,
-.ap-card-head {
+.ag-check {
   display: flex;
   gap: var(--al-space-3);
   align-items: center;
@@ -354,24 +275,12 @@ main.al-first-run {
   flex-wrap: wrap;
   gap: var(--al-space-3);
 }
-.pf-topup,
-.pf-confirm,
 .inv-paste,
 .inv-paste-form {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: var(--al-space-4);
-}
-.al-setup-exit-link,
-.st-skip {
-  display: inline-flex;
-  align-items: center;
-  min-block-size: 44px;
-  padding: 0 var(--al-space-2);
-  color: var(--al-color-fg-muted);
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 .st-wizard,
 .rs-wizard {
@@ -394,6 +303,7 @@ main.al-first-run {
 }
 .st-head-end,
 .rs-head-end {
+  flex: 1 1 auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -402,6 +312,7 @@ main.al-first-run {
 }
 .st-progress,
 .rs-progress {
+  margin-inline-end: auto;
   display: inline-flex;
   align-items: center;
   gap: var(--al-space-4);
@@ -410,33 +321,29 @@ main.al-first-run {
 .rs-seg {
   inline-size: 24px;
   block-size: 4px;
-  border-radius: 2px;
+  border-radius: var(--al-radius-xs);
   background: var(--al-color-border-default);
 }
 .st-eyebrow,
 .rs-eyebrow {
-  font-family: var(--al-font-family-mono);
-  font-size: 11px;
-  line-height: 16px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--al-color-fg-subtle);
+  font-size: var(--al-text-caption-size);
+  line-height: var(--al-text-caption-line);
+  color: var(--al-color-fg-muted);
 }
 .st-lead,
 .rs-lead {
   margin: 0;
-  font-size: 16px;
-  line-height: 24px;
+  font-size: var(--al-text-body-size);
+  line-height: var(--al-text-body-line);
   color: var(--al-color-fg-muted);
 }
 .st-tile-name,
 .inv-pending-name {
-  font-size: 16px;
-  line-height: 24px;
+  font-size: var(--al-text-title-3-size);
+  line-height: var(--al-text-title-3-line);
   font-weight: var(--al-font-weight-semibold);
   overflow-wrap: anywhere;
 }
-.st-agent-name,
 .rs-row-name {
   font-weight: var(--al-font-weight-semibold);
   overflow-wrap: anywhere;
@@ -447,38 +354,12 @@ main.al-first-run {
   align-items: center;
   gap: var(--al-space-4);
 }
-.st-card-steps a:focus-visible,
-.st-card-suggest a:focus-visible,
-.rl-toggle:focus-visible {
-  outline: 2px solid var(--al-color-focus-ring);
-  outline-offset: 2px;
-  border-radius: var(--al-radius-sm);
-}
 .ag-foot .al-btn > span,
 .inv-btn-in {
   display: inline-flex;
   align-items: center;
   gap: var(--al-space-2);
 }
-.dg-about,
-.upd-card,
-.sto-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--al-space-3);
-  padding: var(--al-space-5);
-}
-.sto-list,
-.rs-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border: var(--al-border-width-thin) solid var(--al-color-border-default);
-  border-radius: var(--al-radius-lg);
-  background: var(--al-color-bg-surface);
-  overflow: hidden;
-}
-.sto-field,
 .hs-field {
   display: flex;
   flex-direction: column;
@@ -486,21 +367,17 @@ main.al-first-run {
   min-inline-size: 160px;
 }
 .inv-pending + .inv-pending,
-.bk-row + .bk-row,
-.rs-row + .rs-row,
-.rs-app + .rs-app {
+.rs-row + .rs-row {
   border-block-start: var(--al-border-width-thin) solid var(--al-color-border-subtle);
 }
-.inv-connected-title,
 .rs-title {
   margin: 0;
-  font-size: 40px;
-  line-height: 44px;
+  font-size: var(--al-text-title-1-size);
+  line-height: var(--al-text-title-1-line);
   font-weight: var(--al-font-weight-semibold);
   letter-spacing: -0.025em;
   overflow-wrap: anywhere;
 }
-.bk-row,
 .rs-row,
 .rs-app {
   display: flex;
@@ -508,7 +385,6 @@ main.al-first-run {
   gap: var(--al-space-4);
   padding: var(--al-space-4) var(--al-space-5);
 }
-.bk-facts,
 .ap-facts {
   display: grid;
   grid-template-columns: max-content 1fr;

@@ -3,7 +3,7 @@
 <!-- ai-knowledge: summary
 summary: Takes you from a connected contact to a message, a file and a proof you can check, by talking to your own AI in plain words, including what to do when it needs your approval. -->
 
-*Pre-alpha: proof runs on test networks only.*
+*Beta: proof runs on test networks only.*
 
 This page takes you from a paired contact to a message, a file and a proof you can check, in one session. You talk to your own AI in plain words. It uses AgentLink for you.
 
@@ -44,7 +44,7 @@ Say, for example: "Send Natasa a note: the draft is ready for review."
 
 Messages are free. At the start of a session, ask "What's my AgentLink status?" to see your contacts and unread messages. In the app, open the person on [Home](../local-app/home.md) to see the conversation both ways.
 
-<figure><img src="../../assets/screens/home.webp" alt="Home: Invite someone, Someone invited you? Paste link, and under People, Natasa: Last message just now."><figcaption><p>Home lists the people your AI talks to. Press a row for the conversation.</p></figcaption></figure> A message you sent says Sent, Waiting to send or Not delivered.
+<figure><img src="../../assets/screens/home.webp" alt="Home: Invite someone, Have an invite link?, and under People, Natasa: Last message just now."><figcaption><p>Home lists the people your AI talks to. Press a row for the conversation.</p></figcaption></figure> A message you sent says Sent, Waiting to send or Not delivered.
 
 ## 2. Read the reply
 

@@ -5,7 +5,17 @@
 // paths are rendered as text only (I-5).
 // WP-D7: a card connected to the open ID with npx offers "Use the app for …" when the AgentLink app
 // is on this computer (or says to move it first when it runs from a place that is never written).
-import { Banner, Button, EmptyState, Icon, Skeleton, useHood } from '@4thtech-io/ui';
+import {
+  Banner,
+  Button,
+  Card,
+  EmptyState,
+  Icon,
+  PageHeader,
+  SettingRow,
+  Skeleton,
+  useHood,
+} from '@4thtech-io/ui';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { createAgentsApi, type AgentsApi } from '../agents/api.js';
 import { announceAgentsChanged } from '../agents/use-agents.js';
@@ -49,7 +59,7 @@ function wantedAgent(): string | undefined {
   }
 }
 
-function Card({
+function AppItem({
   row,
   open,
   labels,
@@ -94,9 +104,9 @@ function Card({
         else if (desktopApp === 'move_first') detail = S.moveAppFirst;
       }
       actions = restart ? (
-        <button type="button" className="ap-link al-text-body-sm" onClick={onRecheck}>
+        <Button variant="ghost" onClick={onRecheck}>
           {S.checkAgain}
-        </button>
+        </Button>
       ) : (
         <>
           {row.form !== 'app' && desktopApp === 'available' ? (
@@ -112,8 +122,7 @@ function Card({
       if (restart) word = `${S.connectedTo(labels.label)}. ${S.needsRestart}`;
       break;
     case 'another':
-      word = S.connectedToAnother;
-      detail = S.uses(labels.labelOf(state.agent));
+      word = `${S.connectedToAnother}: ${labels.labelOf(state.agent)}`;
       actions = (
         <Button variant="secondary" onClick={onReview}>
           {S.useInstead(labels.label)}
@@ -128,9 +137,9 @@ function Card({
           <Button variant="secondary" disabled>
             {S.reviewChange}
           </Button>
-          <button type="button" className="ap-link al-text-body-sm" onClick={onRecheck}>
+          <Button variant="ghost" onClick={onRecheck}>
             {S.checkAgain}
-          </button>
+          </Button>
         </>
       );
       break;
@@ -166,39 +175,38 @@ function Card({
   }
   const warn = state.kind === 'not_ours' || state.kind === 'unreadable' || restart;
   return (
-    <li
-      className="ap-card"
-      data-app={row.app}
-      aria-label={S.cardName(row.name, restart ? S.needsRestart : word)}
-    >
-      <div className="ap-card-head">
-        <span className="ap-mark" aria-hidden="true">
-          <Icon name="ai-app" size={16} />
-        </span>
-        <h2 className="al-text-title-3">{row.name}</h2>
-      </div>
-      <p
-        className={`ap-state al-text-body ${warn ? 'ap-warn' : state.kind === 'connected' ? 'ap-ok' : 'al-muted'}`}
+    <li data-app={row.app} aria-label={S.cardName(row.name, restart ? S.needsRestart : word)}>
+      <SettingRow
+        icon={<Icon name="ai-app" size={18} />}
+        title={row.name}
+        description={
+          <>
+            <span
+              className={`ap-state ${warn ? 'ap-warn' : state.kind === 'connected' ? 'ap-ok' : ''}`}
+            >
+              <span aria-hidden="true">{mark}</span>
+              <span>{word}</span>
+            </span>
+            {detail === undefined ? null : <span className="ap-detail">{detail}</span>}
+          </>
+        }
+        control={<span className="ap-actions">{actions}</span>}
       >
-        <span aria-hidden="true">{mark}</span>
-        <span>{word}</span>
-      </p>
-      {detail === undefined ? null : <p className="al-text-body-sm al-muted">{detail}</p>}
-      {hood ? (
-        <dl className="ap-facts" data-hood-facts>
-          <dt className="al-text-body-sm">{S.hoodAppId}</dt>
-          <dd className="al-text-body-sm al-text-code">{row.app}</dd>
-          <dt className="al-text-body-sm">{S.file}</dt>
-          <dd className="al-text-body-sm al-text-code">{tildePath(row.path)}</dd>
-          {row.agent === undefined ? null : (
-            <>
-              <dt className="al-text-body-sm">{S.hoodFolder}</dt>
-              <dd className="al-text-body-sm al-text-code">{row.agent}</dd>
-            </>
-          )}
-        </dl>
-      ) : null}
-      <div className="ap-card-actions">{actions}</div>
+        {hood ? (
+          <dl className="ap-facts" data-hood-facts>
+            <dt className="al-text-body-sm">{S.hoodAppId}</dt>
+            <dd className="al-text-body-sm al-text-code">{row.app}</dd>
+            <dt className="al-text-body-sm">{S.file}</dt>
+            <dd className="al-text-body-sm al-text-code">{tildePath(row.path)}</dd>
+            {row.agent === undefined ? null : (
+              <>
+                <dt className="al-text-body-sm">{S.hoodFolder}</dt>
+                <dd className="al-text-body-sm al-text-code">{row.agent}</dd>
+              </>
+            )}
+          </dl>
+        ) : null}
+      </SettingRow>
     </li>
   );
 }
@@ -296,12 +304,10 @@ export function AppsPage({ api, agents, owner }: AppsPageProps): ReactElement {
 
   return (
     <div className="ap-page">
-      <div className="ap-head">
-        <h1 className="al-text-title-1">{S.title}</h1>
-        {labels.label === '' ? null : (
-          <p className="al-text-body al-muted">{S.forAgent(labels.label)}</p>
-        )}
-      </div>
+      <PageHeader
+        title={S.title}
+        {...(labels.label === '' ? {} : { lead: S.forAgent(labels.label) })}
+      />
       <div className="ap-live" role="status" aria-live="polite">
         {notice}
       </div>
@@ -347,47 +353,52 @@ export function AppsPage({ api, agents, owner }: AppsPageProps): ReactElement {
       ) : (
         <>
           {failed ? (
-            <p className="al-text-body-sm" role="alert">
-              {S.loadError}{' '}
-              <button type="button" className="ap-link" onClick={read}>
-                {S.tryAgain}
-              </button>
-            </p>
+            <Banner
+              tone="warning"
+              action={
+                <Button variant="secondary" size="sm" onClick={read}>
+                  {S.tryAgain}
+                </Button>
+              }
+            >
+              {S.loadError}
+            </Banner>
           ) : null}
-          <ul className="ap-grid">
-            {(list?.apps ?? []).map((row, i) => (
-              <Card
-                key={row.app}
-                row={row}
-                open={open}
-                labels={labels}
-                restart={restart.has(row.app) && row.state === 'connected' && row.agent === open}
-                running={
-                  openRow?.running === true &&
-                  connectedHere.length === 1 &&
-                  connectedHere[0]?.app === row.app
-                }
-                primary={i === firstPrimary}
-                desktopApp={list?.desktopApp}
-                onReview={() => setPanel({ kind: 'change', app: row })}
-                onUseApp={() => setPanel({ kind: 'change', app: row, form: 'app' })}
-                onManual={() => setPanel({ kind: 'manual', app: row, entry: undefined })}
-                onRecheck={() => {
-                  setNotice(undefined);
-                  read();
-                }}
-              />
-            ))}
-          </ul>
-          <p className="al-text-body-sm">
-            <button
-              type="button"
-              className="ap-link"
+          <Card label={S.title} rows>
+            <ul className="ap-list">
+              {(list?.apps ?? []).map((row, i) => (
+                <AppItem
+                  key={row.app}
+                  row={row}
+                  open={open}
+                  labels={labels}
+                  restart={restart.has(row.app) && row.state === 'connected' && row.agent === open}
+                  running={
+                    openRow?.running === true &&
+                    connectedHere.length === 1 &&
+                    connectedHere[0]?.app === row.app
+                  }
+                  primary={i === firstPrimary}
+                  desktopApp={list?.desktopApp}
+                  onReview={() => setPanel({ kind: 'change', app: row })}
+                  onUseApp={() => setPanel({ kind: 'change', app: row, form: 'app' })}
+                  onManual={() => setPanel({ kind: 'manual', app: row, entry: undefined })}
+                  onRecheck={() => {
+                    setNotice(undefined);
+                    read();
+                  }}
+                />
+              ))}
+            </ul>
+          </Card>
+          <div>
+            <Button
+              variant="ghost"
               onClick={() => setPanel({ kind: 'manual', app: undefined, entry: undefined })}
             >
               {S.notListed}
-            </button>
-          </p>
+            </Button>
+          </div>
         </>
       )}
       {panel?.kind === 'change' && open !== null ? (

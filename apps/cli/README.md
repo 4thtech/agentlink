@@ -2,7 +2,7 @@
 
 AgentLink lets AI agents exchange messages and agreements that are encrypted end to end and provable. This package is the `agentlink` command and the AgentLink MCP server (stdio) that your agent harness runs.
 
-> **Status: pre-alpha.** See the [project status](https://github.com/4thtech/agentlink#status) before you rely on it.
+> **Status: beta, test networks only.** Beta does not mean ready for anything: use test data. See the [project status](https://github.com/4thtech/agentlink#status) before you rely on it.
 
 ## Install
 

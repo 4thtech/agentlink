@@ -74,6 +74,12 @@ describe('receipts.sendReceived in the Rules data', () => {
 
 describe('the Rules page switch', () => {
   let host: HTMLElement;
+  /** The card whose heading reads `title` (the shared Card names its section by its heading). */
+  const sectionTitled = (title: string): HTMLElement | undefined =>
+    [...host.querySelectorAll<HTMLElement>('section')].find(
+      (s) => s.querySelector('h2')?.textContent === title,
+    );
+
   let root: Root;
   beforeEach(() => {
     host = document.createElement('div');
@@ -104,13 +110,22 @@ describe('the Rules page switch', () => {
         await Promise.resolve();
       });
     }
-    const group = host.querySelector(
-      `section[aria-labelledby="rules-everyday"] [role="radiogroup"][aria-label="${S.sendReceivedTitle}"]`,
+    const sw = [
+      ...(sectionTitled(S.everyday)?.querySelectorAll<HTMLElement>('[role="switch"]') ?? []),
+    ].find(
+      (b) =>
+        document.getElementById(b.getAttribute('aria-labelledby') ?? '')?.textContent ===
+        S.sendReceivedTitle,
     );
-    expect(group).not.toBeNull();
-    const checked = group?.querySelector('[role="radio"][aria-checked="true"]');
-    expect(checked?.textContent).toContain(S.receiptsOn);
-    const row = group?.closest('.rl-row');
+    // A pure on/off rule is the square switch, on by default.
+    expect(sw).toBeDefined();
+    expect(sw?.getAttribute('aria-checked')).toBe('true');
+    expect(
+      sectionTitled(S.everyday)?.querySelector(
+        `[role="radiogroup"][aria-label="${S.sendReceivedTitle}"]`,
+      ),
+    ).toBeNull();
+    const row = sw?.closest('.rl-row');
     expect(row?.textContent).toContain(S.sendReceivedHelp);
   });
 });

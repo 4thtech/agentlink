@@ -315,8 +315,8 @@ async function readSigned(
   return { pubkey: auth.pubkey, createdAt: auth.createdAt, body };
 }
 
-function ipName(c: Context): string {
-  const bucket = ipBucket(c.request.headers.get('cf-connecting-ip'));
+function ipName(c: Context, v6Prefix: 56 | 64 = 64): string {
+  const bucket = ipBucket(c.request.headers.get('cf-connecting-ip'), v6Prefix);
   return `i:${encodeHex(hmacSha256(c.ipKey, encodeUtf8(bucket))).slice(0, 32)}`;
 }
 
@@ -815,7 +815,9 @@ function handleInvitePreflight(c: Context): Response {
 
 async function handleInviteGet(c: Context, lookupId: Uint8Array): Promise<Response> {
   // Both fetch limits are checked before any object is looked up; 404 answers count too.
-  const ipGate = await stateStub(c, ipName(c)).ipInviteFetch({ now: c.now, limits: c.limits });
+  // This limit alone counts IPv6 per /56, in a bucket of its own.
+  const ipStub = stateStub(c, ipName(c, 56));
+  const ipGate = await ipStub.ipInviteFetch({ now: c.now, limits: c.limits });
   if (!ipGate.ok) return refused(c, ipGate);
   const global = await stateStub(c, 'invite-fetches').inviteFetchReserve({
     now: c.now,

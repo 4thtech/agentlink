@@ -1,6 +1,6 @@
 // DOCS-COMPACT-A: the docs that are generated rather than written, besides the status blocks.
 //
-// - The version banner ("Applies to AgentLink X.Y.Z (pre-alpha, test networks)") between
+// - The version banner ("Applies to AgentLink X.Y.Z (beta, test networks)") between
 //   `<!-- version-banner:start/end -->` in the public docs index, the guide and the technical
 //   README only, from docs/status.yaml. Once a banner exists, a version stamp anywhere else in the
 //   public docs is an error (one place to update per release instead of 68).
@@ -19,10 +19,10 @@ import { orderedPages, pageUrls, parseMarker } from '../docs/pages.mjs';
 export const BANNER_BLOCK = 'version-banner';
 export const BANNER_FILES = [DOCS.publicReadme, DOCS.guideReadme, DOCS.technicalReadme];
 
-/** "Applies to AgentLink 0.5.11 (pre-alpha, test networks)." */
+/** "Applies to AgentLink 0.5.11 (beta, test networks)." */
 export function renderBanner(data) {
   const version = String(data.version).replace(/^v/, '');
-  const stage = data.stage ?? 'pre-alpha';
+  const stage = data.stage ?? 'beta';
   const networks = data.networks ?? 'test';
   return `*Applies to AgentLink ${version} (${stage}, ${networks} networks).*`;
 }
@@ -65,7 +65,7 @@ export function renderLlms(root, data) {
   const out = [
     '# AgentLink',
     '',
-    `> ${about} AgentLink is by 4thTech: client software plus an open protocol, OCC v2. Version ${version}, ${data.stage ?? 'pre-alpha'}, ${data.networks ?? 'test'} networks only.`,
+    `> ${about} AgentLink is by 4thTech: client software plus an open protocol, OCC v2. Version ${version}, ${data.stage ?? 'beta'}, ${data.networks ?? 'test'} networks only.`,
     '',
     LLMS_NOTICE,
     '',

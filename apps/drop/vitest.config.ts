@@ -94,6 +94,8 @@ export default defineConfig({
       // CHORE-DROP-ENTRY-EXPORTS: the entry module exports only what the Worker runtime expects.
       workerProject('drop-entry', ['test/entry.test.ts'], testBindings),
       workerProject('drop-smoke', ['test/smoke.test.ts'], testBindings),
+      // BETA-060-LIMITS: the shipped limits, none overridden.
+      workerProject('drop-class', ['test/class.test.ts'], { DROP_URL_KEY: TEST_URL_KEY }),
       workerProject('drop-global-cap', ['test/global-cap.test.ts'], {
         ...testBindings,
         DROP_GLOBAL_BYTES_PER_DAY: String(MiB),

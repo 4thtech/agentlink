@@ -17,12 +17,13 @@
 // connect your AIs" with one Accept with Touch ID; "Not now" says nothing was shared and the link
 // still works; once connected, the Connected moment shows the 12 digits for the new contact
 // (found in this app's contacts by the inviter's fingerprint), and Done goes Home.
-import { Button, InlineError, ProgressBar } from '@4thtech-io/ui';
+import { Button, Card, InlineError, ProgressBar } from '@4thtech-io/ui';
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { createApiClient, type ApiClient } from '../../api/client.js';
 import { ConnectedMoment } from '../invite/connected.js';
 import { FingerprintIcon } from '../invite/icons.js';
-import { INVITE_STRINGS as I, invitesYou, letterOf } from '../invite/strings.js';
+import { FriendCard } from '../invite/friend-card.js';
+import { INVITE_STRINGS as I } from '../invite/strings.js';
 import {
   createOwnerClient,
   passkeyProof,
@@ -201,19 +202,25 @@ export function JoinPage({
 
   if (view.kind === 'loading') {
     return (
-      <section className="jn-card" aria-busy="true">
-        <ProgressBar label={S.regionLabel} indeterminate />
-      </section>
+      <div className="jn-page" aria-busy="true">
+        <Card label={S.regionLabel}>
+          <ProgressBar label={S.regionLabel} indeterminate />
+        </Card>
+      </div>
     );
   }
   if (view.kind === 'offline') {
     return (
-      <section className="jn-card">
-        <InlineError>{S.offline}</InlineError>
-        <Button variant="secondary" onClick={() => go(HOME)}>
-          {S.goHome}
-        </Button>
-      </section>
+      <div className="jn-page">
+        <Card label={S.regionLabel}>
+          <div className="jn-stack">
+            <InlineError>{S.offline}</InlineError>
+            <div className="jn-actions">
+              <Button onClick={() => go(HOME)}>{S.goHome}</Button>
+            </div>
+          </div>
+        </Card>
+      </div>
     );
   }
 
@@ -222,17 +229,19 @@ export function JoinPage({
 
   /** A state that cannot be used: one sentence and Go to Home (b11 §33.2 "Can't use it"). */
   const cannot = (sentence: string, extra?: ReactElement): ReactElement => (
-    <section className="jn-card">
-      <h1 className="al-text-title-2" tabIndex={-1} ref={title}>
-        {sentence}
-      </h1>
-      <div className="jn-actions">
-        {extra}
-        <Button variant="secondary" onClick={() => void api.dismiss().then(() => go(HOME))}>
-          {S.goHome}
-        </Button>
-      </div>
-    </section>
+    <div className="jn-page">
+      <Card label={S.regionLabel}>
+        <div className="jn-stack">
+          <h1 className="al-text-title-2" tabIndex={-1} ref={title}>
+            {sentence}
+          </h1>
+          <div className="jn-actions">
+            {extra}
+            <Button onClick={() => void api.dismiss().then(() => go(HOME))}>{S.goHome}</Button>
+          </div>
+        </div>
+      </Card>
+    </div>
   );
 
   if (view.state === 'none' || invite === undefined) {
@@ -250,7 +259,7 @@ export function JoinPage({
   }
   if (view.state === 'connected') {
     return (
-      <section className="jn-moment">
+      <div className="jn-page">
         <p className="al-sr-only" role="status" aria-live="polite">
           {S.connected(name)}
         </p>
@@ -262,7 +271,7 @@ export function JoinPage({
           {...(contactRef === undefined ? {} : { contactRef })}
           onDone={() => void api.dismiss().then(() => go(HOME))}
         />
-      </section>
+      </div>
     );
   }
   if (view.state === 'waiting_for_them' || view.state === 'connecting') {
@@ -271,108 +280,92 @@ export function JoinPage({
       waitingSince !== undefined &&
       now() - waitingSince >= TEN_MINUTES_MS;
     return (
-      <section className="jn-card">
-        <h1 className="al-text-title-2" tabIndex={-1} ref={title}>
-          {view.state === 'connecting' ? S.connecting(name) : S.waitingForThem(name)}
-        </h1>
-        <ProgressBar label={S.connecting(name)} indeterminate />
-        {late ? <p className="al-text-body-sm al-muted">{S.tenMinutes(name)}</p> : null}
-        <div className="jn-actions">
-          <Button variant="secondary" onClick={() => go(HOME)}>
-            {S.goHome}
-          </Button>
-        </div>
-      </section>
+      <div className="jn-page">
+        <Card label={S.regionLabel}>
+          <div className="jn-stack">
+            <h1 className="al-text-title-2" tabIndex={-1} ref={title}>
+              {view.state === 'connecting' ? S.connecting(name) : S.waitingForThem(name)}
+            </h1>
+            <ProgressBar label={S.connecting(name)} indeterminate />
+            {late ? <p className="al-text-body-sm al-muted">{S.tenMinutes(name)}</p> : null}
+            <div className="jn-actions">
+              <Button onClick={() => go(HOME)}>{S.goHome}</Button>
+            </div>
+          </div>
+        </Card>
+      </div>
     );
   }
 
   // Waiting for the owner: the friend's card (A6).
   const until = DAY.format(new Date(invite.expiresAt));
+  const statement = S.statement(name, fingerprint, agent === '' ? 'this ID' : agent);
   return (
-    <section className="jn-card jn-friend al-reveal">
-      <div className="jn-who-row">
-        <span className="jn-letter" aria-hidden="true">
-          {letterOf(name)}
-        </span>
-        <span className="jn-badge al-text-caption">{I.nameBySender}</span>
-      </div>
-      <div className="jn-head">
-        <h1 className="jn-title" tabIndex={-1} ref={title}>
-          {invitesYou(name)}
-        </h1>
-        <p className="jn-lead al-muted">{I.acceptBody(name)}</p>
-      </div>
-      <p className="al-text-body-sm al-muted jn-check" aria-label={S.regionLabel}>
-        {S.check(name)} · {S.until(until)}
-        {agent === '' ? null : (
+    <div className="jn-page">
+      <FriendCard
+        name={name}
+        headingLevel={1}
+        headingRef={title}
+        label={S.regionLabel}
+        detail={`${S.worksUntil(until)}${agent === '' ? '' : ` · ${S.forAgent(agent)}`}`}
+        {...(askCode ? {} : { statement })}
+      >
+        {askCode ? (
+          <PresencePrompt
+            summary={statement}
+            passkey={passkey}
+            codeFirst={passkey !== undefined}
+            busy={busy}
+            error={error}
+            onSubmit={send}
+            onCancel={() => setAskCode(false)}
+          />
+        ) : (
           <>
-            {' · '}
-            {S.forAgent(agent)}
+            <div className="inv-actions">
+              <Button
+                variant="primary"
+                size="lg"
+                className="al-press"
+                onClick={accept}
+                disabled={busy || flight.asking || declined}
+              >
+                <span className="inv-btn-in">
+                  {passkey === undefined ? null : <FingerprintIcon />}
+                  {passkey === undefined ? S.acceptWithCode : S.acceptWith(platform)}
+                </span>
+              </Button>
+              {/* FB-8: the master code is always a way to confirm, also with a passkey here. */}
+              {passkey === undefined || declined ? null : (
+                <UseCodeInstead
+                  disabled={busy || flight.asking}
+                  onClick={() => {
+                    setError(undefined);
+                    setAskCode(true);
+                  }}
+                />
+              )}
+              {declined ? null : (
+                <Button variant="ghost" onClick={notNow} disabled={busy || flight.asking}>
+                  {S.notNow}
+                </Button>
+              )}
+            </div>
+            {busy ? <ProgressBar label={S.connecting(name)} indeterminate /> : null}
+            {error === undefined ? null : <InlineError>{error}</InlineError>}
+            {declined ? (
+              <div className="jn-stack">
+                <p className="al-text-body-sm al-muted" role="status">
+                  {I.declined(until)}
+                </p>
+                <div className="jn-actions">
+                  <Button onClick={() => go(HOME)}>{S.goHome}</Button>
+                </div>
+              </div>
+            ) : null}
           </>
         )}
-      </p>
-      {askCode ? (
-        <PresencePrompt
-          summary={S.statement(name, fingerprint, agent === '' ? 'this ID' : agent)}
-          passkey={passkey}
-          codeFirst={passkey !== undefined}
-          busy={busy}
-          error={error}
-          onSubmit={send}
-          onCancel={() => setAskCode(false)}
-        />
-      ) : (
-        <div className="jn-accept">
-          {/* IR-1 low (c): what Touch ID signs, shown before the gesture (04 §3.6 Accept step 2). */}
-          <p className="al-text-body-sm jn-statement">
-            {S.statement(name, fingerprint, agent === '' ? 'this ID' : agent)}
-          </p>
-          <Button
-            variant="primary"
-            size="lg"
-            block
-            className="jn-primary al-press"
-            onClick={accept}
-            disabled={busy || flight.asking || declined}
-          >
-            <span className="inv-btn-in">
-              {passkey === undefined ? null : <FingerprintIcon />}
-              {passkey === undefined ? S.acceptWithCode : S.acceptWith(platform)}
-            </span>
-          </Button>
-          {/* FB-8: the master code is always a way to confirm, also with a passkey here. */}
-          {passkey === undefined || declined ? null : (
-            <UseCodeInstead
-              disabled={busy || flight.asking}
-              onClick={() => {
-                setError(undefined);
-                setAskCode(true);
-              }}
-            />
-          )}
-          {busy ? <ProgressBar label={S.connecting(name)} indeterminate /> : null}
-          {error === undefined ? null : <InlineError>{error}</InlineError>}
-          {declined ? (
-            <>
-              <p className="jn-declined al-reveal" role="status">
-                {I.declined(until)}
-              </p>
-              <Button variant="ghost" onClick={() => go(HOME)}>
-                {S.goHome}
-              </Button>
-            </>
-          ) : (
-            <button
-              type="button"
-              className="jn-not-now"
-              onClick={notNow}
-              disabled={busy || flight.asking}
-            >
-              {S.notNow}
-            </button>
-          )}
-        </div>
-      )}
-    </section>
+      </FriendCard>
+    </div>
   );
 }

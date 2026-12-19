@@ -112,6 +112,19 @@ describe('GET /api/ui/activity: approval actions (WP-A1)', () => {
     ]);
   });
 
+  it.each([
+    ['offer_terms', true],
+    ['accept_terms', true],
+    ['reject_terms', true],
+    ['counter_terms', false],
+    ['send_message', false],
+  ])('D-160: %s may say it is about an ask to confirm: %s', async (type, may) => {
+    const [item] = await call([
+      approval({ type, contactId: null, files: [], feeUsd: null, ask: true }),
+    ]);
+    expect(Object.hasOwn(item as object, 'ask')).toBe(may);
+  });
+
   it('a null action is a plain decision', async () => {
     expect(await call([approval(null, 'approved_by_rules')])).toEqual([
       { kind: 'approval_decided', at: 100, decision: 'approved_by_rules' },

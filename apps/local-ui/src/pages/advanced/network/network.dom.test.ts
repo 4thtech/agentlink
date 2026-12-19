@@ -115,7 +115,7 @@ const states = (): string[] =>
 async function openAll(): Promise<void> {
   for (let pass = 0; pass < 2; pass += 1) {
     for (const b of host.querySelectorAll<HTMLButtonElement>(
-      '.nw-srv-btn[aria-expanded="false"]',
+      '.nw-srv-line[aria-expanded="false"]',
     )) {
       await act(async () => b.click());
     }
@@ -184,7 +184,7 @@ describe('Message network view: states', () => {
     expect(host.querySelector('.al-banner')).toBeNull();
     // Collapsed: the old server is folded away; each row is one line with the state and the time.
     expect(states()).toEqual(['ready', 'ready', 'ready']);
-    const line = host.querySelector('.nw-srv[data-state] .nw-srv-btn') as HTMLElement;
+    const line = host.querySelector('.nw-srv[data-state] .nw-srv-line') as HTMLElement;
     expect(line.textContent).toBe(`relay.primal.net${S.health.ready} · 48 ms`);
     expect(host.querySelector('.nw-more')).toBeNull();
     await openAll();
@@ -689,7 +689,7 @@ describe('Message network view: compact rows (NET-COMPACT, NET-BAR24)', () => {
   const rowsShown = (): string[] =>
     [...host.querySelectorAll('.nw-srv[data-state] .nw-host')].map((e) => e.textContent ?? '');
   const buttonFor = (hostName: string): HTMLButtonElement =>
-    [...host.querySelectorAll<HTMLButtonElement>('.nw-srv-btn')].find((b) =>
+    [...host.querySelectorAll<HTMLButtonElement>('.nw-srv-line')].find((b) =>
       b.textContent?.includes(hostName),
     ) as HTMLButtonElement;
 
@@ -751,7 +751,7 @@ describe('Message network view: compact rows (NET-COMPACT, NET-BAR24)', () => {
     }));
     await mount(answer({ servers: [...many(2), ...olds] }));
     expect(rowsShown()).toHaveLength(2);
-    const group = [...host.querySelectorAll<HTMLButtonElement>('.nw-srv-btn')].find((b) =>
+    const group = [...host.querySelectorAll<HTMLButtonElement>('.nw-srv-line')].find((b) =>
       b.textContent?.includes('Old servers (3)'),
     ) as HTMLButtonElement;
     expect(group.textContent).toContain('read only until');

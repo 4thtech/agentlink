@@ -66,7 +66,7 @@ export function lazyPart<P extends object>(
     if (Ready !== undefined) return <Ready {...props} />;
     if (failed) {
       return (
-        <div className="al-lazy-failed" role="alert">
+        <div role="alert">
           <p className="al-text-body">{S.failed}</p>
           <Button
             variant="secondary"

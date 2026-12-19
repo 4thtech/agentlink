@@ -9,7 +9,7 @@
 //   before the gesture. Decline is free and needs none.
 // - Badges: one line per state, exactly 11 §5.16; "Agreed · Proof recorded" only for `agreed`.
 import { HoodProvider } from '@4thtech-io/ui';
-import { act, createElement, type ReactElement } from 'react';
+import { act, createElement, useState, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApiClient } from '../../api/client.js';
@@ -89,7 +89,6 @@ function context(): AgreeContext {
   const client = createApiClient({ fetch: fetchFn, token: 't' });
   return {
     contactId: BOB,
-    ours: 'Your AI',
     api: createAgreeApi({ fetch: fetchFn, token: 't', owner: client.owner }),
     owner: createOwnerClient({ fetch: fetchFn, token: 't' }),
     renderPay: (_id, onDone, onClose) =>
@@ -298,7 +297,18 @@ describe('Ask to confirm (your own message)', () => {
 
   it('the composer asks with typed words; too long is refused before any call', async () => {
     answers['POST /api/ui/terms/ask'] = { status: 200, body: review('ask', 'Ship on Friday') };
-    await mount(createElement(ComposerAsk, { name: 'Bob', agree: context() }));
+    const Composer = (): ReactElement | null => {
+      const [open, setOpen] = useState(false);
+      return createElement(ComposerAsk, {
+        name: 'Bob',
+        agree: context(),
+        open,
+        button: true,
+        onOpen: () => setOpen(true),
+        onClose: () => setOpen(false),
+      });
+    };
+    await mount(createElement(Composer));
     await click(button(A.askComposer));
     const field = host.querySelector<HTMLTextAreaElement>('textarea');
     await type(field, 'x'.repeat(161));
@@ -523,6 +533,84 @@ describe('"{name} asks you to confirm" (confirmer)', () => {
     expect(changed).toBe(1);
   });
 
+  it('BETA-060: one title and one quote in every step; Decline while confirming is the same free call', async () => {
+    answers['POST /api/ui/terms/review'] = { status: 200, body: review('confirm', CANARY) };
+    answers['POST /api/ui/terms/decline'] = { status: 200, body: { status: 'declined' } };
+    await mount(
+      createElement(AgreeCard, { envelopeId: ENV, ask: theirs, name: 'Bob', agree: context() }),
+    );
+    const once = (): void => {
+      expect((host.textContent ?? '').split(A.asksYou('Bob'))).toHaveLength(2);
+      expect(host.querySelectorAll('.al-untrusted')).toHaveLength(1);
+      expect(host.querySelector('.al-card')).toBeNull();
+    };
+    once();
+    await click(button(A.confirm));
+    once();
+    expect(host.textContent).toContain(A.receiptLine);
+    await click(button(A.notNow));
+    expect(button(A.confirm)).toBeTruthy();
+    await click(button(A.confirm));
+    await click(button(A.decline));
+    expect(posts('decline')).toHaveLength(1);
+    expect(posts('decline')[0]?.body).toEqual({ envelopeId: ENV });
+    expect(calls.some((c) => c.url === TERMS_CONFIRM_PATH)).toBe(false);
+    expect(host.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('the accept it prepared is this card\u2019s: Home shows no second approval while the card shows', async () => {
+    const prepared = review('confirm', CANARY);
+    answers['POST /api/ui/terms/review'] = { status: 200, body: prepared };
+    await mount(
+      createElement(AgreeCard, { envelopeId: ENV, ask: theirs, name: 'Bob', agree: context() }),
+    );
+    expect([...sheetApprovals()]).toEqual([]);
+    await click(button(A.confirm));
+    expect([...sheetApprovals()]).toEqual([prepared.approvalId]);
+    await click(button(A.notNow));
+    expect([...sheetApprovals()]).toEqual([prepared.approvalId]);
+    // The conversation closed: the request shows on Home again, so it is never stuck.
+    await mount(createElement('p'));
+    expect([...sheetApprovals()]).toEqual([]);
+  });
+
+  it('BETA-060-FINAL: the prepared accept is held only while this card can answer it', async () => {
+    const prepared = review('confirm', CANARY);
+    answers['POST /api/ui/terms/review'] = { status: 200, body: prepared };
+    const card = (over: Record<string, unknown>) =>
+      createElement(AgreeCard, { envelopeId: ENV, ask: theirs, name: 'Bob', ...over });
+    await mount(card({ agree: context() }));
+    await click(button(A.confirm));
+    await click(button(A.notNow));
+    expect([...sheetApprovals()]).toEqual([prepared.approvalId]);
+    // Capped (beyond the asks shown): no buttons here, so Home shows the request.
+    await mount(card({ agree: context(), capped: true }));
+    expect(button(A.confirm)).toBeUndefined();
+    expect([...sheetApprovals()]).toEqual([]);
+    // No actions at all (a removed connection): the same.
+    await mount(card({ agree: undefined }));
+    expect([...sheetApprovals()]).toEqual([]);
+    // Open again with actions: held again.
+    await mount(card({ agree: context() }));
+    expect([...sheetApprovals()]).toEqual([prepared.approvalId]);
+  });
+
+  it('the master code prompt stands alone; its Cancel returns to the step with Decline', async () => {
+    answers['POST /api/ui/terms/review'] = { status: 200, body: review('confirm', CANARY) };
+    await mount(
+      createElement(AgreeCard, { envelopeId: ENV, ask: theirs, name: 'Bob', agree: context() }),
+    );
+    await click(button(A.confirm));
+    expect(button(A.decline)).toBeTruthy();
+    await click(button(A.confirmWithCode));
+    expect(button(A.decline)).toBeUndefined();
+    expect(button(A.notNow)).toBeUndefined();
+    await click(button('Cancel'));
+    expect(button(A.decline)).toBeTruthy();
+    expect(button(A.notNow)).toBeTruthy();
+    expect(calls.some((c) => c.url === TERMS_CONFIRM_PATH)).toBe(false);
+  });
+
   it('beyond the 5 shown: listed without Confirm', async () => {
     await mount(
       createElement(AgreeCard, {
@@ -583,7 +671,9 @@ describe('In the conversation', () => {
   it('Ask to confirm on your own sent message; 5 asks with Confirm, the rest listed; anchors', async () => {
     await render([mine]);
     expect(button(A.askAction)).toBeTruthy();
-    expect(button(A.askComposer)).toBeTruthy();
+    // BETA-060-DESIGN (owner): never the same action twice. The composer's own button steps aside
+    // while a message offers the ask (the ⋯ menu has it), and is there when none does.
+    expect(button(A.askComposer)).toBeUndefined();
     expect(
       [...host.querySelectorAll('button')].filter((b) => b.textContent?.trim() === A.confirm),
     ).toHaveLength(5);
@@ -603,6 +693,7 @@ describe('In the conversation', () => {
     });
     await render([waiting, mine]);
     expect(button(A.askAction)).toBeUndefined();
+    expect(button(A.askComposer)).toBeTruthy();
     expect(host.textContent).toContain(A.waitingFor('Bob'));
   });
 

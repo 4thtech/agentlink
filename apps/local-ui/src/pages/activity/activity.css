@@ -1,17 +1,8 @@
 /* Activity (M1-11c-a1, UI-REFRESH-h): the layout of d1 Local-activity (project/design/d2/source/screens/
    Local-activity.dc.html) as classes, because the CSP allows no inline styles (08 §4). Tokens only.
    Day headers stick under the top bar on the solid chrome colour: no blur on a repeated element (B-11 §7). */
-.al-activity-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--al-space-5);
-}
-.al-activity-head h1 {
-  margin: 0;
-}
 .al-activity-asof {
-  margin-inline-start: auto;
+  margin-inline-end: var(--al-space-3);
 }
 /* The stage keeps its place while the list inside it is swapped and fades in. */
 .al-activity-stage {
@@ -63,42 +54,21 @@
   color: var(--al-color-fg-muted);
   font-weight: var(--al-font-weight-medium);
 }
-.al-activity-lead {
-  margin: var(--al-space-3) 0 var(--al-space-5);
+.al-activity-head {
+  align-items: center;
 }
-.al-act-counts {
-  margin-block-start: var(--al-space-5);
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--al-space-4);
-}
-.al-act-count {
+/* The last 7 days as one line; each count is a quiet button that shows only those rows. */
+.al-act-summary {
   display: flex;
-  flex-direction: column;
-  gap: var(--al-space-1);
-  padding: var(--al-space-4) var(--al-space-5);
-  border: var(--al-border-width-thin) solid var(--al-color-border-default);
-  border-radius: var(--al-radius-lg);
-  background: var(--al-color-bg-surface);
-  color: var(--al-color-fg-default);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--al-space-1) var(--al-space-3);
 }
-.al-act-count:hover {
-  background: var(--al-color-bg-raised);
-}
-.al-act-count:focus-visible {
-  outline: 2px solid var(--al-color-accent-default);
-  outline-offset: 2px;
-}
-.al-act-count-n {
-  font-size: var(--al-font-size-2xl, 1.75rem);
-  font-weight: var(--al-font-weight-semibold, 600);
-  line-height: 1.1;
+.al-act-count[aria-pressed='true'] {
+  background: var(--al-color-accent-subtle);
+  color: var(--al-color-accent-fg);
 }
 .al-activity-filter {
-  margin: var(--al-space-5) 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -123,14 +93,6 @@
 }
 .al-activity-filter .al-seg-opt .al-icon {
   display: none;
-}
-.al-act-link {
-  color: var(--al-color-accent-fg);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-.al-act-link:hover {
-  color: var(--al-color-accent-default);
 }
 .al-act-list {
   margin: 0;
@@ -165,6 +127,9 @@
   color: var(--al-color-fg-muted);
   white-space: nowrap;
 }
+.al-act-sentence {
+  overflow-wrap: anywhere;
+}
 .al-act-icon {
   display: inline-flex;
   align-items: center;
@@ -186,15 +151,6 @@
 }
 .al-act-name {
   font-weight: var(--al-font-weight-semibold, 600);
-}
-.al-act-pill {
-  padding: 0 var(--al-space-4);
-  border: var(--al-border-width-thin) solid var(--t-bd, var(--al-color-border-default));
-  border-radius: 999px;
-  font-weight: var(--al-font-weight-medium);
-  background: var(--t-bg, transparent);
-  color: var(--t-fg, var(--al-color-fg-muted));
-  white-space: nowrap;
 }
 .al-act-chevron {
   display: inline-flex;
@@ -221,13 +177,8 @@
   display: flex;
   justify-content: center;
 }
-@media (max-width: 640px) {
-  .al-act-counts {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
 @media (max-width: 480px) {
-  /* 360: time and pill move onto the sentence's own lines. */
+  /* 360: time and chip move onto the sentence's own lines. */
   .al-act-head {
     grid-template-columns: 2.25rem minmax(0, 1fr) 1.25rem;
   }
@@ -243,7 +194,8 @@
   .al-act-text {
     grid-column: 2;
   }
-  .al-act-pill {
+
+  .al-act-state {
     grid-column: 2;
     justify-self: start;
   }

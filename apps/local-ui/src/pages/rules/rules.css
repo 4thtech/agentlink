@@ -1,50 +1,58 @@
-/* Rules layout (d1 Local-rules): rows with the text on the left and the control on the right, in one
-   bordered card per group; the accepting-terms row in the commitment tone (11 §8). On a narrow
-   window the control wraps below the text (no breakpoint needed). Design tokens only. */
-.rl-header {
+/* Rules layout: the shared page header, cards and setting rows (components.css), every choice bar one
+   width, "recommended" as quiet text under the words. Here: the column, the amount fields, the
+   unsaved-changes bar and the confirm step. Design tokens only. */
+.rl-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--al-space-7);
+  inline-size: 100%;
+}
+.rl-page h1,
+.rl-page h2,
+.rl-page p {
+  margin: 0;
+}
+.rl-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--al-space-2);
+  padding: var(--al-space-2) var(--al-space-3);
+  border: var(--al-border-width-thin) solid var(--al-color-border-strong);
+  border-radius: var(--al-radius-md);
+  background: var(--al-color-bg-sunken);
+}
+.rl-picker-select {
+  font: inherit;
+  font-weight: var(--al-font-weight-medium);
+  color: inherit;
+  background: transparent;
+  border: 0;
+}
+/* Rules in force: a quiet one-line summary. */
+section.rl-summary {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--al-space-4);
-  margin-bottom: var(--al-space-6);
+  align-items: baseline;
+  gap: var(--al-space-2) var(--al-space-6);
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  border: 0;
 }
-.rl-header h1 {
-  margin: var(--al-space-2) 0 0;
+.rl-summary h2 {
+  font-size: var(--al-text-body-sm-size);
+  font-weight: var(--al-font-weight-medium);
+  color: var(--al-color-fg-muted);
 }
-.rl-group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--al-space-4);
-  margin-bottom: var(--al-space-7);
-  max-width: var(--al-layout-max-content);
-}
-.rl-group h2 {
-  margin: 0;
-}
-.rl-card {
-  border-radius: var(--al-radius-lg);
-  overflow: hidden;
-}
-.rl-summary {
-  display: flex;
-  flex-direction: column;
-  gap: var(--al-space-3);
-  max-width: var(--al-layout-max-content);
-  margin-bottom: var(--al-space-7);
-  padding: var(--al-space-5) var(--al-space-6);
-  border-radius: var(--al-radius-lg);
-}
-.rl-summary h2,
-.rl-summary p {
-  margin: 0;
+.rl-summary > p {
+  display: none;
 }
 .rl-summary-list {
   display: flex;
   flex-wrap: wrap;
   gap: var(--al-space-1) var(--al-space-5);
   margin: 0;
-  font-size: 13px;
+  font-size: var(--al-text-body-sm-size);
 }
 .rl-summary-list > div {
   display: flex;
@@ -53,68 +61,131 @@
 .rl-summary-list dt {
   color: var(--al-color-fg-muted);
 }
+.rl-summary-list dt::after {
+  content: ':';
+}
 .rl-summary-list dd {
   margin: 0;
 }
-.rl-row {
+/* One choice bar, one width, on every row. */
+.rl-row .al-seg {
+  display: grid;
+  inline-size: calc(var(--al-space-8) * 11);
+  max-inline-size: 100%;
+}
+.rl-row .al-setrow-title {
   display: flex;
-  flex-direction: column;
-  gap: var(--al-space-3);
-  padding: var(--al-space-4) var(--al-space-6);
-  border-top: var(--al-border-width-thin) solid var(--al-color-border-subtle);
-}
-.rl-row:first-child {
-  border-top: 0;
-}
-.rl-row.is-commit .al-muted {
-  color: var(--al-color-commitment-fg);
-}
-.rl-row-main {
-  display: flex;
-  flex-wrap: nowrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--al-space-4);
+  gap: var(--al-space-2);
 }
-.rl-row-text {
-  display: flex;
-  flex-direction: column;
-  gap: var(--al-space-1);
-  flex: 1 1 220px;
-  min-inline-size: 0;
+.rl-rec {
+  color: var(--al-color-fg-subtle);
 }
-.rl-row-control {
+/* A change not saved yet: one quiet dot by the row's name (the bar below says the rest). */
+.rl-dot {
   flex: none;
+  inline-size: var(--al-space-3);
+  block-size: var(--al-space-3);
+  border-radius: 50%;
+  background: var(--al-color-accent-default);
 }
-@media (max-width: 700px) {
-  .rl-row-main {
-    flex-wrap: wrap;
-  }
-}
-.rl-row-extra > p {
-  margin: 0;
+.rl-commit-ic {
+  flex: none;
+  color: var(--al-color-status-warning-icon);
 }
 .rl-fields {
   display: flex;
   flex-wrap: wrap;
   gap: var(--al-space-5);
+  padding-block-start: var(--al-space-2);
 }
 .rl-fields > * {
   flex: 1 1 calc(var(--al-layout-max-content) / 4);
 }
-.rl-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--al-space-2);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
+.rl-sub .al-setrow {
   cursor: pointer;
 }
+.rl-switchrow {
+  padding: 0 var(--al-space-5);
+}
+.rl-switchrow .al-switch-row {
+  max-width: none;
+  border-bottom: 0;
+  padding-block: var(--al-space-4);
+}
+/* An amount: a field with its own box on the right of its row, as tall as every field. */
+.rl-amt {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--al-space-1);
+  min-block-size: var(--al-size-control-md);
+  padding: 0 var(--al-space-3);
+  border: var(--al-border-width-thin) solid var(--al-color-border-strong);
+  border-radius: var(--al-radius-md);
+  background: var(--al-color-bg-sunken);
+  color: var(--al-color-fg-default);
+}
+.rl-amt::before {
+  content: '$';
+  color: var(--al-color-fg-subtle);
+}
+.rl-amt:focus-within {
+  outline: var(--al-focus-ring-width) solid var(--al-color-focus-ring);
+  outline-offset: var(--al-focus-ring-offset);
+}
+.rl-amt-input {
+  inline-size: 8ch;
+  padding: var(--al-space-1) 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.rl-amt-input:focus {
+  outline: none;
+}
+.rl-amt-input[aria-invalid='true'] {
+  color: var(--al-color-status-danger-fg);
+}
+/* More rules: the first row of the card opens the rest. */
+.rl-more-h {
+  margin: 0;
+}
+.rl-more-row {
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.rl-more-row:hover {
+  background: var(--al-color-bg-raised);
+}
+.rl-more-row:focus-visible {
+  outline-offset: calc(-1 * var(--al-focus-ring-width));
+}
+.rl-more-body > * {
+  border-block-start: var(--al-border-width-thin) solid var(--al-color-border-subtle);
+}
+.rl-limits {
+  display: flex;
+  flex-direction: column;
+  gap: var(--al-space-3);
+  padding-block-start: var(--al-space-2);
+}
+.rl-limits .al-switch-row {
+  max-width: none;
+}
+/* A switch with nothing to switch (no contacts listed): shown quiet, but its words keep full
+   contrast (opacity would drop the help text below WCAG AA). */
+.rl-limits .al-switch-row.is-disabled {
+  opacity: 1;
+}
+.rl-limits .al-switch-row.is-disabled .al-switch-text > .al-text-body {
+  color: var(--al-color-fg-muted);
+}
 .rl-unsaved {
-  margin-top: var(--al-space-6);
   position: sticky;
   bottom: var(--al-space-4);
   display: flex;
@@ -122,12 +193,22 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--al-space-4);
-  max-width: var(--al-layout-max-content);
   padding: var(--al-space-4) var(--al-space-5);
   border: var(--al-border-width-thin) solid var(--al-color-border-strong);
   border-radius: var(--al-radius-lg);
   background: var(--al-color-bg-raised);
   box-shadow: var(--al-shadow-2);
+}
+.rl-bar-text {
+  display: flex;
+  align-items: center;
+  gap: var(--al-space-3);
+  flex: 1 1 260px;
+}
+.rl-bar-ic {
+  flex: none;
+  display: grid;
+  color: var(--al-color-fg-muted);
 }
 .rl-confirm-actions {
   justify-content: flex-end;
@@ -136,10 +217,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--al-space-5);
-  padding: var(--al-space-5) var(--al-space-6);
-}
-.rl-confirm-body > p {
-  margin: 0;
 }
 .rl-warnings {
   display: flex;
@@ -156,164 +233,18 @@
   margin-top: var(--al-space-1);
   flex: none;
 }
-/* WP-S3 round 2 */
-.rl-lead {
-  margin: var(--al-space-2) 0 0;
-  max-width: 56ch;
-}
-.rl-picker {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--al-space-2);
-  padding: var(--al-space-2) var(--al-space-3);
-  border: var(--al-border-width-thin) solid var(--al-color-border-strong);
-  border-radius: var(--al-radius-md);
-  background: var(--al-color-bg-raised);
-}
-.rl-picker select {
-  font: inherit;
-  font-weight: 600;
-  color: inherit;
-  background: transparent;
-  border: 0;
-}
-.rl-tag {
-  padding: 1px var(--al-space-3);
-  font-size: 12px;
-  font-weight: 600;
-}
-.rl-row.is-changed {
-  background: var(--al-color-status-warning-bg);
-}
-.rl-row.is-changed .al-text-caption {
-  color: var(--al-color-fg-muted);
-}
-/* The segmented choice: the chosen option is raised and white with the accent underline. */
-.rl-row-control .al-seg::before {
-  background: var(--al-color-bg-raised);
-  box-shadow: inset 0 -2px 0 var(--al-color-accent-default);
-}
-.rl-row-control .al-seg-opt svg {
-  display: none;
-}
-.rl-row-control .al-seg-opt.is-on {
-  font-weight: 600;
-}
-.rl-amt {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 0 var(--al-space-2);
-  border: var(--al-border-width-thin) solid var(--al-color-border-strong);
-  border-radius: var(--al-radius-sm);
-  background: var(--al-color-bg-raised);
-  color: var(--al-color-fg-default);
-  font-family: var(--font-mono);
-  vertical-align: baseline;
-}
-.rl-amt:focus-within {
-  outline: var(--al-focus-ring-width) solid var(--al-color-focus-ring);
-}
-.rl-amt-input {
-  inline-size: 6ch;
-  padding: 2px 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-}
-.rl-amt-input:focus {
-  outline: none;
-}
-.rl-amt-input[aria-invalid='true'] {
-  color: var(--al-color-status-danger-fg, var(--al-color-commitment-fg));
-}
-/* Rules in force: a quiet one-line summary. */
-section.rl-summary {
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--al-space-2) var(--al-space-6);
-  margin-bottom: var(--al-space-5);
-  padding: 0;
-  background: transparent;
-  box-shadow: none;
-  border: 0;
-}
-.rl-summary h2 {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--al-color-fg-muted);
-}
-.rl-summary > p {
-  display: none;
-}
-.rl-summary-list dt::after {
-  content: ':';
-}
-/* More rules: one card row. */
-.rl-more-card {
-  padding: 0;
-}
-.rl-more-h {
-  margin: 0;
-}
-.rl-more-btn {
-  display: flex;
-  inline-size: 100%;
-  gap: var(--al-space-4);
-  padding: var(--al-space-4) var(--al-space-6);
-  text-align: start;
-}
-.rl-more-text {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  flex: 1;
-  min-inline-size: 0;
-}
-.rl-more-state {
-  flex: none;
-}
-.rl-bar-text {
-  display: flex;
-  align-items: center;
-  gap: var(--al-space-3);
-  flex: 1 1 260px;
-}
-.rl-bar-ic {
-  flex: none;
-  display: grid;
-  color: var(--al-color-fg-muted);
-}
-
-/* A switch with nothing to switch (no contacts listed): shown quiet, but its words keep full
-   contrast (opacity would drop the help text below WCAG AA). */
-.rl-limits .al-switch-row.is-disabled {
-  opacity: 1;
-}
-.rl-limits .al-switch-row.is-disabled .al-switch-text > .al-text-body {
-  color: var(--al-color-fg-muted);
-}
-
-/* Phones: the segmented choice takes the card's width and its options share it (wrapping their
-   words), so "Never" is no longer cut off; More rules stacks its state under the words. */
+/* Phones: the choice bar takes the row's width, so "Never" is no longer cut off. */
 @media (max-width: 700px) {
-  .rl-row-control {
+  .rl-row .al-setrow-ctl {
     flex: 1 1 100%;
     min-inline-size: 0;
     max-inline-size: 100%;
   }
-  .rl-row-control .al-seg {
-    display: grid;
+  .rl-row .al-seg {
     inline-size: 100%;
-    max-inline-size: 100%;
     box-sizing: border-box;
   }
-  .rl-more-btn {
-    flex-wrap: wrap;
-  }
-  .rl-more-text {
-    flex: 1 1 12rem;
-  }
+}
+.rl-limits .al-switch-row:last-child {
+  border-block-end: 0;
 }

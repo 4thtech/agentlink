@@ -271,11 +271,12 @@ describe('ContactsPage: the 12 digits (04 §3.6.1)', () => {
     expect(button(S.skip)).toBeDefined();
   });
 
-  it('UX-031-QUICKWINS: explains the 12 digits in one line', async () => {
+  it('UX-031-QUICKWINS, BETA-060-FINAL: explains the 12 digits once, in one line', async () => {
     await mount(routes());
     expect(text()).toContain(
-      'Compare these 12 digits with the other person by call or in person; if they match, it’s really them.',
+      'Want to be sure it’s really Marko Novak? Compare these 12 digits by call or in person. If they match, it’s really them.',
     );
+    expect(text().split('12 digits')).toHaveLength(2);
   });
 
   it('Skip hides the nudge and keeps the label Not checked yet; it can come back', async () => {
@@ -503,6 +504,29 @@ describe('the page markup', () => {
   });
 });
 
+describe('ContactsPage: the check state on a row (11 §5.2)', () => {
+  it('is the shared status chip: quiet when not checked, green with its icon when checked', async () => {
+    await mount({
+      [LIST]: {
+        status: 'ok',
+        contacts: [
+          { ...ana, label: 'self-declared' },
+          { ...ana, ref: MARKO, name: 'Marko', label: 'safety-code-checked' },
+        ],
+      },
+    });
+    const chip = (name: string): Element | null | undefined =>
+      [...document.body.querySelectorAll('.ct-row')]
+        .find((r) => r.textContent?.includes(name))
+        ?.querySelector('.al-chip');
+    expect(chip('Ana')?.textContent).toBe('Not checked yet');
+    expect(chip('Ana')?.classList.contains('al-tone-neutral')).toBe(true);
+    expect(chip('Marko')?.textContent).toBe('Contact checked');
+    expect(chip('Marko')?.classList.contains('al-tone-success')).toBe(true);
+    expect(chip('Marko')?.querySelector('svg')).not.toBeNull();
+  });
+});
+
 describe('ContactsPage: same names (UX 2026-11-12 §5)', () => {
   const SAME = 'Another person has the same name.';
 
@@ -546,7 +570,8 @@ describe('ContactsPage: same names (UX 2026-11-12 §5)', () => {
     expect(line).toContain('The old conversation stays here.');
     expect(text()).not.toContain(SAME);
     expect(text()).not.toContain('No longer active');
-    expect(text()).toContain('1 person');
+    // The count line belongs to the long-list tools (more than 5 people).
+    expect(text()).not.toContain('1 person');
   });
 
   it('shows no Archived group when nobody was removed', async () => {

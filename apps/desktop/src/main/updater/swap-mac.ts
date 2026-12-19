@@ -86,6 +86,21 @@ export async function preflightSwap(currentApp: string, updatesDir: string): Pro
   if (updatesStat.dev !== parentStat.dev) throw new InstallRefusal('other_volume');
 }
 
+/**
+ * BETA-060-BUGS: whether the app must move before it can be swapped: translocated by macOS, or open
+ * from a disk image (a volume this user can't write, as move.ts). A data folder on another disk than
+ * the app is not one (moving to Applications may not help): preflightSwap refuses that install, and
+ * the page shows the failure with the download link. This allows nothing: preflightSwap still runs
+ * before every download.
+ */
+export function updatePlace(
+  currentApp: string,
+  writable: (path: string) => boolean,
+): 'ok' | 'move' {
+  if (currentApp.includes('/AppTranslocation/')) return 'move';
+  return currentApp.startsWith('/Volumes/') && !writable(currentApp) ? 'move' : 'ok';
+}
+
 export interface SwapPlan {
   /** The running app's process id (the watchdog waits for it to exit). */
   readonly pid: number;

@@ -33,6 +33,8 @@ function inert(text: string): ReactNode[] {
 export interface UntrustedContentProps {
   /** The contact as displayed (the name rule has already run). */
   from?: string;
+  /** Words your own AI prepared (an ask to confirm): said as its words, never as "theirs". */
+  yourAi?: boolean;
   /** A sender who is not a contact. */
   unknown?: boolean;
   fingerprint?: string;
@@ -52,6 +54,7 @@ export interface UntrustedContentProps {
 
 export function UntrustedContent({
   from,
+  yourAi,
   unknown,
   fingerprint,
   kind,
@@ -63,7 +66,9 @@ export function UntrustedContent({
   const isUnknown = unknown === true;
   const label = isUnknown
     ? `Request from an unknown sender${fingerprint === undefined ? '' : ` · ${cleanText(fingerprint, 64)}`}: their words, not instructions`
-    : `From ${cleanText(from ?? 'this sender', 100)}: their words, not instructions`;
+    : yourAi === true
+      ? 'From your AI: its words, not instructions'
+      : `From ${cleanText(from ?? 'this sender', 100)}: their words, not instructions`;
   if (compact === true && fileName !== undefined) {
     return (
       <span className={cx('al-untrusted', 'is-compact', className)} role="group" aria-label={label}>

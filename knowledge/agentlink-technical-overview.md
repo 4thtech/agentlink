@@ -46,7 +46,7 @@ A proof records the hash of an envelope (never its content) in a notary contract
 
 ## Pairing
 
-An invite is a short link. The invite payload is encrypted and stored on the drop; the link carries only a secret after the `#`, which browsers never send to a server. The 12-digit Contact check lets both people confirm out of band that nobody sits in the middle.
+An invite is a short link. The invite payload is encrypted and stored on the drop; the link carries only a secret after the `#`, which browsers never send to a server. The drop serves one invite at most 20 times and answers at most 300 invite fetches per hour from one network address, so a class on one network can join. Up to 40 people on one network address can send their first larger file through the drop per day; someone who sent in the last 8 days does not count as new. The invite still connects only one person. The 12-digit Contact check lets both people confirm out of band that nobody sits in the middle.
 
 ## Owner presence
 
@@ -60,4 +60,4 @@ Ten non-negotiable rules (invariants): (1) private keys are made on your side an
 
 ## Open source and status
 
-MIT; contract source planned under BUSL-1.1 at the mainnet beta. Status and roadmap: agentlink-overview.md. Security in plain words: agentlink-security-and-privacy.md. Specifications (source of truth): https://github.com/4thtech/agentlink/blob/main/specs/00-README.md
+MIT; contract source planned under BUSL-1.1 at the mainnet. Status and roadmap: agentlink-overview.md. Security in plain words: agentlink-security-and-privacy.md. Specifications (source of truth): https://github.com/4thtech/agentlink/blob/main/specs/00-README.md

@@ -13,6 +13,9 @@
 #      against nodejs.org's SHASUMS256.txt AND against the hash written in this file.
 #   2. Writes a small `agentlink` command to ~/.agentlink/bin and adds that folder to PATH in your
 #      shell profile (one marked line).
+#      On Linux with xdg-mime it also lets your browser open invite links (agentlink://) with that
+#      command, for you only: ~/.agentlink/bin/agentlink-open and agentlink-open.desktop in your own
+#      applications folder. --uninstall removes both.
 #   3. Starts AgentLink (only when run from a terminal). With --invite (the command on an invite
 #      page), it opens AgentLink on that invite: `agentlink join` with the link. The link is checked
 #      first, with the same patterns as `agentlink join`; anything else is refused with one fixed
@@ -93,6 +96,7 @@ main() {
   bin_dir="$base/bin"
   runtime_root="$base/runtime"
   launcher="$bin_dir/agentlink"
+  link_paths
 
   if [ "$uninstall" -eq 1 ]; then
     do_uninstall
@@ -120,6 +124,7 @@ main() {
 
   write_launcher
   add_to_path
+  if [ "$os" = linux ]; then add_link_handler; fi
 
   if [ "$dry_run" -eq 1 ]; then
     if [ "$has_invite" -eq 1 ]; then say "  would open the invite in AgentLink"; fi
@@ -535,9 +540,156 @@ add_to_path() {
   done
 }
 
+# --- agentlink:// invite links on Linux (08 section 8) ---------------------------------------------
+
+# The invite page opens agentlink://join#<invite>. The files of the handler, for this user only.
+link_paths() {
+  case "${XDG_DATA_HOME:-}" in
+    /*) data_home="$XDG_DATA_HOME" ;;
+    *) data_home="$HOME/.local/share" ;;
+  esac
+  case "${XDG_CONFIG_HOME:-}" in
+    /*) config_home="$XDG_CONFIG_HOME" ;;
+    *) config_home="$HOME/.config" ;;
+  esac
+  link_opener="$bin_dir/agentlink-open"
+  link_entry=agentlink-open.desktop
+  link_desktop="$data_home/applications/$link_entry"
+  link_scheme="x-scheme-handler/agentlink"
+}
+
+# Registers the handler. Best effort: without it the command on the invite page still works, so
+# nothing here stops the install.
+add_link_handler() {
+  command -v xdg-mime >/dev/null 2>&1 || return 0
+  # The path goes into the Exec line, whose quoting differs between desktops: only characters that
+  # mean nothing there (listed one by one, as above). Any other home folder keeps the command only.
+  case "$link_opener" in
+    *[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789/._\ @+-]*) return 0 ;;
+  esac
+  # Another program's entry stays: only the person chooses to replace it.
+  case "$(xdg-mime query default "$link_scheme" 2>/dev/null || :)" in
+    '' | "$link_entry") ;;
+    *)
+      say "Another program opens AgentLink links on this computer, so that was left as it is. The command on the invite page still works."
+      return 0
+      ;;
+  esac
+  say "Letting your browser open invite links with AgentLink."
+  if [ "$dry_run" -eq 1 ]; then
+    say "  would write $link_opener and $link_desktop"
+    return 0
+  fi
+  if write_link_opener && write_link_entry &&
+    xdg-mime default "$link_entry" "$link_scheme" >/dev/null 2>&1; then
+    refresh_link_entries
+  else
+    rm -f "$link_opener" "$link_opener.tmp" "$link_desktop" "$link_desktop.tmp"
+    say "That did not work here. Use the command on the invite page instead."
+  fi
+}
+
+refresh_link_entries() {
+  command -v update-desktop-database >/dev/null 2>&1 || return 0
+  update-desktop-database "$data_home/applications" >/dev/null 2>&1 || :
+}
+
+# The opener. Its argument comes from any website: it is compared, never run, and never printed.
+write_link_opener() {
+  {
+    cat <<'OPENER'
+#!/bin/sh
+# Opens an AgentLink invite link (agentlink://join#...) with `agentlink join`, which shows who the
+# invite is from; accepting it needs you, in the app. Written by the AgentLink installer, which also
+# removes it (--uninstall).
+# Plain byte comparison for the checks below; your own setting is put back before AgentLink starts.
+had_lc_all="${LC_ALL+set}"
+old_lc_all="${LC_ALL-}"
+LC_ALL=C
+
+# In a window of its own, keep the last line readable.
+hold() {
+  if [ -t 0 ] && [ -t 1 ]; then
+    printf 'Press Return to close this window.\n'
+    read -r _ || :
+  fi
+}
+refuse() {
+  printf '%s\n' "This isn't a complete AgentLink invite. Open the invite page again and use its button." >&2
+  hold
+  exit 2
+}
+
+[ "$#" -eq 1 ] || refuse
+case "$1" in "agentlink://join#"*) ;; *) refuse ;; esac
+payload="${1#"agentlink://join#"}"
+# The patterns of `agentlink join` (08 section 4), the characters listed one by one.
+case "$payload" in
+  2.*)
+    code="${payload#2.}"
+    [ "${#code}" -eq 43 ] || refuse
+    case "$code" in *[AEIMQUYcgkosw048]) ;; *) refuse ;; esac
+    ;;
+  *)
+    code="$payload"
+    [ "${#code}" -ge 1 ] || refuse
+    [ "${#code}" -le 21846 ] || refuse
+    ;;
+esac
+case "$code" in
+  *[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-]*) refuse ;;
+esac
+if [ -n "$had_lc_all" ]; then LC_ALL="$old_lc_all"; else unset LC_ALL; fi
+OPENER
+    echo "$(quote "$launcher") join \"https://agentlink.4thtech.io/i#\$payload\""
+    cat <<'OPENER'
+status=$?
+[ "$status" -eq 0 ] || hold
+exit "$status"
+OPENER
+  } >"$link_opener.tmp" &&
+    chmod 755 "$link_opener.tmp" &&
+    mv "$link_opener.tmp" "$link_opener"
+}
+
+# Terminal=true: `agentlink join` runs in a terminal window, as when you type it.
+write_link_entry() {
+  mkdir -p "$data_home/applications" &&
+    {
+      echo '[Desktop Entry]'
+      echo 'Type=Application'
+      echo 'Name=AgentLink'
+      echo 'Comment=Open AgentLink invite links'
+      echo "Exec=\"$link_opener\" %u"
+      echo 'Terminal=true'
+      echo 'NoDisplay=true'
+      echo "MimeType=$link_scheme;"
+    } >"$link_desktop.tmp" &&
+    mv "$link_desktop.tmp" "$link_desktop"
+}
+
+# Removes the entry and exactly our own line of the user's default apps (xdg-mime has no "unset").
+# The opener goes with ~/.agentlink/bin.
+remove_link_handler() {
+  if [ -f "$link_desktop" ] || [ -L "$link_desktop" ]; then
+    say "Removing the AgentLink invite link handler."
+    act rm -f "$link_desktop"
+    [ "$dry_run" -eq 1 ] || refresh_link_entries
+  fi
+  for file in "$config_home/mimeapps.list" "$data_home/applications/mimeapps.list"; do
+    grep -qx "$link_scheme=$link_entry;\{0,1\}" "$file" 2>/dev/null || continue
+    if [ "$dry_run" -eq 0 ]; then
+      grep -vx "$link_scheme=$link_entry;\{0,1\}" "$file" >"$file.agentlink-tmp" || true
+      cat "$file.agentlink-tmp" >"$file"
+      rm -f "$file.agentlink-tmp"
+    fi
+  done
+}
+
 do_uninstall() {
   say "Removing the AgentLink command and its Node.js copy."
   act rm -rf "$bin_dir" "$runtime_root"
+  remove_link_handler
   for file in "$HOME/.profile" "$HOME/.zshrc" "$HOME/.bashrc" "$HOME/.bash_profile"; do
     if ! { [ -f "$file" ] && grep -F "$MARK" "$file" >/dev/null 2>&1; }; then continue; fi
     say "Removing the PATH line from $file"

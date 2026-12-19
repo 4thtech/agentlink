@@ -94,60 +94,35 @@ const tick = (ms: number): Promise<void> =>
     await vi.advanceTimersByTimeAsync(ms);
   });
 const card = (): Element | null => host.querySelector('section[aria-label="Credits"]');
-const meter = (): string | null | undefined =>
-  card()?.querySelector('[role="meter"]')?.getAttribute('aria-valuenow');
+const left = (): string | null | undefined => card()?.querySelector('.pf-left')?.textContent;
 const button = (label: string): HTMLButtonElement | undefined =>
   [...host.querySelectorAll('button')].find((b) => b.textContent === label);
 
 describe('credits card', () => {
-  it('sits on a level-2 surface with a ring meter, and keeps the words', async () => {
+  it('says the proofs left and the dollars in words, with no ring or bar (BETA-060)', async () => {
     await mount(EMPTY);
     await tick(100);
     const c = card();
-    expect(c?.classList.contains('al-surface--l2')).toBe(true);
-    expect(c?.getAttribute('data-level')).toBe('2');
-    const ring = c?.querySelector('[role="meter"]');
-    expect(ring?.getAttribute('aria-label')).toBe('Credits');
-    expect(ring?.getAttribute('aria-valuenow')).toBe('48');
-    expect(ring?.getAttribute('aria-valuetext')).toContain('$4.80');
-    expect(c?.querySelector('.al-credits-bal')?.textContent).toBe('48 proofs left');
+    expect(left()).toBe('48 proofs left');
+    expect(c?.textContent).toContain('$4.80 in credits.');
     expect(c?.textContent).toContain('Your credits stay yours; 4thTech never holds them.');
     expect(host.textContent).toContain('Test credits are free. Each proof uses $0.25.');
+    expect(host.querySelector('[role="meter"], .al-ring, .al-credits-bar')).toBeNull();
   });
 
-  it('fills on load: the ring is empty first, then holds the proofs left', async () => {
-    const api = createApiClient({ fetch: server(EMPTY), token: 't' });
-    const seen: string[] = [];
-    const obs = new MutationObserver(() => {
-      const v = meter();
-      if (v !== null && v !== undefined && seen[seen.length - 1] !== v) seen.push(v);
-    });
-    obs.observe(host, { subtree: true, attributes: true, childList: true });
-    await act(async () => {
-      root.render(h<ProofsPageProps>(ProofsPage, { api }));
-      await vi.advanceTimersByTimeAsync(0);
-    });
-    await tick(50);
-    obs.disconnect();
-    expect(seen[0]).toBe('0');
-    expect(seen[seen.length - 1]).toBe('48');
-  });
-
-  it('amounts never animate: no number in the ring, no bar, no chart', async () => {
+  it('amounts never animate: the words are there at once, no chart', async () => {
     await mount(EMPTY);
-    const c = card();
-    expect(c?.querySelector('.al-ring-center')).toBeNull();
-    expect(c?.querySelector('.al-credits-bar')).toBeNull();
+    expect(left()).toBe('48 proofs left');
     expect(host.querySelector('canvas')).toBeNull();
     expect(proofsCss).not.toMatch(/@keyframes/);
   });
 
-  it('an empty balance keeps the empty ring and the first-proof line', async () => {
+  it('an empty balance says so and offers the free credits', async () => {
     await mount({
       ...EMPTY,
       [CREDITS]: { ...OK_CREDITS, proofsLeft: 0, balance: '$0.00' },
     });
-    expect(meter()).toBe('0');
+    expect(left()).toBe('0 proofs left');
     expect(card()?.textContent).toContain(PROOFS_STRINGS.getFreeCredits);
   });
 });
@@ -168,7 +143,7 @@ describe('first load and errors', () => {
     delete routes[CREDITS];
     await tick(11_000);
     expect(host.querySelectorAll('tbody tr')).toHaveLength(1);
-    expect(card()?.querySelector('.al-credits-bal')?.textContent).toBe('48 proofs left');
+    expect(card()?.querySelector('.pf-left')?.textContent).toBe('48 proofs left');
   });
 });
 
@@ -225,7 +200,7 @@ describe('new proofs and waiting for credits', () => {
     await tick(100);
     expect(host.textContent).not.toContain('Adding to your credits…');
     expect(host.textContent).toContain('Added to credits · $9.79 now');
-    expect(meter()).toBe('98');
+    expect(left()).toBe('98 proofs left');
   });
 });
 
@@ -279,7 +254,7 @@ describe('motion', () => {
     routes[LIST] = one('recorded');
     await tick(11_000);
     expect(host.querySelector('tbody .al-moment')?.getAttribute('data-motion')).toBe('reduced');
-    expect(meter()).toBe('48');
+    expect(left()).toBe('48 proofs left');
   });
 
   it('reduced motion (media query): the success moment is reduced too', async () => {

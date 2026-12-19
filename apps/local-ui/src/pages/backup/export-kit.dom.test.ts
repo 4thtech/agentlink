@@ -350,3 +350,77 @@ describe('Back up: save the recovery kit in the app', () => {
     expect(host.textContent).toContain(S.notHere);
   });
 });
+
+describe('BETA-060 BK-1: the status after a save (it never says "no kit" beside a saved kit)', () => {
+  const record = (state: 'none' | 'unfinished') => ({
+    kind: 'ok',
+    status: 200,
+    data: {
+      export: 'available',
+      record: state === 'none' ? 'none' : 'saved',
+      state,
+      lastKit:
+        state === 'none'
+          ? null
+          : {
+              at: Date.UTC(2026, 10, 12),
+              covers: [{ name: 'Tali', label: 'Tali' }],
+              peopleAtSave: 0,
+            },
+      missing: state === 'none' ? null : { ids: [], people: 0 },
+    },
+  });
+  async function saveWith(afterSave: () => unknown, answer = SAVED): Promise<void> {
+    const f = fakeApi(answer);
+    let asked = false;
+    const api: ApiClient = {
+      ...f.api,
+      get: (path) =>
+        Promise.resolve(
+          (path !== '/api/ui/backup'
+            ? { kind: 'error', status: 404 }
+            : asked
+              ? afterSave()
+              : record('none')) as never,
+        ),
+      owner: (path, input, presence) => {
+        asked = true;
+        return f.api.owner(path, input, presence);
+      },
+    };
+    await act(async () =>
+      root.render(
+        h(BackupPage, { api, passkey: () => Promise.resolve(undefined), checkKit: null }),
+      ),
+    );
+    await settle();
+    expect(host.textContent).toContain(S.noneTitle);
+    await click(S.saveFirst);
+    await typeCode(OWNER_CODE);
+    await act(async () => {
+      host.querySelector('form')?.requestSubmit();
+    });
+    await settle();
+  }
+
+  it('reads the record again as soon as the kit is saved; the code stays on screen', async () => {
+    await saveWith(() => record('unfinished'));
+    expect(host.querySelector('[data-recovery-code]')).not.toBeNull();
+    expect(host.textContent).not.toContain(S.noneTitle);
+    expect(host.textContent).toContain(S.unfinishedTitle);
+    expect(host.textContent).not.toContain(S.upToDateTitle);
+  });
+  it('when that read fails it says it cannot tell, and invents no kit', async () => {
+    await saveWith(() => ({ kind: 'offline' }));
+    expect(host.querySelector('[data-recovery-code]')).not.toBeNull();
+    expect(host.textContent).not.toContain(S.noneTitle);
+    expect(host.textContent).not.toContain(S.upToDateTitle);
+    expect(host.textContent).toContain(S.unknownTitle);
+  });
+  it('a save that failed still says there is no kit', async () => {
+    await saveWith(() => record('none'), { kind: 'error', status: 500 } as OwnerApiResult);
+    expect(host.querySelector('[data-recovery-code]')).toBeNull();
+    expect(host.textContent).toContain(S.noneTitle);
+    expect(host.textContent).not.toContain(S.upToDateTitle);
+  });
+});

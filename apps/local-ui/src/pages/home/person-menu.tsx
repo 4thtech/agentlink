@@ -22,6 +22,7 @@ import { createOwnerClient, type OwnerResult, type PresenceProof } from '../cont
 import { useAliasCheck } from '../contacts/alias-check.js';
 import { PresenceButton } from '../contacts/presence-button.js';
 import { CONTACTS_STRINGS as C, SUMMARY, mismatchBody, waitSeconds } from '../contacts/strings.js';
+import { AGREE_STRINGS as A } from './agree-strings.js';
 import { HOME_STRINGS as S, fmt } from './people-strings.js';
 import { notify, setConversationArchived, useConversationsArchived } from '../../notices/index.js';
 import { DeleteSheet } from '../history/delete-sheet.js';
@@ -54,6 +55,8 @@ export function PersonMenu({
   onChanged,
   idName,
   onDeleted,
+  onSelect,
+  onAsk,
 }: {
   /** RET-5: the open ID's name; with it the menu offers Archive / Unarchive. */
   readonly idName?: string | undefined;
@@ -65,6 +68,10 @@ export function PersonMenu({
   readonly api: ApiClient;
   readonly fetch?: typeof fetch;
   readonly token?: string;
+  /** Choose messages to delete, in the conversation (RET-4); absent: no messages. */
+  readonly onSelect?: (() => void) | undefined;
+  /** Write something new to confirm (D-160); absent: asks are not possible here. */
+  readonly onAsk?: (() => void) | undefined;
   /** A change was applied: read Home again (and say it). */
   readonly onChanged: (what: 'check' | 'rename' | 'remove', notice: string) => void;
 }): ReactElement | null {
@@ -243,6 +250,34 @@ export function PersonMenu({
               >
                 <Icon name="safety-code" size={16} />
                 {S.checkSafetyCode}
+              </button>
+            )}
+            {onAsk === undefined ? null : (
+              <button
+                type="button"
+                role="menuitem"
+                className="al-mitem"
+                onClick={() => {
+                  setOpen(false);
+                  onAsk();
+                }}
+              >
+                <Icon name="commitment" size={16} />
+                {A.askComposer}
+              </button>
+            )}
+            {onSelect === undefined ? null : (
+              <button
+                type="button"
+                role="menuitem"
+                className="al-mitem"
+                onClick={() => {
+                  setOpen(false);
+                  onSelect();
+                }}
+              >
+                <Icon name="check" size={16} />
+                {S.selectMessages}
               </button>
             )}
             {idName === undefined ? null : (

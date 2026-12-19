@@ -162,9 +162,7 @@ export function SkeletonGate({
     >
       {shown ? skeleton : null}
       {shown ? <span className="al-visually-hidden">{label}</span> : null}
-      {content ? (
-        <div className={cx('al-skel-content', revealed && 'al-skel-reveal')}>{children}</div>
-      ) : null}
+      {content ? <div className={cx(revealed && 'al-skel-reveal')}>{children}</div> : null}
     </div>
   );
 }

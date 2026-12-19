@@ -66,6 +66,10 @@
 // staged row), so the app can move from "Connecting" to a "still waiting" hint and, after a bounded
 // time, to "no answer: ask for a new invite", with Cancel on every row.
 //
+// BETA-060-BUGS: the list also answers `used` (only when there is one): the newest used invites, each
+// `{inviteId, name, usedAt}`: who it connected (the name the list shows, or null) and when. Never a
+// link: a used invite's link is no longer kept (04 §3.6).
+//
 // Only the canonical link `https://agentlink.4thtech.io/i#<payload>` or the bare payload ever reaches
 // core: any other host, scheme, path, percent-escape, whitespace or size is refused here first, and
 // nothing in these routes fetches anything (04 §4). The link holds the invite secret: it is answered
@@ -89,7 +93,7 @@ import {
   type JsonValue,
 } from '@4thtech-io/crypto';
 import { buildApprovalOperation } from '../../owner-approval.js';
-import type { LocalUiContext } from '../context.js';
+import type { LocalUiContext, LocalUiInviteAcceptPort } from '../context.js';
 import {
   INVITE_ACCEPT_PATH,
   INVITE_CANCEL_PATH,
@@ -436,8 +440,10 @@ async function listInvites(
         : null;
     invites.push({ inviteId: item.inviteId, name, expiresAt: when });
   }
+  const usedRows = await usedInvites(port);
+  const used = usedRows.length === 0 ? {} : { used: usedRows };
   if (port.connecting === undefined) {
-    return Object.freeze({ status: 200, body: Object.freeze({ invites }) });
+    return Object.freeze({ status: 200, body: Object.freeze({ invites, ...used }) });
   }
   // W5-INVITE-FEEDBACK: the accepts that wait for the inviter's answer (the invitee side). A read
   // that fails answers none: the open invites still show.
@@ -465,7 +471,27 @@ async function listInvites(
   } catch {
     connecting.length = 0;
   }
-  return Object.freeze({ status: 200, body: Object.freeze({ invites, connecting }) });
+  return Object.freeze({ status: 200, body: Object.freeze({ invites, connecting, ...used }) });
+}
+
+/** BETA-060-BUGS: the used invites' rows; a read that fails answers none (the open ones still show). */
+async function usedInvites(port: LocalUiInviteAcceptPort): Promise<JsonObject[]> {
+  if (port.used === undefined) return [];
+  const out: JsonObject[] = [];
+  try {
+    for (const item of await port.used()) {
+      const usedAt = rfc3339(item.usedAt);
+      if (!INVITE_ID.test(item.inviteId) || usedAt === undefined) continue;
+      const name =
+        typeof item.name === 'string' && item.name.length > 0 && item.name.length <= MAX_NAME_CHARS
+          ? item.name
+          : null;
+      out.push({ inviteId: item.inviteId, name, usedAt });
+    }
+  } catch {
+    return [];
+  }
+  return out;
 }
 
 async function cancelInvite(

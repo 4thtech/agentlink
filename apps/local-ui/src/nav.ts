@@ -4,7 +4,7 @@
 // Activity and Settings; the Advanced group appears only while Under the hood is on. Get started is
 // a guided layer over the app (`/start/<step>`), reached from Help, Cmd+K and Home. Every route
 // points at today's page; the section builders replace the page bodies in their own folders.
-import { PAGE_TITLES } from './strings.js';
+import { PAGE_TITLES, SHELL_STRINGS } from './strings.js';
 
 export const HOME_PATH = '/';
 export const AGENTS_PATH = '/agents';
@@ -39,6 +39,11 @@ export const PEOPLE_PATH = '/people';
  * Get started card, Go to, the empty states and the compact window. A fixed marker with no data.
  */
 export const INVITE_PATH = `${INTERIM_PEOPLE_PATH}?invite`;
+/**
+ * BETA-060-DESIGN: where "Have an invite link?" leads, the other half of the invite pair: People's
+ * paste screen (the same fixed marker as invite/paste-entry.tsx PASTE_HREF; a test holds them equal).
+ */
+export const HAVE_LINK_PATH = `${INTERIM_PEOPLE_PATH}?paste`;
 /** W4-WIRE: "Add agent" and "New agent" reuse the Get started steps (one flow, not two). */
 export const NEW_AGENT_PATH = '/start/app?add=agent';
 /** Advanced, from Settings (the first Advanced page). */
@@ -172,10 +177,13 @@ export const REDIRECTS: Readonly<Record<string, string>> = {
   '/settings/about': '/advanced/diagnostics',
   '/settings/passkeys': '/settings/backup',
   '/advanced': ADVANCED_HOME,
+  // BETA-060: one home for each. Rules and Proofs & credits live in Settings only.
+  '/advanced/rules': '/settings/rules',
+  '/advanced/proofs': '/settings/proofs',
 };
 
 /** What a Cmd+K entry does: go to a path, or one of the shell's own actions. */
-export type GoToAction = 'hood' | 'shortcuts';
+export type GoToAction = 'hood' | 'shortcuts' | 'theme';
 
 /** One entry of Cmd+K: a name and where it goes (or what it does). */
 export interface GoToEntry {
@@ -220,10 +228,16 @@ export function goToEntries(hood: boolean): readonly GoToEntry[] {
       ...(SECTION_KEYWORDS[s.id] === undefined ? {} : { keywords: SECTION_KEYWORDS[s.id] }),
     })),
     {
-      label: 'Invite someone',
+      label: SHELL_STRINGS.inviteSomeone,
       hint: 'Action',
       path: INVITE_PATH,
       keywords: 'contact add person',
+    },
+    {
+      label: SHELL_STRINGS.haveInviteLink,
+      hint: 'Action',
+      path: HAVE_LINK_PATH,
+      keywords: 'paste accept join invited',
     },
     // Files live with each person on Home (their conversation and files).
     { label: PAGE_TITLES.files, hint: go, path: HOME_PATH, keywords: 'inbox messages received' },
@@ -239,6 +253,12 @@ export function goToEntries(hood: boolean): readonly GoToEntry[] {
       hint: '⌘⇧U',
       action: 'hood',
       keywords: 'pro details technical',
+    },
+    {
+      label: SHELL_STRINGS.switchTheme,
+      hint: 'Action',
+      action: 'theme',
+      keywords: 'dark light mode colour color appearance',
     },
     { label: 'Keyboard shortcuts', hint: '⌘/', action: 'shortcuts', keywords: 'keys' },
     ...settingsPages()

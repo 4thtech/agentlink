@@ -16,9 +16,12 @@
 import {
   Banner,
   Button,
+  Card,
   Icon,
   InlineError,
+  PageHeader,
   Segmented,
+  SettingRow,
   Skeleton,
   SuccessMoment,
   Surface,
@@ -122,6 +125,7 @@ const SENDING_FIELDS = [
 ] as const;
 const SENDING_KEYS = SENDING_FIELDS.map(([key]) => key);
 
+/** One rule: the shared setting row, a dot while its draft differs, a quiet "recommended" line. */
 function Row({
   title,
   help,
@@ -129,6 +133,7 @@ function Row({
   children,
   tone,
   changed,
+  recommended,
 }: {
   title: string;
   help?: ReactNode;
@@ -136,23 +141,37 @@ function Row({
   children?: ReactNode;
   tone?: 'commit';
   changed?: boolean;
+  /** The label of the option that is the safe default; said once, outside the choice bar. */
+  recommended?: string;
 }): ReactElement {
+  const extra =
+    recommended === undefined && children === undefined ? undefined : (
+      <>
+        {recommended === undefined ? null : (
+          <span className="rl-rec al-text-caption">{`${S.recommendedLead}: ${recommended}`}</span>
+        )}
+        {children}
+      </>
+    );
   return (
-    <div
+    <SettingRow
       className={`rl-row${tone === 'commit' ? ' is-commit' : ''}${changed === true ? ' is-changed' : ''}`}
+      title={
+        <>
+          {tone === 'commit' ? (
+            <Icon name="triangle-alert" size={14} className="rl-commit-ic" />
+          ) : null}
+          {title}
+          {changed === true ? (
+            <span className="rl-dot" role="img" aria-label={S.changedTag} />
+          ) : null}
+        </>
+      }
+      {...(help === undefined ? {} : { description: help })}
+      {...(control === undefined ? {} : { control })}
     >
-      <div className="rl-row-main">
-        <div className="rl-row-text">
-          <div className="al-text-body rl-row-title">
-            {title}
-            {changed === true ? <span className="rl-tag">{S.changedTag}</span> : null}
-          </div>
-          {help === undefined ? null : <div className="al-text-caption al-muted">{help}</div>}
-        </div>
-        {control === undefined ? null : <div className="rl-row-control">{control}</div>}
-      </div>
-      {children === undefined ? null : <div className="rl-row-extra">{children}</div>}
-    </div>
+      {extra}
+    </SettingRow>
   );
 }
 
@@ -169,34 +188,40 @@ const toNum = (v: string): number => {
   return Number.isFinite(n) ? n : 0;
 };
 
-/** A small mono amount field that sits inside a sentence; its label is read aloud only. */
-function InlineAmount({
+/** An amount with its own short labelled row, the box on the right like every other control. */
+function AmountRow({
   label,
   value,
   invalid,
   onChange,
+  children,
 }: {
   label: string;
   value: string;
   invalid: boolean;
   onChange: (value: string) => void;
+  children?: ReactNode;
 }): ReactElement {
   const id = useId();
   return (
-    <span className="rl-amt">
-      <label htmlFor={id} className="al-sr-only">
-        {label}
+    <div className="rl-sub">
+      <label htmlFor={id} className="al-setrow">
+        <span className="al-setrow-text">
+          <span className="al-setrow-title al-text-body">{label}</span>
+        </span>
+        <span className="al-setrow-ctl rl-amt">
+          <input
+            id={id}
+            className="rl-amt-input"
+            inputMode="decimal"
+            value={value}
+            aria-invalid={invalid ? 'true' : undefined}
+            onChange={(e) => onChange(e.currentTarget.value)}
+          />
+        </span>
       </label>
-      <span aria-hidden="true">$</span>
-      <input
-        id={id}
-        className="rl-amt-input"
-        inputMode="decimal"
-        value={value}
-        aria-invalid={invalid ? 'true' : undefined}
-        onChange={(e) => onChange(e.currentTarget.value)}
-      />
-    </span>
+      {children}
+    </div>
   );
 }
 
@@ -389,12 +414,12 @@ export function RulesPage({ api, owner, payConfirm }: RulesPageProps = {}): Reac
     }
   };
 
-  const title = <h1 className="al-text-title-1">{PAGE_TITLES.rules}</h1>;
   const picker =
     live.agents.length >= 2 && current !== undefined ? (
       <label className="rl-picker al-text-body-sm">
         <span>{S.pickerLabel}</span>
         <select
+          className="rl-picker-select"
           aria-label={S.pickerLabel}
           value={current.name}
           disabled={
@@ -411,15 +436,7 @@ export function RulesPage({ api, owner, payConfirm }: RulesPageProps = {}): Reac
         </select>
       </label>
     ) : null;
-  const header = (
-    <header className="rl-header">
-      <div>
-        {title}
-        <p className="al-text-body al-muted rl-lead">{S.lead}</p>
-      </div>
-      {picker}
-    </header>
-  );
+  const header = <PageHeader title={PAGE_TITLES.rules} lead={S.lead} actions={picker} />;
 
   if (load.kind !== 'ok' || draft === undefined || view === undefined || checked === undefined) {
     const message =
@@ -431,14 +448,14 @@ export function RulesPage({ api, owner, payConfirm }: RulesPageProps = {}): Reac
             ? S.notSetUp
             : S.unavailable;
     return (
-      <>
+      <div className="rl-page">
         {header}
         {load.kind === 'loading' ? (
           <Skeleton loading label={message} lines={5} />
         ) : (
           <Banner tone={load.kind === 'not_valid' ? 'warning' : 'info'}>{message}</Banner>
         )}
-      </>
+      </div>
     );
   }
 
@@ -453,7 +470,7 @@ export function RulesPage({ api, owner, payConfirm }: RulesPageProps = {}): Reac
 
   if (step.kind === 'confirm') {
     return (
-      <>
+      <div className="rl-page">
         {header}
         {noticeBanner}
         <ConfirmStep
@@ -481,7 +498,7 @@ export function RulesPage({ api, owner, payConfirm }: RulesPageProps = {}): Reac
           onBack={() => setStep({ kind: 'edit' })}
         />
         {sheetView}
-      </>
+      </div>
     );
   }
 
@@ -528,7 +545,7 @@ export function RulesPage({ api, owner, payConfirm }: RulesPageProps = {}): Reac
   const dirty = checked.changes > 0 || checked.invalid.size > 0;
 
   return (
-    <>
+    <div className="rl-page">
       {header}
       {noticeBanner}
       {load.needsSave === true && !dirty ? (
@@ -574,153 +591,129 @@ export function RulesPage({ api, owner, payConfirm }: RulesPageProps = {}): Reac
           </div>
         </dl>
       </Surface>
-      <section className="rl-group" aria-labelledby="rules-everyday">
-        <h2 id="rules-everyday" className="al-text-title-3">
-          {S.everyday}
-        </h2>
-        <Surface className="rl-card">
-          <Row
-            title={S.proofTitle}
-            help={
-              draft.notarize === 'deny' ? (
-                S.proofOff
-              ) : draft.notarize === 'approval' ? (
-                // REL051-SF5: every proof asks; the budget stays editable for when proofs are
-                // allowed again.
-                <>
-                  {S.proofAsk} {S.proofAskBudget}{' '}
-                  <InlineAmount
-                    label={S.budget}
-                    value={draft.dailyBudgetUSD}
-                    invalid={checked.invalid.has('dailyBudgetUSD')}
-                    onChange={(v) => edit({ dailyBudgetUSD: v })}
-                  />
-                </>
-              ) : (
-                <>
-                  {S.proofHelpBefore}{' '}
-                  <InlineAmount
-                    label={S.budget}
-                    value={draft.dailyBudgetUSD}
-                    invalid={checked.invalid.has('dailyBudgetUSD')}
-                    onChange={(v) => edit({ dailyBudgetUSD: v })}
-                  />{' '}
-                  {S.proofHelpAfter}
-                </>
-              )
-            }
-            changed={changedProof}
-            control={
-              <Segmented
-                label={S.proofTitle}
-                value={draft.notarize}
-                onChange={(v) => edit({ notarize: v as Draft['notarize'] })}
-                options={[
-                  { value: 'allow', label: S.allowed },
-                  { value: 'approval', label: S.askMe },
-                  { value: 'deny', label: S.never },
-                ]}
-              />
-            }
-          >
-            {draft.notarize === 'deny' ? null : (
-              <div className="rl-ask-over al-text-body-sm al-muted">
-                <span aria-hidden="true">{S.askOver}</span>
-                <InlineAmount
-                  label={S.askOver}
-                  value={draft.perActionMaxUSD}
-                  invalid={checked.invalid.has('perActionMaxUSD')}
-                  onChange={(v) => edit({ perActionMaxUSD: v })}
-                />
-                {checked.aboveHard.size > 0 ? (
-                  <InlineError>{S.softAboveHard}</InlineError>
-                ) : checked.invalid.has('dailyBudgetUSD') ||
-                  checked.invalid.has('perActionMaxUSD') ? (
-                  <InlineError>{S.invalidAmount}</InlineError>
-                ) : null}
-              </div>
-            )}
-          </Row>
-          <Row
-            title={S.invitesTitle}
-            changed={changedInvites}
-            help={S.invitesHelp}
-            control={
-              <Segmented
-                label={S.invitesTitle}
-                value={draft.acceptInvites}
-                onChange={(v) => edit({ acceptInvites: v as Draft['acceptInvites'] })}
-                options={[
-                  { value: 'approval', label: S.askMe, hint: S.recommended },
-                  { value: 'auto', label: S.allow },
-                ]}
-              />
-            }
-          />
-          <Row
-            title={S.termsTitle}
-            changed={changedTerms}
-            help={S.termsHelp}
-            tone="commit"
-            control={
-              <Segmented
-                label={S.termsTitle}
-                value={draft.accept}
-                onChange={(v) => edit({ accept: v as Draft['accept'] })}
-                options={[
-                  { value: 'approval', label: S.askEveryTime, hint: S.recommended },
-                  { value: 'allow', label: S.allow },
-                  { value: 'deny', label: S.never },
-                ]}
-              />
-            }
-          />
-          {/* SEC-RECEIPTS-DEFAULT: visible, never under "More rules" (06 §3 receipts.sendReceived). */}
-          <Row
-            title={S.sendReceivedTitle}
-            changed={draft.sendReceived !== view.receipts.sendReceived}
-            help={S.sendReceivedHelp}
-            control={
-              <Segmented
-                label={S.sendReceivedTitle}
-                value={draft.sendReceived ? 'on' : 'off'}
-                onChange={(v) => edit({ sendReceived: v === 'on' })}
-                options={[
-                  { value: 'on', label: S.receiptsOn, hint: S.recommended },
-                  { value: 'off', label: S.receiptsOff },
-                ]}
-              />
-            }
-          />
-        </Surface>
-      </section>
-
-      <section className="rl-group" aria-labelledby="rules-more-title">
-        <Surface className="rl-card rl-more-card">
-          <h2 id="rules-more-title" className="rl-more-h">
-            <button
-              type="button"
-              className="rl-toggle rl-more-btn"
-              aria-expanded={moreOpen ? 'true' : 'false'}
-              aria-controls="rules-more"
-              onClick={() => setMoreOpen((o) => !o)}
+      <Card title={S.everyday} rows>
+        <Row
+          title={S.proofTitle}
+          help={
+            draft.notarize === 'deny'
+              ? S.proofOff
+              : draft.notarize === 'approval'
+                ? // REL051-SF5: every proof asks; the budget stays editable for when proofs are
+                  // allowed again.
+                  S.proofAsk
+                : S.proofHelpAllow
+          }
+          changed={changedProof}
+          control={
+            <Segmented
+              label={S.proofTitle}
+              value={draft.notarize}
+              onChange={(v) => edit({ notarize: v as Draft['notarize'] })}
+              options={[
+                { value: 'allow', label: S.allowed },
+                { value: 'approval', label: S.askMe },
+                { value: 'deny', label: S.never },
+              ]}
+            />
+          }
+        />
+        {draft.notarize === 'deny' ? null : (
+          <>
+            <AmountRow
+              label={S.budget}
+              value={draft.dailyBudgetUSD}
+              invalid={checked.invalid.has('dailyBudgetUSD')}
+              onChange={(v) => edit({ dailyBudgetUSD: v })}
+            />
+            <AmountRow
+              label={S.askOver}
+              value={draft.perActionMaxUSD}
+              invalid={checked.invalid.has('perActionMaxUSD')}
+              onChange={(v) => edit({ perActionMaxUSD: v })}
             >
-              <span className="rl-more-ic" aria-hidden="true">
-                <Icon name="sliders-horizontal" size={18} />
-              </span>
-              <span className="rl-more-text">
-                <span className="al-text-body">{S.moreRules}</span>
-                <span className="al-text-caption al-muted">{S.moreHelp}</span>
-              </span>
-              <span className="al-text-body-sm al-muted rl-more-state">
-                {S.moreState(8, moreChanged)}
-              </span>
-              <Icon name={moreOpen ? 'chevron-down' : 'chevron-right'} size={16} />
-            </button>
-          </h2>
-        </Surface>
+              {checked.aboveHard.size > 0 ? (
+                <InlineError>{S.softAboveHard}</InlineError>
+              ) : checked.invalid.has('dailyBudgetUSD') ||
+                checked.invalid.has('perActionMaxUSD') ? (
+                <InlineError>{S.invalidAmount}</InlineError>
+              ) : null}
+            </AmountRow>
+          </>
+        )}
+        <Row
+          title={S.invitesTitle}
+          changed={changedInvites}
+          recommended={S.askMe}
+          help={S.invitesHelp}
+          control={
+            <Segmented
+              label={S.invitesTitle}
+              value={draft.acceptInvites}
+              onChange={(v) => edit({ acceptInvites: v as Draft['acceptInvites'] })}
+              options={[
+                { value: 'auto', label: S.allow },
+                { value: 'approval', label: S.askMe },
+              ]}
+            />
+          }
+        />
+        <Row
+          title={S.termsTitle}
+          changed={changedTerms}
+          recommended={S.askEveryTime}
+          help={S.termsHelp}
+          tone="commit"
+          control={
+            <Segmented
+              label={S.termsTitle}
+              value={draft.accept}
+              onChange={(v) => edit({ accept: v as Draft['accept'] })}
+              options={[
+                { value: 'allow', label: S.allow },
+                { value: 'approval', label: S.askEveryTime },
+                { value: 'deny', label: S.never },
+              ]}
+            />
+          }
+        />
+        {/* SEC-RECEIPTS-DEFAULT: visible, never under "More rules" (06 §3 receipts.sendReceived). */}
+        <div className="rl-row rl-switchrow">
+          <Switch
+            label={S.sendReceivedTitle}
+            description={`${S.sendReceivedHelp} ${S.recommendedLead}: ${S.receiptsOn}`}
+            checked={draft.sendReceived}
+            {...(draft.sendReceived !== view.receipts.sendReceived ? { note: S.unsaved } : {})}
+            onChange={(on) => edit({ sendReceived: on })}
+          />
+        </div>
+      </Card>
+
+      <Card label={S.moreRules} rows>
+        <h2 id="rules-more-title" className="rl-more-h">
+          <button
+            type="button"
+            className="al-setrow rl-more-row"
+            aria-expanded={moreOpen ? 'true' : 'false'}
+            aria-controls="rules-more"
+            onClick={() => setMoreOpen((o) => !o)}
+          >
+            <span className="al-setrow-ic" aria-hidden="true">
+              <Icon name="sliders-horizontal" size={18} />
+            </span>
+            <span className="al-setrow-text">
+              <span className="al-setrow-title al-text-body">{S.moreRules}</span>
+              <span className="al-setrow-desc al-text-body-sm">{S.moreHelp}</span>
+            </span>
+            <span className="al-setrow-state al-text-body-sm">{S.moreState(8, moreChanged)}</span>
+            <Icon
+              name={moreOpen ? 'chevron-down' : 'chevron-right'}
+              size={16}
+              className="al-setrow-go"
+            />
+          </button>
+        </h2>
         {moreOpen ? (
-          <Surface id="rules-more" className="rl-card">
+          <div id="rules-more" className="rl-more-body">
             {/* D-156 (SEC-HARD-CEILING): refused above, never asked; changed only here. */}
             <Row
               title={S.hardTitle}
@@ -731,7 +724,6 @@ export function RulesPage({ api, owner, payConfirm }: RulesPageProps = {}): Reac
                 <TextField
                   label={S.hardPerProof}
                   prefix="$"
-                  mono
                   inputMode="decimal"
                   value={draft.hardMaxPerActionUSD}
                   {...amountError('hardMaxPerActionUSD')}
@@ -740,7 +732,6 @@ export function RulesPage({ api, owner, payConfirm }: RulesPageProps = {}): Reac
                 <TextField
                   label={S.hardDaily}
                   prefix="$"
-                  mono
                   inputMode="decimal"
                   value={draft.hardDailyUSD}
                   {...amountError('hardDailyUSD')}
@@ -755,7 +746,6 @@ export function RulesPage({ api, owner, payConfirm }: RulesPageProps = {}): Reac
                   <TextField
                     key={key}
                     label={label}
-                    mono
                     inputMode="numeric"
                     value={draft[key]}
                     {...countError(key)}
@@ -766,6 +756,7 @@ export function RulesPage({ api, owner, payConfirm }: RulesPageProps = {}): Reac
             </Row>
             <Row
               title={S.unknownTitle}
+              recommended={S.hold}
               changed={differs('unknownSenders')}
               help={draft.unknownSenders === 'drop' ? S.unknownHelp : S.unknownHelpHold}
               control={
@@ -774,7 +765,7 @@ export function RulesPage({ api, owner, payConfirm }: RulesPageProps = {}): Reac
                   value={draft.unknownSenders}
                   onChange={(v) => edit({ unknownSenders: v as Draft['unknownSenders'] })}
                   options={[
-                    { value: 'queue', label: S.hold, hint: S.recommended },
+                    { value: 'queue', label: S.hold },
                     { value: 'drop', label: S.drop },
                   ]}
                 />
@@ -793,7 +784,6 @@ export function RulesPage({ api, owner, payConfirm }: RulesPageProps = {}): Reac
               <div className="rl-fields">
                 <TextField
                   label={S.sendLabel}
-                  mono
                   inputMode="numeric"
                   value={draft.maxSendSizeMB}
                   {...sizeError('maxSendSizeMB')}
@@ -801,7 +791,6 @@ export function RulesPage({ api, owner, payConfirm }: RulesPageProps = {}): Reac
                 />
                 <TextField
                   label={S.receiveLabel}
-                  mono
                   inputMode="numeric"
                   value={draft.maxReceiveSizeMB}
                   {...sizeError('maxReceiveSizeMB')}
@@ -822,7 +811,6 @@ export function RulesPage({ api, owner, payConfirm }: RulesPageProps = {}): Reac
               <div className="rl-fields">
                 <TextField
                   label={S.aiOpenLabel}
-                  mono
                   inputMode="numeric"
                   value={draft.aiMaxOpen}
                   {...(checked.invalid.has('aiMaxOpen') ? { error: S.invalidAiOpen } : {})}
@@ -830,7 +818,6 @@ export function RulesPage({ api, owner, payConfirm }: RulesPageProps = {}): Reac
                 />
                 <TextField
                   label={S.aiDayLabel}
-                  mono
                   inputMode="numeric"
                   value={draft.aiPerDay}
                   {...(checked.invalid.has('aiPerDay') ? { error: S.invalidAiDay } : {})}
@@ -838,7 +825,6 @@ export function RulesPage({ api, owner, payConfirm }: RulesPageProps = {}): Reac
                 />
                 <TextField
                   label={S.aiHoursLabel}
-                  mono
                   inputMode="numeric"
                   value={draft.aiExpiryHours}
                   {...(checked.invalid.has('aiExpiryHours') ? { error: S.invalidAiHours } : {})}
@@ -879,7 +865,6 @@ export function RulesPage({ api, owner, payConfirm }: RulesPageProps = {}): Reac
                   <TextField
                     label={S.buyMax}
                     prefix="$"
-                    mono
                     inputMode="decimal"
                     value={draft.buyMaxUSD}
                     {...amountError('buyMaxUSD')}
@@ -904,7 +889,6 @@ export function RulesPage({ api, owner, payConfirm }: RulesPageProps = {}): Reac
                   <TextField
                     label={S.sellMin}
                     prefix="$"
-                    mono
                     inputMode="decimal"
                     value={draft.sellMinUSD}
                     {...amountError('sellMinUSD')}
@@ -919,9 +903,9 @@ export function RulesPage({ api, owner, payConfirm }: RulesPageProps = {}): Reac
                 ) : null}
               </div>
             </Row>
-          </Surface>
+          </div>
         ) : null}
-      </section>
+      </Card>
 
       {dirty ? (
         <div className="rl-unsaved" role="region" aria-label={S.changes(checked.changes)}>
@@ -966,7 +950,7 @@ export function RulesPage({ api, owner, payConfirm }: RulesPageProps = {}): Reac
       <UnderTheHood
         fields={[{ kind: 'count', label: S.hoodVersion, value: String(load.version) }]}
       />
-    </>
+    </div>
   );
 }
 
@@ -996,11 +980,8 @@ function ConfirmStep({
   const ready =
     allAcked && !confirm.busy && (confirm.spending || confirm.passkey !== null || code.length > 0);
   return (
-    <section className="rl-group rl-confirm" aria-labelledby="rules-confirm">
-      <h2 id="rules-confirm" className="al-text-title-3">
-        {S.confirmTitle}
-      </h2>
-      <Surface className="rl-card rl-confirm-body">
+    <Card title={S.confirmTitle}>
+      <div className="rl-confirm-body">
         {codes.length === 0 ? (
           <p className="al-text-body">{S.noWarnings}</p>
         ) : (
@@ -1068,7 +1049,7 @@ function ConfirmStep({
             {S.saving}
           </p>
         ) : null}
-      </Surface>
-    </section>
+      </div>
+    </Card>
   );
 }

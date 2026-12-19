@@ -55,6 +55,22 @@ export const SHELL_ICONS = {
   'chev-d': [p('m6 9 6 6 6-6')],
   // N5: the notification bell (Lucide "bell", the same shape as Settings › Notifications).
   bell: [p('M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9'), p('M10.3 21a1.94 1.94 0 0 0 3.4 0')],
+  // BETA-060-DESIGN (Lucide, ISC): Back in the settings menu, the menu's own expand and collapse
+  // (not a second chevron next to Back), and the theme button.
+  'chev-l': [p('m15 18-6-6 6-6')],
+  panel: [['rect', { x: '3', y: '3', width: '18', height: '18', rx: '2' }], p('M9 3v18')],
+  sun: [
+    c('12', '12', '4'),
+    p('M12 2v2'),
+    p('M12 20v2'),
+    p('m4.93 4.93 1.41 1.41'),
+    p('m17.66 17.66 1.41 1.41'),
+    p('M2 12h2'),
+    p('M20 12h2'),
+    p('m6.34 17.66-1.41 1.41'),
+    p('m19.07 4.93-1.41 1.41'),
+  ],
+  moon: [p('M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z')],
   help: [c('12', '12', '10'), p('M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3'), p('M12 17h.01')],
   search: [c('11', '11', '7'), p('m21 21-4.3-4.3')],
   plus: [p('M12 5v14'), p('M5 12h14')],

@@ -89,16 +89,21 @@ describe('renderers', () => {
   it('render the source, with pull request links and the state of each component', () => {
     const data = real();
     const status = renderReadmeStatus(data);
-    expect(status).toContain(`**Version:** ${data.version}`);
-    expect(status).toContain('- **Components:**');
-    expect(status.split('\n').length).toBeLessThan(10);
+    expect(status).toContain(
+      `**Version ${data.version.replace(/^v/, '')}**, beta, test networks only`,
+    );
+    expect(status).not.toContain('Components');
+    expect(status.split('\n')).toHaveLength(1);
     const site = renderSiteSummary(data);
     expect(site).toContain('[#27](https://github.com/4thtech/agentlink/pull/27)');
     expect(site).toContain('contracts#4');
     expect(site).not.toContain('](https://github.com/4thtech/agentlink/pull/contracts');
-    expect(status.split('\n').every((line) => line.startsWith('>'))).toBe(true);
-    expect(renderReadmeRoadmap(data)).toContain('| **M0 Foundations** (nearly complete) |');
-    expect(renderSiteMilestones(data)).toContain('| **M3** Mainnet beta (Base, Gnosis) |');
+    const bullets = renderReadmeRoadmap(data).split('\n');
+    expect(bullets.length).toBeGreaterThanOrEqual(3);
+    expect(bullets.length).toBeLessThanOrEqual(5);
+    expect(bullets.every((line) => line.startsWith('- '))).toBe(true);
+    expect(renderReadmeRoadmap(data)).not.toMatch(/\bM\d|dogfood|gate|skeleton/i);
+    expect(renderSiteMilestones(data)).toContain('| **M3** Mainnet (Base, Gnosis) |');
     expect(renderSiteSummary(data)).toContain(
       '| Core (@4thtech-io/core) | Invites and pairing | Done |',
     );
@@ -150,14 +155,14 @@ describe('run', () => {
   it('fails the check when README.md was edited by hand, and fixes it when generating', () => {
     write(
       'README.md',
-      read('README.md').replace(/\*\*Version:\*\* v\d+\.\d+\.\d+/, '**Version:** v9.9.9'),
+      read('README.md').replace(/\*\*Version \d+\.\d+\.\d+\*\*/, '**Version 9.9.9**'),
     );
     const checked = run({ root, check: true });
     expect(checked.problems.join('\n')).toContain('README.md is out of date');
-    expect(read('README.md')).toContain('v9.9.9'); // the check never writes
+    expect(read('README.md')).toContain('9.9.9'); // the check never writes
 
     expect(run({ root }).changed).toEqual(['README.md']);
-    expect(read('README.md')).not.toContain('v9.9.9');
+    expect(read('README.md')).not.toContain('9.9.9');
     expect(run({ root, check: true }).problems).toEqual([]);
   });
 

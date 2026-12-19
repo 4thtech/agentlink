@@ -2,7 +2,8 @@
 // disk writes, no app. The runner (agree-preview.run.ts) calls `checkPreview` before it starts anything.
 //
 // What is refused, before any app starts:
-//   - a `--proofs` value other than `testnet` or `off` (mainnet and every other word are refused);
+//   - a `--proofs` value other than `testnet`, `pretend` or `off` (mainnet and every other word are
+//     refused); `pretend` is the tests' stand-in inside this process: no network, no chain, no money;
 //   - a HOME or TMPDIR that is not a fresh preview folder in a temp area (never the owner's real
 //     home, never inside or above it, never `~/.agentlink` or the Keychain folders);
 //   - AI-app config variables that point outside the preview HOME (the preview never reads or writes
@@ -31,7 +32,10 @@ export const GUARDED_ENV: readonly string[] = Object.freeze([
   'AGENTLINK_HOME',
 ]);
 
-export type ProofsMode = 'off' | 'testnet';
+/** `--proofs pretend`: what the second owner already asks the first to confirm. */
+export const SEED_ASK = 'We meet on 12 Jan at 10:00.';
+
+export type ProofsMode = 'off' | 'testnet' | 'pretend';
 
 export interface PreviewOptions {
   readonly proofs: ProofsMode;
@@ -74,9 +78,9 @@ export function parsePreviewArgs(argv: readonly string[]): PreviewOptions {
     else if (flag === '--names') names = value();
     else throw new PreviewRefusal(`Unknown option ${flag}.`);
   }
-  if (proofs !== 'testnet' && proofs !== 'off') {
+  if (proofs !== 'testnet' && proofs !== 'pretend' && proofs !== 'off') {
     throw new PreviewRefusal(
-      `--proofs "${proofs.slice(0, 20)}" is refused: the preview uses test networks only (testnet) or none (off).`,
+      `--proofs "${proofs.slice(0, 20)}" is refused: the preview uses test networks only (testnet), a pretend network (pretend) or none (off).`,
     );
   }
   if (chiado && proofs !== 'testnet') throw new PreviewRefusal('--chiado needs --proofs testnet.');

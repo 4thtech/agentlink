@@ -3,7 +3,7 @@
 // place; this unit owns it. Every tick comes from a real read (setup-state.ts), never from a click;
 // the card hides itself once all three are done, or when the person hides it (remembered in this
 // browser: hiding is a preference, not setup state). An unanswered read shows nothing.
-import { Icon } from '@4thtech-io/ui';
+import { Icon, Link } from '@4thtech-io/ui';
 import { keepInApp } from '../../prefs/app-kept.js';
 import { useEffect, useState, type ReactElement } from 'react';
 import { INTERIM_PEOPLE_PATH, INVITE_PATH } from '../../nav.js';
@@ -81,7 +81,7 @@ export function GetStartedCard({
   if (hidden || progress === undefined || progress.complete || progress.unknown) return null;
   const next = progress.steps.find((s) => !s.done);
   return (
-    <section className="st-card al-reveal" aria-labelledby="st-card-h">
+    <section className="al-group-card st-box al-reveal" aria-labelledby="st-card-h">
       <div className="st-card-head">
         <h2 id="st-card-h" className="st-eyebrow">
           {T.title(progress.done, progress.total)}
@@ -117,10 +117,7 @@ export function GetStartedCard({
             </li>
           ) : (
             <li key={s.id}>
-              <a href={stepHref(s)}>
-                {stepWords(s)}
-                <Icon name="chevron-right" size={14} />
-              </a>
+              <Link href={stepHref(s)}>{stepWords(s)}</Link>
             </li>
           ),
         )}
@@ -128,7 +125,7 @@ export function GetStartedCard({
       {progress.suggestion.done ? null : (
         <p className="st-card-suggest al-text-body-sm al-muted">
           {T.suggestLead}{' '}
-          <a href={stepHref(progress.suggestion)}>{stepWords(progress.suggestion)}</a>
+          <Link href={stepHref(progress.suggestion)}>{stepWords(progress.suggestion)}</Link>
         </p>
       )}
     </section>

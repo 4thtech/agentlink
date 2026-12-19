@@ -10,7 +10,7 @@
 //   with a quiet "Continue setup" notice on the Settings pages.
 // This is wayfinding only: the server's gates (no agent open → 409 `no_agent`, owner presence on
 // every owner route) are unchanged and still decide. An unanswered owner read gates nothing.
-import { PageNotice } from '@4thtech-io/ui';
+import { ButtonLink, PageNotice } from '@4thtech-io/ui';
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { createApiClient } from '../../api/client.js';
 import { GUIDE_URL } from '../../layout/top-bar.js';
@@ -37,21 +37,22 @@ export function needsOwner(path: string): boolean {
   return !OWNER_FREE_PATHS.includes(path);
 }
 
-/** The way out of a first-run screen: Check for updates and Help. Same words everywhere. */
+/** The way out of a first-run screen: Check for updates and Help, quiet like Cancel beside them. */
 export function SetupExitLinks(): ReactElement {
   return (
     <nav className="al-setup-exit" aria-label={S.label}>
-      <a className="al-setup-exit-link al-text-body-sm" href={UPDATES_PATH}>
+      <ButtonLink variant="ghost" size="sm" href={UPDATES_PATH}>
         {S.updates}
-      </a>
-      <a
-        className="al-setup-exit-link al-text-body-sm"
+      </ButtonLink>
+      <ButtonLink
+        variant="ghost"
+        size="sm"
         href={GUIDE_URL}
         target="_blank"
         rel="noopener noreferrer"
       >
         {S.help}
-      </a>
+      </ButtonLink>
     </nav>
   );
 }
@@ -65,9 +66,9 @@ export function SetUpFirstNotice(): ReactElement {
       </h1>
       <p className="al-text-body al-muted">{S.firstBody}</p>
       <div>
-        <a className="al-btn al-btn-primary" href={START_PATH}>
+        <ButtonLink variant="primary" href={START_PATH}>
           {S.continueSetup}
-        </a>
+        </ButtonLink>
       </div>
     </section>
   );
@@ -80,9 +81,9 @@ export function SetupPendingNotice(): ReactElement {
       tone="neutral"
       title={S.pendingTitle}
       actions={
-        <a className="al-btn al-btn-secondary al-btn-sm" href={START_PATH}>
+        <ButtonLink size="sm" href={START_PATH}>
           {S.continueSetup}
-        </a>
+        </ButtonLink>
       }
     >
       <p>{S.pendingBody}</p>

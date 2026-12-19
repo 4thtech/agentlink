@@ -3,34 +3,30 @@
 // HTML sink is used at all. The page's elements are fixed in the HTML: nothing here creates an
 // element, and nothing derived from the invite becomes one.
 //
-// U3-invite: the step section ("Set up in 2 minutes") sits under our own heading, apart from the
-// inviter section, and holds no payload text: only the fixed sentence, command and canonical link.
-// W6-INVITE-DESIGN: the three ways to accept are three cards (order: REL051-INV below). Each Copy
-// button copies the string
-// the script holds for its card, never text read back from the page, with no trailing line break.
-// WP-2: the command card offers one command per computer, chosen from the browser and changeable
-// with buttons; the installers need no Node.js.
-// REL051-INV: the simplest path first. The command card leads (Mac, Windows, Linux or Node.js, each
-// with where to paste it), then the link for people who already have AgentLink, then Ask your AI. A
-// phone gets a line saying AgentLink runs on a computer. The Mac app shows only when the release
-// switch MAC_APP_AVAILABLE is on (config.ts); its link is a build constant.
+// U3-invite: the step section sits apart from the inviter section and holds no payload text: only the
+// fixed texts, the commands and the canonical link. Each Copy button copies the string the script
+// holds, never text read back from the page, with no trailing line break.
+// BETA-060-INVITE-PAGE: one clear way per visitor. On a computer "Open in AgentLink" comes first
+// (BETA-060-DEEPLINK), then "New to AgentLink?": the app to download for this Mac or Windows
+// computer in three steps, or the one command on Linux (and wherever an app is switched off in
+// config.ts). Everything else is in one closed section, "Other ways". A phone gets the link to send
+// to a computer and nothing to install.
 import { MAC_APP_AVAILABLE, MAC_APP_URLS, WIN_APP_AVAILABLE, WIN_APP_URL } from './config.js';
 import type { InviteView } from './invite-state.js';
 import type { InviteCommands } from './prompt.js';
-import { DESKTOP_APP_LINKS, GET_APP_URL } from './flags.js';
-import { expiredFor, invitesHeading, nextFor, strings } from './strings.js';
+import { DESKTOP_APP_LINKS } from './flags.js';
+import { askFor, invitesHeading, strings } from './strings.js';
 
-/** The computer a command is for (WP-2, REL051-INV). */
-export type Os = 'mac' | 'windows' | 'linux' | 'node';
+/** The computer to install on (WP-2, REL051-INV). */
+export type Os = 'mac' | 'windows' | 'linux';
 
-const OSES: readonly Os[] = ['mac', 'windows', 'linux', 'node'];
+const OSES: readonly Os[] = ['mac', 'windows', 'linux'];
 
-/** Which of the three commands each choice copies: Mac and Linux share the shell installer. */
+/** The installer command of each computer: Mac and Linux share the shell installer. */
 export const COMMAND_FOR: Readonly<Record<Os, keyof InviteCommands>> = {
   mac: 'unix',
   windows: 'windows',
   linux: 'unix',
-  node: 'node',
 };
 
 function element(doc: Document, id: string): HTMLElement {
@@ -61,7 +57,7 @@ export function shorten(link: string): string {
  * ChromeOS and Android), otherwise Mac (also iPhone and iPad, and anything unknown). Read in the
  * page only; nothing is sent to choose it.
  */
-export function osFor(userAgent: string): Exclude<Os, 'node'> {
+export function osFor(userAgent: string): Os {
   if (/\bWindows\b/.test(userAgent)) return 'windows';
   if (/\b(iPhone|iPad|iPod|Macintosh|Mac OS X)\b/.test(userAgent)) return 'mac';
   if (/\b(Linux|X11|CrOS|Android)\b/.test(userAgent)) return 'linux';
@@ -77,23 +73,36 @@ export const isPhone = (userAgent: string, maxTouchPoints = 0): boolean =>
   /\b(iPhone|iPad|iPod|Android|Mobile)\b/.test(userAgent) ||
   (/\bMacintosh\b/.test(userAgent) && maxTouchPoints > 1);
 
+/**
+ * BETA-060-DEEPLINK: true for Safari on a Mac, which shows an "address is invalid" error when no app
+ * handles a link. Safari is a Mac browser with the `Version/` and `Safari/` words and no word of
+ * another browser; anything else counts as not Safari.
+ */
+export const isMacSafari = (userAgent: string): boolean =>
+  /\bMacintosh\b/.test(userAgent) &&
+  /\bVersion\/[\d.]+ .*\bSafari\//.test(userAgent) &&
+  !/Chrome|Chromium|CriOS|Edg|Firefox|FxiOS|OPR/.test(userAgent);
+
 /** How long "Copied" stays (b11 §6 row 6). */
 const COPIED_MS = 1600;
 
 /** Page options read from the browser (REL051-INV). `macApp` defaults to MAC_APP_AVAILABLE. */
 export interface RenderOptions {
-  /** The computer shown first (WP-2); null: none yet (a phone or tablet), the person picks one. */
+  /** The computer shown first (WP-2); null on a phone or tablet, which shows none. */
   readonly os?: Os | null;
-  /** A phone or tablet: show the "runs on a computer" line. */
+  /** A phone or tablet: show how to send the link to a computer, and nothing to install. */
   readonly phone?: boolean;
   /** The Mac app release switch (tests pass it; the page uses the build constant). */
   readonly macApp?: boolean;
   /** WIN-DESK-1d: the Windows app release switch (default WIN_APP_AVAILABLE). */
   readonly winApp?: boolean;
+  /** BETA-060-DEEPLINK: the app links switch (default DESKTOP_APP_LINKS, flags.ts). */
+  readonly appLinks?: boolean;
 }
 
 /**
- * Shows `view`. `copy` writes a string to the clipboard; the page never pastes or opens anything.
+ * Shows `view`. `copy` writes a string to the clipboard; the page never pastes, and drawing it opens
+ * nothing (app-open.ts does, once).
  * `retry` checks the invite once more (the `unreachable` state's Try again button). WP-D9: the app
  * links follow the build-time flag of flags.ts.
  */
@@ -104,92 +113,91 @@ export function render(
   retry?: () => void,
   options: RenderOptions = {},
 ): void {
-  const { phone = false, macApp = MAC_APP_AVAILABLE, winApp = WIN_APP_AVAILABLE } = options;
-  const os = options.os === undefined ? (phone ? null : 'mac') : options.os;
+  const {
+    phone = false,
+    macApp = MAC_APP_AVAILABLE,
+    winApp = WIN_APP_AVAILABLE,
+    appLinks = DESKTOP_APP_LINKS,
+  } = options;
   const state = element(doc, 'state');
   const retryButton = element(doc, 'retry') as HTMLButtonElement;
   const inviter = element(doc, 'inviter');
+  const facts = element(doc, 'inviter-facts');
+  const tag = element(doc, 'inviter-id');
   const step = element(doc, 'step');
-  const next = element(doc, 'next');
-  const copyStatus = element(doc, 'copy-status');
+  const wayApp = element(doc, 'way-app');
+  const wayPhone = element(doc, 'way-phone');
+  const install = element(doc, 'install');
+  const installed = element(doc, 'installed');
+  const wayDownload = element(doc, 'way-download');
   const wayCommand = element(doc, 'way-command');
-  const appLinks = element(doc, 'app-links');
-  const openApp = element(doc, 'open-app');
-  const getApp = element(doc, 'get-app');
-  const osButtons = OSES.map((o) => [o, element(doc, `os-${o}`) as HTMLButtonElement] as const);
-  // The three cards, in order (REL051-INV): the command, the link, Ask your AI. `text` is what the
-  // card shows and its button copies; `label` is the button's resting text.
-  const cards = [
-    {
-      card: 'way-command',
-      title: strings.step.command,
-      help: 'step-help',
-      text: 'step-text',
-      button: 'copy',
-      label: strings.step.copy,
-      title_id: 'way-command-title',
-    },
-    {
-      card: 'way-link',
-      title: strings.step.link,
-      help: 'link-help',
-      text: 'link-text',
-      button: 'copy-link',
-      label: strings.step.copyLink,
-      title_id: 'way-link-title',
-    },
-    {
-      card: 'way-ai',
-      title: strings.step.askAi,
-      help: 'ai-help',
-      text: undefined,
-      button: 'copy-ai',
-      label: strings.step.copy,
-      title_id: 'way-ai-title',
-    },
-  ] as const;
-  const phoneNote = element(doc, 'phone-note');
+  const wayTerminal = element(doc, 'way-terminal');
+  const wayNode = element(doc, 'way-node');
+  const more = element(doc, 'more') as HTMLDetailsElement;
   const macAppBlock = element(doc, 'mac-app');
-  const macAppLinks = (['arm64', 'x64'] as const).map(
-    (arch) => [arch, element(doc, `mac-app-${arch}`)] as const,
-  );
-  const helpAgain = element(doc, 'help-again');
   const winAppBlock = element(doc, 'win-app');
-  const winAppLink = element(doc, 'win-app-link');
+  const copyStatus = element(doc, 'copy-status');
+  const help = element(doc, 'help');
+  const helpPrivacy = element(doc, 'help-privacy');
+  const helpUnchecked = element(doc, 'help-unchecked');
+  const helpAgain = element(doc, 'help-again');
+  const osButtons = OSES.map((o) => [o, element(doc, `os-${o}`) as HTMLButtonElement] as const);
+  const openLinks = [
+    [element(doc, 'open-app'), strings.step.openApp],
+    [element(doc, 'open-installed'), strings.step.openInstalled],
+  ] as const;
+  const downloads = [
+    [element(doc, 'mac-app-arm64'), macApp, MAC_APP_URLS.arm64, strings.step.macApp.arm64],
+    [element(doc, 'mac-app-x64'), macApp, MAC_APP_URLS.x64, strings.step.macApp.x64],
+    [element(doc, 'win-app-link'), winApp, WIN_APP_URL, strings.step.winApp.link],
+  ] as const;
+  // Every Copy button with its resting text; the string it copies is set below.
+  const copyButtons = (
+    [
+      ['copy', strings.step.copy],
+      ['copy-terminal', strings.step.copy],
+      ['copy-node', strings.step.copy],
+      ['copy-ai', strings.step.copy],
+      ['copy-link', strings.step.copyLink],
+      ['copy-phone', strings.step.copyLink],
+    ] as const
+  ).map(([id, label]) => ({ id, label, button: element(doc, id) as HTMLButtonElement }));
+  const previews = ['step-text', 'terminal-text', 'node-text'].map((id) => element(doc, id));
 
-  // Start from nothing shown: a state never shows a command or a sentence.
-  inviter.hidden = true;
-  step.hidden = true;
-  next.hidden = true;
-  next.textContent = '';
-  copyStatus.textContent = '';
-  for (const c of cards) {
-    if (c.text !== undefined) element(doc, c.text).textContent = '';
-    (element(doc, c.button) as HTMLButtonElement).onclick = null;
-  }
+  const setText = (id: string, text: string): void => {
+    element(doc, id).textContent = text;
+  };
+  const showState = (title: string, next: string): void => {
+    setText('state-title', title);
+    setText('state-next', next);
+  };
+
+  // Start from nothing shown: a state never shows a command, a link or a sentence (WP-D9: no app
+  // link unless this build has them on and this view is a checked invite).
+  for (const part of [inviter, step, wayApp, wayPhone, install, installed, retryButton])
+    part.hidden = true;
+  for (const part of [wayDownload, wayCommand, macAppBlock, winAppBlock]) part.hidden = true;
+  for (const part of [helpPrivacy, helpUnchecked, helpAgain]) part.hidden = true;
+  for (const part of [...previews, copyStatus]) part.textContent = '';
+  for (const { button } of copyButtons) button.onclick = null;
   for (const [, button] of osButtons) button.onclick = null;
-  // WP-D9: no app link unless this build has them on and this view is a checked invite.
-  appLinks.hidden = true;
-  openApp.removeAttribute('href');
-  getApp.removeAttribute('href');
-  openApp.textContent = '';
-  getApp.textContent = '';
+  for (const [link] of [...openLinks, ...downloads]) {
+    link.removeAttribute('href');
+    link.textContent = '';
+  }
   retryButton.onclick = null;
-  phoneNote.hidden = true;
-  macAppBlock.hidden = true;
-  for (const [, link] of macAppLinks) link.removeAttribute('href');
-  winAppBlock.hidden = true;
-  winAppLink.removeAttribute('href');
-  helpAgain.hidden = true;
-  retryButton.hidden = true;
   retryButton.disabled = false;
+  more.open = false;
 
   state.dataset['state'] = view.kind;
-  state.textContent =
-    view.kind === 'expired' && view.name !== undefined
-      ? expiredFor(view.name)
-      : strings.states[view.kind];
+  const text = strings.states[view.kind];
+  showState(
+    text.title,
+    view.kind === 'expired' && view.name !== undefined ? askFor(view.name) : text.next,
+  );
   state.hidden = view.kind === 'ready';
+  // A link that can't be used says one thing and one next step; the help is for the others.
+  help.hidden = view.kind !== 'ready' && view.kind !== 'none';
 
   if (view.kind === 'unreachable' && retry !== undefined) {
     retryButton.textContent = strings.retry;
@@ -198,152 +206,168 @@ export function render(
     retryButton.onclick = (): void => {
       retryButton.onclick = null;
       retryButton.disabled = true;
-      state.textContent = strings.states.loading;
+      showState(strings.states.loading.title, strings.states.loading.next);
       retry();
     };
   }
 
   if (view.kind === 'ready') {
-    const { inviter: who } = view;
-    element(doc, 'invite-heading').textContent = who.fallback
-      ? strings.heading.someone
-      : invitesHeading(who.name);
-    // The name is text.
-    element(doc, 'inviter-name').textContent = who.name;
-    element(doc, 'inviter-label').textContent = strings.inviter.label;
-    element(doc, 'inviter-fingerprint').textContent = who.fingerprint;
-    element(doc, 'inviter-expiry').textContent = formatExpiry(who.expiresAt);
+    const { inviter: who, commands, inviteUrl } = view;
+    // The name is text; "Someone" when the page knows none (the name rule's fallback, or no
+    // details: app-open.ts's limit, which also leaves the facts out).
+    setText(
+      'invite-heading',
+      who === undefined || who.fallback ? strings.heading.someone : invitesHeading(who.name),
+    );
+    setText('inviter-label', strings.inviter.label);
+    setText('inviter-tag', who === undefined ? '' : who.fingerprint);
+    setText('inviter-tag-label', strings.inviter.tag);
+    tag.hidden = who === undefined;
+    setText('inviter-expiry', who === undefined ? '' : formatExpiry(who.expiresAt));
+    facts.hidden = who === undefined;
+    helpUnchecked.hidden = who === undefined;
     inviter.hidden = false;
 
-    let chosen: Os | null = os;
-    // Held by the script; each button copies one of these strings, never the page's text.
-    const textOf = (card: (typeof cards)[number]['card']): string | undefined =>
-      card === 'way-ai'
-        ? view.sentence
-        : card === 'way-command'
-          ? chosen === null
-            ? undefined
-            : view.commands?.[COMMAND_FOR[chosen]]
-          : view.inviteUrl;
-    const helpOf = (card: (typeof cards)[number]['card']): string =>
-      card === 'way-ai'
-        ? strings.step.askAiHelp
-        : card === 'way-command'
-          ? chosen === null
-            ? ''
-            : strings.step.commandHelp[chosen]
-          : strings.step.linkHelp;
     const timers = new Map<string, ReturnType<typeof setTimeout>>();
     const resetLabels = (): void => {
-      for (const other of cards) {
-        (element(doc, other.button) as HTMLButtonElement).textContent = other.label;
-      }
+      for (const { button, label } of copyButtons) button.textContent = label;
     };
-    // One short line (the link is shortened), never the whole link; the button copies all of it.
-    const show = (c: (typeof cards)[number]): void => {
-      element(doc, c.help).textContent = helpOf(c.card);
-      if (c.text !== undefined) {
-        element(doc, c.text).textContent = (textOf(c.card) ?? '')
-          .split(view.inviteUrl)
-          .join(shorten(view.inviteUrl));
-      }
-    };
-    for (const c of cards) {
-      const button = element(doc, c.button) as HTMLButtonElement;
-      element(doc, c.title_id).textContent = c.title;
-      show(c);
-      button.textContent = c.label;
-      // Too long for a command (08 §4): that card is left out, the others stay.
-      element(doc, c.card).hidden = textOf(c.card) === undefined;
+    resetLabels();
+    // `textOf` gives the string held by the script; the page's own text is never copied.
+    const onCopy = (id: string, textOf: () => string | undefined): void => {
+      const found = copyButtons.find((c) => c.id === id);
+      if (found === undefined) throw new Error(`no copy button ${id}`);
+      const { button, label } = found;
       button.onclick = (): void => {
-        const text = textOf(c.card);
-        if (text === undefined) return;
-        copy(text).then(
+        const value = textOf();
+        if (value === undefined) return;
+        copy(value).then(
           () => {
             resetLabels();
             button.textContent = strings.step.copied;
+            copyStatus.dataset['state'] = 'copied';
             copyStatus.textContent = strings.step.copied;
-            const pending = timers.get(c.button);
+            const pending = timers.get(id);
             if (pending !== undefined) clearTimeout(pending);
             timers.set(
-              c.button,
+              id,
               setTimeout(() => {
-                button.textContent = c.label;
+                button.textContent = label;
               }, COPIED_MS),
             );
           },
           () => {
-            copyStatus.textContent = strings.step.copyFailed;
+            copyStatus.dataset['state'] = 'failed';
+            copyStatus.textContent = phone ? strings.step.copyFailedPhone : strings.step.copyFailed;
           },
         );
       };
-    }
-
-    // WP-2: the computer buttons. Each shows its command, where to paste it and what it does; the
-    // Copy button follows. The Mac app (release switch) shows under the Mac choice only.
-    element(doc, 'os-group').setAttribute('aria-label', strings.step.os.label);
-    element(doc, 'copy-step').textContent = strings.step.copyStep;
-    const commandCard = cards[0];
-    if (macApp) {
-      element(doc, 'mac-app-lead').textContent = strings.step.macApp.lead;
-      for (const [arch, link] of macAppLinks) {
-        link.textContent = strings.step.macApp[arch];
-        link.setAttribute('href', MAC_APP_URLS[arch]);
-      }
-      element(doc, 'mac-app-which').textContent = strings.step.macApp.which;
-      element(doc, 'mac-app-note').textContent = strings.step.macApp.note;
-    }
-    if (winApp) {
-      element(doc, 'win-app-lead').textContent = strings.step.winApp.lead;
-      winAppLink.textContent = strings.step.winApp.link;
-      winAppLink.setAttribute('href', WIN_APP_URL);
-      element(doc, 'win-app-note').textContent = strings.step.winApp.note;
-    }
-    // On a phone or tablet nothing is chosen first (null): no command is shown until the person
-    // picks the computer they will use.
-    const choose = (o: Os | null): void => {
-      chosen = o;
-      for (const [other, button] of osButtons) {
-        button.setAttribute('aria-pressed', other === o ? 'true' : 'false');
-      }
-      element(doc, 'open-help').textContent =
-        o === null ? strings.step.pickComputer : strings.step.openHelp[o];
-      element(doc, 'step-text').hidden = o === null;
-      element(doc, 'copy').hidden = o === null;
-      macAppBlock.hidden = !(macApp && o === 'mac');
-      winAppBlock.hidden = !(winApp && o === 'windows');
-      show(commandCard);
     };
-    for (const [o, button] of osButtons) {
-      button.textContent = strings.step.os[o];
-      button.onclick = (): void => {
-        if (chosen === o) return;
-        choose(o);
-        resetLabels();
-        copyStatus.textContent = '';
+    // One short text (the link in it is shortened), never the whole link.
+    const preview = (id: string, value: string | undefined): void => {
+      setText(id, (value ?? '').split(inviteUrl).join(shorten(inviteUrl)));
+    };
+
+    if (phone) {
+      // AgentLink does not run here: the link to send to a computer, and nothing else.
+      setText('phone-heading', strings.step.phone.heading);
+      setText('phone-help', strings.step.phone.help);
+      setText('phone-note', strings.step.phone.note);
+      onCopy('copy-phone', () => inviteUrl);
+      wayPhone.hidden = false;
+    } else {
+      // WP-D9, BETA-060-DEEPLINK: "Open in AgentLink" first, the install choice always under it. The
+      // address is the script's own `agentlink://join#<payload>` (built from the checked payload,
+      // never read from the page); this computer's handler takes it, so it reaches no server.
+      if (appLinks) {
+        for (const [link, label] of openLinks) {
+          link.setAttribute('href', view.appLink);
+          link.textContent = label;
+        }
+        setText('app-help', strings.step.openAppHelp);
+        wayApp.hidden = false;
+        installed.hidden = false;
+      }
+      setText('installed-help', appLinks ? strings.step.installedHelp : strings.step.linkHelp);
+      setText('installed-nothing', strings.step.installedNothing);
+      element(doc, 'installed-nothing').hidden = !appLinks;
+
+      setText('install-heading', strings.step.installHeading);
+      setText('install-help', strings.step.installHelp);
+      for (const [link, on, url, label] of downloads) {
+        if (!on) continue;
+        link.setAttribute('href', url);
+        link.textContent = label;
+      }
+      setText('mac-app-which', strings.step.macApp.which);
+      setText('win-app-which', strings.step.winApp.which);
+      setText('copy-step', strings.step.copyStep);
+
+      setText('more-title', strings.step.more);
+      setText('way-link-title', strings.step.link);
+      setText('link-help', strings.step.linkHelp);
+      setText('way-node-title', strings.step.node);
+      setText('node-help', strings.step.nodeHelp);
+      preview('node-text', commands?.node);
+      setText('way-ai-title', strings.step.askAi);
+      setText('ai-help', strings.step.askAiHelp);
+      // Too long for a command (08 §4): the commands are left out, the other ways stay.
+      wayNode.hidden = commands === undefined;
+
+      let chosen: Os = options.os ?? 'mac';
+      const command = (): string | undefined => commands?.[COMMAND_FOR[chosen]];
+      onCopy('copy', command);
+      onCopy('copy-terminal', command);
+      onCopy('copy-node', () => commands?.node);
+      onCopy('copy-ai', () => view.sentence);
+      onCopy('copy-link', () => inviteUrl);
+
+      // WP-2: the computer buttons. Mac and Windows show their app, with the command under "Other
+      // ways"; Linux, or an app that is switched off, shows the command.
+      const choose = (o: Os): void => {
+        chosen = o;
+        for (const [other, button] of osButtons)
+          button.setAttribute('aria-pressed', other === o ? 'true' : 'false');
+        const app =
+          o === 'mac' && macApp
+            ? strings.step.macApp
+            : o === 'windows' && winApp
+              ? strings.step.winApp
+              : undefined;
+        wayDownload.hidden = app === undefined;
+        macAppBlock.hidden = app !== strings.step.macApp;
+        winAppBlock.hidden = app !== strings.step.winApp;
+        setText('install-step', app?.install ?? '');
+        setText('first-open', app?.firstOpen ?? '');
+
+        wayCommand.hidden = app !== undefined || commands === undefined;
+        wayTerminal.hidden = app === undefined || commands === undefined;
+        preview('step-text', app === undefined ? command() : undefined);
+        setText('open-help', strings.step.openHelp[o]);
+        setText('step-help', strings.step.commandHelp[o]);
+        preview('terminal-text', app === undefined ? undefined : command());
+        setText('way-terminal-title', o === 'linux' ? '' : strings.step.terminal[o]);
+        setText('terminal-help', `${strings.step.openHelp[o]} ${strings.step.commandHelp[o]}`);
+        // Nothing above it to install with: the other ways are the way.
+        if (app === undefined && commands === undefined) more.open = true;
       };
+      element(doc, 'os-group').setAttribute('aria-label', strings.step.os.label);
+      for (const [o, button] of osButtons) {
+        button.textContent = strings.step.os[o];
+        button.onclick = (): void => {
+          if (chosen === o) return;
+          choose(o);
+          resetLabels();
+          copyStatus.textContent = '';
+        };
+      }
+      choose(chosen);
+      install.hidden = false;
     }
-    choose(chosen);
 
-    // WP-D9: "Open in the AgentLink app" next to the command. The address is the script's own
-    // `agentlink://join#<payload>` (built from the checked payload, never read from the page); the
-    // person's click hands it to the app on this computer, so the fragment reaches no server.
-    // Behind the build-time flag (flags.ts): off until the desktop app is released.
-    if (DESKTOP_APP_LINKS) {
-      openApp.setAttribute('href', view.appLink);
-      openApp.textContent = strings.step.openApp;
-      getApp.setAttribute('href', GET_APP_URL);
-      getApp.textContent = strings.step.getApp;
-      appLinks.hidden = false;
-    }
-
-    wayCommand.hidden = view.commands === undefined;
-    phoneNote.textContent = strings.step.phone;
-    phoneNote.hidden = !phone;
-    helpAgain.hidden = view.commands === undefined;
+    helpPrivacy.hidden = false;
+    helpAgain.hidden = phone;
     step.hidden = false;
-    next.textContent = who.fallback ? strings.step.nextSomeone : nextFor(who.name);
-    next.hidden = false;
   }
 
   state.dataset['ready'] = 'true';

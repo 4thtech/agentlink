@@ -16,7 +16,7 @@
 // are folder-chooser.tsx (the native dialog in the app, the path field in a browser); a `?folder=`
 // link fills that field. Out of scope here: link expiry (UX audit 4b "More options"), and Storage
 // (folded in by D-120 later).
-import { Banner, Button, EmptyState } from '@4thtech-io/ui';
+import { Banner, Button, Card, EmptyState, PageHeader } from '@4thtech-io/ui';
 import { UnderTheHood } from '../../lazy/hood.js';
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
 import { createApiClient } from '../../api/client.js';
@@ -275,12 +275,16 @@ function SendFolders({
   } else {
     content = (
       <>
-        <p className="al-text-body-sm">{C.oneLine}</p>
-        <p className="al-text-body-sm al-muted" data-app-tip>
-          <span className="al-text-label">{C.aiAppHeading}</span> {appTip(appName, computerWord())}
-        </p>
+        <div className="fl-extra">
+          <p className="al-text-body-sm">{C.oneLine}</p>
+          <p className="al-text-body-sm al-muted" data-app-tip>
+            <strong>{C.aiAppHeading}</strong> {appTip(appName, computerWord())}
+          </p>
+        </div>
         {list.folders.length === 0 ? (
-          <EmptyState icon="folder" title={S.emptyTitle} prompt={S.emptyPrompt} />
+          <div className="fl-extra">
+            <EmptyState icon="folder" title={S.emptyTitle} prompt={S.emptyPrompt} />
+          </div>
         ) : (
           <ul className="fl-list">
             {list.folders.map((row) => (
@@ -314,27 +318,33 @@ function SendFolders({
             ))}
           </ul>
         )}
-        {step.kind === 'confirm' ? (
-          <Confirm
-            key={step.review.review}
-            review={step.review}
-            passkey={passkey}
-            sending={sending}
-            notice={notice}
-            onConfirm={(acknowledged, code) => void confirm(step.review, acknowledged, code)}
-            onCancel={cancel}
-          />
-        ) : null}
-        {step.kind !== 'confirm' && notice !== undefined ? <NoticeBanner notice={notice} /> : null}
-        {step.kind === 'idle' ? (
-          <FolderChooser
-            api={api}
-            purpose="send"
-            variant={list.folders.length === 0 ? 'primary' : 'secondary'}
-            initialPath={initial}
-            check={checkOnce}
-            onDone={() => void load()}
-          />
+        {step.kind === 'confirm' || notice !== undefined || step.kind === 'idle' ? (
+          <div className="fl-extra">
+            {step.kind === 'confirm' ? (
+              <Confirm
+                key={step.review.review}
+                review={step.review}
+                passkey={passkey}
+                sending={sending}
+                notice={notice}
+                onConfirm={(acknowledged, code) => void confirm(step.review, acknowledged, code)}
+                onCancel={cancel}
+              />
+            ) : null}
+            {step.kind !== 'confirm' && notice !== undefined ? (
+              <NoticeBanner notice={notice} />
+            ) : null}
+            {step.kind === 'idle' ? (
+              <FolderChooser
+                api={api}
+                purpose="send"
+                variant={list.folders.length === 0 ? 'primary' : 'secondary'}
+                initialPath={initial}
+                check={checkOnce}
+                onDone={() => void load()}
+              />
+            ) : null}
+          </div>
         ) : null}
         {inbox === undefined ? null : (
           <ul className="fl-list">
@@ -356,17 +366,21 @@ function SendFolders({
             />
           </ul>
         )}
-        <p className="al-text-caption al-muted">{S.everyChange}</p>
+        <p className="fl-extra al-text-caption al-muted">{S.everyChange}</p>
       </>
     );
   }
 
+  const ok = list.phase === 'ok';
   return (
-    <section className="fl-panel" aria-labelledby="fl-folders">
-      <h2 id="fl-folders" className="al-text-label al-muted">
-        {S.foldersLabel}
-      </h2>
-      {content}
+    <>
+      {ok ? (
+        <Card title={S.foldersLabel} rows>
+          {content}
+        </Card>
+      ) : (
+        content
+      )}
       {list.phase === 'ok' ? (
         <UnderTheHood
           fields={[
@@ -386,7 +400,7 @@ function SendFolders({
           ]}
         />
       ) : null}
-    </section>
+    </>
   );
 }
 
@@ -467,8 +481,7 @@ export function FilesPage({
   const onSent = useCallback((n: number) => setWaiting((w) => ({ ...w, sent: n })), []);
   return (
     <div className="fl-page">
-      <h1 className="al-text-title-1">{PAGE_TITLES.files}</h1>
-      <p className="al-text-body-sm al-muted">{IO.explainer}</p>
+      <PageHeader title={PAGE_TITLES.files} lead={IO.explainer} />
       <FilesTabs tab={tab} onTab={setTab} counts={waiting} />
       <div id="fl-tabpanel" role="tabpanel" aria-labelledby={`fl-tab-${tab}`}>
         {tab === 'received' || tab === 'sent' ? (

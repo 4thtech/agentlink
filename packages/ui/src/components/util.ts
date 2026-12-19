@@ -5,6 +5,19 @@ export function cx(...names: ReadonlyArray<string | false | null | undefined>): 
   return names.filter(Boolean).join(' ');
 }
 
+/**
+ * A link goes to this app (`/…`), a fragment (`#…`) or an https address; anything else is `#`.
+ * Every link part of this package passes its address through here.
+ */
+export function safeHref(href: string | undefined): string {
+  if (href === undefined) return '#';
+  // Browsers drop tabs and line breaks inside a URL, so "/<tab>/host" would become "//host".
+  if (/[\t\n\r]/.test(href)) return '#';
+  if (href.startsWith('#') || href.startsWith('https:')) return href;
+  if (href.startsWith('/') && !href.startsWith('//') && !href.startsWith('/\\')) return href;
+  return '#';
+}
+
 // Code point ranges that have no place in a name, a file name or a line of another party's text
 // (11 §5.2, 04 §4): C0 and C1 controls, zero-width characters, the bidi marks, embeddings and
 // overrides, word joiner and isolates, and the byte order mark. Listed as numbers so this file holds

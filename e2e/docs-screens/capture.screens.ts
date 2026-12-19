@@ -37,6 +37,7 @@ import {
   ACCEPT_WITH,
   CONFIRM_PASSKEY,
   SAVE_WITH_PASSKEY,
+  createInviteWithPresence,
   goTo,
   inboxHas,
   journeyWorld,
@@ -231,9 +232,12 @@ describe('docs screens', () => {
       await saved.click();
       await a.getByRole('heading', { name: 'Connected to Claude Code' }).waitFor();
       await shot(a, 'get-started-connected');
-      await a.getByRole('button', { name: 'Invite someone' }).click();
-      await a.locator('.inv-link[data-state="ready"]').waitFor();
-      await a.getByRole('button', { name: 'Done, go to Home' }).click();
+      // Step 4 (Files), then step 5 (Invite someone).
+      await a.getByRole('button', { name: 'Continue', exact: true }).click();
+      await a.getByRole('heading', { name: 'Sending and receiving files' }).waitFor();
+      await a.getByRole('button', { name: 'Continue', exact: true }).click();
+      // No link here: the next Invite screen would show this one again instead of asking for a name.
+      await a.getByRole('button', { name: 'Skip for now' }).click();
       await a.waitForURL((url) => url.pathname === '/');
       await a.getByRole('heading', { name: 'People' }).first().waitFor();
       await shot(a, 'home-first');
@@ -267,8 +271,10 @@ describe('docs screens', () => {
       await a.getByRole('heading', { name: 'Invite someone', level: 1 }).waitFor();
       await a.getByLabel('Who is it for?').fill('Natasa');
       await a.getByLabel('Who is it for?').blur();
+      // SEC-INVITE-CAPS: no link before "Create invite with Touch ID".
+      await createInviteWithPresence(a);
       await a.getByText('Invite link for Natasa').waitFor();
-      const shown = a.locator('.inv-link[data-state="ready"]');
+      const shown = a.locator('.inv-url[data-state="ready"]');
       await shown.waitFor();
       const value = (await shown.innerText()).trim();
       link = value.startsWith('https://') ? value : `https://${value}`;
@@ -282,7 +288,7 @@ describe('docs screens', () => {
     await step('accept', async () => {
       await goTo(b, 'Invite someone');
       await b.getByRole('heading', { name: 'Invite someone', level: 1 }).waitFor();
-      await b.getByRole('button', { name: 'Have an invite link? Paste it' }).click();
+      await b.getByRole('button', { name: 'Have an invite link?' }).click();
       await b.getByLabel('Paste the invite link').fill(link);
       await b.getByRole('button', { name: 'Continue', exact: true }).click();
       await b
@@ -309,9 +315,7 @@ describe('docs screens', () => {
       await b
         .getByRole('heading', { name: /^You and “?Tali”? are connected$/ })
         .waitFor({ timeout: 30_000 });
-      const check = b.getByRole('button', {
-        name: /^Optional: make sure it's really .*Contact check/,
-      });
+      const check = b.getByRole('button', { name: 'Contact check', exact: true });
       if (await check.isVisible()) await check.click();
       await b
         .getByText(/\d{4}\D{1,3}\d{4}\D{1,3}\d{4}/)
@@ -411,7 +415,7 @@ describe('docs screens', () => {
       await a.getByRole('heading', { name: 'Invite someone', level: 1 }).waitFor();
       await a.getByLabel('Who is it for?').fill('Marko');
       await a.getByLabel('Who is it for?').blur();
-      await a.locator('.inv-link[data-state="ready"]').waitFor();
+      await createInviteWithPresence(a);
       await a.getByRole('button', { name: 'Done', exact: true }).click();
       await navTo(a, 'Home');
       await a.getByText('Waiting for Marko to accept').first().waitFor();

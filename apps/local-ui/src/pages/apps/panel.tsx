@@ -212,7 +212,7 @@ export function ChangePanel({
           ) : preview.kind === 'error' ? (
             <>
               <InlineError>{S.loadError}</InlineError>
-              <div className="ap-card-actions">
+              <div className="ap-panel-actions">
                 <Button variant="secondary" onClick={read}>
                   {S.tryAgain}
                 </Button>
@@ -285,7 +285,7 @@ export function ChangePanel({
                 {S.folder(change?.folder ?? labels.folder)} {S.backup}
               </p>
               {error === undefined ? null : <InlineError>{error}</InlineError>}
-              <div className="ap-card-actions">
+              <div className="ap-panel-actions">
                 <Button
                   variant="primary"
                   icon="approval"
@@ -331,7 +331,7 @@ function NoChange({
         <p className="al-text-body" role="status">
           {S.quitFirst(app.name)}
         </p>
-        <div className="ap-card-actions">
+        <div className="ap-panel-actions">
           <Button variant="secondary" onClick={onCheck}>
             {S.checkAgain}
           </Button>
@@ -348,7 +348,7 @@ function NoChange({
         <p className="al-text-body" role="status">
           {S.appLocation}
         </p>
-        <div className="ap-card-actions">
+        <div className="ap-panel-actions">
           <Button variant="secondary" onClick={onCheck}>
             {S.checkAgain}
           </Button>
@@ -362,7 +362,7 @@ function NoChange({
         <p className="al-text-body" role="status">
           {S.notOurs}
         </p>
-        <div className="ap-card-actions">
+        <div className="ap-panel-actions">
           <Button variant="secondary" onClick={() => onManual(undefined)}>
             {S.showManual}
           </Button>
@@ -375,7 +375,7 @@ function NoChange({
       <p className="al-text-body" role="status">
         {S.cantRead}
       </p>
-      <div className="ap-card-actions">
+      <div className="ap-panel-actions">
         <Button variant="secondary" onClick={onCheck}>
           {S.tryAgain}
         </Button>
@@ -467,7 +467,7 @@ export function ManualPanel({
         <div role="region" aria-label={S.entryRegion} tabIndex={0}>
           <pre className="ap-entry">{text}</pre>
         </div>
-        <div className="ap-card-actions">
+        <div className="ap-panel-actions">
           <Button variant="secondary" onClick={copy}>
             {copied ? S.copied : S.copy}
           </Button>

@@ -1,83 +1,179 @@
-/* Contacts layout (d1 Local-contacts): the list beside the selected contact; on a narrow window the
-   detail wraps below the list (no breakpoint needed). Design tokens only; the contact rows, chips
-   and the safety-code block use the ui components' own classes (.al-contact, .al-chip, .al-sc). */
-.ct-count {
-  margin: 0;
-}
+/* People (BETA-060-W2-PEOPLE): layout only. The rows are the same as Home's: a letter, the name, one
+   quiet line, a status when something needs saying, and an arrow. The header, the list's card, the
+   chips and the buttons are the shared parts (DESIGN.md). Tokens only. */
 .ct-layout {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: var(--al-space-6);
-  align-items: flex-start;
-  margin-top: var(--al-space-6);
 }
 .ct-list {
-  flex: 1 1 100%;
   list-style: none;
   margin: 0;
-  padding: 0;
-  border-radius: var(--al-radius-lg);
-  overflow: hidden;
 }
-.ct-list > li:last-child .ct-row {
-  border-bottom: 0;
+.ct-list > li + li,
+.ct-list > .inv-pending + .inv-pending {
+  border-top: var(--al-border-width-thin) solid var(--al-color-border-subtle);
 }
 .ct-row {
-  width: 100%;
+  box-sizing: border-box;
+  inline-size: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--al-space-4);
+  padding: var(--al-space-4);
   border: 0;
-  border-bottom: var(--al-border-width-thin) solid var(--al-color-border-subtle);
+  background: none;
   text-align: left;
   color: inherit;
   font: inherit;
   cursor: pointer;
 }
-.ct-row:hover,
-.ct-row[aria-current='true'] {
+button.ct-row:hover {
   background: var(--al-color-bg-sunken);
+}
+.ct-row.is-revoked,
+.ct-row.is-blocked {
+  opacity: 0.75;
+}
+.ct-avatar {
+  box-sizing: border-box;
+  flex: none;
+  inline-size: 40px;
+  block-size: 40px;
+  font-weight: var(--al-font-weight-semibold);
+}
+.ct-main {
+  flex: 1;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ct-name {
+  font-size: var(--al-text-body-lg-size);
+  font-weight: var(--al-font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+.ct-line {
+  display: block;
+}
+.ct-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--al-space-2);
+}
+.ct-with {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-inline-size: 180px;
+}
+.ct-go {
+  flex: none;
+  color: var(--al-color-fg-subtle);
+}
+.ct-idrow {
+  cursor: default;
+}
+.ct-idrow .ct-with {
+  max-inline-size: none;
+}
+.ct-idrow > :last-child {
+  flex: none;
+}
+.ct-group {
+  margin: 0;
+}
+.ct-count,
+.ct-missing,
+.ct-nomatch {
+  margin: 0;
+}
+
+/* The long-list tools: the search, the sort and the count. */
+.ct-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--al-space-4);
+  align-items: center;
+  justify-content: space-between;
+}
+.ct-toolbar .ct-count {
+  margin-inline-start: auto;
+  text-align: right;
+}
+.ct-toolbar .ct-idfilter {
+  flex: 0 1 200px;
+  height: 40px;
+}
+.ct-toolbar .ct-search {
+  flex: 1 1 220px;
+  max-inline-size: 380px;
+  height: 40px;
+}
+
+/* Archived and used links: a quiet group under the list. */
+.ct-archived > summary {
+  cursor: pointer;
+  margin-block-end: var(--al-space-3);
+}
+.ct-sum {
+  font-weight: var(--al-font-weight-semibold);
+  margin: 0;
+}
+.ct-archived > .ct-list {
+  margin-block-end: var(--al-space-3);
+}
+
+/* The person's sheet: the check label and the menu in one line, then the steps one under another. */
+.ct-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--al-space-4);
 }
 .ct-detail p {
   margin: 0;
+}
+.ct-sheet .al-sheet-title {
+  overflow-wrap: anywhere;
 }
 .ct-detail-head {
   display: flex;
   flex-wrap: nowrap;
   gap: var(--al-space-4);
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-}
-.ct-detail-head h2 {
-  margin: 0;
-  flex: 1 1 auto;
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
-}
-/* The whole name shows in the person's own sheet (R1-UI-24): it wraps, it is never cut. */
-.ct-detail-head .al-cname-text {
-  max-width: none;
-  overflow: visible;
-  text-overflow: clip;
-  white-space: normal;
-  overflow-wrap: anywhere;
 }
 /* R1-UI-05: the ⋯ button stays pinned top right, so its menu always opens inside the sheet. */
 .ct-detail-head .inv-menu-wrap {
   flex: none;
 }
+/* The owner's step (master code, rename, remove), wherever it opens: flat, a line above it, no box. */
 .ct-presence {
-  padding: var(--al-space-5);
-  border: var(--al-border-width-thin) solid var(--al-color-border-default);
-  border-radius: var(--al-radius-lg);
-  background: var(--al-color-bg-sunken);
+  gap: var(--al-space-4);
+  padding-block-start: var(--al-space-4);
+  border-block-start: var(--al-border-width-thin) solid var(--al-color-border-subtle);
+}
+.ct-presence p {
+  margin: 0;
+}
+.ct-presence-form {
+  max-width: 520px;
+}
+/* The Contact check: a flat section under a line, not a card in the sheet. */
+.ct-detail .al-sc {
+  padding: var(--al-space-4) 0 0;
+  border: 0;
+  border-block-start: var(--al-border-width-thin) solid var(--al-color-border-subtle);
+  border-radius: 0;
+  background: none;
 }
 .ct-error {
   color: var(--al-color-status-danger-fg);
 }
 /* M1-UX3-DUP-CONTACTS: the second-connection notice is a level-3 banner (b11 §13.1, §16) that
    slides in 8 px over the base duration; with reduced motion it simply appears. */
-.ct-dup .al-banner {
-  border-color: var(--al-color-border-subtle);
-  box-shadow: var(--al-shadow-3);
-}
 @media (prefers-reduced-motion: no-preference) {
   .ct-dup {
     animation: ct-dup-in var(--al-duration-base) var(--al-easing-enter);
@@ -118,26 +214,6 @@
   animation: none;
 }
 
-/* UX2-d2: Add contact (b11 §21). The title row ends with the Add contact button. */
-.ct-title-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--al-space-4);
-  align-items: center;
-  justify-content: space-between;
-}
-.ct-title-row h1 {
-  margin: 0;
-}
-
-/* W4-WIRE-2: the Add contact sheet is retired (Decision 52 (3)); a pasted invite is the Invite
-   screen's "Paste it" (pages/invite/invite.css). */
-@media (max-width: 600px) {
-  .ct-title-row .al-btn {
-    min-block-size: var(--al-size-control-lg);
-  }
-}
-
 /* W5-INVITE-FEEDBACK: the contact that just connected. An overlay that pulses (opacity only,
    the W4 kit's al-fade-out) and ends faded; with reduced motion (the system setting or the app's own) it only
    fades once. */
@@ -160,130 +236,7 @@
   }
 }
 
-/* People (UX 2026-11-12 §5): the lead, the row line, the Check contact link, the Archived group. */
-.ct-lead {
-  margin: 0;
-}
-.ct-group {
-  width: 100%;
-}
-.ct-line {
-  display: block;
-}
-.ct-check,
-.ct-open {
-  color: var(--al-color-fg-link);
-  text-decoration: underline;
-  text-transform: none;
-  letter-spacing: normal;
-}
-.ct-archived {
-  flex: 1 1 100%;
-  margin-top: var(--al-space-4);
-}
-.ct-archived > summary {
-  cursor: pointer;
-  margin-bottom: var(--al-space-3);
-}
-.ct-list-archived .ct-row {
-  background: var(--al-color-bg-sunken);
-}
-.ct-list-archived .ct-line {
-  white-space: normal;
-}
-.ct-row .al-contact-side {
-  align-items: center;
-}
-/* The shell restyles .al-chip for the agent switcher, so the row chips have their own class. */
-.ct-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--al-space-1);
-  height: 22px;
-  padding: 0 var(--al-space-2);
-  border-radius: var(--al-radius-sm);
-  border: var(--al-border-width-thin) solid var(--t-bd);
-  background: var(--t-bg);
-  color: var(--t-fg);
-  white-space: nowrap;
-  flex: none;
-}
-.ct-chip .al-icon {
-  color: var(--t-ic);
-}
-
-.ct-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--al-space-4);
-  align-items: center;
-  justify-content: space-between;
-  margin-top: var(--al-space-5);
-}
-.ct-toolbar + .ct-layout {
-  margin-top: var(--al-space-4);
-}
-.ct-toolbar .ct-count {
-  margin-left: auto;
-  text-align: right;
-}
-/* WP-P2 (spec §5): the ID filter, the name search and "with {ID}" on each row. */
-.ct-toolbar .ct-idfilter {
-  flex: 0 1 200px;
-  height: 40px;
-}
-.ct-toolbar .ct-search {
-  flex: 1 1 220px;
-  max-width: 380px;
-  height: 40px;
-}
-.ct-with {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 180px;
-}
-.ct-missing,
-.ct-nomatch {
-  margin: var(--al-space-3) 0 0;
-}
-@media (max-width: 600px) {
-  .ct-toolbar .ct-idfilter,
-  .ct-toolbar .ct-search {
-    flex: 1 1 100%;
-    max-width: none;
-  }
-  .ct-with {
-    max-width: 120px;
-  }
-  .ct-idrow {
-    flex-wrap: wrap;
-  }
-  .ct-idrow .al-contact-side {
-    flex: 1 1 100%;
-    justify-content: flex-end;
-  }
-}
-/* Another ID's row is a list item (its Open button acts), not a button like a person's row. */
-.ct-idrow {
-  box-sizing: border-box;
-  cursor: default;
-}
-.ct-idrow:hover {
-  background: var(--al-color-bg-surface);
-}
-.ct-idrow .al-contact-side .al-btn {
-  flex: none;
-}
-.ct-sum,
-.ct-group {
-  text-transform: none;
-  font-weight: 600;
-  margin: 0;
-}
-.ct-list-archived .ct-row.is-revoked {
-  opacity: 1;
-}
+/* Under the hood: the facts of the person, as plain lines. */
 .ct-hood {
   display: grid;
   gap: var(--al-space-1);
@@ -296,4 +249,18 @@
 }
 .ct-hood-row dd {
   margin: 0;
+}
+
+@media (max-width: 600px) {
+  .ct-toolbar .ct-idfilter,
+  .ct-toolbar .ct-search {
+    flex: 1 1 100%;
+    max-inline-size: none;
+  }
+  .ct-with {
+    max-inline-size: 120px;
+  }
+  .ct-idrow {
+    flex-wrap: wrap;
+  }
 }

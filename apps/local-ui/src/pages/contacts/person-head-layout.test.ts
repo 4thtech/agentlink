@@ -11,22 +11,20 @@ function rule(source: string, selector: string): string {
 }
 
 describe('person sheet head', () => {
-  it('does not wrap, so a long name cannot push the ⋯ button to the next line', () => {
+  it('does not wrap, so the ⋯ button stays on the line of the identity label', () => {
     expect(rule(css, '.ct-detail-head')).toContain('flex-wrap: nowrap');
-    expect(rule(css, '.ct-detail-head')).toContain('align-items: flex-start');
+    expect(rule(css, '.ct-detail-head')).toContain('align-items: center');
   });
 
-  it('lets the name shrink and wrap, and keeps the button at its own size', () => {
-    const h2 = rule(css, '.ct-detail-head h2');
-    expect(h2).toContain('min-inline-size: 0');
-    expect(h2).toContain('overflow-wrap: anywhere');
+  it('keeps the button at its own size', () => {
     expect(rule(css, '.ct-detail-head .inv-menu-wrap')).toContain('flex: none');
   });
 
-  it('shows the whole name in the sheet (no ellipsis)', () => {
-    const name = rule(css, '.ct-detail-head .al-cname-text');
-    expect(name).toContain('max-width: none');
-    expect(name).toContain('white-space: normal');
+  // BETA-060-W2-PEOPLE: the name is the sheet's own title now; the whole name shows and wraps.
+  it('shows the whole name in the sheet title (no ellipsis)', () => {
+    const name = rule(css, '.ct-sheet .al-sheet-title');
+    expect(name).toContain('overflow-wrap: anywhere');
+    expect(name).not.toContain('ellipsis');
   });
 
   it('keeps the menu no wider than the screen', () => {

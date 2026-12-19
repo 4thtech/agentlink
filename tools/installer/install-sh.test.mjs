@@ -542,6 +542,257 @@ describe.each(shells)('install.sh --invite under %s (WP-2)', (shell) => {
   });
 });
 
+// --- agentlink:// on Linux (BETA-060-DEEPLINK, 08 section 8) -------------------------------------
+const DESKTOP_FILE = '.local/share/applications/agentlink-open.desktop';
+const MIMEAPPS = '.config/mimeapps.list';
+const opener = (box) => join(box.home, '.agentlink/bin/agentlink-open');
+
+/** A sandbox whose xdg-mime records the call and writes mimeapps.list, as the real one does. */
+function linuxSandbox({ fails = false } = {}) {
+  const box = sandbox();
+  exe(
+    join(box.bin, 'xdg-mime'),
+    [
+      'if [ "$1" = query ]; then printf "%s\\n" "${MOCK_HANDLER:-}"; exit 0; fi',
+      'echo "xdg-mime $*" >> "$MOCK_LOG"',
+      fails ? 'exit 4' : '',
+      'mkdir -p "$HOME/.config"',
+      'printf "[Default Applications]\\ntext/html=firefox.desktop\\n%s=%s\\n" "$3" "$2" > "$HOME/.config/mimeapps.list"',
+    ].join('\n'),
+  );
+  return box;
+}
+
+describe.each(shells)('install.sh: agentlink:// links on Linux under %s', (shell) => {
+  /** Runs the installed opener as the desktop does: one argument, no shell. */
+  function openLink(box, args) {
+    // The launcher is replaced by a recorder: one line per argument it gets.
+    exe(launcher(box), 'for a in "$@"; do printf "[%s]" "$a"; done >> "$MOCK_LOG"');
+    writeFileSync(box.log, '');
+    const r = spawnSync(findTool(shell) ?? shell, [opener(box), ...args], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      cwd: box.dir,
+      env: { PATH: box.bin, HOME: box.home, MOCK_LOG: box.log },
+    });
+    return { code: r.status, out: `${r.stdout}${r.stderr}`, log: readFileSync(box.log, 'utf8') };
+  }
+
+  it('registers the handler for this user only', () => {
+    const box = linuxSandbox();
+    const r = run(box, [], { shell });
+    expect(r.code, r.out).toBe(0);
+    expect(r.log).toContain('xdg-mime default agentlink-open.desktop x-scheme-handler/agentlink\n');
+    const entry = readFileSync(join(box.home, DESKTOP_FILE), 'utf8');
+    expect(entry).toBe(
+      [
+        '[Desktop Entry]',
+        'Type=Application',
+        'Name=AgentLink',
+        'Comment=Open AgentLink invite links',
+        `Exec="${opener(box)}" %u`,
+        'Terminal=true',
+        'NoDisplay=true',
+        'MimeType=x-scheme-handler/agentlink;',
+        '',
+      ].join('\n'),
+    );
+    expect(existsSync(opener(box))).toBe(true);
+  });
+
+  it('opens a good link with exactly `agentlink join <canonical link>`', () => {
+    const box = linuxSandbox();
+    expect(run(box, [], { shell }).code).toBe(0);
+    for (const link of [LONG_LINK, SHORT_LINK]) {
+      const payload = link.slice(link.indexOf('#') + 1);
+      const r = openLink(box, [`agentlink://join#${payload}`]);
+      expect(r.code, r.out).toBe(0);
+      expect(r.log).toBe(`[join][${link}]`);
+      expect(r.out).not.toContain(payload);
+    }
+  });
+
+  it('gives the app the language settings it was started with', () => {
+    const box = linuxSandbox();
+    expect(run(box, [], { shell }).code).toBe(0);
+    exe(launcher(box), 'echo "${LC_ALL-unset}" >> "$MOCK_LOG"');
+    for (const [env, want] of [
+      [{}, 'unset'],
+      [{ LC_ALL: '' }, ''],
+      [{ LC_ALL: 'en_US.UTF-8' }, 'en_US.UTF-8'],
+    ]) {
+      writeFileSync(box.log, '');
+      const r = spawnSync(findTool(shell) ?? shell, [opener(box), 'agentlink://join#abc'], {
+        stdio: 'ignore',
+        env: { PATH: box.bin, HOME: box.home, MOCK_LOG: box.log, ...env },
+      });
+      expect(r.status).toBe(0);
+      expect(readFileSync(box.log, 'utf8')).toBe(`${want}\n`);
+    }
+  });
+
+  it('refuses bytes that are not plain characters, in a UTF-8 locale too', () => {
+    const box = linuxSandbox();
+    expect(run(box, [], { shell }).code).toBe(0);
+    exe(launcher(box), 'echo ran >> "$MOCK_LOG"');
+    writeFileSync(box.log, '');
+    const q = (v) => `'${v}'`;
+    for (const octal of ['\\303\\251', '\\377', '\\200', '\\303']) {
+      // printf makes the raw byte: Node's own arguments are always valid UTF-8.
+      const r = spawnSync(
+        findTool('sh'),
+        [
+          '-c',
+          `exec ${q(findTool(shell) ?? shell)} ${q(opener(box))} "agentlink://join#abc$(printf '${octal}')"`,
+        ],
+        {
+          stdio: 'ignore',
+          env: { PATH: box.bin, HOME: box.home, MOCK_LOG: box.log, LC_ALL: 'en_US.UTF-8' },
+        },
+      );
+      expect(r.status, octal).toBe(2);
+    }
+    expect(readFileSync(box.log, 'utf8')).toBe('');
+  });
+
+  it('never replaces another program that opens agentlink:// links', () => {
+    const box = linuxSandbox();
+    const env = { MOCK_HANDLER: 'other-app.desktop' };
+    for (const args of [['--dry-run'], []]) {
+      const r = run(box, args, { shell, env });
+      expect(r.code, r.out).toBe(0);
+      expect(r.out).toContain('The command on the invite page still works.');
+      expect(r.out).not.toContain('other-app');
+    }
+    expect(readFileSync(box.log, 'utf8')).not.toContain('xdg-mime default');
+    expect(existsSync(join(box.home, DESKTOP_FILE))).toBe(false);
+    expect(existsSync(opener(box))).toBe(false);
+    // Our own entry is no other program: a second run updates it.
+    const own = run(box, [], { shell, env: { MOCK_HANDLER: 'agentlink-open.desktop' } });
+    expect(own.code, own.out).toBe(0);
+    expect(existsSync(opener(box))).toBe(true);
+  });
+
+  it('refuses every other argument, runs nothing and prints nothing from it', () => {
+    const box = linuxSandbox();
+    expect(run(box, [], { shell }).code).toBe(0);
+    const good = `agentlink://join#${'aB9_-'.repeat(8)}`;
+    const pwned = join(box.dir, 'pwned');
+    const bad = [
+      [],
+      [''],
+      [good, good],
+      [good, '--help'],
+      ['--help'],
+      ['join'],
+      [LONG_LINK],
+      ['agentlink://join#'],
+      ['agentlink://join'],
+      [`agentlink://JOIN#abc`],
+      [`agentlink://join/#abc`],
+      [`agentlink://join?x=1#abc`],
+      [`agentlink://approve#abc`],
+      [`agentlink://join.evil.example#abc`],
+      [` ${good}`],
+      [`${good}\n`],
+      [`${good}\n--help`],
+      [`${good}#x`],
+      [`${good}%20x`],
+      [`${good} --approve`],
+      [`${good};touch ${pwned}`],
+      [`${good}$(touch ${pwned})`],
+      [`${good}\`touch ${pwned}\``],
+      [`${good}'; touch ${pwned}; '`],
+      [`${good}"; touch ${pwned}; "`],
+      [`${good}|touch ${pwned}`],
+      [`${good}&touch ${pwned}`],
+      [`${good}*`],
+      [`${good}\\x`],
+      [`${good}é`],
+      [`agentlink://join#${'A'.repeat(21_847)}`],
+      [`agentlink://join#2.${'A'.repeat(42)}`],
+      [`agentlink://join#2.${'A'.repeat(42)}B`],
+      [`agentlink://join#2.${'A'.repeat(44)}`],
+    ];
+    for (const args of bad) {
+      const r = openLink(box, args);
+      expect(r.code, JSON.stringify(args)).toBe(2);
+      expect(r.log, JSON.stringify(args)).toBe('');
+      expect(r.out, JSON.stringify(args)).toBe(
+        "This isn't a complete AgentLink invite. Open the invite page again and use its button.\n",
+      );
+    }
+    expect(existsSync(pwned)).toBe(false);
+  });
+
+  it('--uninstall removes the handler and only its own line', () => {
+    const box = linuxSandbox();
+    expect(run(box, [], { shell }).code).toBe(0);
+    const r = run(box, ['--uninstall'], { shell });
+    expect(r.code, r.out).toBe(0);
+    expect(existsSync(join(box.home, DESKTOP_FILE))).toBe(false);
+    expect(existsSync(opener(box))).toBe(false);
+    expect(readFileSync(join(box.home, MIMEAPPS), 'utf8')).toBe(
+      '[Default Applications]\ntext/html=firefox.desktop\n',
+    );
+  });
+
+  it('--dry-run and --uninstall --dry-run change nothing', () => {
+    const box = linuxSandbox();
+    const dry = run(box, ['--dry-run'], { shell });
+    expect(dry.code, dry.out).toBe(0);
+    expect(dry.out).toMatch(/invite links/);
+    expect(readdirSync(box.home)).toEqual([]);
+    expect(run(box, [], { shell }).code).toBe(0);
+    expect(run(box, ['--uninstall', '--dry-run'], { shell }).code).toBe(0);
+    expect(existsSync(join(box.home, DESKTOP_FILE))).toBe(true);
+    expect(readFileSync(join(box.home, MIMEAPPS), 'utf8')).toContain('agentlink-open.desktop');
+  });
+
+  it('is harmless without xdg-mime, when it fails, on a Mac and in a home with odd characters', () => {
+    const none = sandbox();
+    const a = run(none, [], { shell });
+    expect(a.code, a.out).toBe(0);
+    expect(existsSync(join(none.home, '.local'))).toBe(false);
+    expect(existsSync(launcher(none))).toBe(true);
+
+    const failing = linuxSandbox({ fails: true });
+    const b = run(failing, [], { shell });
+    expect(b.code, b.out).toBe(0);
+    expect(existsSync(join(failing.home, DESKTOP_FILE))).toBe(false);
+    expect(existsSync(opener(failing))).toBe(false);
+    expect(b.out).toContain('AgentLink is installed.');
+
+    const mac = linuxSandbox();
+    const node = existingNode(mac, '22.14.0');
+    const c = run(mac, [], { shell, env: MAC, pathExtra: [node] });
+    expect(c.code, c.out).toBe(0);
+    expect(c.log).not.toContain('xdg-mime');
+    expect(existsSync(join(mac.home, DESKTOP_FILE))).toBe(false);
+
+    // (A backslash is also kept out, but the installer's PATH step cannot write such a home at all.)
+    for (const name of ['a%u', 'a"b', 'a$b', 'a`b', 'a;b', "a'b"]) {
+      const odd = linuxSandbox();
+      odd.home = join(odd.dir, name);
+      mkdirSync(odd.home);
+      const d = run(odd, [], { shell });
+      expect(d.code, d.out).toBe(0);
+      expect(d.log, name).not.toContain('xdg-mime');
+      expect(existsSync(join(odd.home, DESKTOP_FILE)), name).toBe(false);
+    }
+  });
+
+  it('uses XDG_DATA_HOME and XDG_CONFIG_HOME only when they are absolute', () => {
+    const box = linuxSandbox();
+    const data = join(box.dir, 'data');
+    expect(run(box, [], { shell, env: { XDG_DATA_HOME: data } }).code).toBe(0);
+    expect(existsSync(join(data, 'applications/agentlink-open.desktop'))).toBe(true);
+    const other = linuxSandbox();
+    expect(run(other, [], { shell, env: { XDG_DATA_HOME: 'relative' } }).code).toBe(0);
+    expect(existsSync(join(other.home, DESKTOP_FILE))).toBe(true);
+  });
+});
+
 describe('install.sh in a terminal (WP-2, F43)', () => {
   it('starts the app on the invite, and says how to start it next time after it closes', () => {
     const box = sandbox();
@@ -1007,7 +1258,9 @@ describe('install.sh source', () => {
   it('is POSIX sh, downloads only over HTTPS from nodejs.org, and needs no sudo', () => {
     expect(source.startsWith('#!/bin/sh\n')).toBe(true);
     const code = source.replace(/^\s*#.*$/gm, '');
-    expect(code).not.toMatch(/\bsudo\b|\[\[|\blocal\b|\bfunction\b|\$\{[A-Za-z_]+\/\//);
+    expect(code).not.toMatch(
+      /\bsudo\b|\[\[|(?<!\$HOME\/\.)\blocal\b|\bfunction\b|\$\{[A-Za-z_]+\/\//,
+    );
     const urls = [...source.matchAll(/https?:\/\/[^\s"')]+/g)].map((m) => m[0]);
     for (const url of urls) {
       expect(url).toMatch(

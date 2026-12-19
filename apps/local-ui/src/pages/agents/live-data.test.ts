@@ -1,12 +1,10 @@
 // W4-AGENTS (W4 UX v2 "Agents"; 08 §1 "Live AI-app status" words, D-143): the live fields of the
-// Agents read, the plain status words, and the fleet table's search, filter and sort.
+// Agents read, and the plain status words (the fleet table left in BETA-060-FINAL).
 import { describe, expect, it } from 'vitest';
 import {
   agentLine,
-  appChoices,
   appWord,
   dotOf,
-  fleetRows,
   parseAgents,
   relativeTime,
   type AgentRow,
@@ -154,64 +152,5 @@ describe('the words (08 §1)', () => {
     expect(dotOf(row({ state: 'idle' }))).toBe('idle');
     expect(dotOf(row({ state: 'offline' }))).toBe('off');
     expect(dotOf(row({ state: 'paused', paused: true }))).toBe('paused');
-  });
-});
-
-describe('the fleet table: search, filter, sort by activity', () => {
-  const rows = parsed([
-    wire({
-      name: 'a',
-      label: 'Tali agent',
-      state: 'ready',
-      apps: [{ app: 'cursor', state: 'ready' }],
-    }),
-    wire({
-      name: 'b',
-      label: 'Work agent',
-      state: 'working',
-      apps: [{ app: 'claude-code', state: 'working' }],
-    }),
-    wire({ name: 'c', label: 'Research', state: 'offline', lastSeenAt: NOW - 60 }),
-    wire({ name: 'd', label: 'Invoices', state: 'paused', lastSeenAt: NOW - 86400 }),
-    wire({
-      name: 'e',
-      label: 'Old',
-      state: 'offline',
-      lastSeenAt: NOW - 7200,
-      apps: [{ app: 'codex', state: 'not_running', lastSeenAt: NOW - 7200 }],
-    }),
-  ]).map((r) => ({
-    ...r,
-    appStates: (r.appStates ?? []).map((a) => ({
-      ...a,
-      name: a.id === 'claude-code' ? 'Claude Code' : a.id,
-    })),
-  }));
-  const names = (q: Parameters<typeof fleetRows>[1]) => fleetRows(rows, q).map((r) => r.name);
-  const base = { q: '', status: 'all', app: 'all', sort: 'activity' } as const;
-
-  it('sorts by activity: working, ready, then the most recently seen', () => {
-    expect(names(base)).toEqual(['b', 'a', 'c', 'e', 'd']);
-  });
-  it('sorts by name and by status', () => {
-    expect(names({ ...base, sort: 'name' })).toEqual(['d', 'e', 'c', 'a', 'b']);
-    // Status, then by name within one status.
-    expect(names({ ...base, sort: 'status' })).toEqual(['b', 'a', 'e', 'c', 'd']);
-  });
-  it('searches the label and the AI app names, case-insensitive', () => {
-    expect(names({ ...base, q: 'AGENT' })).toEqual(['b', 'a']);
-    expect(names({ ...base, q: 'claude' })).toEqual(['b']);
-  });
-  it('filters by status and by AI app', () => {
-    expect(names({ ...base, status: 'paused' })).toEqual(['d']);
-    expect(names({ ...base, status: 'offline' })).toEqual(['c', 'e']);
-    expect(names({ ...base, app: 'codex' })).toEqual(['e']);
-  });
-  it('offers each AI app once, by name', () => {
-    expect(appChoices(rows)).toEqual([
-      { id: 'claude-code', name: 'Claude Code' },
-      { id: 'codex', name: 'codex' },
-      { id: 'cursor', name: 'cursor' },
-    ]);
   });
 });

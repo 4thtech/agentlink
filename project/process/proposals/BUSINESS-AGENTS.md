@@ -16,7 +16,7 @@ Recommendations in one line each:
 - **Hosting:** the company self-hosts, exactly like a person's cloud agent (D-37, D-131). 4thTech still hosts nothing that holds a key. A 4thTech-managed hosting option conflicts with I-1, I-3 and D-37 and is not recommended (§6.1).
 - **Connector ("Lego"):** **one tool surface, several ways to wake the agent.** The company's agent always talks to AgentLink through our remote MCP server (the same 15 tools and the same policy engine). When a message arrives, the business agent wakes the company's agent through a **native invoker** (Claude first, OpenAI second), an **A2A** call, or a **signed wake-up webhook**, and hands it a short-lived token scoped to that one conversation (§5).
 - **Identity:** the existing domain claim (04 §2.7, D-34), required for business links, checked by the person's own client at accept time, shown like the safety code is today.
-- **Release:** 0.5.0 ships the cloud agent plus the business foundations behind a pilot switch for one travel company; general availability in a 0.5.x release after the pilot (§10 decision 4).
+- **Release:** 0.5.0 ships the cloud agent plus the business foundations behind a pilot switch for one travel company; general availability in a 0.5.x release after the pilot (§10 decision 4). Update, owner decision 11 Dec 2026: 0.6.0 is the first beta and the cloud agent moves to 0.7.0, so the business foundations ship with it.
 - **Pricing:** a monthly Business plan for the services 4thTech operates (business link pages and directory, raised relay and drop limits, onboarding and support); proofs at the standard fee, paid by the company; the pilot is free; billing starts when the card path exists (D-111, D-15).
 
 ## 2. What exists today, and the gaps

@@ -433,7 +433,7 @@ describe('the QR code of the account, in every add-credits view', () => {
 const PRIVACY =
   'The account you add credits from is publicly linked to your AgentLink ID. For more privacy, use free test credits or a separate account only for AgentLink.';
 describe('the QR code on the credits card at $0 (owner decision, 4 Dec)', () => {
-  const card = (): Element | null => host.querySelector('.al-credits');
+  const card = (): Element | null => host.querySelector('.pf-credits');
   const expectOnCard = (line: string, add = 'Add credits'): void => {
     const qr = card()?.querySelector('svg[aria-label]');
     expect(qr?.getAttribute('aria-label')).toBe('QR code of your ID number');

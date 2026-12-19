@@ -206,7 +206,6 @@ describe('FILES-ONB-1: the Files step, read-only by default', () => {
   it('shows Send and Inbox with paths, the chip, Show in Finder and the tip of the AI app', async () => {
     const f = await mount({ folders: [ALLOWED] });
     expect(host.querySelector('h1')?.textContent).toBe(FILES_STEP.title);
-    expect(host.textContent).toContain(FILES_STEP.eyebrow);
     expect(host.textContent).toContain(FILES_COPY.oneLine);
     const send = host.querySelector('[data-row="send"]');
     expect(send?.textContent).toContain('~/AgentLink/Send');

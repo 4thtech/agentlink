@@ -10,7 +10,7 @@
 // - The toast host says it, as text only, and offers the Contact check after a re-pair.
 // - The paste screen asks "You're already connected to {name}. Connect again?" before Accept, and
 //   hands the page `sent` and `again`.
-// - "Someone invited you? Paste link" opens the paste screen; the clipboard is read only on a click,
+// - "Have an invite link?" opens the paste screen; the clipboard is read only on a click,
 //   or on focus once the owner turned that on, and its text never leaves the page unless the owner
 //   continues with it.
 import {
@@ -38,7 +38,9 @@ import {
   type InviteApi,
 } from '../contacts/invite-api.js';
 import type { PasskeyInfo, PresenceProof } from '../contacts/owner.js';
-import { CLIPBOARD_OPT_IN_KEY, ClipboardOffer, PASTE_HREF, PasteEntryLink } from './paste-entry.js';
+import { InviteActions } from '../../layout/invite-actions.js';
+import { showingConnected } from './connected-shown.js';
+import { CLIPBOARD_OPT_IN_KEY, ClipboardOffer, PASTE_HREF } from './paste-entry.js';
 import { PasteInvite } from './paste-invite.js';
 import { FEEDBACK_STRINGS as F, changeText } from './strings.js';
 
@@ -307,6 +309,40 @@ describe('the toast host', () => {
     expect(button(F.checkAction)).toBeDefined();
   });
 
+  it('"connected" is silent only while that contact\u2019s own Connected screen shows', async () => {
+    let emit: ((c: ContactChange) => void) | undefined;
+    const subscribe = (fn: (c: ContactChange) => void): (() => void) => {
+      emit = fn;
+      return () => undefined;
+    };
+    const REF_B = `0x${'4e'.repeat(20)}`;
+    const connected = (ref: string, name: string): Promise<void> =>
+      act(async () => emit?.({ kind: 'connected', ref, name }));
+    const was = window.location.pathname;
+    history.pushState(null, '', '/people');
+    try {
+      await act(async () => root.render(createElement(ContactToasts, { subscribe, ms: 0 })));
+      // People is open, but no Connected screen: the connection is said.
+      await connected(REF_A, 'Ana');
+      expect(text()).toContain("You're connected with Ana");
+      // Its screen opens a moment later: the toast goes. Another contact is still said.
+      let gone = (): void => undefined;
+      await act(async () => {
+        gone = showingConnected(REF_A);
+      });
+      expect(text()).not.toContain('Ana');
+      await connected(REF_A, 'Ana');
+      expect(text()).not.toContain('Ana');
+      await connected(REF_B, 'Boris');
+      expect(text()).toContain("You're connected with Boris");
+      gone();
+      await connected(REF_A, 'Ana');
+      expect(text()).toContain("You're connected with Ana");
+    } finally {
+      history.pushState(null, '', was);
+    }
+  });
+
   it('CONTACTS_CHANGED is the event name the live store announces', () => {
     expect(CONTACTS_CHANGED).toBe('agentlink:contacts-changed');
   });
@@ -391,13 +427,13 @@ describe('re-pair on the paste screen', () => {
   });
 });
 
-describe('W5-PASTE-ENTRY: "Someone invited you? Paste link"', () => {
+describe('W5-PASTE-ENTRY: "Have an invite link?"', () => {
   it('is a link to the paste screen, with no data in the address', async () => {
     await act(async () => {
-      root.render(createElement(PasteEntryLink));
+      root.render(createElement(InviteActions));
     });
-    const a = host.querySelector('a');
-    expect(a?.textContent).toBe('Someone invited you? Paste link');
+    const a = [...host.querySelectorAll('a')].find((x) => x.textContent === 'Have an invite link?');
+    expect(a?.textContent).toBe('Have an invite link?');
     expect(a?.getAttribute('href')).toBe(PASTE_HREF);
     expect(PASTE_HREF).toBe('/contacts?paste');
   });
@@ -430,8 +466,8 @@ describe('W5-PASTE-ENTRY: "Someone invited you? Paste link"', () => {
     await act(async () => {
       root.render(createElement(ClipboardOffer, { onFound: found }));
     });
-    const box = host.querySelector<HTMLInputElement>('input[type="checkbox"]');
-    expect(box?.checked).toBe(false);
+    const box = host.querySelector<HTMLButtonElement>('button[role="switch"]');
+    expect(box?.getAttribute('aria-checked')).toBe('false');
     await act(async () => {
       box?.click();
     });

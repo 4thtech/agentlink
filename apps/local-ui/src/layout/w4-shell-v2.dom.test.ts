@@ -629,7 +629,11 @@ describe('Under the hood (kept by the app)', () => {
     serve(world());
     await mountAt('/');
     expect(hood()?.getAttribute('aria-checked')).toBe('false');
-    expect(hood()?.textContent).toBe('Under the hood');
+    // The name is the label alone; the square track (with its On or Off) is decoration of the switch.
+    const name = hood()?.cloneNode(true) as HTMLElement;
+    for (const el of name.querySelectorAll('[aria-hidden="true"]')) el.remove();
+    expect(name.textContent).toBe('Under the hood');
+    expect(hood()?.querySelector('.al-switch')?.textContent).toBe('Off');
     expect(hood()?.getAttribute('title')).toBe(
       'Show the technical details. Nothing here changes how the app works.',
     );

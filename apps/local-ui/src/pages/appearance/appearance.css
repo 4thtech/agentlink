@@ -1,0 +1,17 @@
+/* Settings > Appearance and Notifications: the rows run the full width of the page column, and every
+   choice bar has the one width (BETA-060 wave 2). Tokens only. */
+.set-stack .al-switch-row {
+  max-width: none;
+}
+.set-stack .al-seg {
+  display: grid;
+  inline-size: calc(var(--al-space-8) * 11);
+  max-inline-size: 100%;
+}
+.set-stack .al-preview-tile {
+  box-sizing: border-box;
+  max-width: none;
+}
+.set-stack > .al-text-label {
+  margin-block-start: var(--al-space-4);
+}

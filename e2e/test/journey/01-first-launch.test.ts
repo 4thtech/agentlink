@@ -126,7 +126,7 @@ describe('chapter 1: onboarding', () => {
     // 08 §1 `invite.create`, 11 §5.12): the link is made once the owner confirms Create invite with
     // Touch ID (no link before that), then Copy, in place.
     await page.getByRole('button', { name: CREATE_INVITE_WITH }).waitFor();
-    expect(await page.locator('.inv-link[data-state="ready"]').count()).toBe(0);
+    expect(await page.locator('.inv-url[data-state="ready"]').count()).toBe(0);
     await createInviteWithPresence(page);
     await page.getByRole('button', { name: 'Copy', exact: true }).waitFor();
 
@@ -139,7 +139,7 @@ describe('chapter 1: onboarding', () => {
     // started does not come back.
     // REL051-B2 (owner test, 13 Nov): Done without Copy keeps the invite. It waits on Home, where
     // Show link (and Copy link) get the same link back for the student.
-    const made = (await page.locator('.inv-link[data-state="ready"]').textContent())?.trim() ?? '';
+    const made = (await page.locator('.inv-url[data-state="ready"]').textContent())?.trim() ?? '';
     expect(made).toMatch(/^https:\/\/agentlink\.4thtech\.io\/i#/);
     await page.getByRole('button', { name: 'Done, go to Home' }).click();
     await page.waitForURL((url) => url.pathname === '/');
@@ -150,8 +150,8 @@ describe('chapter 1: onboarding', () => {
     await page.getByText('Waiting for them to accept').first().waitFor();
     expect(await text(page)).not.toContain(made);
     await page.getByRole('button', { name: 'Show link' }).first().click();
-    await page.locator('.inv-link-kept').first().waitFor();
-    expect((await page.locator('.inv-link-kept').first().textContent())?.trim()).toBe(made);
+    await page.locator('.inv-url-kept').first().waitFor();
+    expect((await page.locator('.inv-url-kept').first().textContent())?.trim()).toBe(made);
     await page.getByRole('button', { name: 'Hide link' }).first().click();
     // W4-WIRE: Home carries the Get started card (one of the three ways back), counted from real
     // state: the AI app is connected; inviting someone is next, on the Invite screen.

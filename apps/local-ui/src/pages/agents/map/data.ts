@@ -1,7 +1,7 @@
 // U3-map: the flow answer parsed defensively, and the map's rules as pure functions (b11 §32). The
 // model holds names, words, counts and directions only: nothing here ever carries a message, a
-// subject, a file name or a link (I-5). Contact names are the owner-confirmed ones; the other side's
-// own name is never drawn ("Unnamed contact").
+// subject, a file name or a link (I-5). Contact names follow the app's one name rule (mapName), as
+// text only.
 import { formatContactName } from '@4thtech-io/ui';
 import type { ContactRow } from '../../contacts/data.js';
 import {
@@ -142,11 +142,20 @@ export interface MapInput {
   readonly live?: boolean;
 }
 
-/** The owner-confirmed name, or "Unnamed contact" (b11 §32.1). */
+/**
+ * BETA-060-FINAL: the contact's name by the same rule as People and Contacts (formatContactName): the
+ * owner's name for them, else their own name restricted, else "Contact" and the short fingerprint.
+ * A name they chose themselves always carries its label, as People shows it (L-1), also in the
+ * box's accessible name and the summary.
+ */
 export function mapName(c: ContactRow): string {
-  return c.nameSource === 'owner' && c.name.trim() !== ''
-    ? formatContactName({ alias: c.name }).text
-    : S.unnamed;
+  const shown = formatContactName(
+    c.nameSource === 'owner'
+      ? { alias: c.name }
+      : { name: c.name, ...(c.fingerprint === undefined ? {} : { fingerprint: c.fingerprint }) },
+  );
+  if (shown.kind !== 'restricted') return shown.text;
+  return S.labelled(shown.text, c.label === 'safety-code-checked' ? S.checked : S.notChecked);
 }
 
 /** As the pulse module's `activityOf`: unlisted is Quiet unless the answer is partial (unknown). */

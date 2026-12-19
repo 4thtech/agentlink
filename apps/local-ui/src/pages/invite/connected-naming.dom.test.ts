@@ -151,12 +151,13 @@ describe('ConnectedMoment naming (UX1113-N1)', () => {
     expect(text()).not.toMatch(/check the name/i);
     const order = buttons().map((b) => (b.textContent ?? '').trim());
     const own = order.indexOf(S.useOwnName);
-    const check = order.indexOf(S.optionalCheck(S.thisContact));
-    const done = order.indexOf(S.done);
+    const check = order.indexOf(S.checkCode);
     expect(own).toBeGreaterThan(-1);
     expect(check).toBeGreaterThan(own);
-    expect(done).toBeGreaterThan(check);
-    expect(byText(S.done).className).toContain('al-btn-primary');
+    // BETA-060-W2-PEOPLE: Done is always secondary; Say hello is the one next step (its Copy is primary).
+    expect(order).toContain(S.done);
+    expect(byText(S.done).className).toContain('al-btn-secondary');
+    expect(host.querySelector('.al-copy.is-hero .al-btn-primary')).not.toBeNull();
     expect(rig.checks).toEqual([]);
   });
 
@@ -286,7 +287,7 @@ describe('ConnectedMoment naming (UX1113-N1)', () => {
     expect(prompt()).toContain('Say hello to Natasa on AgentLink.');
     expect(text()).not.toContain('Not checked yet');
     expect(buttons().some((b) => b.textContent === S.useOwnName)).toBe(false);
-    expect(byText(S.done).className).toContain('al-btn-primary');
+    expect(byText(S.done).className).toContain('al-btn-secondary');
   });
 
   it('the master code: the link opens the code field in place; the code is the proof', async () => {

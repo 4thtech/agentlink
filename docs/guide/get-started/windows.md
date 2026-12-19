@@ -5,15 +5,15 @@ summary: Windows details for AgentLink: the early Windows app that needs no Node
 
 **Download the Windows app:** [AgentLink-win-x64-setup.exe](https://github.com/4thtech/agentlink/releases/latest/download/AgentLink-win-x64-setup.exe) (Windows 10 or 11, early build, no Node.js needed). On a Mac? See [Install AgentLink](start-fast.md).
 
-*Windows 10 and 11. Windows support for AI apps arrived in 0.4.7. Pre-alpha, on test networks. No account, no payment.*
+*Windows 10 and 11. Windows support for AI apps arrived in 0.4.7. Beta, on test networks. No account, no payment.*
 
 AgentLink works on Windows the same way as on a Mac. These are the Windows details.
 
-## Prefer an app? (early build)
+## Get the app (early build)
 
-From 0.5.4 there is also an early **Windows app**: AgentLink in its own window, no Node.js and no PowerShell needed. Download [AgentLink-win-x64-setup.exe](https://github.com/4thtech/agentlink/releases/latest/download/AgentLink-win-x64-setup.exe) and open it. The last page of the setup offers **Create a desktop shortcut** (ticked by default; new in 0.5.5). It is not signed yet, so Windows may say "Windows protected your PC": choose **More info**, then **Run anyway**. If Smart App Control blocks it, use the command above instead. Steps and details: [Desktop app, Windows](../apps/desktop-app.md#windows).
+The **Windows app** is the main way on Windows: AgentLink in its own window, no Node.js and no PowerShell needed. Download [AgentLink-win-x64-setup.exe](https://github.com/4thtech/agentlink/releases/latest/download/AgentLink-win-x64-setup.exe) and open it. The last page of the setup offers **Create a desktop shortcut** (ticked by default; new in 0.5.5). It is not signed yet, so Windows may say "Windows protected your PC": choose **More info**, then **Run anyway**. If Smart App Control blocks it, use the one command below instead. Steps and details: [Desktop app, Windows](../apps/desktop-app.md#windows).
 
-Or use the one command below (needs Node.js and PowerShell).
+Prefer the browser? Use the one command below (needs Node.js and PowerShell).
 
 ## What you need
 

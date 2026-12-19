@@ -31,17 +31,16 @@ export const RULES_STRINGS = {
   never: 'Never',
   allow: 'Allowed',
   askEveryTime: 'Ask me',
-  recommended: 'recommended',
+  recommendedLead: 'Recommended',
   hold: 'Hold for me',
   drop: 'Drop',
 
   proofTitle: 'Add a public proof',
-  proofHelpBefore: 'Each proof costs credits and is public. Allowed up to',
-  proofHelpAfter: 'in any 24 hours, then it asks.',
+  proofHelpAllow:
+    'Each proof costs credits and is public. Allowed up to the budget below in any 24 hours, then it asks.',
   proofOff: 'Your AI never adds proof.',
   // REL051-SF5: on "Ask me" every proof asks (06 §3), so the budget sentence does not apply.
   proofAsk: 'Each proof costs credits and is public. Your AI asks before each proof.',
-  proofAskBudget: 'Budget in any 24 hours when proofs are allowed:',
   budget: 'Proof budget in any 24 hours',
   askOver: 'Ask me over',
   // D-156 (SEC-HARD-CEILING): above the hard limits a proof is refused, never asked.

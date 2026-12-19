@@ -35,13 +35,15 @@ export const ACTION_TYPES = [
   'share_proof_key',
 ] as const;
 export type ActionType = (typeof ACTION_TYPES)[number];
+/** D-160: the actions that can be about an ask to confirm: making one, or answering theirs. */
+const ASK_TYPES: ReadonlySet<string> = new Set(['offer_terms', 'accept_terms', 'reject_terms']);
 
 export interface ActionView {
   readonly type: ActionType;
   readonly contactId?: string;
   readonly files: readonly { readonly name: string; readonly size: number }[];
   readonly costUsd?: string;
-  /** D-160: an `offer_terms` that is an ask to confirm (its own card shows its state). */
+  /** D-160: an ask to confirm, or an answer to one (its own card shows its state). */
   readonly ask?: true;
 }
 
@@ -194,7 +196,7 @@ function parseAction(raw: Record<string, unknown>): ActionView | undefined {
     ...ref(raw['contactId']),
     files,
     ...usd(raw['costUsd']),
-    ...(type === 'offer_terms' && raw['ask'] === true ? { ask: true as const } : {}),
+    ...(ASK_TYPES.has(type) && raw['ask'] === true ? { ask: true as const } : {}),
   };
 }
 
@@ -443,9 +445,13 @@ function actionOf(action: ActionView | undefined, who: string | undefined): Acti
     case 'accept_invite':
       return act(S.actAcceptInvite, S.whatAcceptInvite, true);
     case 'offer_terms':
-      return act(S.actOfferTerms, S.whatOfferTerms);
+      return action.ask === true
+        ? act(S.actAsk, S.whatAsk)
+        : act(S.actOfferTerms, S.whatOfferTerms);
     case 'accept_terms':
-      return act(S.actAcceptTerms, S.whatAcceptTerms, true);
+      return action.ask === true
+        ? act(S.actConfirmAsk, S.whatConfirmAsk, true)
+        : act(S.actAcceptTerms, S.whatAcceptTerms, true);
     case 'reject_terms':
       return act(S.actRejectTerms, S.whatRejectTerms, true);
     case 'counter_terms':
@@ -532,8 +538,17 @@ export function render(
           );
       const cost = a?.costUsd === undefined ? undefined : formatUsd(a.costUsd);
       const outcome = t.inbound ? S.nothingAccepted : S.nothingSent;
+      // D-160: an ask may be the owner's own or the AI's; the store does not say, so neither does this.
+      const ask = a?.ask === true;
+      const askLine = t.inbound ? S.askFree : S.askCharged;
       const grey = [
-        invite ? S.inviteByYou : S.askedByAi,
+        ...(invite
+          ? [S.inviteByYou]
+          : !ask
+            ? [S.askedByAi]
+            : item.decision === 'approved'
+              ? [askLine]
+              : []),
         ...(item.decision === 'approved_by_rules' ? [S.decidedByRulesLine] : []),
         ...(item.decision === 'denied' || item.decision === 'cancelled' ? [outcome] : []),
         ...(cost === undefined ? [] : [cost]),

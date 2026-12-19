@@ -17,7 +17,7 @@ You can leave setup at any step. Every step of Get started and of restoring show
 
 ## Desktop app
 
-Press **Download update** and follow the short steps on the page. The Mac app and the Windows app, from 0.5.6, update themselves: **Update now**, a progress bar, then **Restart now**. See [Desktop app: Updating](../apps/desktop-app.md#updating). A new version also shows in the [bell](notifications.md), and the desktop app can say **Update ready** in a notification.
+The Mac app and the Windows app, from 0.5.6, update themselves: **Update now**, a progress bar, then **Restart now**. See [Desktop app: Updating](../apps/desktop-app.md#updating). A new version also shows in the [bell](notifications.md), and the desktop app can say **Update ready** in a notification.
 
 ## Browser app
 

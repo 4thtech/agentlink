@@ -7,8 +7,8 @@
 //   result   done (go to first run), partial (what failed, Try again), or a fixed problem line
 // The page sends only the phrase, the nonce and the creation. It never reads or shows a key, and the
 // server checks the phrase and the gesture again (a page that lies gains nothing).
-import { Banner, Button, InlineError, Lockup } from '@4thtech-io/ui';
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactElement } from 'react';
+import { Banner, Button, InlineError, Lockup, TextField } from '@4thtech-io/ui';
+import { useEffect, useRef, useState, type FormEvent, type ReactElement } from 'react';
 import { START_PATH } from '../../nav.js';
 import { desktopPlatform, nativeSensor, type DesktopPlatform } from '../../presence/desktop.js';
 import { detectPlatform } from '../first-run/passkey.js';
@@ -161,8 +161,6 @@ export function StartOverPage(props: StartOverPageProps): ReactElement {
   const [typed, setTyped] = useState('');
   const [outcome, setOutcome] = useState<StartOverOutcome | undefined>(undefined);
   const [unfinished, setUnfinished] = useState(false);
-  const fieldId = useId();
-  const againId = useId();
   const [second, setSecond] = useState('');
   const answerAgain = useRef<((value: string | undefined) => void) | undefined>(undefined);
   const [typedHere, setTypedHere] = useState(false);
@@ -238,7 +236,7 @@ export function StartOverPage(props: StartOverPageProps): ReactElement {
         </div>
         {unfinished ? null : (
           <Banner tone="warning" title={WARN.lostTitle}>
-            <ul className="rs-list">
+            <ul className="rs-lost">
               {WARN.lost.map((line) => (
                 <li key={line}>{line}</li>
               ))}
@@ -265,21 +263,17 @@ export function StartOverPage(props: StartOverPageProps): ReactElement {
           <p className="rs-lead">{AGAIN.lead}</p>
         </div>
         <form
-          className="al-field"
+          className="rs-intro"
           onSubmit={(event) => {
             event.preventDefault();
             if (againReady) settleAgain(second);
           }}
           autoComplete="off"
         >
-          <label className="al-field-label" htmlFor={againId}>
-            {AGAIN.label}
-          </label>
           {/* Its own empty field: never filled from the first one, no placeholder to copy. */}
-          <input
-            id={againId}
+          <TextField
+            label={AGAIN.label}
             name="start-over-again"
-            className="al-input"
             type="text"
             value={second}
             autoComplete="off"
@@ -319,13 +313,9 @@ export function StartOverPage(props: StartOverPageProps): ReactElement {
           <Title>{CONFIRM.title}</Title>
           <p className="rs-lead">{CONFIRM.hint}</p>
         </div>
-        <form className="al-field" onSubmit={submit} autoComplete="off">
-          <label className="al-field-label" htmlFor={fieldId}>
-            {CONFIRM.label}
-          </label>
-          <input
-            id={fieldId}
-            className="al-input"
+        <form className="rs-intro" onSubmit={submit} autoComplete="off">
+          <TextField
+            label={CONFIRM.label}
             type="text"
             value={typed}
             disabled={working}
@@ -360,14 +350,15 @@ export function StartOverPage(props: StartOverPageProps): ReactElement {
         <div className="rs-head-end">
           {/* FIRSTRUN-EXIT: Check for updates and Help here too (not while the start over runs). */}
           {view === 'working' ? null : <SetupExitLinks />}
-          <button
-            type="button"
-            className="rs-cancel al-text-body-sm"
+          <Button
+            variant="ghost"
+            size="sm"
+            className="rs-cancel"
             onClick={() => leave('/')}
             disabled={view === 'working'}
           >
             {WARN.back}
-          </button>
+          </Button>
         </div>
       </header>
       <div className="rs-body">{screen}</div>

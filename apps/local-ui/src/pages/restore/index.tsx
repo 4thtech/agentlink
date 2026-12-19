@@ -7,6 +7,7 @@
 // master code or the passkey assertion once, to the local server, and shows only fixed fields. The
 // recovery code lives in this component's state until the kit opens; the new master code lives in
 // state until "Go to Home". Neither is stored, put in a URL or rendered into an attribute.
+import { Lockup } from '@4thtech-io/ui';
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { mayLeave, useLeaveGuard } from '../../leave-guard.js';
 import { navigate } from '../../router.js';
@@ -17,6 +18,7 @@ import { ConnectApp } from '../first-run/connect-app.js';
 import { detectPlatform } from '../first-run/passkey.js';
 import { SENSOR, type Platform } from '../first-run/strings.js';
 import { markLeavingStart } from '../start/guard.js';
+import { SetupExitLinks } from '../start/setup-exit.js';
 import {
   createRestoreApi,
   type Failure,
@@ -591,6 +593,12 @@ export function RestoreCheckPage(): ReactElement {
 export function RestoreMovePage(): ReactElement {
   return (
     <div className="rs-wizard">
+      <header className="rs-head">
+        <Lockup size={22} />
+        <div className="rs-head-end">
+          <SetupExitLinks />
+        </div>
+      </header>
       <div className="rs-body">
         <HowToMove onStart={() => navigate('/restore/kit')} onBack={() => history.back()} />
       </div>

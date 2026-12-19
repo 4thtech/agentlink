@@ -464,8 +464,10 @@ describe('M1-UX-FIRSTRUN-V2: passkey-first first run', () => {
     const save = button(FIRST_RUN.saveToManager);
     expect(save.type).toBe('submit');
     expect(save.form).toBe(form);
+    // The code is shown once: saving it is the one primary, never "I saved it".
     expect(save.className).toContain('al-btn-primary');
     expect(button(FIRST_RUN.copy).className).not.toContain('al-btn-primary');
+    expect(button(FIRST_RUN.savedIt).className).not.toContain('al-btn-primary');
     expect(text()).toContain(FIRST_RUN.clipboardWarning);
     expect(text()).toContain(FIRST_RUN.backupBody('Touch ID'));
     expect(text()).not.toMatch(/password\b(?! manager)/i);

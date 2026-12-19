@@ -2,7 +2,7 @@
 // relays are connected, when the last update happened and that the network is picked automatically.
 // Counts only, from the health read; never an address, and no response time until one is measured
 // (a made-up number would be worse than none). Skeleton on the first load.
-import { Skeleton, useHood } from '@4thtech-io/ui';
+import { Card, PageHeader, SettingRow, Skeleton, useHood } from '@4thtech-io/ui';
 import { useEffect, useState, type ReactElement } from 'react';
 import type { ApiResult } from '../../api/client.js';
 import { parseHealth, readHealth } from '../../layout/health.js';
@@ -67,11 +67,7 @@ export function AdvancedPage({ read = readHealth }: AdvancedPageProps): ReactEle
   const unreachable = relays?.connected === 0 && relays.total !== undefined && relays.total > 0;
   return (
     <div className="ad-page">
-      <header className="ad-head">
-        <span className="al-text-label ad-eyebrow">Advanced</span>
-        <h1 className="al-text-title-1">{S.title}</h1>
-        <p className="al-text-body al-muted">{S.intro}</p>
-      </header>
+      <PageHeader title={S.title} lead={S.intro} />
       {/* NET-COMPACT: under the hood the live view below says all of this (banner, list, chip), so the
           summary card is left out there; it stays for everyone else. */}
       {hood ? null : (
@@ -82,38 +78,35 @@ export function AdvancedPage({ read = readHealth }: AdvancedPageProps): ReactEle
             </p>
           ) : null}
           {answered ? (
-            <dl className="ad-list">
-              <div className="ad-row">
-                <dt>{S.relays}</dt>
-                <dd>
-                  {relays.connected === undefined || relays.total === undefined
+            <Card rows label={S.title}>
+              <SettingRow
+                title={S.relays}
+                status={
+                  relays.connected === undefined || relays.total === undefined
                     ? working
                       ? S.relaysWorking
                       : checking
                         ? S.checking
                         : S.noRelays
-                    : S.relayCount(relays.connected, relays.total)}
-                </dd>
-              </div>
-              <div className="ad-row">
-                <dt>{S.network}</dt>
-                <dd>{S.networkAuto}</dd>
-              </div>
+                    : S.relayCount(relays.connected, relays.total)
+                }
+              />
+              <SettingRow title={S.network} status={S.networkAuto} />
               {sync === undefined && working ? null : (
-                <div className="ad-row">
-                  <dt>{S.lastSync}</dt>
-                  <dd>
-                    {sync === undefined ? (
+                <SettingRow
+                  title={S.lastSync}
+                  status={
+                    sync === undefined ? (
                       S.never
                     ) : (
                       <time dateTime={new Date(sync * 1000).toISOString()}>
                         {WHEN.format(new Date(sync * 1000))}
                       </time>
-                    )}
-                  </dd>
-                </div>
+                    )
+                  }
+                />
               )}
-            </dl>
+            </Card>
           ) : (
             <p className="al-text-body al-muted">{S.unknown}</p>
           )}

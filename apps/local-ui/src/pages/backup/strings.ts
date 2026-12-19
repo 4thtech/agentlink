@@ -28,7 +28,9 @@ export const BACKUP_STRINGS = {
   loading: 'Checking your recovery kit…',
   saveNew: 'Save a new kit',
   saveFirst: 'Save a recovery kit',
-  // --- three columns
+  // --- what a kit is (BETA-060-DESIGN: rows, not numbered columns)
+  partsTitle: 'How a kit works',
+  restoreGroupTitle: 'Bring your IDs back',
   colFileTitle: 'The kit file',
   colFileBody:
     'One locked file with all your IDs. Keep a copy off this computer: a USB stick or your cloud drive is fine.',
@@ -43,7 +45,8 @@ export const BACKUP_STRINGS = {
     'On any computer: install AgentLink, choose I have a recovery kit, pick the file and type the code. About two minutes.',
   checkLink: 'Check that my kit opens',
   checkLinkNote: 'Save a kit first, then you can check it right away.',
-  // --- two lists
+  // --- two lists, behind one line
+  moreTitle: 'What comes back from a kit, and what to set up again',
   comesBackTitle: 'Comes back from a kit',
   comesBack: [
     'Your IDs and their names',

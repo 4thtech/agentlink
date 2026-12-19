@@ -85,7 +85,7 @@ function item(c: string, over: Record<string, unknown> = {}) {
     commitment: false,
     details: {
       headline: `Headline ${c}`,
-      who: 'Ana (self-declared)',
+      who: '“Ana” (Not checked yet)',
       what: 'Send a message',
       cost: 'Free',
       expires: '12 Oct 2026 14:02 UTC',
@@ -190,7 +190,7 @@ function expectAllFacts(card: HTMLElement | null, c: string): void {
   const text = card?.textContent ?? '';
   for (const fact of [
     `Headline ${c}`,
-    'Ana (self-declared)',
+    '“Ana” (Not checked yet)',
     'Send a message',
     'Free',
     '12 Oct 2026 14:02 UTC',

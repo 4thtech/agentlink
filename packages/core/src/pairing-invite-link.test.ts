@@ -218,3 +218,78 @@ describe('copy an open invite link again (REL051-B2)', () => {
     expect(JSON.stringify(list)).not.toContain(created.inviteUrl.slice(-40));
   });
 });
+
+// BETA-060-BUGS: one link connects one AI app. After use the inviter sees who used it and when
+// (never the link), and a second person with the same long link gets no answer at all: the protocol
+// has no refusal message, so their accept only waits.
+describe('used invites (BETA-060-BUGS)', () => {
+  const answer = async (
+    a: Awaited<ReturnType<typeof agent>>,
+    b: Awaited<ReturnType<typeof agent>>,
+    link: string,
+  ): Promise<void> => {
+    const started = await b.client.pairing.acceptInvite({ link, allowed: true });
+    if (started.status !== 'pending') throw new Error('test: not started');
+    await a.client.envelopes.receive({
+      envelope: started.handshake.envelope,
+      giftWrapId: giftWrapId(),
+    });
+    await a.client.envelopes.processReceived();
+  };
+
+  it('names the contact a used invite connected and when, newest first, and nothing else', async () => {
+    const a = await agent(72, 'Ana', undefined);
+    const b = await agent(73, 'Bo', undefined);
+    const c = await agent(74, 'Cy', undefined);
+    const first = await a.client.pairing.createInvite({ label: 'Desk' });
+    const second = await a.client.pairing.createInvite();
+    const open = await a.client.pairing.createInvite();
+    const gone = await a.client.pairing.createInvite();
+    await a.client.pairing.cancelInvite(gone.inviteId);
+    expect(await a.client.pairing.usedInvites()).toEqual([]);
+    const at = clock.t;
+    await answer(a, b, first.inviteUrl);
+    clock.t += 60;
+    try {
+      await answer(a, c, second.inviteUrl);
+      const used = await a.client.pairing.usedInvites();
+      expect(used).toEqual([
+        { inviteId: second.inviteId, name: 'Cy', usedAt: at + 60 },
+        { inviteId: first.inviteId, name: 'Bo', usedAt: at },
+      ]);
+      expect(JSON.stringify(used)).not.toContain('#');
+      expect((await a.client.pairing.openInvites()).map((i) => i.inviteId)).toEqual([
+        open.inviteId,
+      ]);
+    } finally {
+      clock.t = at;
+    }
+  });
+
+  it('a removed contact leaves the date, with no name', async () => {
+    const a = await agent(75, 'Ana', undefined);
+    const b = await agent(76, 'Bo', undefined);
+    const made = await a.client.pairing.createInvite();
+    await answer(a, b, made.inviteUrl);
+    await a.store.transaction((tx) => {
+      tx.delete('envelopes', { direction: 'in', type: 'handshake' });
+    });
+    expect(await a.client.pairing.usedInvites()).toEqual([
+      { inviteId: made.inviteId, name: null, usedAt: clock.t },
+    ]);
+  });
+
+  it('a second person with a used long link is never told: the accept starts and only waits', async () => {
+    const a = await agent(77, 'Ana', undefined);
+    const b = await agent(78, 'Bo', undefined);
+    const c = await agent(79, 'Cy', undefined);
+    const made = await a.client.pairing.createInvite({ long: true });
+    await answer(a, b, made.inviteUrl);
+    const sent = async () =>
+      (await a.store.transaction((tx) => tx.select('envelopes', { direction: 'out' }))).length;
+    const before = await sent();
+    await answer(a, c, made.inviteUrl);
+    expect(await sent()).toBe(before);
+    expect(await c.client.contacts.connecting()).toHaveLength(1);
+  });
+});

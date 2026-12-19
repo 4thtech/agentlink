@@ -11,24 +11,11 @@
 .rs-seg[data-state='current'] {
   background: var(--al-color-accent-default);
 }
-.rs-cancel {
-  display: inline-flex;
-  align-items: center;
-  min-block-size: 44px;
-  padding: 0 var(--al-space-2);
-  border: 0;
-  background: none;
-  font: inherit;
-  color: var(--al-color-fg-muted);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
 .rs-body {
   flex: 1;
   display: flex;
   justify-content: center;
-  padding: 56px clamp(16px, 4vw, 40px);
+  padding: var(--al-space-10) clamp(16px, 4vw, 40px);
 }
 .rs-screen {
   inline-size: 100%;
@@ -38,15 +25,19 @@
   gap: var(--al-space-6);
 }
 .rs-screen.rs-wide {
-  max-inline-size: 1000px;
+  max-inline-size: 760px;
 }
 .rs-kicker {
   margin: 0;
-  font-family: var(--al-font-family-mono);
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--al-color-fg-subtle);
+  font-size: var(--al-text-caption-size);
+  line-height: var(--al-text-caption-line);
+  color: var(--al-color-fg-muted);
+}
+/* The page title is the one title size (as the page header), also on a phone. */
+.rs-screen .rs-title {
+  font-size: var(--al-text-title-1-size);
+  line-height: var(--al-text-title-1-line);
+  letter-spacing: var(--al-text-title-1-tracking);
 }
 .rs-title:focus {
   outline: none;
@@ -58,19 +49,18 @@
 }
 .rs-hint {
   margin: 0;
-  font-size: 13px;
-  color: var(--al-color-fg-subtle);
+  font-size: var(--al-text-body-sm-size);
+  color: var(--al-color-fg-muted);
 }
 .rs-assure {
   display: flex;
   align-items: center;
   gap: var(--al-space-3);
-  padding: var(--al-space-4);
-  border: var(--al-border-width-thin) solid var(--al-color-border-subtle);
-  border-radius: var(--al-radius-md);
-  background: var(--al-color-bg-sunken);
+  margin: 0;
   color: var(--al-color-fg-muted);
-  font-size: 14px;
+}
+.rs-assure .al-icon {
+  flex: none;
 }
 .rs-actions {
   display: flex;
@@ -81,17 +71,6 @@
 .rs-actions .rs-end {
   margin-inline-start: auto;
 }
-.rs-link {
-  border: 0;
-  background: none;
-  padding: 0;
-  font: inherit;
-  color: var(--al-color-fg-link);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-
 /* Step 1: found kits and the drop zone. */
 .rs-kit {
   display: flex;
@@ -108,16 +87,6 @@
   opacity: 0;
   pointer-events: none;
 }
-.rs-kit-icon {
-  display: grid;
-  place-items: center;
-  inline-size: 40px;
-  block-size: 40px;
-  border-radius: var(--al-radius-md);
-  background: var(--al-color-accent-subtle);
-  color: var(--al-color-accent-default);
-  flex: none;
-}
 .rs-kit-text {
   display: flex;
   flex-direction: column;
@@ -129,7 +98,7 @@
   overflow-wrap: anywhere;
 }
 .rs-kit-meta {
-  font-size: 14px;
+  font-size: var(--al-text-body-size);
   color: var(--al-color-fg-muted);
 }
 .rs-tick {
@@ -137,7 +106,7 @@
   place-items: center;
   inline-size: 24px;
   block-size: 24px;
-  border-radius: 5px;
+  border-radius: var(--al-radius-md);
   border: var(--al-border-width-thin) solid var(--al-color-border-strong);
   background: var(--al-color-bg-surface);
   color: transparent;
@@ -188,7 +157,7 @@
   padding: 0 var(--al-space-2);
   text-align: center;
   font-family: var(--al-font-family-mono);
-  font-size: 20px;
+  font-size: var(--al-text-title-2-size);
   letter-spacing: 0.12em;
   color: var(--al-color-fg-default);
   background: var(--al-color-bg-surface);
@@ -206,10 +175,6 @@
 @media (max-width: 480px) {
   .rs-code {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .rs-title {
-    font-size: 32px;
-    line-height: 36px;
   }
 }
 
@@ -232,20 +197,18 @@
 .rs-avatar {
   display: grid;
   place-items: center;
-  inline-size: 40px;
-  block-size: 40px;
+  inline-size: 32px;
+  block-size: 32px;
   border-radius: 50%;
   flex: none;
   font-weight: var(--al-font-weight-semibold);
   background: var(--al-color-accent-subtle);
-  color: var(--al-color-accent-default);
-  border: var(--al-border-width-thin) solid var(--al-color-accent-default);
+  color: var(--al-color-accent-hover);
 }
 .rs-row[data-state='already_here'] .rs-avatar,
 .rs-row[data-state='removed_earlier'] .rs-avatar {
   background: var(--al-color-bg-sunken);
   color: var(--al-color-fg-muted);
-  border-color: var(--al-color-border-default);
 }
 .rs-row-text {
   display: flex;
@@ -254,29 +217,8 @@
   flex: 1;
 }
 .rs-row-line {
-  font-size: 14px;
+  font-size: var(--al-text-body-size);
   color: var(--al-color-fg-muted);
-}
-.rs-row-edit {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--al-space-3);
-  align-items: center;
-  margin-block-start: var(--al-space-2);
-}
-.rs-chip {
-  flex: none;
-  padding: 2px var(--al-space-3);
-  border-radius: 999px;
-  font-size: 13px;
-  border: var(--al-border-width-thin) solid var(--al-color-status-neutral-border);
-  background: var(--al-color-status-neutral-bg);
-  color: var(--al-color-status-neutral-fg);
-}
-.rs-chip[data-tone='success'] {
-  border-color: var(--al-color-status-success-border);
-  background: var(--al-color-status-success-bg);
-  color: var(--al-color-status-success-fg);
 }
 .rs-cols {
   display: grid;
@@ -285,7 +227,7 @@
 }
 .rs-cols h2 {
   margin: 0 0 var(--al-space-3);
-  font-size: 16px;
+  font-size: var(--al-text-title-3-size);
   font-weight: var(--al-font-weight-semibold);
 }
 .rs-bullets li {
@@ -310,69 +252,42 @@
 .rs-done-mark {
   display: grid;
   place-items: center;
-  inline-size: 80px;
-  block-size: 80px;
+  inline-size: 72px;
+  block-size: 72px;
   border-radius: 50%;
   background: var(--al-color-status-success-bg);
   border: var(--al-border-width-thin) solid var(--al-color-status-success-border);
   color: var(--al-color-status-success-icon);
 }
+/* The once-shown code, on the shared secret card: one line, one click selects it all. */
 .rs-secret {
-  display: flex;
-  flex-direction: column;
-  gap: var(--al-space-3);
-  padding: var(--al-space-5);
-  border: var(--al-border-width-thin) solid var(--al-color-accent-default);
-  border-radius: var(--al-radius-lg);
-  background: var(--al-color-accent-subtle);
-}
-.rs-secret-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--al-space-3);
-  font-weight: var(--al-font-weight-semibold);
+  max-inline-size: none;
 }
 .rs-secret .rs-secret-val {
-  color: var(--al-color-fg-default);
+  display: block;
   margin: 0;
-  font-family: var(--al-font-family-mono);
-  font-size: 24px;
-  letter-spacing: 0.06em;
   overflow-wrap: anywhere;
   user-select: all;
 }
-.rs-secret p {
-  margin: 0;
-  font-size: 14px;
-  color: var(--al-color-fg-muted);
-}
-.rs-apps {
+.rs-plain {
   list-style: none;
   margin: 0;
-  padding: 0;
-  border: var(--al-border-width-thin) solid var(--al-color-border-default);
-  border-radius: var(--al-radius-lg);
-  background: var(--al-color-bg-surface);
-}
-.rs-mark {
-  display: grid;
-  place-items: center;
-  inline-size: 40px;
-  block-size: 40px;
-  border-radius: var(--al-radius-md);
-  background: var(--al-color-bg-inverse);
-  color: var(--al-color-fg-inverse);
-  font-weight: var(--al-font-weight-semibold);
-  flex: none;
 }
 .rs-connect-wrap {
   padding: var(--al-space-5);
   border-block-start: var(--al-border-width-thin) solid var(--al-color-border-subtle);
 }
+/* Start over: what is lost, one line each. */
+.rs-lost {
+  margin: var(--al-space-2) 0 0;
+  padding-inline-start: var(--al-space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--al-space-2);
+}
 .rs-h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--al-text-title-3-size);
   font-weight: var(--al-font-weight-semibold);
 }
 .rs-steps {
@@ -381,6 +296,39 @@
   display: flex;
   flex-direction: column;
   gap: var(--al-space-3);
+}
+/* Phones: a row's state or button sits under its words; the header as Get started's. */
+@media (max-width: 600px) {
+  .rs-row,
+  .rs-app {
+    flex-wrap: wrap;
+  }
+  .rs-row-text {
+    flex-basis: calc(100% - 120px);
+  }
+  .rs-row-end {
+    margin-inline-start: auto;
+  }
+}
+@media (max-width: 480px) {
+  .rs-head {
+    gap: 0 var(--al-space-4);
+  }
+  .rs-head-end {
+    display: contents;
+  }
+  .rs-progress {
+    order: 2;
+    flex: 1 1 auto;
+    gap: var(--al-space-3);
+  }
+  .rs-seg {
+    inline-size: 14px;
+  }
+  .rs-cancel {
+    order: 3;
+    margin-inline-start: auto;
+  }
 }
 /* The printed sheet: only this shows on paper, and it exists only while the code is on screen. */
 .rs-print-sheet {
@@ -403,7 +351,7 @@
     background: #fff;
   }
   .rs-print-sheet code {
-    font-size: 24px;
+    font-size: var(--al-text-title-1-size);
     letter-spacing: 0.06em;
   }
 }

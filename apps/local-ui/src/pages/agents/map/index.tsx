@@ -3,7 +3,7 @@
 // directions only: no message, subject, file name or link, and no hover preview (owner decision 8).
 // Two fixed columns (agents left, contacts right), sorted by activity, no physics. One SVG layer for
 // the lines; the boxes are buttons in list order. A click opens that conversation in Messages.
-import { Button, EmptyState, LiveDot, Switch, useReducedMotion } from '@4thtech-io/ui';
+import { Button, LiveDot, Switch, useReducedMotion } from '@4thtech-io/ui';
 import { keepInApp } from '../../../prefs/app-kept.js';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { createApiClient, type ApiClient } from '../../../api/client.js';
@@ -27,6 +27,8 @@ export interface AgentsMapProps {
   readonly onShowList?: () => void;
   /** Another agent's box: switch to it (it reloads every page for that agent). */
   readonly onSwitch?: (row: AgentRow) => void;
+  /** The page already has this title as its h1 (Advanced › Connections map): no second heading. */
+  readonly untitled?: boolean;
 }
 
 // Fixed geometry, so the picture needs no measuring: agent boxes 72 px, contact boxes 44 px, 12 px gaps.
@@ -130,7 +132,7 @@ function AgentBox({
           </span>
         )}
         {current ? null : (
-          <span className="mp-agent-hint al-text-label al-muted">{S.switchToSee}</span>
+          <span className="mp-agent-hint al-text-caption al-muted">{S.switchToSee}</span>
         )}
       </button>
     </li>
@@ -159,7 +161,7 @@ function ContactBox({
         <span className="mp-name al-text-body">
           <bdi>{c.name}</bdi>
         </span>
-        <span className="mp-word al-text-label al-muted">
+        <span className="mp-word al-text-body-sm al-muted">
           {c.moving !== undefined ? <span className="mp-mark" aria-hidden="true" /> : null}
           {word}
           {c.moving !== undefined && reduced ? (
@@ -170,7 +172,7 @@ function ContactBox({
           ) : null}
         </span>
         {file ? (
-          <span className="mp-file al-text-label al-muted">
+          <span className="mp-file al-text-caption al-muted">
             {c.moving === 'out' ? S.sendingTo(c.name) : S.receivingFrom(c.name)}
             <span className="mp-bar" aria-hidden="true" />
           </span>
@@ -263,7 +265,13 @@ function Lines({
   );
 }
 
-export function AgentsMap({ agents, client, onShowList, onSwitch }: AgentsMapProps): ReactElement {
+export function AgentsMap({
+  agents,
+  client,
+  onShowList,
+  onSwitch,
+  untitled = false,
+}: AgentsMapProps): ReactElement {
   const api = useMemo(() => client ?? createApiClient(), [client]);
   const flowApi = useMemo(() => createFlowApi(api), [api]);
   const reduced = useReducedMotion();
@@ -322,23 +330,29 @@ export function AgentsMap({ agents, client, onShowList, onSwitch }: AgentsMapPro
   const failed = contacts.kind === 'error' || flow.failed;
 
   return (
-    <section className="mp" aria-labelledby="mp-title">
+    <section
+      className="mp"
+      aria-labelledby={untitled ? undefined : 'mp-title'}
+      aria-label={untitled ? S.title : undefined}
+    >
       <div className="mp-top">
-        <h2 id="mp-title" className="al-text-h2">
-          {S.title}
-        </h2>
+        {untitled ? null : (
+          <h2 id="mp-title" className="al-text-title-3">
+            {S.title}
+          </h2>
+        )}
+        <p className="mp-summary al-text-body-sm al-muted">{model.summary}</p>
         <Switch label={S.showQuiet} checked={showQuiet} onChange={toggle} />
       </div>
-      <p className="mp-summary al-text-body-sm al-muted">{model.summary}</p>
       <div className="mp-announce" role="status" aria-live="polite">
         {line}
       </div>
       {failed ? (
         <p className="al-text-body-sm" role="alert">
           {S.loadError}{' '}
-          <button type="button" className="mp-link" onClick={retry}>
+          <Button variant="secondary" onClick={retry}>
             {S.tryAgain}
-          </button>
+          </Button>
         </p>
       ) : null}
       {loading ? (
@@ -348,7 +362,7 @@ export function AgentsMap({ agents, client, onShowList, onSwitch }: AgentsMapPro
           <div className="mp-skel-box" aria-hidden="true" />
         </div>
       ) : contacts.kind === 'error' ? null : (
-        <div className={`mp-canvas${failed ? ' mp-dim' : ''}`}>
+        <div className={`al-group-card mp-canvas${failed ? ' mp-dim' : ''}`}>
           <div className="mp-grid">
             <ul className="mp-cur" aria-label={S.title}>
               {model.current === undefined ? null : (
@@ -357,14 +371,10 @@ export function AgentsMap({ agents, client, onShowList, onSwitch }: AgentsMapPro
             </ul>
             {model.empty ? (
               <div className="mp-contacts mp-empty">
-                <EmptyState
-                  title={S.empty}
-                  action={
-                    <Button variant="primary" onClick={() => navigate(ADD_CONTACT_HREF)}>
-                      {S.addContact}
-                    </Button>
-                  }
-                />
+                <p className="al-text-body">{S.empty}</p>
+                <Button variant="primary" onClick={() => navigate(ADD_CONTACT_HREF)}>
+                  {S.addContact}
+                </Button>
               </div>
             ) : (
               <>
@@ -375,13 +385,13 @@ export function AgentsMap({ agents, client, onShowList, onSwitch }: AgentsMapPro
                   ))}
                   {model.moreContacts > 0 ? (
                     <li>
-                      <button
-                        type="button"
-                        className="mp-more-btn"
+                      <Button
+                        variant="ghost"
+                        size="sm"
                         onClick={() => navigate('/settings/contacts')}
                       >
                         {S.moreContacts(model.moreContacts)}
-                      </button>
+                      </Button>
                     </li>
                   ) : null}
                 </ul>
@@ -395,9 +405,9 @@ export function AgentsMap({ agents, client, onShowList, onSwitch }: AgentsMapPro
                 ))}
               {model.moreAgents > 0 ? (
                 <li>
-                  <button type="button" className="mp-more-btn" onClick={onShowList}>
+                  <Button variant="ghost" size="sm" onClick={onShowList}>
                     {S.moreAgents(model.moreAgents)}
-                  </button>
+                  </Button>
                 </li>
               ) : null}
             </ul>

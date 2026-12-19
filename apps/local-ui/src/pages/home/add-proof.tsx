@@ -186,7 +186,7 @@ export function AddProofSheet({
       aria-labelledby={titleId}
       className="hs-sheet hm-ask-sheet al-reveal"
     >
-      <h3 id={titleId} className="al-text-h3">
+      <h3 id={titleId} className="al-text-title-3">
         {P.title}
       </h3>
       {phase.kind === 'choose' ? (
@@ -272,27 +272,23 @@ export function AddProofSheet({
 }
 
 /**
- * "Add proof" for one own sent message: a visible secondary button (or, in the details line, a
- * small one in place of "None"); while it records, the Recording badge. Rules say Never: the
- * action is unavailable, with a link to Rules (Q1).
+ * "Add proof" for one own sent message: a visible secondary button, once per message; while it
+ * records, the Recording badge. Rules say Never: the action is unavailable, with a link to Rules (Q1).
  */
 export function AddProofAction({
   envelopeId,
   name,
   ctx,
-  inDetails = false,
 }: {
   readonly envelopeId: string;
   readonly name: string;
   readonly ctx: AddProofContext;
-  readonly inDetails?: boolean;
 }): ReactElement | null {
   const [open, setOpen] = useState(false);
   const [localRecording, setLocalRecording] = useState(false);
   const recording = localRecording || ctx.recording?.has(envelopeId) === true;
   if (recording) return <ProofBadge state="recording" />;
   if (ctx.proofsOff === true) {
-    if (inDetails) return null;
     return (
       <span className="hm-f al-text-body-sm al-muted">
         {P.proofsOff}{' '}

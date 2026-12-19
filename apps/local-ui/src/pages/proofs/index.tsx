@@ -1,6 +1,6 @@
 // Proofs and credits (M1-11c-a4; d1 Local-proofs with DESIGN-ADJ-1 PR-1, X-4, X-6; 11 §5, §6.2).
 //
-// The proof list (newest first, paged) beside the credits card. Credits lead with proofs left; the
+// The credits card, then the proof list (newest first, paged). Credits lead with proofs left; the
 // dollar balance is small. The default view names no network, token or address, and the Agent ID is
 // not on this page (PR-1: it lives in Advanced). M1-11c-a4c: where the agent can be paid (the Gnosis
 // test network now, D-123), "Add credits" opens the address, its QR code and the privacy note, and
@@ -13,14 +13,16 @@
 import {
   Banner,
   Button,
+  Card,
   CopyButton,
   EmptyState,
   Icon,
+  Link,
+  PageHeader,
   PAY_CONFIRM_STRINGS,
   ProofBadge,
-  RingMeter,
+  SettingRow,
   Skeleton,
-  Surface,
   SuccessMoment,
 } from '@4thtech-io/ui';
 import { UnderTheHood } from '../../lazy/hood.js';
@@ -77,8 +79,6 @@ type ListState =
       readonly more: 'idle' | 'loading' | 'error';
     };
 
-/** The ring is full at this many proofs left; the words carry the exact numbers. */
-const RING_FULL_AT = 100;
 /** While a proof is on its way, the page looks again this often. */
 const POLL_MS = 5000;
 
@@ -93,11 +93,7 @@ const TIME = new Intl.DateTimeFormat(undefined, {
 
 function When({ seconds }: { seconds: number }): ReactElement {
   const date = new Date(seconds * 1000);
-  return (
-    <time className="al-text-code" dateTime={date.toISOString()}>
-      {TIME.format(date)}
-    </time>
-  );
+  return <time dateTime={date.toISOString()}>{TIME.format(date)}</time>;
 }
 
 /**
@@ -156,36 +152,27 @@ function rowLabel(item: ProofRow): string {
     : whatLabel(item.kind, item.direction, contactWords(item.contact), item.version);
 }
 
-function WhatCell({
-  item,
-  onOpen,
-}: {
-  item: ProofRow;
-  onOpen: (item: ProofRow) => void;
-}): ReactElement {
-  const label = rowLabel(item);
-  const inner = (
-    <span className="pf-dir">
-      <Icon
-        name={
-          item.kind === 'agreement'
-            ? 'proof-seal'
-            : item.direction === 'sent'
-              ? 'arrow-right'
-              : 'inbox'
-        }
-        size={16}
-      />
-      {label}
+/** The second line of a row: who and when, its receipts and its cost, in plain words. */
+function rowFacts(item: ProofRow): ReactElement {
+  const name = contactWords(item.contact);
+  // The first line names the contact for every kind; a row without a kind says only its direction.
+  const who = item.kind === undefined && name !== undefined ? `${name} · ` : '';
+  const rest = [
+    receiptsLine(item),
+    item.cost === undefined ? '' : COST_WORDS[item.cost],
+    item.contact?.selfDeclared === true ? S.notCheckedYet : '',
+  ].filter((w) => w !== '');
+  return (
+    <span className="pf-facts-line al-text-body-sm al-muted">
+      {who}
+      <When seconds={item.createdAt} />
+      {rest.map((w) => ` · ${w}`).join('')}
     </span>
   );
-  if (item.id === undefined) return inner;
-  return (
-    <button type="button" className="pf-open" onClick={() => onOpen(item)}>
-      {inner}
-    </button>
-  );
 }
+
+const iconOf = (item: ProofRow): string =>
+  item.kind === 'agreement' ? 'proof-seal' : item.direction === 'sent' ? 'arrow-right' : 'inbox';
 
 function ProofTable({
   items,
@@ -201,44 +188,42 @@ function ProofTable({
     <div className="pf-table-wrap" role="region" tabIndex={0} aria-label={S.listCaption}>
       <table className="pf-table">
         <caption className="al-sr-only">{S.listCaption}</caption>
-        <thead>
-          <tr className="al-text-label">
+        <thead className="al-sr-only">
+          <tr>
             <th scope="col">{S.colWhat}</th>
-            <th scope="col">{S.colContact}</th>
-            <th scope="col">{S.colWhen}</th>
-            <th scope="col">{S.colReceipts}</th>
-            <th scope="col">{S.colCost}</th>
             <th scope="col">{S.colStatus}</th>
-            <th scope="col">
-              <span className="al-sr-only">{S.open}</span>
-            </th>
+            <th scope="col">{S.open}</th>
           </tr>
         </thead>
-        <tbody className="al-text-body">
+        <tbody>
           {items.map((item, i) => (
             <tr key={keys[i]}>
               <td>
-                <WhatCell item={item} onOpen={onOpen} />
+                <span className="pf-what">
+                  <Icon name={iconOf(item)} size={20} />
+                  <span className="pf-what-text">
+                    {item.id === undefined ? (
+                      <span className="pf-name al-text-body">{rowLabel(item)}</span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="pf-open pf-name al-text-body"
+                        onClick={() => onOpen(item)}
+                      >
+                        {rowLabel(item)}
+                      </button>
+                    )}
+                    {rowFacts(item)}
+                  </span>
+                </span>
               </td>
-              <td>
-                {contactWords(item.contact) ?? ''}
-                {item.contact?.selfDeclared === true ? (
-                  <span className="al-text-caption al-muted pf-unchecked">{S.notCheckedYet}</span>
-                ) : null}
-              </td>
-              <td>
-                <When seconds={item.createdAt} />
-              </td>
-              <td>{receiptsLine(item)}</td>
-              <td>{item.cost === undefined ? '' : COST_WORDS[item.cost]}</td>
               <td>
                 <ProofBadge state={item.state} />
                 {moments.has(keys[i] ?? '') ? <SuccessMoment kind="proof" /> : null}
               </td>
-              <td className="pf-details">
+              <td>
                 {item.id === undefined ? null : (
                   <Button
-                    variant="ghost"
                     size="sm"
                     aria-label={S.openLabel(rowLabel(item))}
                     onClick={() => onOpen(item)}
@@ -252,38 +237,6 @@ function ProofTable({
         </tbody>
       </table>
     </div>
-  );
-}
-
-/** The ring fills after the first paint (and glides on later changes); reduced motion: CSS. */
-function useFilled(target: number): number {
-  const [shown, setShown] = useState(0);
-  useEffect(() => {
-    let inner = 0;
-    const outer = requestAnimationFrame(() => {
-      inner = requestAnimationFrame(() => setShown(target));
-    });
-    return () => {
-      cancelAnimationFrame(outer);
-      cancelAnimationFrame(inner);
-    };
-  }, [target]);
-  return shown;
-}
-
-function CreditsRing({ proofs, balance }: { proofs: number; balance: string }): ReactElement {
-  const shown = useFilled(proofs);
-  // Until the ring has filled, its 0 is a drawing step, not an answer: screen readers skip it.
-  return (
-    <span className="pf-ring" {...(shown === proofs ? {} : { 'aria-hidden': true })}>
-      <RingMeter
-        label={S.creditsLabel}
-        value={shown}
-        max={Math.max(RING_FULL_AT, proofs)}
-        text={inCredits(balance)}
-        size="lg"
-      />
-    </span>
   );
 }
 
@@ -306,50 +259,35 @@ function CreditsCard({
 }): ReactElement {
   if (credits.kind === 'loading') {
     return (
-      <Surface
-        as="section"
-        level={2}
-        className="al-credits"
-        aria-label={S.creditsLabel}
-        aria-busy="true"
-      >
-        <div className="al-text-label al-muted">{S.creditsLabel}</div>
+      <Card label={S.creditsLabel} className="pf-credits">
         <Skeleton loading lines={3} />
-      </Surface>
+      </Card>
     );
   }
   if (credits.kind !== 'ok') {
     return (
-      <Surface as="section" level={2} className="al-credits" aria-label={S.creditsLabel}>
-        <div className="al-text-label al-muted">{S.creditsLabel}</div>
-        <p className="al-text-body-sm al-muted">{S.creditsUnavailable}</p>
-      </Surface>
+      <Card label={S.creditsLabel} className="pf-credits">
+        <p className="al-text-body al-muted">{S.creditsUnavailable}</p>
+      </Card>
     );
   }
   return (
-    <Surface
-      as="section"
-      level={2}
-      className={credits.proofsLeft === 0 ? 'al-credits is-empty' : 'al-credits'}
-      aria-label={S.creditsLabel}
-    >
-      <div className="al-credits-top">
-        <div>
-          <div className="al-text-label al-muted">
-            {credits.test ? S.testCreditsLabel : S.creditsLabel}
-          </div>
-          <div className="al-credits-bal al-text-title-1">{proofsLeft(credits.proofsLeft)}</div>
-        </div>
-        <CreditsRing proofs={credits.proofsLeft} balance={credits.balance} />
+    <Card label={S.creditsLabel} className="pf-credits">
+      <div className="pf-balance">
+        <h2 className="pf-left al-text-title-3">{proofsLeft(credits.proofsLeft)}</h2>
+        <p className="al-text-body al-muted">
+          {credits.test
+            ? `${inCredits(credits.balance)}. ${testCreditsLine(credits.price)}`
+            : `${inCredits(credits.balance)}.${
+                credits.price === undefined ? '' : ` ${priceLine(credits.price)}`
+              }`}
+        </p>
       </div>
-      {credits.partial ? <p className="al-text-caption al-muted">{S.creditsPartial}</p> : null}
-      {credits.test ? (
-        <p className="al-text-caption al-muted">{testCreditsLine(credits.price)}</p>
-      ) : null}
+      {credits.partial ? <p className="al-text-body-sm al-muted">{S.creditsPartial}</p> : null}
       {/* M1-PAY-CONFIRM-b (b11 §19.4; D-132): under the credits, small. */}
-      <p className="al-text-caption al-muted">{PAY_CONFIRM_STRINGS.trustCredits}</p>
+      <p className="al-text-body-sm al-muted">{PAY_CONFIRM_STRINGS.trustCredits}</p>
       {credits.test && credits.proofsLeft === 0 && free !== undefined ? (
-        <Button variant="primary" size="sm" disabled={free.busy} onClick={free.onGet}>
+        <Button variant="primary" disabled={free.busy} onClick={free.onGet}>
           {free.busy ? S.gettingFreeCredits : S.getFreeCredits}
         </Button>
       ) : null}
@@ -373,16 +311,16 @@ function CreditsCard({
               failedLabel={S.copyFailed}
             />
           </div>
-          <p className="al-text-caption al-muted">{S.privacy}</p>
+          <p className="al-text-body-sm al-muted">{S.privacy}</p>
         </div>
       )}
       {/* X-6 until a network takes funds at the agent's address (M1-11c-a4c, D-123). */}
       {actions ??
         (credits.test ? null : (
-          <p className="al-text-caption al-muted">{S.addCreditsNotAvailable}</p>
+          <p className="al-text-body-sm al-muted">{S.addCreditsNotAvailable}</p>
         ))}
       {/* No free test credits button: the agent claims them once by itself (D-120 (3), M1-36i). */}
-    </Surface>
+    </Card>
   );
 }
 
@@ -596,14 +534,9 @@ export function ProofsPage({ api: given }: ProofsPageProps = {}): ReactElement {
     if (credits.price !== undefined) {
       hoodFields.push({ kind: 'text', label: 'Proof fee', value: credits.price });
     }
-    hoodFields.push({
-      kind: 'text',
-      label: 'Credits type',
-      value: credits.test ? S.testCreditsLabel : S.creditsLabel,
-    });
   }
 
-  const title = <h1 className="al-text-title-1">{PAGE_TITLES.proofs}</h1>;
+  const title = <PageHeader title={PAGE_TITLES.proofs} lead={S.lead} />;
 
   const soon =
     topUp.kind === 'ok'
@@ -710,160 +643,149 @@ export function ProofsPage({ api: given }: ProofsPageProps = {}): ReactElement {
 
   if (list.phase === 'not_set_up' || credits.kind === 'not_set_up') {
     return (
-      <>
+      <div className="pf-page">
         {title}
         <EmptyState icon="info" title={S.notSetUp} />
-      </>
+      </div>
     );
   }
 
   if (openRow !== undefined) {
-    return (
-      <>
-        {title}
-        <ProofDetail row={openRow} api={api} onBack={() => setOpenRow(undefined)} />
-      </>
-    );
+    return <ProofDetail row={openRow} api={api} onBack={() => setOpenRow(undefined)} />;
   }
 
   return (
-    <>
+    <div className="pf-page">
       {title}
-      <div className="pf-layout">
-        <div className="pf-list">
-          <Skeleton loading={list.phase === 'loading'} lines={5}>
-            {list.phase === 'error' ? (
-              <EmptyState icon="circle-alert" title={S.listUnavailable} />
-            ) : list.phase === 'ok' && list.items.length === 0 ? (
-              <EmptyState icon="proof-seal" title={S.emptyTitle} prompt={S.emptyPrompt} />
-            ) : list.phase === 'ok' ? (
-              <>
-                <ProofTable items={list.items} moments={moments} onOpen={setOpenRow} />
-                {list.more === 'error' ? (
-                  <p className="al-text-body-sm al-muted" role="status">
-                    {S.listUnavailable}
-                  </p>
-                ) : null}
-                {list.next === undefined ? null : (
-                  <Button
-                    className="pf-more"
-                    size="sm"
-                    disabled={list.more === 'loading'}
-                    onClick={loadMore}
-                  >
-                    {S.loadMore}
-                  </Button>
-                )}
-              </>
-            ) : null}
-          </Skeleton>
-        </div>
-        <aside className="pf-side">
-          <CreditsCard
-            credits={credits}
-            actions={actions}
-            receive={
-              panel !== 'none' || move !== undefined
-                ? undefined
-                : gnet?.available === true
-                  ? { address: gnet.address, line: S.baseIntro }
-                  : net?.available === true
-                    ? { address: net.address, line: S.addCreditsIntro }
-                    : undefined
-            }
-            {...(testNet ? { free: { busy: free.busy, line: free.line, onGet: getFree } } : {})}
-          />
-          {notice === undefined ? null : (
-            <p className="al-text-body-sm" role="status">
-              {notice}
-            </p>
-          )}
-          {move !== undefined ? (
-            <ConfirmMove
-              api={api}
-              move={move}
-              onClose={() => setMove(undefined)}
-              onDone={(line, ok, changed) => {
-                if (changed !== undefined) {
-                  // Nothing was signed and the amount moved: stay on Arrived with the new amount.
-                  baseTracker.changed(changed);
-                  setMove(undefined);
-                  setNotice(line);
-                  return;
-                }
-                if (move.kind === 'deposit' && ok) {
-                  // Submitted, not added: the tracker stays open on "Adding to your credits…"
-                  // until the credits read shows the new value (B-11 §23.1).
-                  // No account re-read here (IR-UX2-e2 M-1): a failed one would unmount the
-                  // panel and lose the tracker. The tracker reads the credits itself and hands
-                  // each ok answer to the credits card.
-                  (move.net.method === 'sponsored' ? baseTracker : tracker).submitted();
-                  setMove(undefined);
-                  return;
-                }
+      <div className="pf-money">
+        <CreditsCard
+          credits={credits}
+          actions={actions}
+          receive={
+            panel !== 'none' || move !== undefined
+              ? undefined
+              : gnet?.available === true
+                ? { address: gnet.address, line: S.baseIntro }
+                : net?.available === true
+                  ? { address: net.address, line: S.addCreditsIntro }
+                  : undefined
+          }
+          {...(testNet ? { free: { busy: free.busy, line: free.line, onGet: getFree } } : {})}
+        />
+        {notice === undefined ? null : (
+          <p className="al-text-body-sm" role="status">
+            {notice}
+          </p>
+        )}
+        {move !== undefined ? (
+          <ConfirmMove
+            api={api}
+            move={move}
+            onClose={() => setMove(undefined)}
+            onDone={(line, ok, changed) => {
+              if (changed !== undefined) {
+                // Nothing was signed and the amount moved: stay on Arrived with the new amount.
+                baseTracker.changed(changed);
                 setMove(undefined);
-                setPanel('none');
                 setNotice(line);
-                readMoney();
-              }}
-            />
-          ) : panel === 'base' && gnet !== undefined ? (
-            <AddBasePanel
-              net={gnet}
-              track={baseTracker.state}
-              hidden={baseTracker.hidden}
-              onTurn={(m) => {
-                setNotice(undefined);
-                baseTracker.arm();
-                setMove(m);
-              }}
-              onCheckAgain={baseTracker.checkAgain}
-            />
-          ) : panel === 'add' && net !== undefined ? (
-            <AddCreditsPanel
-              net={net}
-              price={credits.kind === 'ok' ? credits.price : undefined}
-              soon={soon}
-              track={tracker.state}
-              hidden={tracker.hidden}
-              onTurn={(m) => {
-                setNotice(undefined);
-                // The credits before the owner operation, from a fresh read (IR-UX2-e2 L-1):
-                // step 3 needs a credits read above this.
-                tracker.arm();
-                setMove(m);
-              }}
-              onCheckAgain={tracker.checkAgain}
-            />
-          ) : null}
-          {credits.kind === 'ok' && !credits.test && credits.price !== undefined ? (
-            <p className="al-text-body-sm al-muted">{priceLine(credits.price)}</p>
-          ) : null}
-        </aside>
+                return;
+              }
+              if (move.kind === 'deposit' && ok) {
+                // Submitted, not added: the tracker stays open on "Adding to your credits…"
+                // until the credits read shows the new value (B-11 §23.1).
+                // No account re-read here (IR-UX2-e2 M-1): a failed one would unmount the
+                // panel and lose the tracker. The tracker reads the credits itself and hands
+                // each ok answer to the credits card.
+                (move.net.method === 'sponsored' ? baseTracker : tracker).submitted();
+                setMove(undefined);
+                return;
+              }
+              setMove(undefined);
+              setPanel('none');
+              setNotice(line);
+              readMoney();
+            }}
+          />
+        ) : panel === 'base' && gnet !== undefined ? (
+          <AddBasePanel
+            net={gnet}
+            track={baseTracker.state}
+            hidden={baseTracker.hidden}
+            onTurn={(m) => {
+              setNotice(undefined);
+              baseTracker.arm();
+              setMove(m);
+            }}
+            onCheckAgain={baseTracker.checkAgain}
+          />
+        ) : panel === 'add' && net !== undefined ? (
+          <AddCreditsPanel
+            net={net}
+            price={credits.kind === 'ok' ? credits.price : undefined}
+            soon={soon}
+            track={tracker.state}
+            hidden={tracker.hidden}
+            onTurn={(m) => {
+              setNotice(undefined);
+              // The credits before the owner operation, from a fresh read (IR-UX2-e2 L-1):
+              // step 3 needs a credits read above this.
+              tracker.arm();
+              setMove(m);
+            }}
+            onCheckAgain={tracker.checkAgain}
+          />
+        ) : null}
       </div>
+      <section className="pf-list" aria-label={S.listTitle}>
+        <h2 className="al-group-title al-text-label">{S.listTitle}</h2>
+        <Skeleton loading={list.phase === 'loading'} lines={5}>
+          {list.phase === 'error' ? (
+            <EmptyState icon="circle-alert" title={S.listUnavailable} />
+          ) : list.phase === 'ok' && list.items.length === 0 ? (
+            <EmptyState icon="proof-seal" title={S.emptyTitle} prompt={S.emptyPrompt} />
+          ) : list.phase === 'ok' ? (
+            <>
+              <ProofTable items={list.items} moments={moments} onOpen={setOpenRow} />
+              {list.more === 'error' ? (
+                <p className="al-text-body-sm al-muted" role="status">
+                  {S.listUnavailable}
+                </p>
+              ) : null}
+              {list.next === undefined ? null : (
+                <Button
+                  className="pf-more"
+                  size="sm"
+                  disabled={list.more === 'loading'}
+                  onClick={loadMore}
+                >
+                  {S.loadMore}
+                </Button>
+              )}
+            </>
+          ) : null}
+        </Skeleton>
+      </section>
       <UnderTheHood fields={hoodFields} />
       {hoodOn && netRead?.kind === 'ok' ? (
-        <section className="al-hood" aria-label={PROOF_NETWORK_STRINGS.title}>
-          <div className="al-hood-body">
-            <dl className="al-hood-list">
-              <div className="al-hood-row" data-proof-network-row>
-                <dt>{PROOF_NETWORK_STRINGS.title}</dt>
-                <dd>
+        <Card label={PROOF_NETWORK_STRINGS.title} rows>
+          <div data-proof-network-row>
+            <SettingRow
+              title={PROOF_NETWORK_STRINGS.title}
+              status={
+                <>
                   {netRead.choice === 'custom'
                     ? PROOF_NETWORK_STRINGS.custom
                     : PROOF_NETWORK_STRINGS.options[netRead.choice].replace(
                         ' (recommended)',
                         '',
                       )}{' '}
-                  <a className="al-link" href="/advanced/network#proof-network">
-                    Change
-                  </a>
-                </dd>
-              </div>
-            </dl>
+                  <Link href="/advanced/network#proof-network">Change</Link>
+                </>
+              }
+            />
           </div>
-        </section>
+        </Card>
       ) : null}
-    </>
+    </div>
   );
 }

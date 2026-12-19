@@ -747,7 +747,7 @@ function loadLocalUi(assets: LocalUiAssets | undefined): {
  */
 export interface ApprovalDetails {
   /**
-   * M1-11a-ux: the card's plain headline ("Connect with “Ana” (self-declared)"), fixed
+   * M1-11a-ux: the card's plain headline ("Connect with “Ana” (Not checked yet)"), fixed
    * text plus at most the contact name under the 06 §2.1 rule; without it the page shows `what`.
    */
   readonly headline?: string;

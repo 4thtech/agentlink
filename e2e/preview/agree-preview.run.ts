@@ -15,15 +15,29 @@ import process from 'node:process';
 import { chromium, type Browser } from 'playwright';
 import { afterAll, describe, it } from 'vitest';
 import { builtAppFiles } from '../test/app-world.js';
-import { journeyWorld, pairedOwners } from '../test/journey/world.js';
+import { FEE_UNITS } from '../../packages/core/src/testing/chain.js';
+import {
+  agentIdOf,
+  askInApp,
+  fakeProofNetwork,
+  openConversation,
+} from '../test/journey/helpers-agree.js';
+import { journeyWorld, navTo, pairedOwners } from '../test/journey/world.js';
 import {
   assertTestnetChains,
   checkPreview,
   DEFAULT_ROOTS,
   PreviewRefusal,
+  SEED_ASK,
   SEED_MESSAGE,
   type PreviewOptions,
 } from './options.js';
+
+const PROOFS_LINE = {
+  off: 'off',
+  pretend: 'pretend (inside this window only: no network, no money)',
+  testnet: 'test networks (real test faucet and submitter)',
+} as const;
 
 const closers: (() => Promise<unknown>)[] = [];
 let browser: Browser | undefined;
@@ -60,7 +74,8 @@ describe('agreement preview', () => {
       });
       const files = builtAppFiles();
       if (files === undefined) throw new Error('Build the local app first (see the runbook).');
-      const proofs = options.proofs === 'testnet' ? await testnetProofs(options) : undefined;
+      const pretend = options.proofs === 'pretend' ? fakeProofNetwork() : undefined;
+      const proofs = options.proofs === 'testnet' ? await testnetProofs(options) : pretend?.proofs;
       const executablePath = process.env['AGENTLINK_TEST_CHROMIUM'];
       // Headed: the owner looks at the two windows. Two windows on his screen, side by side.
       browser = await chromium.launch({
@@ -78,12 +93,24 @@ describe('agreement preview', () => {
       if (seeded.structured['status'] !== 'ok') {
         throw new Error('The first message could not be sent. Stop and start the preview again.');
       }
+      if (pretend !== undefined) {
+        // Pretend credits for both, and one ask already waiting in the first owner's window.
+        for (const pc of [two.pcA, two.pcB]) {
+          pretend.notary.fund(await agentIdOf(pc), 10n * FEE_UNITS);
+        }
+        await openConversation(two.b.page, options.names[0]);
+        await askInApp(two.b.page, SEED_ASK, options.names[0]);
+        await navTo(two.a.page, 'Home');
+      }
       // The owner's terminal: the one ready line (no secrets, only names). This file is a listed
       // console channel (eslint.config.mjs CONSOLE_CHANNELS; Wave C audit C5).
       process.stdout.write(
         `\n${options.names[0]} and ${options.names[1]} are ready and paired.\n` +
           `${options.names[0]} already sent ${options.names[1]} one message: "${SEED_MESSAGE}"\n` +
-          `Proofs: ${options.proofs === 'testnet' ? 'test networks (real test faucet and submitter)' : 'off'}.\n` +
+          (pretend === undefined
+            ? ''
+            : `${options.names[1]} asks ${options.names[0]} to confirm: "${SEED_ASK}"\n`) +
+          `Proofs: ${PROOFS_LINE[options.proofs]}.\n` +
           'Press Ctrl+C in this window to stop.\n',
       );
       await new Promise<void>((resolve) => {

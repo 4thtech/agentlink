@@ -1,16 +1,13 @@
 // Proofs and credits copy (11 §5: credits in dollars and proofs, never a token, network, address or
 // "wallet", "gas", "seed phrase" or "transaction"; DESIGN-ADJ-1 PR-1, PC-2, X-4, X-6).
 export const PROOFS_STRINGS = {
+  lead: 'A proof shows that something was sent or agreed, and when, without showing what it says.',
+  listTitle: 'Your proofs',
   listCaption: 'Your proofs, newest first',
-  colProof: 'Proof',
-  colWhen: 'When',
   colStatus: 'Status',
   colWhat: 'What',
-  colContact: 'Contact',
   // 0.5.21 owner preview: each row's visible Details button (the row opens it too).
   openLabel: (what: string): string => `Details: ${what}`,
-  colReceipts: 'Receipts',
-  colCost: 'Cost',
   open: 'Details',
   back: 'Proofs',
   noReceipts: 'No receipts yet',
@@ -48,7 +45,6 @@ export const PROOFS_STRINGS = {
   listUnavailable: "Your proofs can't be loaded right now. Try again in a minute.",
   notSetUp: "AgentLink isn't set up on this computer yet. Create your first ID on Home.",
   creditsLabel: 'Credits',
-  testCreditsLabel: 'Test credits',
   // 0.5.21 owner feedback: one plain sentence (the old two lines read as a contradiction). With the
   // fee from the server's price when it is known.
   testCredits: 'Test credits are free.',

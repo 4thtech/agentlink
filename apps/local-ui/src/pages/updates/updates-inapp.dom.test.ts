@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // UPD-5: Settings › Updates in the Mac app with the in-app update on: "Update now" → Downloading
-// (progress bar, %) → Checking the new version → "Restart now" → Restarting; "Couldn't update here"
-// keeps the download link. Both buttons are POSTs with no body; the page never builds a link.
+// (progress bar, %) → Checking the new version → "Restart now" → Restarting; a failure says
+// why and keeps a quiet download link. Both buttons are POSTs with no body; the page never builds a link.
 import { act, createElement as h } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -161,19 +161,64 @@ describe('Settings › Updates, in-app update (UPD-5)', () => {
     expect(text()).toContain('Restarting');
   });
 
-  it('Couldn’t update here: the download link to the exact file, no Update now', async () => {
+  // BETA-060-BUGS: after a real failure only: why, in plain words, and the exact file as a quiet link.
+  it('a failed update: the reason, how to try again, and a quiet link to the exact file', async () => {
     await mount(fixed('install_failed', { installable: false }));
-    expect(text()).toContain('Couldn’t update here. Download the new version instead.');
-    const link = [...host.querySelectorAll('a')].find((a) => a.textContent === 'Download update');
-    expect(link?.getAttribute('href')).toBe(DMG);
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+      'AgentLink couldn’t update itself.',
+    );
+    expect(text()).toContain('You still have AgentLink 0.5.2.');
+    expect(text()).toContain('To try again, choose Check for updates.');
+    const link = host.querySelector(`a[href="${DMG}"]`);
+    expect(link?.textContent).toBe('Download AgentLink 0.5.3');
+    expect(link?.className).not.toContain('al-btn');
+    expect(link?.closest('details')?.open).toBe(false);
     expect(button('Update now')).toBeUndefined();
   });
 
-  it('updates off (placeholder key): today’s download flow, no Update now', async () => {
+  it.each([
+    [
+      'downloading',
+      'The new version couldn’t be downloaded, or AgentLink isn’t allowed to replace itself here.',
+    ],
+    ['verifying', 'The new version didn’t pass AgentLink’s checks, so it wasn’t installed.'],
+    // The shell can still refuse at the last moment (the signed update is checked once more).
+    ['restarting', 'AgentLink couldn’t switch to the new version.'],
+  ])('a failure seen while %s says where it stopped', async (state, reason) => {
+    let reads = 0;
+    await mount(() => {
+      reads += 1;
+      return Promise.resolve(
+        ok(reads > 2 ? at('install_failed', { installable: false }) : at(state)),
+      );
+    });
+    expect(text()).toContain(reason);
+  });
+
+  it('can’t update where it is open: what to do, a quiet link and no Update now', async () => {
     await mount(fixed('available', { installable: false }));
     expect(button('Update now')).toBeUndefined();
-    const link = [...host.querySelectorAll('a')].find((a) => a.textContent === 'Download update');
-    expect(link?.getAttribute('href')).toBe(DMG);
+    expect(host.querySelector('a.al-btn')).toBeNull();
+    expect(host.querySelector(`a[href="${DMG}"]`)?.closest('details')?.open).toBe(false);
+    expect(text()).toContain('Move AgentLink to Applications, then open it again.');
+  });
+
+  it('follows the signed check: "checking" first, then Update now; never a download', async () => {
+    const seen: string[] = [];
+    let reads = 0;
+    await mount(() => {
+      reads += 1;
+      seen.push(text());
+      return Promise.resolve(
+        ok(
+          reads < 3
+            ? at('checking', { latest: '', download: '', installable: false })
+            : at('available'),
+        ),
+      );
+    });
+    expect(button('Update now')).toBeDefined();
+    expect(seen.join(' ')).not.toContain('Download');
   });
 
   it('the page reads the in-app fields strictly', () => {
@@ -234,11 +279,11 @@ describe('the Windows app: Update now, the download link only as the fallback', 
       ),
     ).toBeUndefined();
   });
-  it('after a failed update: "Couldn’t update here" with the setup link', async () => {
+  it('after a failed update: the reason with the setup link', async () => {
     await mount(() =>
       Promise.resolve(ok(at('install_failed', { download: SETUP, installable: false }))),
     );
-    expect(text()).toContain('Couldn’t update here. Download the new version instead.');
+    expect(text()).toContain('AgentLink couldn’t update itself.');
     expect(host.querySelector(`a[href="${SETUP}"]`)).not.toBeNull();
     expect(button('Update now')).toBeUndefined();
   });

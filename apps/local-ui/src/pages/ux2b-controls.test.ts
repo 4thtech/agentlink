@@ -352,14 +352,20 @@ describe('Rules: "Unsaved" beside draft switches (b11 §22.5)', () => {
     expect(host.querySelector('.rl-unsaved')).toBeNull();
   });
 
-  it('a disabled switch with nothing changed carries no note, and Everyday choices have no switch', async () => {
+  it('Everyday: the one on/off rule is a switch, every choice is a choice bar', async () => {
     await mount();
+    const everyday = all('section').find(
+      (s) => s.querySelector('.al-group-title')?.textContent === R.everyday,
+    );
+    if (everyday === undefined) throw new Error('no Everyday card');
+    const switches = [...everyday.querySelectorAll('[role="switch"]')];
+    expect(switches).toEqual([sw(R.sendReceivedTitle)]);
     expect(
-      host.querySelector('section[aria-labelledby="rules-everyday"] [role="switch"]'),
-    ).toBeNull();
-    expect(
-      host.querySelectorAll('section[aria-labelledby="rules-everyday"] [role="radiogroup"]').length,
-    ).toBeGreaterThan(0);
+      [...everyday.querySelectorAll('[role="radiogroup"]')].map((g) =>
+        g.getAttribute('aria-label'),
+      ),
+    ).toEqual([R.proofTitle, R.invitesTitle, R.termsTitle]);
+    expect(everyday.querySelector('.al-switch-note')).toBeNull();
   });
 
   it('has no axe violation while a switch is unsaved', async () => {

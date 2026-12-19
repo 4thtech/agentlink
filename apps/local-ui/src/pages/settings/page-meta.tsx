@@ -12,7 +12,7 @@ const ICONS: Readonly<Record<string, Icon>> = {
   '/settings/rules': { shell: 'rules' },
   '/settings/apps': { own: 'plug' },
   '/settings/files': { own: 'folder' },
-  '/settings/storage': { own: 'folder' },
+  '/settings/storage': { own: 'drive' },
   '/settings/appearance': { own: 'sun' },
   '/settings/notifications': { own: 'bell' },
   '/settings/proofs': { shell: 'proofs' },

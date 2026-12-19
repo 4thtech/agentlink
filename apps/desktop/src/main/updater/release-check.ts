@@ -223,9 +223,17 @@ export interface ReleaseCheckerDeps {
   readonly isOnline: () => boolean;
   readonly fetch?: ReleaseFetch;
   readonly now?: () => number;
+  /**
+   * BETA-060-BUGS: the release's signed update manifest files (index.ts signedDocumentNames). The
+   * release becomes Latest before its manifest is signed (the owner approves that step), so it is
+   * offered only once one of them is attached. Absent: not asked for (updates off, other platforms).
+   */
+  readonly signedNames?: readonly string[];
   readonly timers: { setTimeout(callback: () => void, ms: number): unknown };
   /** Called with every new view (the shell sends it to the core). Exceptions are ignored. */
   readonly onChange?: (view: AppUpdateView) => void;
+  /** After every daily tick while a newer release is found, also when the view did not change. */
+  readonly onDaily?: (latest: string) => void;
 }
 
 const defaultFetch: ReleaseFetch = (url, init) =>
@@ -277,6 +285,7 @@ export class ReleaseChecker {
 
   #tick(): void {
     void this.#quiet().finally(() => {
+      if (this.#view.state === 'available') this.#deps.onDaily?.(this.#view.latest);
       this.#deps.timers.setTimeout(() => this.#tick(), DAY_MS);
     });
   }
@@ -326,6 +335,8 @@ export class ReleaseChecker {
   /** Newer than this app, and (on a Mac or Windows) this computer's file is attached to the release. */
   #offerable(found: LatestRelease): boolean {
     if (!isNewerVersion(found.version, this.#view.current)) return false;
+    const signed = this.#deps.signedNames;
+    if (signed !== undefined && !signed.some((name) => found.assets.has(name))) return false;
     if (this.#deps.platform === 'win32') return found.assets.has(winAssetName(found.version));
     if (this.#deps.platform !== 'darwin') return true;
     const arch = macArch(this.#deps.arch, this.#deps.translated === true);

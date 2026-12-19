@@ -8,7 +8,7 @@
 //
 // W4-SHORT-INVITE (D-139, 07 §5.4): it also holds short-invite objects: a signed `POST /v1/invite`
 // (strict lookupId, the 17 441-byte cap, the `ALI1` v1 header, `conflict` for an existing ID), an
-// unauthenticated `GET /v1/i/<lookupId>` (8 downloads, then the uniform 404 that unknown, expired and
+// unauthenticated `GET /v1/i/<lookupId>` (20 downloads, then the uniform 404 that unknown, expired and
 // deleted objects also get), a `DELETE /v1/i/<lookupId>` that only the uploading drop key (the
 // `pubkey` of the Authorization event; not verified, as above) may send, and the
 // `POST /v1/report` `{v, lookupId, reason}` form. Objects are keyed by the 16 decoded bytes.
@@ -31,7 +31,7 @@ const b64url = (bytes) => Buffer.from(bytes).toString('base64url');
 const LOOKUP_ID = /^[A-Za-z0-9_-]{21}[AQgw]$/;
 const INVITE_MAX = 17_441;
 const INVITE_MIN = 17 + 16;
-const INVITE_DOWNLOADS = 8;
+const INVITE_DOWNLOADS = 20;
 const ALI1 = [0x41, 0x4c, 0x49, 0x31, 0x01];
 const REASONS = ['malware', 'illegal', 'spam', 'other'];
 

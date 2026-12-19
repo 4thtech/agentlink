@@ -9,14 +9,14 @@ import { createInviteWithPresence, navTo, type JourneyPage } from './world.js';
  */
 export async function openInviteScreen(page: Page): Promise<void> {
   await navTo(page, 'Contacts');
-  await page.getByRole('button', { name: 'Invite someone', exact: true }).first().click();
+  await page.getByRole('link', { name: 'Invite someone', exact: true }).first().click();
   await page.getByRole('heading', { name: 'Invite someone', level: 1 }).waitFor();
 }
 
 /** The link on the Invite screen, as the person copies it (the screen shows it without https://). */
 export async function inviteLinkOnScreen(page: Page): Promise<string> {
   // While a fresh link is being made (a name was added), the box says so; wait for the ready one.
-  const shown = page.locator('.inv-link[data-state="ready"]');
+  const shown = page.locator('.inv-url[data-state="ready"]');
   await shown.waitFor();
   const value = (await shown.innerText()).trim();
   return value.startsWith('https://') ? value : `https://${value}`;
@@ -46,9 +46,7 @@ export async function inviteFromScreen(jp: JourneyPage, name?: string): Promise<
 async function seesDigits(page: Page, ms: number): Promise<void> {
   const digits = page.getByText(/\d{4}\D{1,3}\d{4}\D{1,3}\d{4}/).first();
   if (!(await digits.isVisible())) {
-    await page
-      .getByRole('button', { name: /^Optional: make sure it's really .*Contact check/ })
-      .click();
+    await page.getByRole('button', { name: 'Contact check', exact: true }).click();
   }
   await digits.waitFor({ timeout: ms });
 }

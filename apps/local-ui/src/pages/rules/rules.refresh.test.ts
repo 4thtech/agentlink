@@ -128,14 +128,15 @@ describe('first load: Skeleton', () => {
 });
 
 describe('loaded page', () => {
-  it('shows the signed summary in a recessed well and the groups on Surface 1', async () => {
+  it('shows the signed summary in a recessed well and the groups as flat cards of rows', async () => {
     await mount({ 'GET /api/ui/rules': RULES() });
     const well = host.querySelector('.rl-summary');
     expect(well?.getAttribute('data-level')).toBe('recessed');
     expect(well?.textContent).toContain('Rules in force');
-    const cards = host.querySelectorAll('.rl-card');
+    const cards = host.querySelectorAll('.al-group-card');
     expect(cards.length).toBeGreaterThan(0);
-    for (const c of cards) expect(c.getAttribute('data-level')).toBe('1');
+    // No card inside a card.
+    for (const c of cards) expect(c.parentElement?.closest('.al-group-card')).toBeNull();
   });
 
   it('keeps the structure assistive technology needs (axe is not a dependency of this app)', async () => {

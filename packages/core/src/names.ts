@@ -252,3 +252,24 @@ export function isOwnIdName(name: unknown): name is string {
 export function renderContactName(display: ContactDisplayName): string {
   return `“${display.name}” (${display.label})`;
 }
+
+/**
+ * BETA-060-FINAL (11 §5.2): the app's words for each identity label, the same as its chips. Chat and
+ * terminal text keep the 06 §2.1 form (renderContactName).
+ */
+const APP_LABEL: Readonly<Record<ContactDisplayName['label'], string>> = {
+  'self-declared': 'Not checked yet',
+  'safety-code-checked': 'Contact checked',
+  registered: 'Registered',
+  'verified-domain': 'Verified domain',
+};
+
+/**
+ * A shown name in the app's own text: quoted, then its label in the app's words, e.g.
+ * `“Marko Novak” (Not checked yet)`. Quoted like renderContactName (04 §2.3.4, 11 §5.2): the same
+ * string goes into our own sentences, the paid statement and the OS presence prompt, so a name can
+ * never read as part of them. Only the label words differ; it is never derived from the name.
+ */
+export function appContactName(display: ContactDisplayName): string {
+  return `“${display.name}” (${APP_LABEL[display.label]})`;
+}

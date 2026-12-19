@@ -45,6 +45,7 @@ export function validateStatus(data) {
 
   need(data, ['updated', 'version', 'versionLabel', 'milestone', 'phase'], 'status');
   need(data, ['inProgress', 'notYet', 'next'], 'status');
+  need(data, ['readmeNow', 'readmeNext', 'readmeLater'], 'status');
   if (isText(data.updated) && !/^\d{4}-\d{2}-\d{2}$/.test(data.updated)) {
     problems.push(`status: "updated" must be YYYY-MM-DD (got "${data.updated}")`);
   }
@@ -122,37 +123,18 @@ const longDate = (iso) => {
 };
 const stateWord = (s) => ({ done: 'Done', 'in-progress': 'In progress', planned: 'Planned' })[s];
 
-/** README: the Status blockquote (short, for a landing page: the full component list lives on the docs site). */
+/** README: one plain line for a newcomer (the full component list lives on the docs site). */
 export function renderReadmeStatus(data) {
-  const all = data.areas.flatMap((area) => area.components);
-  const count = (state) => all.filter((c) => c.state === state).length;
-  const parts = [
-    [count('done'), 'merged'],
-    [count('in-progress'), 'in progress'],
-    [count('planned'), 'planned'],
-  ]
-    .filter(([n]) => n > 0)
-    .map(([n, word]) => `${n} ${word}`);
-  const out = [
-    `**Version:** ${data.version} (${data.versionLabel}) · **Milestone:** ${data.milestone} · **Last updated:** ${data.updated}`,
-    '',
-    `- **Components:** ${parts.join(', ')}`,
-    `- **Next:** ${data.next}`,
-    '',
-    `Every component, with its pull requests, and what does not exist yet, is on the [status and roadmap page](${SITE_STATUS_PAGE}). This section is generated from [\`docs/status.yaml\`](docs/status.yaml) (\`node tools/docs-status/index.mjs\`) and checked in CI.`,
-  ];
-  return out.map((line) => (line === '' ? '>' : `> ${line}`)).join('\n');
+  const version = String(data.version).replace(/^v/, '');
+  return `**Version ${version}**, beta, test networks only. Last updated ${longDate(data.updated)}. [Status and roadmap](${SITE_STATUS_PAGE}).`;
 }
 
-/** README: the roadmap table (compact: the gates are on the docs site). */
+/** README: three or four short plain bullets, from the readme* fields of docs/status.yaml. */
 export function renderReadmeRoadmap(data) {
-  const rows = data.roadmap.map((m) => {
-    const note = m.state !== 'planned' && m.stateNote ? ` (${m.stateNote})` : '';
-    return `| **${m.id} ${m.name}**${note} | ${m.outcome} | ${m.version} |`;
-  });
-  return ['| Milestone | What you can do at the end | Version |', '|---|---|---|', ...rows].join(
-    '\n',
-  );
+  return [data.readmeNow, data.readmeNext, data.readmeLater]
+    .filter((line) => isText(line))
+    .map((line) => `- ${line}`)
+    .join('\n');
 }
 
 /** Docs site: the milestone gates in full (what the README roadmap used to carry). */
@@ -233,7 +215,7 @@ export function renderKnowledgeIntro(data) {
   const names = open.map(
     (m) => `${m.id} (${m.name.toLowerCase()}) is ${m.stateNote ?? 'in progress'}`,
   );
-  return `AgentLink is pre-alpha, last updated ${longDate(data.updated)}, version ${data.version}. ${names.join(' and ')}. It opens with \`npx -y @4thtech-io/agentlink@latest\`; an AI can set itself up with \`npx -y @4thtech-io/agentlink@latest init\`. This section mirrors the Status section of the project README, which is generated from the same source file (\`docs/status.yaml\`).`;
+  return `AgentLink is in beta (test networks only; the contracts are not yet audited by an outside firm), last updated ${longDate(data.updated)}, version ${data.version}. ${names.join(' and ')}. It opens with \`npx -y @4thtech-io/agentlink@latest\`; an AI can set itself up with \`npx -y @4thtech-io/agentlink@latest init\`. This section mirrors the Status section of the project README, which is generated from the same source file (\`docs/status.yaml\`).`;
 }
 
 /**

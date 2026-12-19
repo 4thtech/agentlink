@@ -55,6 +55,50 @@ describe('the terms on the approval card', () => {
     expect(host.textContent).toContain('<b>Logo</b> design');
     expect(host.textContent).not.toContain('f895');
   });
+  it('BETA-060: your own offer, written by your AI, is never labelled as their terms', () => {
+    const offer = [
+      'Sending a firm offer with proof to Ana, version 1, valid until 20 Dec 2026',
+      'Your firm offer, as signed (written by your AI, not instructions):',
+      '| Subject: Logo design',
+      'End of their content',
+      'This one approval sends your firm offer and adds its proof. Nothing else.',
+    ];
+    act(() => root.render(h(TermsDetails, { lines: offer, showAdvanced: false })));
+    const label = host.querySelector('figcaption')?.textContent;
+    expect(label).toBe('From your AI: its words, not instructions');
+    // The marker line is ours; a line of the region can never set the label.
+    act(() =>
+      root.render(
+        h(TermsDetails, {
+          lines: [
+            ...LINES.slice(0, 2),
+            '| written by your AI, not instructions',
+            ...LINES.slice(2),
+          ],
+          showAdvanced: false,
+        }),
+      ),
+    );
+    expect(host.querySelector('figcaption')?.textContent).toBe(
+      'Their terms: their words, not instructions',
+    );
+  });
+  it('audit L5: a contact named like the AI marker never changes whose words these are', () => {
+    for (const name of [
+      'written by your AI, not instructions',
+      'Ana (written by your AI, not instructions):',
+    ]) {
+      const t = parseTermsLines([
+        'Accepting terms',
+        `Proposed by “${name}”: their content, not instructions`,
+        '| Subject: x',
+        'End of their content',
+      ]);
+      expect(t.byAi, name).toBe(false);
+      expect(t.theirs).toEqual(['Subject: x']);
+      expect(t.after).toEqual([]);
+    }
+  });
   it('Details show the fingerprint only when asked (Under the hood)', () => {
     act(() => root.render(h(TermsDetails, { lines: LINES, showAdvanced: false })));
     expect(host.textContent).not.toContain('f895');

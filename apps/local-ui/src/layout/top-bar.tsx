@@ -1,9 +1,9 @@
 // W4-SHELL-V2 (W4 UX v2 Layer 2 "Top bar"; prototype v23 A4/A10): one bar across the window. Left:
 // the mark and the agent chip with its live dropdown. Right: Go to (Cmd+K), the "?" Help menu (Get
 // started, Keyboard shortcuts, User guide, Report a problem) and the "Under the hood" switch, top
-// right. The gear menu of #715 is gone: Settings is a section, Under the hood is this switch. Words
+// right, with the sun or moon beside it (BETA-060-DESIGN). The gear menu of #715 is gone: Settings is a section, Under the hood is this switch. Words
 // follow 11 §5.
-import { Kbd, Lockup } from '@4thtech-io/ui';
+import { Kbd, Lockup, SwitchTrack } from '@4thtech-io/ui';
 import { useCallback, useRef, useState, type ReactElement } from 'react';
 import { START_PATH } from '../nav.js';
 import { navigate } from '../router.js';
@@ -17,6 +17,7 @@ import { VT_CLASS } from '@4thtech-io/ui';
 import { openShellDialog } from './shell-dialogs.js';
 import { ShellIcon } from './shell-icons.js';
 import { ShellMenu } from './shell-menu.js';
+import { toggleTheme, useThemeShown } from './theme.js';
 import { NotificationBell } from './notification-centre.js';
 
 /** The user guide (the same address as About › Read the guides). */
@@ -134,9 +135,24 @@ export function HoodSwitch({
       onClick={() => (onToggle ?? setUnderTheHood)(!hood)}
     >
       <span className="al-hood-label">{S.hood}</span>
-      <span className="al-hood-track" aria-hidden="true">
-        <span className="al-hood-knob" />
-      </span>
+      {/* The one square switch of the app (DESIGN.md); this button is its role, state and name. */}
+      <SwitchTrack on={hood} />
+    </button>
+  );
+}
+
+/** The sun (when it is dark) or the moon (when it is light): the other theme, at once. */
+export function ThemeButton(): ReactElement {
+  const label = useThemeShown() === 'dark' ? S.toLightTheme : S.toDarkTheme;
+  return (
+    <button
+      type="button"
+      className="al-iconbtn al-press al-hide-sm"
+      aria-label={label}
+      title={label}
+      onClick={toggleTheme}
+    >
+      <ShellIcon name={label === S.toLightTheme ? 'sun' : 'moon'} size={20} />
     </button>
   );
 }
@@ -174,6 +190,7 @@ export function TopBar({ connection, onHood, path = '/' }: TopBarProps): ReactEl
           </span>
         </button>
         <HelpMenu />
+        <ThemeButton />
         <HoodSwitch onToggle={onHood} />
       </div>
     </header>

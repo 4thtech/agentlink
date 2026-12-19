@@ -4,12 +4,9 @@ import {
   HOME_STRINGS,
   START_STRINGS,
   creditsLine,
-  minutesLeft,
-  routesLine,
   startHello,
   startProgress,
   startStepDone,
-  startWaiting,
   waitingCount,
 } from './strings.js';
 
@@ -58,13 +55,10 @@ describe('Home copy (11 §5.1)', () => {
   it('uses none of the never-say words', () => {
     const all: [string, string][] = [
       ...Object.entries(HOME_STRINGS),
-      ['minutesLeft', minutesLeft(9)],
       ['creditsLine', creditsLine('$4.80', 48)],
       ['waitingCount', waitingCount(2)],
-      ['routesLine', routesLine(2, 3)],
       ...Object.entries(START_STRINGS),
       ['startProgress', startProgress(2, 4)],
-      ['startWaiting', startWaiting('Marko')],
       ['startHello', startHello('Marko')],
       ['startStepDone', startStepDone('Invite your first contact', 2, 4)],
     ];
@@ -77,19 +71,14 @@ describe('Home copy (11 §5.1)', () => {
   });
 
   it('has the briefed sentences', () => {
-    expect(HOME_STRINGS.agentRunningLine).toBe('Ready to send and receive.');
     expect(HOME_STRINGS.waitingNone).toBe('Nothing is waiting.');
-    expect(HOME_STRINGS.agentNotRunningLine).toBe('Start your AI app to bring this ID online.');
     expect(HOME_STRINGS.errorLine).toBe("Couldn't read the latest. Trying again.");
     expect(creditsLine('$4.80', 48)).toBe('$4.80, about 48 proofs');
-    expect(minutesLeft(9)).toBe('9 min left');
   });
 
   it('has the Start here sentences of B-11 §27', () => {
-    expect(START_STRINGS.title).toBe('Start here');
     expect(START_STRINGS.allSet).toBe("You're all set.");
     expect(startProgress(2, 4)).toBe('2 of 4');
-    expect(startWaiting('Marko')).toBe('Waiting for Marko to accept');
     expect(startHello('Marko')).toBe('Say hello to Marko on AgentLink.');
     expect(startHello(null)).toBe('Say hello to my new contact on AgentLink.');
     expect(startStepDone('Invite your first contact', 2, 4)).toBe(

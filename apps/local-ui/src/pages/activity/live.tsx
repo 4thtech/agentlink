@@ -5,7 +5,7 @@
 //
 // I-5: every text is rendered as a React text node inside <bdi>, after control and bidi characters
 // are removed (a name can carry them); nothing here is HTML. Classes only (08 §4 CSP).
-import { Button, Pulse } from '@4thtech-io/ui';
+import { Button, PageHeader, Pulse } from '@4thtech-io/ui';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { LIVE_STREAM_STRINGS as S } from './live-strings.js';
 import {
@@ -46,27 +46,26 @@ export function LiveActivityPage({ source }: LiveActivityPageProps): ReactElemen
   const shown = frozen ?? lines;
   return (
     <div className="ls-page">
-      <div className="ls-head">
-        <header className="ls-title">
-          <span className="al-text-label ls-eyebrow">{S.eyebrow}</span>
-          <h1 className="al-text-title-1">{S.title}</h1>
-          <p className="al-text-body al-muted">{S.intro}</p>
-        </header>
-        <div className="ls-controls">
-          <span className="ls-state al-text-body-sm">
-            <Pulse tone={paused ? 'neutral' : 'success'} active={!paused} />
-            {paused ? S.paused : S.live}
-          </span>
-          <Button
-            variant="secondary"
-            className="ls-toggle"
-            onClick={() => setFrozen(paused ? undefined : lines)}
-          >
-            {paused ? S.resume : S.pause}
-          </Button>
-        </div>
-      </div>
-      <div className="ls-log al-text-code" role="log" aria-live="polite" aria-label={S.logLabel}>
+      <PageHeader
+        title={S.title}
+        lead={S.intro}
+        actions={
+          <>
+            <span className="ls-state al-text-body-sm">
+              <Pulse tone={paused ? 'neutral' : 'success'} active={!paused} />
+              {paused ? S.paused : S.live}
+            </span>
+            <Button
+              variant="secondary"
+              className="ls-toggle"
+              onClick={() => setFrozen(paused ? undefined : lines)}
+            >
+              {paused ? S.resume : S.pause}
+            </Button>
+          </>
+        }
+      />
+      <div className="ls-log al-text-body-sm" role="log" aria-live="polite" aria-label={S.logLabel}>
         {shown.length === 0 ? (
           <p className="ls-empty al-muted">{S.waiting}</p>
         ) : (

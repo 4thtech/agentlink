@@ -2,13 +2,14 @@
 // dot, its label, the live line ("Working in Claude Code", "Ready", "Offline · last seen 5 min ago"),
 // its AI apps with their words, and Pause or Resume, Rename, AI apps, Back up and Remove. Panels open
 // in place. Labels are text only, in their own bidi run (I-5).
-import { AgentIcon, Button, Icon } from '@4thtech-io/ui';
+import { AgentIcon, Button, ButtonLink, Icon, Link } from '@4thtech-io/ui';
 import { useState, type ReactElement } from 'react';
 import type { OwnerClient } from '../contacts/owner.js';
 import type { AppsApi } from '../apps/api.js';
 import type { AgentsApi } from './api.js';
 import { AppsPanel } from './apps-panel.js';
 import { agentLine, appsOf, dotOf, stateOf, type AgentRow } from './data.js';
+import { lastActive } from './hood-lines.js';
 import {
   AppChips,
   CardNameNote,
@@ -68,8 +69,8 @@ export function BackupPanel(): ReactElement {
         <strong>{S.backupTitle}</strong>
       </p>
       <p className="al-text-body-sm al-muted">{S.backupHint}</p>
-      <a
-        className="al-btn al-btn-secondary al-btn-sm"
+      <ButtonLink
+        size="sm"
         href={BACKUP_PATH}
         onClick={(event) => {
           event.preventDefault();
@@ -77,7 +78,7 @@ export function BackupPanel(): ReactElement {
         }}
       >
         {S.backupOpen}
-      </a>
+      </ButtonLink>
     </div>
   );
 }
@@ -86,12 +87,15 @@ export function AgentCard({
   row,
   actions: a,
   duplicate = false,
+  hood = false,
 }: {
   row: AgentRow;
   tidy?: boolean;
   actions: CardActions;
   /** UX1113-QA2: an earlier ID in the list has the same name. */
   duplicate?: boolean;
+  /** BETA-060-FINAL: Under the hood adds the facts line; the card itself stays the same. */
+  hood?: boolean;
 }): ReactElement {
   const [renamingHere, setRenaming] = useState(false);
   const [more, setMore] = useState(false);
@@ -111,7 +115,7 @@ export function AgentCard({
 
   if (row.removing) {
     return (
-      <section className="ag-card ag-row-removing" aria-label={row.label} data-agent={row.name}>
+      <section className="ag-id ag-row-removing" aria-label={row.label} data-agent={row.name}>
         <div className="ag-card-head">
           <AgentIcon label={row.label} seed={row.name} size="lg" />
           <div className="ag-card-title">
@@ -150,7 +154,7 @@ export function AgentCard({
   const lineState = state === 'idle' ? 'ready' : state;
 
   return (
-    <section className="ag-card al-reveal" aria-label={row.label} data-agent={row.name}>
+    <section className="ag-id al-reveal" aria-label={row.label} data-agent={row.name}>
       <div className="ag-card-head">
         <AgentIcon label={row.label} seed={row.name} size="lg" dot={dotOf(row)} />
         <div className="ag-card-title">
@@ -173,6 +177,34 @@ export function AgentCard({
           <KitPill kit={a.kitOf?.(row)} onOpen={() => navigate(BACKUP_PATH)} />
         </div>
       </div>
+      {hood ? (
+        <dl className="ag-facts al-text-caption" data-hood-facts="">
+          <div>
+            <dt>{S.colFolder}</dt>
+            <dd className="al-text-code" data-hood-fact="folder">
+              {row.name}
+            </dd>
+          </div>
+          <div>
+            <dt>{S.colLast}</dt>
+            <dd>{lastActive(row, a.now)}</dd>
+          </div>
+          <div>
+            <dt className="al-visually-hidden">{S.idPage}</dt>
+            <dd>
+              <Link
+                href={`/agents/${row.name}`}
+                onClick={(event) => {
+                  event.preventDefault();
+                  navigate(`/agents/${row.name}`);
+                }}
+              >
+                {S.idPageLink(row.label)}
+              </Link>
+            </dd>
+          </div>
+        </dl>
+      ) : null}
       {/* WP-1 (R-1): also with no contacts yet (every new invite carries the card's name). */}
       {row.current && a.cardName !== undefined ? (
         <CardNameNote
@@ -250,12 +282,17 @@ export function AgentCard({
               <>
                 {row.current ? (
                   <>
-                    <a className="al-btn al-btn-ghost al-btn-sm" href={RULES_PATH}>
+                    <ButtonLink
+                      variant="ghost"
+                      size="sm"
+                      icon="sliders-horizontal"
+                      href={RULES_PATH}
+                    >
                       {S.rules}
-                    </a>
-                    <a className="al-btn al-btn-ghost al-btn-sm" href={ACTIVITY_PATH}>
+                    </ButtonLink>
+                    <ButtonLink variant="ghost" size="sm" icon="activity" href={ACTIVITY_PATH}>
                       {S.activity}
-                    </a>
+                    </ButtonLink>
                   </>
                 ) : (
                   <Button

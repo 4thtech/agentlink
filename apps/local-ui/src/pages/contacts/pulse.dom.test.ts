@@ -21,6 +21,7 @@ beforeEach(() => {
   root = createRoot(host);
 });
 afterEach(() => {
+  fillers = 0;
   act(() => root.unmount());
   host.remove();
   document.documentElement.removeAttribute('data-motion');
@@ -55,6 +56,8 @@ const PULSE = {
 };
 
 let pulseReads = 0;
+/** Extra quiet people: the sort shows only for a long list (more than 5, BETA-060-W2-PEOPLE). */
+let fillers = 0;
 function fetchFor(pulse: () => Response): typeof fetch {
   return (async (input: RequestInfo | URL): Promise<Response> => {
     const url = typeof input === 'string' ? input : input.toString();
@@ -66,7 +69,14 @@ function fetchFor(pulse: () => Response): typeof fetch {
     if (url === '/api/ui/contacts') {
       return json({
         status: 'ok',
-        contacts: [contact(A, 'Ana'), contact(B, 'Bo'), contact(C, 'Cy')],
+        contacts: [
+          contact(A, 'Ana'),
+          contact(B, 'Bo'),
+          contact(C, 'Cy'),
+          ...Array.from({ length: fillers }, (_, i) =>
+            contact(`0x${String(i + 10).padStart(40, '0')}`, `Zed ${String(i)}`),
+          ),
+        ],
       });
     }
     if (url === '/api/ui/messages/pulse') {
@@ -150,6 +160,7 @@ describe('Contacts rows', () => {
 
 describe('Most active in Contacts', () => {
   it('sorts by the 24-hour count then the last exchange (b11 §24.5), and Recent restores the list order', async () => {
+    fillers = 3;
     await mount();
     const radios = (): HTMLElement[] => [
       ...host.querySelectorAll<HTMLElement>(
@@ -160,7 +171,11 @@ describe('Most active in Contacts', () => {
     await act(async () => {
       radios()[1]?.click();
     });
-    expect(rows().map((r) => r.textContent?.slice(0, 4))).toEqual([
+    expect(
+      rows()
+        .slice(0, 3)
+        .map((r) => r.textContent?.slice(0, 4)),
+    ).toEqual([
       expect.stringContaining('Bo'),
       expect.stringContaining('Cy'),
       expect.stringContaining('Ana'),

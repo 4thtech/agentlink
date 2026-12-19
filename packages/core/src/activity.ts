@@ -80,6 +80,7 @@ import {
   AI_APP_IDS,
   MAX_FILES_PER_PAYLOAD,
   approvalActionSchema,
+  isStatementTerms,
   type ContactDisplayName,
 } from '@4thtech-io/types';
 import type { ContactBook } from './contacts.js';
@@ -182,7 +183,8 @@ export interface ActivityApprovalAction {
   readonly feeUsd: string | null;
   /**
    * D-160: true on an `offer_terms` that is an ask to confirm (a statement recorded when the
-   * contact confirms), from the fixed `recordWhenAccepted` flag only, never the statement (I-5).
+   * contact confirms), from the fixed `recordWhenAccepted` flag only, never the statement (I-5);
+   * and on an `accept_terms` or `reject_terms` that answered the contact's ask (the terms' shape).
    */
   readonly ask?: true;
 }
@@ -521,7 +523,11 @@ function approvalActionOf(value: unknown): ActivityApprovalAction | null {
           : decision === 'reject'
             ? 'reject_terms'
             : 'counter_terms';
-      return of(type, action.context.scope.counterparty.agentId, action.context.fee?.usd ?? null);
+      const { scope, terms } = action.context;
+      const answer = of(type, scope.counterparty.agentId, action.context.fee?.usd ?? null);
+      // Your answer to their ask to confirm: recognised from the canonical terms' shape alone.
+      const toAsk = type !== 'counter_terms' && isStatementTerms(terms, scope.counterparty.agentId);
+      return toAsk ? { ...answer, ask: true } : answer;
     }
     case 'agentlink_acknowledge':
       return of(

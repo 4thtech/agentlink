@@ -134,6 +134,9 @@ function fileView(file: unknown): JsonObject | undefined {
   return { name, size };
 }
 
+/** D-160: the actions that can be about an ask to confirm: making one, or answering theirs. */
+const ASK_TYPES: ReadonlySet<string> = new Set(['offer_terms', 'accept_terms', 'reject_terms']);
+
 /** WP-A1: an approval's action fields, or undefined to send none of them. */
 function actionView(action: unknown): JsonObject | undefined {
   if (!isRecord(action)) return undefined;
@@ -154,7 +157,7 @@ function actionView(action: unknown): JsonObject | undefined {
     ...(shownFiles.length === 0 ? {} : { files: shownFiles }),
     ...(feeUsd === null ? {} : { costUsd: feeUsd }),
     // D-160: an ask to confirm (a fixed flag; never its statement, I-5).
-    ...(type === 'offer_terms' && ask === true ? { ask: true } : {}),
+    ...(ASK_TYPES.has(type) && ask === true ? { ask: true } : {}),
   };
 }
 

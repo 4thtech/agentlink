@@ -23,6 +23,7 @@ import { usePrefs } from '../prefs/index.js';
 import { navigate } from '../router.js';
 import { SHELL_STRINGS as S } from '../strings.js';
 import { openShellDialog } from './shell-dialogs.js';
+import { toggleTheme } from './theme.js';
 
 const OPEN = 'agentlink:go-to';
 
@@ -118,6 +119,10 @@ export function GoTo({ onHood }: GoToProps = {}): ReactElement | null {
       return;
     }
     close();
+    if (entry.action === 'theme') {
+      toggleTheme();
+      return;
+    }
     if (entry.action === 'hood') {
       onHood?.(!hood);
       return;
@@ -191,7 +196,7 @@ export function GoTo({ onHood }: GoToProps = {}): ReactElement | null {
                 onClick={() => go(entry)}
               >
                 <span className="al-goto-label">{entry.label}</span>
-                <span className="al-goto-hint al-text-code">{entry.hint}</span>
+                <span className="al-goto-hint">{entry.hint}</span>
               </li>
             ))}
           </ul>

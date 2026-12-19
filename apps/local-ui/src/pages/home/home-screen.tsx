@@ -2,12 +2,12 @@
 // v23 A4 Home and A10 Home pro, implemented as approved; ux-inventory §9 items 1–4). One route, two
 // layers: "Under the hood" (the shell's switch) morphs this same screen in place.
 //
-// Simple: the approval card on top (+N more), Invite someone, then People: each person with their
+// Simple: the header with the invite pair, the approval card on top (+N more), then People: each person with their
 // last activity, a row that opens in place (the shared element, U0 View Transition) to the
 // conversation, the files and the ⋯ menu; invites that wait to be accepted below (U4 adds Cancel).
-// Pro: People as a dense table (person, handled by, last message, delivery, proofs, files), search
-// and the agent filter (2+ agents), message details and contact facts, approval ID/kind/expiry and
-// the bulk review.
+// Pro (BETA-060-DESIGN, owner: the same layout with more detail, never another design): the same rows
+// with their last message, exact time, delivery, proofs and who handles them under each, search,
+// message details and contact facts, approval ID/kind/expiry and the bulk review.
 //
 // W8-S4 (F21): an ID whose removal stopped part-way is not a chip; Home says "{label} wasn't fully
 // removed" with Finish removing (the Remove sheet in finish mode, here on Home).
@@ -22,10 +22,12 @@ import {
   EmptyState,
   Icon,
   InlineError,
+  Link,
+  PageHeader,
   SkeletonGate,
   SkeletonLine,
   SkeletonList,
-  SkeletonTable,
+  StatusChip,
   type PayPlatform,
   UntrustedContent,
   useViewTransition,
@@ -48,13 +50,13 @@ import { notify, setArchived, useArchived, useConversationsArchived } from '../.
 import { DeleteSheet } from '../history/delete-sheet.js';
 import { checkHref } from '../contacts/safety.js';
 import { CONTACTS_CHANGED } from '../../api/contact-changes.js';
-import { PasteEntryLink } from '../invite/paste-entry.js';
 import { createAgentsApi, type AgentsApi } from '../agents/api.js';
 import type { AgentRow } from '../agents/data.js';
 import { FinishRemoveSheet, UnfinishedRemoval } from '../agents/finish-remove.js';
 import { BrokenIdNotice } from '../agents/broken-id.js';
 import { createOwnerClient, type OwnerClient } from '../contacts/owner.js';
 import type { PayConfirmClient } from '../../pay-confirm/index.js';
+import { InviteActions } from '../../layout/invite-actions.js';
 import { usePrefs } from '../../prefs/index.js';
 import type { OwnerState, SheetOptions } from '../approvals/card.js';
 import {
@@ -83,7 +85,8 @@ import { createSaveApi, type SaveApi } from '../inbox/save-api.js';
 import { Conversation, exactTime, useThread } from './conversation.js';
 import { useTerms } from './terms-trail.js';
 import type { Preview } from './file-reader.js';
-import { HomeApprovals } from './home-approvals.js';
+import { tintOf } from './tint.js';
+import { HomeApprovals, useCollapseGuard } from './home-approvals.js';
 import { RenameBanner } from './rename-banner.js';
 import { ContactDetailsBanner } from './contact-details-banner.js';
 import { createSendFolderApi, type SendFolderApi } from './send-folder-banner.js';
@@ -220,35 +223,20 @@ function useLiveAgents(): {
   return { agents: snap.agents, rows: snap.list?.agents ?? [] };
 }
 
-/** The skeleton in the shape of Home (U0): the card, Invite, the People label and three rows. */
-function HomeSkeleton({ pro }: { readonly pro: boolean }): ReactElement {
+/** The skeleton in the shape of Home (U0): the People label and three rows. */
+function HomeSkeleton(): ReactElement {
   return (
     <div className="hm-skeleton hm-c">
-      <SkeletonLine width={100} size="control" />
-      {pro ? null : <SkeletonLine width={100} size="control" className="hm-skel-invite" />}
       <SkeletonLine width="label" size="caption" />
-      {pro ? <SkeletonTable rows={3} columns={6} /> : <SkeletonList rows={3} />}
+      <SkeletonList rows={3} />
     </div>
   );
 }
 
-function Avatar({
-  name,
-  small,
-}: {
-  readonly name: string;
-  readonly small?: boolean;
-}): ReactElement {
+function Avatar({ name }: { readonly name: string }): ReactElement {
   const letter = initials(name);
-  // A tint picked from the name, so a person keeps their colour (no image, no key).
-  let tint = 0;
-  for (const ch of name) tint = (tint * 31 + (ch.codePointAt(0) ?? 0)) % 2;
   return (
-    <span
-      className={small ? 'al-avatar' : 'al-avatar hm-avatar'}
-      data-tint={String(tint)}
-      aria-hidden="true"
-    >
+    <span className="al-avatar hm-avatar" data-tint={tintOf(name)} aria-hidden="true">
       {letter}
     </span>
   );
@@ -350,6 +338,11 @@ function PersonOpen({
   const removed = contact?.status === 'revoked';
   // RET-4: the messages chosen in Select mode, shown in the delete sheet.
   const [chosen, setChosen] = useState<readonly string[] | undefined>(undefined);
+  // BETA-060-DESIGN: both start from the ⋯ menu, so the conversation shows no stray controls.
+  const [selecting, setSelecting] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const hasMessages =
+    thread.state === 'ready' && thread.inbox.items.length + thread.sent.items.length > 0;
   // ATT-APP-ATTACH: only for a connected, active contact (the server checks again).
   const attach = useMemo(
     () =>
@@ -370,7 +363,6 @@ function PersonOpen({
       contact !== undefined && contact.status === 'active' && contact.pairing === 'complete'
         ? {
             contactId: person.contactId,
-            ours: app === undefined || app === '' ? S.yourAgent : fmt(S.yourAi, { name: app }),
             api: clients.agree,
             owner: clients.owner,
             sheet: {
@@ -384,7 +376,6 @@ function PersonOpen({
     [
       contact,
       person.contactId,
-      app,
       clients.agree,
       clients.owner,
       props.payConfirm,
@@ -469,9 +460,7 @@ function PersonOpen({
           }
         >
           {fmt(S.connectionRemoved, { name: person.name })}.{' '}
-          <a href={checkHref(person.contactId)} className="hm-gone-link">
-            {S.details}
-          </a>
+          <Link href={checkHref(person.contactId)}>{S.details}</Link>
         </Banner>
       ) : null}
       <div className="hm-open-head hm-f">
@@ -485,6 +474,8 @@ function PersonOpen({
           onChanged={(what) => onChanged(what)}
           idName={idName}
           onDeleted={refresh}
+          {...(hasMessages && contact !== undefined ? { onSelect: () => setSelecting(true) } : {})}
+          {...(agree === undefined ? {} : { onAsk: () => setAsking(true) })}
         />
       </div>
       {chosen === undefined || contact === undefined ? null : (
@@ -498,21 +489,21 @@ function PersonOpen({
         />
       )}
       {pro && contact !== undefined ? (
-        <dl className="hm-facts al-reveal">
+        <dl className="hm-facts al-text-caption al-reveal">
           {contact.fingerprint === undefined ? null : (
             <div>
-              <dt className="hm-kicker al-text-label">{S.fingerprint}</dt>
+              <dt>{S.fingerprint}</dt>
               <dd className="al-text-code">{contact.fingerprint}</dd>
             </div>
           )}
           <div>
-            <dt className="hm-kicker al-text-label">{S.identity}</dt>
+            <dt>{S.identity}</dt>
             <dd className={contact.label === 'safety-code-checked' ? 'is-checked' : undefined}>
               {contact.label === 'safety-code-checked' ? S.identityChecked : S.identityNotChecked}
             </dd>
           </div>
           <div>
-            <dt className="hm-kicker al-text-label">{S.paired}</dt>
+            <dt>{S.paired}</dt>
             <dd>
               {new Date(contact.since * 1000).toLocaleDateString(undefined, {
                 day: 'numeric',
@@ -522,7 +513,7 @@ function PersonOpen({
             </dd>
           </div>
           <div>
-            <dt className="hm-kicker al-text-label">{S.handledBy}</dt>
+            <dt>{S.handledBy}</dt>
             <dd>{agent}</dd>
           </div>
         </dl>
@@ -560,6 +551,10 @@ function PersonOpen({
         removed={removed}
         files={fileContext}
         onDelete={contact === undefined ? undefined : (ids) => setChosen(ids)}
+        selecting={selecting}
+        onSelecting={setSelecting}
+        asking={asking}
+        onAsking={setAsking}
         attach={attach}
         agree={agree}
         addProof={addProof}
@@ -648,8 +643,9 @@ function PendingInviteRow({
           {left === 1 ? S.linkWorksOneDay : fmt(S.linkWorksDays, { count: left })}
         </span>
         {pro ? (
-          <span className="al-text-code hm-cell-time">
-            {invite.inviteId} · {S.approvalExpires} {exactTime(Math.floor(invite.expiresAt / 1000))}
+          <span className="hm-cell-time al-text-caption">
+            <span className="al-text-code">{invite.inviteId}</span> · {S.approvalExpires}{' '}
+            {exactTime(Math.floor(invite.expiresAt / 1000))}
             {agent === '' ? '' : ` · ${agent}`}
           </span>
         ) : null}
@@ -662,6 +658,7 @@ function PendingInviteRow({
       <Button
         size="sm"
         variant="ghost"
+        className="hm-danger"
         disabled={busy}
         onClick={() => {
           setBusy(true);
@@ -739,46 +736,22 @@ function ConnectingRowView({
   );
 }
 
-/** Under the hood the opened part is one row of the table, its one cell spanning the columns. */
-function OpenRow({
-  pro,
-  children,
-}: {
-  readonly pro: boolean;
-  readonly children: ReactNode;
-}): ReactElement {
-  if (!pro) return <>{children}</>;
-  return (
-    <div role="row" className="hm-open-row">
-      <div role="cell" aria-colspan={7}>
-        {children}
-      </div>
-    </div>
-  );
-}
-
-/** The pro table's last message: your AI's words as text, theirs in the untrusted container. */
+/** The last message, Under the hood: your AI's words as text, theirs in the untrusted container. */
 function LastText({
   person,
   summary,
 }: {
   readonly person: Person;
   readonly summary: PersonSummary | undefined;
-}): ReactElement {
+}): ReactElement | null {
   const last = summary?.last;
-  if (last === undefined) return <span className="hm-cell-muted">{S.noMessagesYet}</span>;
-  const text = last.item.text === '' ? filesText(last.item.files.length) : last.item.text;
-  return (
-    <span className="hm-cell-last hm-c">
-      {last.out || last.item.text === '' ? (
-        <span className="hm-ellipsis">{text}</span>
-      ) : (
-        <UntrustedContent from={person.name} className="hm-untrusted-line">
-          {text}
-        </UntrustedContent>
-      )}
-      <span className="al-text-code hm-cell-time">{exactTime(last.item.at)}</span>
-    </span>
+  if (last === undefined || last.item.text === '') return null;
+  return last.out ? (
+    <p className="hm-more-last hm-ellipsis al-text-body-sm">{last.item.text}</p>
+  ) : (
+    <UntrustedContent from={person.name} className="hm-untrusted-line">
+      {last.item.text}
+    </UntrustedContent>
   );
 }
 
@@ -821,6 +794,7 @@ export function HomeScreen(props: HomeScreenProps): ReactElement {
   summariesRef.current = summaries;
   const canPasskey = props.canPasskey ?? browserPasskeys();
 
+  const collapseGuard = useCollapseGuard();
   const loadApprovals = useCallback(async (): Promise<void> => {
     const [list, passkey] = await Promise.all([
       clients.approvals.list(),
@@ -857,7 +831,7 @@ export function HomeScreen(props: HomeScreenProps): ReactElement {
     const known = summariesRef.current;
     const stale = result.data.people.slice(0, MAX_SUMMARIES).filter((p) => {
       const s = known.get(p.contactId);
-      return s === undefined || s.lastAt !== p.lastAt || s.pending;
+      return s === undefined || s.lastAt !== p.lastAt || s.pending || s.asksWaiting > 0;
     });
     if (stale.length === 0) return;
     const fresh = await Promise.all(
@@ -1125,9 +1099,7 @@ export function HomeScreen(props: HomeScreenProps): ReactElement {
         onClick={() => setFilter('all')}
       >
         {S.allAgents}
-        {allCount === undefined ? null : (
-          <span className="hm-id-count al-text-code">{allCount}</span>
-        )}
+        {allCount === undefined ? null : <span className="hm-id-count">{allCount}</span>}
       </button>
       {agents.map((a) => (
         <button
@@ -1140,9 +1112,7 @@ export function HomeScreen(props: HomeScreenProps): ReactElement {
         >
           <AgentIcon label={a.label} seed={a.name} />
           <span>{idWithApp(a.label, a.apps[0]?.app)}</span>
-          {countOf(a) === undefined ? null : (
-            <span className="hm-id-count al-text-code">{countOf(a)}</span>
-          )}
+          {countOf(a) === undefined ? null : <span className="hm-id-count">{countOf(a)}</span>}
         </button>
       ))}
     </div>
@@ -1161,7 +1131,8 @@ export function HomeScreen(props: HomeScreenProps): ReactElement {
       archive === undefined ? null : (
         <ArchiveButton name={person.name} archived={archive.is} onToggle={archive.toggle} />
       );
-    const simpleRow = (
+    // BETA-060-DESIGN: one row in both layers; Under the hood adds the lines below it.
+    const row = (
       <button
         type="button"
         className="hm-row"
@@ -1185,6 +1156,13 @@ export function HomeScreen(props: HomeScreenProps): ReactElement {
             {sameNameNote(person)}
           </span>
         </span>
+        {!gone && (summary?.asksWaiting ?? 0) > 0 ? (
+          <StatusChip tone="neutral" icon="approval" className="hm-row-ask">
+            {summary?.asksWaiting === 1
+              ? S.asksYou
+              : fmt(S.asksYouMany, { count: String(summary?.asksWaiting ?? 0) })}
+          </StatusChip>
+        ) : null}
         {problem ? (
           <span className="hm-problem hm-f">
             <Icon name="triangle-alert" size={14} />
@@ -1198,94 +1176,70 @@ export function HomeScreen(props: HomeScreenProps): ReactElement {
       <div
         key={person.contactId}
         className="hm-person"
-        role={pro ? 'rowgroup' : undefined}
         data-person={person.contactId}
         data-open={isOpen ? 'true' : undefined}
         data-removed={gone ? 'true' : undefined}
       >
-        {pro ? (
-          <div className="hm-prow hm-row" role="row">
-            <span role="cell" className="hm-cellbox hm-f">
-              <button
-                type="button"
-                className="hm-row-toggle hm-f"
-                aria-expanded={isOpen}
-                onClick={(e) => toggle(person.contactId, e.currentTarget.closest('.hm-person'))}
-              >
-                <Avatar name={person.name} small />
-                <PersonName name={person.name} />
-              </button>
-            </span>
-            <span role="cell" className="hm-opt hm-cell hm-f">
-              {many && current !== undefined ? (
-                <AgentIcon label={current.label} seed={current.name} />
-              ) : null}
-              <span className="hm-ellipsis">{agentLabel}</span>
-            </span>
-            <span role="cell" className="hm-cellbox hm-f">
-              {gone ? (
-                <span className="hm-sub al-text-body-sm">
-                  {fmt(S.connectionRemoved, { name: person.name })}
-                </span>
-              ) : (
-                <LastText person={person} summary={summary} />
-              )}
-            </span>
-            <span
-              role="cell"
-              className="hm-opt hm-cell hm-f"
-              data-delivery={summary?.delivery ?? 'none'}
-            >
-              {delivery}
-            </span>
-            <span role="cell" className="hm-opt al-text-code">
-              {summary === undefined ? '' : String(summary.proofs)}
-            </span>
-            <span role="cell" className="hm-opt al-text-code">
-              {summary === undefined ? '' : String(summary.files)}
-            </span>
-            <span role="cell" className="hm-cellbox hm-f">
-              {archiveButton}
-              <Icon
-                name="chevron-right"
-                size={16}
-                className={isOpen ? 'hm-chev is-open' : 'hm-chev'}
-              />
-            </span>
-          </div>
-        ) : archiveButton === null ? (
-          simpleRow
+        {archiveButton === null ? (
+          row
         ) : (
           <div className="hm-gone-row">
-            {simpleRow}
+            {row}
             {archiveButton}
           </div>
         )}
+        {pro && !gone && !isOpen && summary !== undefined ? (
+          <div className="hm-more al-reveal" data-person-more="">
+            <LastText person={person} summary={summary} />
+            <dl className="hm-facts al-text-caption">
+              {summary.last === undefined ? null : (
+                <div>
+                  <dt className="al-visually-hidden">{S.lastMessageAt}</dt>
+                  <dd>{exactTime(summary.last.item.at)}</dd>
+                </div>
+              )}
+              {delivery === '' ? null : (
+                <div data-delivery={summary.delivery}>
+                  <dt>{S.colDelivery}</dt>
+                  <dd>{delivery}</dd>
+                </div>
+              )}
+              <div>
+                <dt>{S.colProofs}</dt>
+                <dd>{summary.proofs}</dd>
+              </div>
+              {agentLabel === '' ? null : (
+                <div>
+                  <dt>{S.colHandledBy}</dt>
+                  <dd>{agentLabel}</dd>
+                </div>
+              )}
+            </dl>
+          </div>
+        ) : null}
         {isOpen && data !== undefined ? (
-          <OpenRow pro={pro}>
-            <PersonOpen
-              person={person}
-              contact={data.contacts.get(person.contactId)}
-              data={data}
-              clients={clients}
-              agent={agentLabel}
-              app={appName}
-              idSeed={many ? current?.name : undefined}
-              pro={pro}
-              tick={tick}
-              passkey={passkey}
-              refresh={refresh}
-              props={props}
-              {...(props.folderNote === undefined ? {} : { folderNote: props.folderNote })}
-              archived={archive}
-              idName={current?.name}
-              onChanged={(what) => {
-                if (what === 'remove') setOpen(undefined);
-                if (what === 'remove') notify({ text: fmt(S.removed, { name: person.name }) });
-                refresh();
-              }}
-            />
-          </OpenRow>
+          <PersonOpen
+            person={person}
+            contact={data.contacts.get(person.contactId)}
+            data={data}
+            clients={clients}
+            agent={agentLabel}
+            app={appName}
+            idSeed={many ? current?.name : undefined}
+            pro={pro}
+            tick={tick}
+            passkey={passkey}
+            refresh={refresh}
+            props={props}
+            {...(props.folderNote === undefined ? {} : { folderNote: props.folderNote })}
+            archived={archive}
+            idName={current?.name}
+            onChanged={(what) => {
+              if (what === 'remove') setOpen(undefined);
+              if (what === 'remove') notify({ text: fmt(S.removed, { name: person.name }) });
+              refresh();
+            }}
+          />
         ) : null}
       </div>
     );
@@ -1297,7 +1251,7 @@ export function HomeScreen(props: HomeScreenProps): ReactElement {
         {S.people}
       </h2>
       {pro ? (
-        <div className="hm-tools hm-f al-reveal">
+        <div className="hm-tools al-reveal">
           <label className="al-visually-hidden" htmlFor="hm-search">
             {S.searchPeople}
           </label>
@@ -1315,19 +1269,22 @@ export function HomeScreen(props: HomeScreenProps): ReactElement {
               onChange={(e) => setQuery(e.target.value)}
             />
           </span>
-          <a className="al-btn al-btn-primary al-btn-sm hm-invite-sm al-press" href={INVITE_HREF}>
-            <Icon name="user-plus" size={16} />
-            <span>{S.inviteSomeone}</span>
-          </a>
-          <PasteEntryLink className="inv-link-button" />
         </div>
       ) : null}
     </div>
   );
 
   return (
-    <div className="hm-page hm-c" data-layer={pro ? 'pro' : 'simple'}>
-      <h1 className="al-visually-hidden">{S.title}</h1>
+    <div
+      className="hm-page hm-c"
+      data-layer={pro ? 'pro' : 'simple'}
+      onClickCapture={collapseGuard.onClickCapture}
+    >
+      {/* BETA-060-DESIGN: the page header with the one invite pair, the same in both layers. */}
+      <PageHeader
+        title={S.title}
+        {...(props.noId === undefined ? { actions: <InviteActions /> } : {})}
+      />
       {/* WIN-BROKEN-ID: also with no ID open (the only ID here can't be opened). */}
       {broken.map((row) => (
         <BrokenIdNotice
@@ -1357,7 +1314,7 @@ export function HomeScreen(props: HomeScreenProps): ReactElement {
       {props.noId !== undefined ? null : (
         <SkeletonGate
           loading={view.state === 'loading' || props.holding === true}
-          skeleton={<HomeSkeleton pro={pro} />}
+          skeleton={<HomeSkeleton />}
           label={S.loading}
         >
           <div className="hm-stack hm-c">
@@ -1396,18 +1353,8 @@ export function HomeScreen(props: HomeScreenProps): ReactElement {
               askerSeed={many ? current?.name : undefined}
               askerLabel={many ? agentLabel : undefined}
               onChanged={() => void loadApprovals()}
+              onCollapse={collapseGuard.arm}
             />
-            {pro ? null : (
-              <a
-                className="al-btn al-btn-primary al-btn-lg al-btn-block hm-invite al-press"
-                href={INVITE_HREF}
-              >
-                <Icon name="user-plus" size={22} />
-                <span>{S.inviteSomeone}</span>
-              </a>
-            )}
-            {/* W5-PASTE-ENTRY: the other way in, right next to Invite someone. */}
-            {pro ? null : <PasteEntryLink className="inv-link-button" />}
             <section aria-labelledby="hm-people-h" className="hm-people hm-c">
               {peopleHead}
               {missing ? (
@@ -1459,39 +1406,7 @@ export function HomeScreen(props: HomeScreenProps): ReactElement {
                 />
               ) : (
                 <div className="hm-list">
-                  {/* Under the hood, People is a table to assistive technology (rows and cells). */}
-                  <div
-                    role={pro ? 'table' : undefined}
-                    aria-label={pro ? S.people : undefined}
-                    className="hm-table"
-                  >
-                    {pro ? (
-                      <div
-                        className="hm-prow hm-prow-head al-text-label"
-                        data-people-head=""
-                        role="row"
-                      >
-                        <span role="columnheader">{S.colPerson}</span>
-                        <span role="columnheader" className="hm-opt">
-                          {S.colHandledBy}
-                        </span>
-                        <span role="columnheader">{S.colLastMessage}</span>
-                        <span role="columnheader" className="hm-opt">
-                          {S.colDelivery}
-                        </span>
-                        <span role="columnheader" className="hm-opt">
-                          {S.colProofs}
-                        </span>
-                        <span role="columnheader" className="hm-opt">
-                          {S.colFiles}
-                        </span>
-                        <span role="columnheader">
-                          <span className="al-visually-hidden">{S.colOpen}</span>
-                        </span>
-                      </div>
-                    ) : null}
-                    {people.map(personRow)}
-                  </div>
+                  {people.map(personRow)}
                   {data !== undefined &&
                   people.length === 0 &&
                   archivedPeople.length === 0 &&
@@ -1523,15 +1438,7 @@ export function HomeScreen(props: HomeScreenProps): ReactElement {
                     {fmt(S.archivedCount, { count: archivedPeople.length })}
                   </summary>
                   <p className="al-text-body-sm al-muted">{S.archivedHint}</p>
-                  <div className="hm-list">
-                    <div
-                      role={pro ? 'table' : undefined}
-                      aria-label={pro ? S.archived : undefined}
-                      className="hm-table"
-                    >
-                      {archivedPeople.map(personRow)}
-                    </div>
-                  </div>
+                  <div className="hm-list">{archivedPeople.map(personRow)}</div>
                 </details>
               )}
             </section>

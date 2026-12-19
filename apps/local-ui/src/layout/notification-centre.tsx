@@ -246,7 +246,7 @@ function Group({
   const id = `al-nc-${label.replace(/\W+/g, '-').toLowerCase()}`;
   if (items.length === 0) return null;
   return (
-    <div role="group" aria-labelledby={id} className="al-nc-group">
+    <div role="group" aria-labelledby={id}>
       <div id={id} className="al-menu-head">
         {label}
       </div>
@@ -325,7 +325,7 @@ export function NotificationPanel(props: NotificationPanelProps): ReactElement {
           <ShellIcon name="settings" size={16} />
         </button>
       </div>
-      <div className="al-nc-list">
+      <div>
         {empty ? <p className="al-nc-empty al-text-body-sm">{S.empty}</p> : null}
         <Group label={S.needsYou} items={g.needsYou} names={names} now={now} onOpen={onOpen} />
         <Group label={S.fresh} items={g.fresh} names={names} now={now} onOpen={onOpen} />

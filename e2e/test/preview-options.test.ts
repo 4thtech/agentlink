@@ -38,6 +38,8 @@ describe('parsePreviewArgs', () => {
       names: ['Ana', 'Bo'],
     });
     expect(parsePreviewArgs(['--proofs=testnet']).proofs).toBe('testnet');
+    expect(parsePreviewArgs(['--proofs', 'pretend']).proofs).toBe('pretend');
+    expect(() => parsePreviewArgs(['--proofs', 'pretend', '--chiado'])).toThrow(/needs --proofs/);
   });
 
   it.each(['mainnet', 'main', 'base', 'live', '', 'TESTNET', 'testnet,mainnet'])(

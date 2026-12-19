@@ -17,6 +17,12 @@ const NEVER_SAY =
   /\b(wallet|ledger|epoch|private key|seed phrase|transactions?|gas|blockchain|chains?|tokens?|polic(y|ies)|signature|contract)\b/i;
 
 let host: HTMLElement;
+/** The card whose heading reads `title` (the shared Card names its section by its heading). */
+const sectionTitled = (title: string): HTMLElement | undefined =>
+  [...host.querySelectorAll<HTMLElement>('section')].find(
+    (s) => s.querySelector('h2')?.textContent === title,
+  );
+
 let root: Root;
 beforeEach(() => {
   host = document.createElement('div');
@@ -162,7 +168,7 @@ describe('BUDGET-RECOVER: Rules offers "Save again" when the spending record nee
     const review = srv.calls.find((c) => c.url.startsWith('/api/ui/rules/review'));
     // The same value restated: the server builds the whole document at a newer version.
     expect(editOf(review)).toEqual({ base: 2, patch: { files: { maxSendSizeMB: 100 } } });
-    expect(host.querySelector('section[aria-labelledby="rules-confirm"]')).not.toBeNull();
+    expect(sectionTitled(S.confirmTitle)).not.toBeNull();
     await type(inputLabelled(S.codeLabel), 'ABCD-EFGH');
     await click(buttonByText(S.saveCode));
     expect(srv.calls.filter((c) => c.method === 'POST')).toHaveLength(1);

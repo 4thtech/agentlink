@@ -64,12 +64,13 @@ describe('readConfig', () => {
 
   it('uses the spec invite limits and the invite host as the invite origin (W4-SHORT-INVITE)', () => {
     const config = readConfig({ DROP_URL_KEY: KEY });
+    expect(DEFAULTS.ipNewKeysPerDay).toBe(40);
     expect(DEFAULTS.inviteMaxSize).toBe(17_441);
-    expect(DEFAULTS.inviteDownloadLimit).toBe(8);
+    expect(DEFAULTS.inviteDownloadLimit).toBe(20);
     expect(DEFAULTS.inviteKeyUploadsPerHour).toBe(20);
     expect(DEFAULTS.inviteKeyUploadsPerDay).toBe(100);
     expect(DEFAULTS.inviteKeyLive).toBe(50);
-    expect(DEFAULTS.inviteIpFetchesPerHour).toBe(30);
+    expect(DEFAULTS.inviteIpFetchesPerHour).toBe(300);
     expect(DEFAULTS.inviteFetchesPerHour).toBe(20_000);
     expect(config?.inviteOrigins).toEqual(['https://agentlink.4thtech.io']);
     // The size cap and the download limit are not configurable.
@@ -79,7 +80,7 @@ describe('readConfig', () => {
       DROP_INVITE_DOWNLOAD_LIMIT: '99',
     });
     expect(fixed?.limits.inviteMaxSize).toBe(17_441);
-    expect(fixed?.limits.inviteDownloadLimit).toBe(8);
+    expect(fixed?.limits.inviteDownloadLimit).toBe(20);
     const overridden = readConfig({
       DROP_URL_KEY: KEY,
       DROP_INVITE_FETCHES_PER_HOUR: '40',

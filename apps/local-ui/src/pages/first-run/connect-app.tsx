@@ -199,7 +199,7 @@ export function ConnectApp({
 
   if (view.k === 'done') {
     return (
-      <section className="fr-card" aria-labelledby="fr-connect-h">
+      <section className="fr-connect" aria-labelledby="fr-connect-h">
         {heading(T.restart(appName))}
         <Banner tone="success">
           <span role="status">{T.connected(appName)}</span>
@@ -217,7 +217,7 @@ export function ConnectApp({
   if (view.k === 'status') {
     const status = view.status;
     return (
-      <section className="fr-card" aria-labelledby="fr-connect-h">
+      <section className="fr-connect" aria-labelledby="fr-connect-h">
         {heading(T.title(appName))}
         {named}
         {status === 'quit_first' ? (
@@ -266,7 +266,7 @@ export function ConnectApp({
   const useCode = info === undefined || (info !== 'unknown' && codeChosen);
   const failed = view.k === 'failed';
   return (
-    <section className="fr-card" aria-labelledby="fr-connect-h">
+    <section className="fr-connect" aria-labelledby="fr-connect-h">
       {heading(T.title(change.name))}
       {named}
       <p className="al-text-body">{T.intro(change.name)}</p>

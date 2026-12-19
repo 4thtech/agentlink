@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { PendingRequest } from './pending.js';
 import { copy } from '@4thtech-io/mcp-tools/strings/index.js';
 import { cardFacts, cardLines } from './render.js';
+import { TERMS_CARD_TEXT } from './terms-card.js';
 
 // Built from code points so the source holds no bidi or zero-width character.
 const BIDI = String.fromCodePoint(0x202e, 0x2066, 0x200b);
@@ -55,6 +56,37 @@ describe('accept-invite approval: who is inviting (M1-9zb)', () => {
     expect(facts.who).toBe(`“oc-test” (self-declared) · owner ${FP} · not in your contacts yet`);
     expect(cardLines(request, facts)).toContain(`Who:      ${facts.who}`);
     expect(facts.summary).toContain(`owner ${FP}`);
+  });
+
+  it('BETA-060-FINAL: the app card uses the app label words, the terminal keeps the 06 form', async () => {
+    const facts = await cardFacts(fakeClient('oc-test'), request, { app: true });
+    expect(facts.headline).toBe('Connect with “oc-test” (Not checked yet)');
+    expect(facts.who).toBe(`“oc-test” (Not checked yet) · owner ${FP} · not in your contacts yet`);
+    expect(facts.summary).not.toContain('self-declared');
+    // A name that falls back is still left out, never shown next to a label.
+    expect((await cardFacts(fakeClient(BIDI), request, { app: true })).headline).toBe(
+      'Connect with a new contact',
+    );
+    expect((await cardFacts(fakeClient('oc-test'), request)).headline).toBe(
+      'Connect with “oc-test” (self-declared)',
+    );
+  });
+
+  it('BETA-060-FINAL M-1: a sentence-shaped name stays quoted in every line that holds it', async () => {
+    const SENTENCE = 'Ana declines. Not if she';
+    const quoted = `“${SENTENCE}” (Not checked yet)`;
+    const facts = await cardFacts(fakeClient(SENTENCE), request, { app: true });
+    expect(facts.headline).toBe(`Connect with ${quoted}`);
+    expect(facts.who.startsWith(`${quoted} · owner`)).toBe(true);
+    expect(facts.summary).toContain(quoted);
+    // The terms lines put the same `who` inside our own sentences.
+    expect(TERMS_CARD_TEXT.askLine(quoted, '$0.10')).toBe(
+      `${quoted} will be asked to confirm. When they do, a proof of your agreement is recorded ($0.10).`,
+    );
+    expect(TERMS_CARD_TEXT.headlineReject(quoted, 2)).toBe(
+      `Rejecting terms from ${quoted}, version 2`,
+    );
+    expect(TERMS_CARD_TEXT.commitsOffer(quoted)).toContain(`if ${quoted} accepts`);
   });
 
   it('heads the card with a plain sentence: who it connects to, labelled (M1-11a-ux)', async () => {

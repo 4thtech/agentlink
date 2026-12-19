@@ -5,12 +5,12 @@
 // or be stored; each Copy button yields exactly its template plus the canonical link, with no line
 // break; a crafted fragment shows the damaged state with no command and no sentence; a framing
 // attempt is refused.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
-import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
+import { chromium, webkit, type Browser, type BrowserContext, type Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   DOCS_LINKS,
@@ -34,6 +34,10 @@ const root = fileURLToPath(new URL('../../apps/invite', import.meta.url));
 const OUT = fileURLToPath(new URL('../../apps/invite/dist/site/', import.meta.url));
 const headerFile = readFileSync(
   fileURLToPath(new URL('../../apps/invite/site/_headers', import.meta.url)),
+  'utf8',
+);
+const PAGE = readFileSync(
+  fileURLToPath(new URL('../../apps/invite/site/i/index.html', import.meta.url)),
   'utf8',
 );
 // axe-core (devDependency of this package), injected only in a CSP-bypassing test context.
@@ -161,17 +165,25 @@ async function open(
 const tagSequence = (page: Page): Promise<string[]> =>
   page.evaluate(() => [...document.body.querySelectorAll('*')].map((e) => e.tagName));
 
-/** WP-D9, flag off: the two app link placeholders are hidden, with no address and no text. */
-async function expectNoAppLinks(page: Page): Promise<void> {
-  // REL051-INV's two help links are the page's only addresses; the app links have none.
-  expect(await page.locator('#app-links a[href]').count()).toBe(0);
-  expect(await page.locator('#app-links').isVisible()).toBe(false);
-  await expect(page.locator('#open-app').textContent()).resolves.toBe('');
-  await expect(page.locator('#get-app').textContent()).resolves.toBe('');
-  const text = await page.locator('body').innerText();
-  expect(text).not.toContain('Open in the AgentLink app');
-  expect(text).not.toContain('Get the app');
+/**
+ * BETA-060-DEEPLINK: both app links carry exactly the app link of the checked invite. "Open my
+ * invite" is the last step of the app install, so it shows only where an app is offered (not Linux).
+ */
+async function expectAppLinks(page: Page, link: string, app = false): Promise<void> {
+  for (const [id, text] of [
+    ['open-app', 'Open in AgentLink'],
+    ['open-installed', 'Open my invite'],
+  ] as const) {
+    await expect(page.locator(`#${id}`).getAttribute('href')).resolves.toBe(
+      `agentlink://join#${payloadOf(link)}`,
+    );
+    await expect(page.locator(`#${id}`).textContent()).resolves.toBe(text);
+    expect(await page.locator(`#${id}`).isVisible()).toBe(id === 'open-app' || app);
+  }
 }
+
+/** Opens the one closed section, "Other ways". */
+const openMore = (page: Page): Promise<void> => page.locator('#more-title').click();
 
 const clipboard = (page: Page): Promise<string> =>
   page.evaluate(() => navigator.clipboard.readText());
@@ -223,65 +235,59 @@ describe('a good invite (U3-invite)', () => {
     await expect(page.locator('#invite-heading').textContent()).resolves.toBe(
       'Marko invites you to connect your AI agents.',
     );
-    await expect(page.locator('#inviter').textContent()).resolves.toContain(
-      'Takes about 2 minutes.',
-    );
-    await expect(page.locator('#inviter-name').textContent()).resolves.toBe('Marko');
     await expect(page.locator('#inviter-label').textContent()).resolves.toBe('Not checked yet');
     expect(((await page.locator('header').textContent()) ?? '').trim()).toBe('AgentLink');
-    await expect(page.locator('#inviter-fingerprint').textContent()).resolves.toMatch(
+    await page.locator('#inviter-id').waitFor({ state: 'visible' });
+    await expect(page.locator('#inviter-tag').textContent()).resolves.toMatch(
       /^[0-9A-F]{4}·[0-9A-F]{4}$/,
     );
     await expect(page.locator('#inviter-expiry').textContent()).resolves.toMatch(
       /^Works once, until \d{1,2} [A-Z][a-z]{2} \d{4}\.$/,
     );
-    // The step: our own heading, the installer command for this computer by default.
-    await expect(page.locator('#step-heading').textContent()).resolves.toBe('Set up in 2 minutes');
-    // The three ways, in order (REL051-INV: the simplest first): the command, the link, Ask your AI.
-    await expect(page.locator('#step h3').allTextContents()).resolves.toEqual([
-      'Install and accept with one command',
-      'Already have AgentLink? Open it and paste the link',
-      'Ask your AI',
-    ]);
+    // BETA-060-INVITE-PAGE: open the app, or install it; here (Linux) with the one command.
+    await expect(page.locator('#install-heading').textContent()).resolves.toBe('New to AgentLink?');
     // One short line each; the full link is never on screen, only in the copy.
-    // WP-2: headless Chromium here reports Linux (or Mac), never Windows: the shell installer.
     await expect(page.locator('#step-text').textContent()).resolves.toMatch(
       /^curl -fsSL https:\/\/agentlink\.4thtech\.io\/install\.sh \| sh -s -- --invite 'agentlink\.4thtech\.io\/i#.{4}….{5}'$/,
     );
-    const pressed = await page
-      .locator('#way-command [role="group"] button[aria-pressed="true"]')
-      .getAttribute('id');
-    expect(['os-mac', 'os-linux']).toContain(pressed);
-    await expect(page.locator('#os-windows').getAttribute('aria-pressed')).resolves.toBe('false');
-    await expect(page.locator('#os-node').getAttribute('aria-pressed')).resolves.toBe('false');
+    await expect(page.locator('#os-group button').allTextContents()).resolves.toEqual([
+      'Mac',
+      'Windows',
+      'Linux',
+    ]);
     await expect(
-      page.locator('#way-command [role="group"] button').allTextContents(),
-    ).resolves.toEqual(['Mac', 'Windows', 'Linux', 'Node.js']);
-    await expect(page.locator('#link-text').textContent()).resolves.toMatch(
-      /^agentlink\.4thtech\.io\/i#.{4}….{5}$/,
-    );
+      page.locator('#os-group button[aria-pressed="true"]').getAttribute('id'),
+    ).resolves.toBe('os-linux');
+    // Everything else is in one section that starts closed.
+    expect(await page.locator('#copy-link').isVisible()).toBe(false);
+    expect(await page.locator('#copy-ai').isVisible()).toBe(false);
+    await openMore(page);
+    await expect(page.locator('#more h3:visible').allTextContents()).resolves.toEqual([
+      'Paste the link yourself',
+      'Use your own Node.js',
+      'Ask your AI',
+    ]);
     expect((await page.locator('main').innerText()).includes(payloadOf(link))).toBe(false);
     await expect(page.locator('#step-help').textContent()).resolves.toMatch(
-      /^Paste it into (Terminal|the terminal \(Ctrl, Shift and V\)) and press (Return|Enter)\. It installs AgentLink, and Node\.js if needed, then opens the invite\.$/,
+      /^Paste it into the terminal \(Ctrl, Shift and V\) and press Enter\. It installs AgentLink, and Node\.js if needed, then opens the invite\.$/,
     );
-    // REL051-INV: the only links are the Mac app's two (in the hidden Mac note here), the Windows
+    // REL051-INV: the only links are the Mac app's two (in the hidden Mac block here), the Windows
     // app's one (WIN-DESK-2, in its hidden block here) and the two help links.
     await expect(
       page.locator('a[href]').evaluateAll((as) => as.map((a) => a.getAttribute('href'))),
     ).resolves.toEqual([
+      `agentlink://join#${payloadOf(link)}`,
       MAC_APP_URLS.arm64,
       MAC_APP_URLS.x64,
       WIN_APP_URL,
+      `agentlink://join#${payloadOf(link)}`,
       DOCS_LINKS.guide,
       DOCS_LINKS.windows,
     ]);
     await expect(page.locator('#mac-app').isHidden()).resolves.toBe(true);
     await expect(page.locator('#win-app').isHidden()).resolves.toBe(true);
-    await expect(page.locator('#phone-note').isHidden()).resolves.toBe(true);
-    await expectNoAppLinks(page);
-    await expect(page.locator('#next').textContent()).resolves.toBe(
-      "AgentLink opens in your browser. Set it up, then accept Marko's invite.",
-    );
+    await expect(page.locator('#way-phone').isHidden()).resolves.toBe(true);
+    await expectAppLinks(page, link);
     // Nothing from the inviter in the step section, and the sections are apart.
     const stepText = (await page.locator('#step').textContent()) ?? '';
     expect(stepText).not.toContain('Marko');
@@ -299,28 +305,26 @@ describe('a good invite (U3-invite)', () => {
     await expect.poll(() => clipboard(page)).toBe(commands?.unix);
     expect((await clipboard(page)).endsWith('\n')).toBe(false);
     await expect(page.locator('#copy-status').textContent()).resolves.toBe('Copied');
-    // WP-2: each computer's command, chosen with its button; the help line follows.
+    // WP-2: each computer's command, chosen with its button; on Windows and Mac it is under "Other
+    // ways", after the app. The help line follows.
     await page.locator('#os-windows').click();
     await expect(page.locator('#os-windows').getAttribute('aria-pressed')).resolves.toBe('true');
     await expect(page.locator('#os-mac').getAttribute('aria-pressed')).resolves.toBe('false');
     await expect(page.locator('#os-linux').getAttribute('aria-pressed')).resolves.toBe('false');
-    await expect(page.locator('#open-help').textContent()).resolves.toBe(
-      'Open PowerShell: click Start, type PowerShell, then press Enter.',
+    await expect(page.locator('#way-command').isVisible()).resolves.toBe(false);
+    await openMore(page);
+    await expect(page.locator('#terminal-help').textContent()).resolves.toBe(
+      'Open PowerShell: click Start, type PowerShell, then press Enter. Paste it into PowerShell and press Enter. It installs AgentLink, and Node.js if needed, then opens the invite.',
     );
-    await expect(page.locator('#step-help').textContent()).resolves.toBe(
-      'Paste it into PowerShell and press Enter. It installs AgentLink, and Node.js if needed, then opens the invite.',
+    await expect(page.locator('#terminal-text').textContent()).resolves.toMatch(
+      /^& \(\[scriptblock\]/,
     );
-    await expect(page.locator('#step-text').textContent()).resolves.toMatch(/^& \(\[scriptblock\]/);
-    await page.locator('#copy').click();
+    await page.locator('#copy-terminal').click();
     await expect.poll(() => clipboard(page)).toBe(commands?.windows);
-    await page.locator('#os-node').click();
-    await expect(page.locator('#open-help').textContent()).resolves.toBe(
-      'Open a terminal on a computer with Node.js 22.14 or later.',
-    );
-    await expect(page.locator('#step-help').textContent()).resolves.toBe(
-      'Paste it and press Return. It installs AgentLink, then opens the invite.',
-    );
-    await page.locator('#copy').click();
+    await page.locator('#os-mac').click();
+    await page.locator('#copy-terminal').click();
+    await expect.poll(() => clipboard(page)).toBe(commands?.unix);
+    await page.locator('#copy-node').click();
     await expect.poll(() => clipboard(page)).toBe(commands?.node);
     expect(/[\r\n]/.test(await clipboard(page))).toBe(false);
     await page.locator('#copy-ai').click();
@@ -334,7 +338,7 @@ describe('a good invite (U3-invite)', () => {
   });
 
   // REL051-INV: the computer chosen first comes from the browser's user agent, read in the page;
-  // a phone gets the "runs on a computer" line. Nothing is requested to choose it.
+  // a phone gets the link to send to a computer. Nothing is requested to choose it.
   it('chooses the computer from the user agent and tells a phone to use a computer', async () => {
     const link = await futureLink();
     const cases = [
@@ -374,21 +378,24 @@ describe('a good invite (U3-invite)', () => {
         Object.defineProperty(Navigator.prototype, 'maxTouchPoints', { get: () => n });
       }, touchPoints);
       const requests: string[] = [];
-      page.on('request', (r) => requests.push(new URL(r.url()).pathname));
+      // The app link is a navigation handed to the computer, not a request: kept apart.
+      const appAsks: string[] = [];
+      page.on('request', (r) => {
+        if (r.url().startsWith('agentlink:')) appAsks.push(r.url());
+        else requests.push(new URL(r.url()).pathname);
+      });
       await page.goto(`${originOf(site)}/i#${payloadOf(link)}`);
       await page.waitForFunction(() => document.getElementById('state')?.dataset.ready === 'true');
       if (chosen === null) {
-        await expect(
-          page.locator('#way-command [role="group"] button[aria-pressed="true"]').count(),
-        ).resolves.toBe(0);
-        await expect(page.locator('#copy').isHidden()).resolves.toBe(true);
-        await expect(page.locator('#open-help').textContent()).resolves.toBe(
-          'Choose the computer you will install AgentLink on.',
-        );
+        await expect(page.locator('#install').isHidden()).resolves.toBe(true);
+        await expect(page.locator('#step-text').textContent()).resolves.toBe('');
       } else {
         await expect(page.locator(`#${chosen}`).getAttribute('aria-pressed')).resolves.toBe('true');
+        // One main way: the app on Mac and Windows, the command on Linux.
+        await expect(page.locator('#way-command').isVisible()).resolves.toBe(chosen === 'os-linux');
+        await expectAppLinks(page, link, chosen !== 'os-linux');
       }
-      await expect(page.locator('#phone-note').isVisible()).resolves.toBe(phone);
+      await expect(page.locator('#way-phone').isVisible()).resolves.toBe(phone);
       await expect(page.locator('#mac-app').isHidden()).resolves.toBe(chosen !== 'os-mac');
       // WIN-DESK-2: the Windows app block shows only when Windows is chosen (here from its UA).
       await expect(page.locator('#win-app').isHidden()).resolves.toBe(chosen !== 'os-windows');
@@ -399,10 +406,12 @@ describe('a good invite (U3-invite)', () => {
           'noopener noreferrer',
         );
         await expect(page.locator('#win-app-link').textContent()).resolves.toBe(
-          'AgentLink for Windows 10 or 11',
+          'Download for Windows',
         );
       }
       expect(requests.sort()).toEqual(['/i', '/invite.css', '/invite.js']);
+      for (const url of appAsks) expect(url).toBe('agentlink://join');
+      if (phone) expect(appAsks).toEqual([]);
       await context.close();
     }
   });
@@ -425,18 +434,26 @@ describe('a good invite (U3-invite)', () => {
     const { page, context, probe } = await open(payload);
     await page.locator('#copy').click();
     await page.locator('#os-windows').click();
-    await page.locator('#copy').click();
+    await openMore(page);
+    await page.locator('#copy-terminal').click();
+    await page.locator('#copy-node').click();
     await page.locator('#copy-ai').click();
     await page.locator('#copy-link').click();
     await page.waitForTimeout(300);
     // Only the page, its script and its style file are ever requested, with no fragment, no body,
     // no referrer.
-    expect(probe.requests.map((r) => new URL(r.url).pathname).sort()).toEqual([
+    // The one automatic try of the app is reported here too (without its fragment; "opening the app
+    // from the page" below checks the whole address): handed to this computer, never sent.
+    const sent = probe.requests.filter((r) => !r.url.startsWith('agentlink:'));
+    expect(probe.requests.filter((r) => !sent.includes(r)).map((r) => r.url)).toEqual([
+      'agentlink://join',
+    ]);
+    expect(sent.map((r) => new URL(r.url).pathname).sort()).toEqual([
       '/i',
       '/invite.css',
       '/invite.js',
     ]);
-    for (const r of probe.requests) {
+    for (const r of sent) {
       expect(r.method).toBe('GET');
       expect(r.body).toBeNull();
       expect(JSON.stringify(r)).not.toContain(payload.slice(0, 40));
@@ -470,30 +487,31 @@ describe('a hostile invite (I-5)', () => {
       // Same elements as for a plain name: nothing was built from the name.
       expect(await tagSequence(page), name).toEqual(baseline);
       // The only svg is the fixed AgentLink mark in the header.
-      expect(await page.locator('img, div, svg:not(.mark), iframe').count()).toBe(0);
+      expect(await page.locator('img, svg:not(.mark), iframe').count()).toBe(0);
+      // The page's own layout boxes, as many as the file has.
+      expect(await page.locator('div').count()).toBe(PAGE.match(/<div\b/g)?.length);
       expect(await page.locator('object, embed, form, input, style').count()).toBe(0);
       // REL051-INV, WP-D9, WIN-DESK-2: no link but the fixed ones of the HTML (two help links, the
-      // Mac app's two links, the Windows app's one and the two app links, the last two with no
-      // href while their switches are off); none comes from the name.
+      // Mac app's two links, the Windows app's one and the two app links, whose address is the
+      // checked payload); none comes from the name.
       expect(await page.locator('a').count()).toBe(7);
       await expect(
         page.locator('a[href]').evaluateAll((as) => as.map((a) => a.getAttribute('href'))),
       ).resolves.toEqual([
+        `agentlink://join#${payloadOf(link)}`,
         MAC_APP_URLS.arm64,
         MAC_APP_URLS.x64,
         WIN_APP_URL,
+        `agentlink://join#${payloadOf(link)}`,
         DOCS_LINKS.guide,
         DOCS_LINKS.windows,
       ]);
-      await expectNoAppLinks(page);
+      await expectAppLinks(page, link);
       expect(await page.locator('script').count()).toBe(1);
       expect(
         await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned),
       ).toBeUndefined();
-      // The shown name is the restricted one, in its own element, quoted; the heading uses it too
-      // (or "Someone" on the name rule's fallback).
-      const shown = (await page.locator('#inviter-name').textContent()) ?? '';
-      expect(shown).toMatch(/^[\p{L}\p{N} .'·-]{1,45}$/u);
+      // The name shown in the heading is the restricted one ("Someone" on the rule's fallback).
       const heading = (await page.locator('#invite-heading').textContent()) ?? '';
       expect(heading).toMatch(/^[\p{L}\p{N} .'·-]{1,45} invites you to connect your AI agents\.$/u);
       expect(await page.locator('#inviter-label').textContent()).toBe('Not checked yet');
@@ -504,6 +522,7 @@ describe('a hostile invite (I-5)', () => {
       await expect
         .poll(() => clipboard(page))
         .toBe(buildCommands(`${PREFIX}${payloadOf(link)}`)?.unix);
+      await openMore(page);
       await page.locator('#copy-ai').click();
       await expect.poll(() => clipboard(page)).toBe(buildAskAi(`${PREFIX}${payloadOf(link)}`));
       await page.locator('#copy-link').click();
@@ -534,11 +553,11 @@ describe('states with no command and no sentence', () => {
   async function expectState(fragment: string, state: string): Promise<Page> {
     const { page, context, probe } = await open(fragment);
     await expect(page.locator('#state').getAttribute('data-state')).resolves.toBe(state);
-    await expect(page.locator('#state').textContent()).resolves.not.toBe('');
+    await expect(page.locator('#state').textContent()).resolves.toMatch(/\S/);
     expect(await page.locator('#step-text').isVisible()).toBe(false);
     expect(await page.locator('#copy').isVisible()).toBe(false);
     expect(await page.locator('#inviter').isVisible()).toBe(false);
-    expect(await page.locator('#next').isVisible()).toBe(false);
+    expect(await page.locator('#more').isVisible()).toBe(false);
     expect(await page.locator('#step').evaluate((e) => (e as HTMLElement).hidden)).toBe(true);
     expect((await page.locator('#step-text').textContent()) ?? '').toBe('');
     // WP-D9: no app link without a checked invite.
@@ -554,9 +573,10 @@ describe('states with no command and no sentence', () => {
     const { page, context } = await open(
       payloadOf(await futureLink({ name: 'Marko', expiresAt: 1_000_000 })),
     );
-    await expect(page.locator('#state').textContent()).resolves.toBe(
-      'This invite has expired. Ask Marko for a new one.',
-    );
+    await expect(page.locator('#state > *').allTextContents()).resolves.toEqual([
+      'This invite has expired.',
+      'Ask Marko for a new one.',
+    ]);
     await context.close();
     await expectState(payloadOf(await futureLink({ expiresAt: 1_000_000 })), 'expired');
   });
@@ -615,6 +635,7 @@ describe('accessibility and motion (U3-invite, b11 §33.1)', () => {
       const page = await context.newPage();
       await page.goto(`${originOf(site)}/i#${payloadOf(link)}`);
       await page.waitForFunction(() => document.getElementById('state')?.dataset.ready === 'true');
+      await openMore(page);
       await page.addScriptTag({ content: AXE });
       const violations = await page.evaluate(async () => {
         type Run = (d: Document, o: unknown) => Promise<{ violations: { id: string }[] }>;
@@ -625,11 +646,13 @@ describe('accessibility and motion (U3-invite, b11 §33.1)', () => {
         return result.violations.map((v) => v.id);
       });
       expect(violations, mode.name).toEqual([]);
+      // Headless Chromium reports this computer (Mac or Linux), so only what shows is measured.
       const sizes = await page.evaluate(() =>
-        ['copy-ai', 'os-mac', 'os-windows', 'os-linux', 'os-node', 'copy', 'copy-link'].map(
-          (id) => document.getElementById(id)?.getBoundingClientRect().height ?? 0,
-        ),
+        [...document.querySelectorAll('main button, main summary, main a.btn')]
+          .map((e) => e.getBoundingClientRect().height)
+          .filter((h) => h > 0),
       );
+      expect(sizes.length, mode.name).toBeGreaterThanOrEqual(8);
       for (const h of sizes) expect(h, mode.name).toBeGreaterThanOrEqual(44);
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
@@ -688,64 +711,96 @@ describe('the one-line installers', () => {
   }
 });
 
-// WP-D9: the build with the desktop app links flag on (src/flags.ts), as the desktop release makes
-// it: both links in the command card, the app link built from the checked payload only.
-describe('WP-D9: desktop app links (flag-on build)', () => {
-  const OUT_ON = fileURLToPath(new URL('../../apps/invite/dist/site-app-links/', import.meta.url));
-  let siteOn: Server;
-
-  beforeAll(async () => {
-    await build({
-      root,
-      configFile: fileURLToPath(new URL('../../apps/invite/vite.config.ts', import.meta.url)),
-      logLevel: 'silent',
-      define: { __AGENTLINK_DESKTOP_APP_LINKS__: 'true' },
-      build: { outDir: 'dist/site-app-links' },
-    });
-    siteOn = await serve(OUT_ON);
-  }, 120_000);
-
-  afterAll(() => {
-    siteOn?.close();
-  });
-
-  it('shows "Open in the AgentLink app" and "Get the app" next to the command, 44 px each', async () => {
+// BETA-060-DEEPLINK: the one automatic try, as the browser sees it. Chromium has no handler for the
+// scheme here; CDP reports every navigation the page asks for.
+describe('opening the app from the page', () => {
+  async function visit(userAgent: string) {
     const link = await futureLink({ name: 'Marko' });
-    const context = await browser.newContext({ userAgent: LINUX_UA });
+    const context = await browser.newContext({ userAgent });
     const page = await context.newPage();
-    await page.goto(`${originOf(siteOn)}/i#${payloadOf(link)}`);
-    await page.waitForFunction(() => document.getElementById('state')?.dataset.ready === 'true');
-    // The two app links in the command card, besides REL051-INV's two help links (the Mac app's
-    // links, hidden here, and two more with their switch on).
-    expect(await page.locator('#app-links a[href]').count()).toBe(2);
-    // WIN-DESK-2: and the Windows app's one, hidden here (not Windows).
-    expect(await page.locator('a[href]').count()).toBe(7);
-    await expect(page.locator('#open-app').getAttribute('href')).resolves.toBe(
-      `agentlink://join#${payloadOf(link)}`,
-    );
-    await expect(page.locator('#open-app').textContent()).resolves.toBe(
-      'Open in the AgentLink app',
-    );
-    await expect(page.locator('#get-app').getAttribute('href')).resolves.toBe(
-      'https://github.com/4thtech/agentlink/blob/main/docs/guide/apps/desktop-app.md',
-    );
-    await expect(page.locator('#get-app').getAttribute('rel')).resolves.toBe('noopener noreferrer');
-    await expect(page.locator('#get-app').textContent()).resolves.toBe('Get the app (coming soon)');
-    expect(await page.locator('#app-links').isVisible()).toBe(true);
-    for (const id of ['open-app', 'get-app']) {
-      const box = await page.locator(`#${id}`).boundingBox();
-      expect(box?.height ?? 0, id).toBeGreaterThanOrEqual(44);
-    }
+    const asked: string[] = [];
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Page.enable');
+    cdp.on('Page.frameRequestedNavigation', (e: { url: string }) => {
+      if (e.url.startsWith('agentlink:')) asked.push(e.url);
+    });
+    const settled = async (): Promise<void> => {
+      await page.waitForFunction(() => document.getElementById('state')?.dataset.ready === 'true');
+      await page.waitForTimeout(500);
+    };
+    await page.goto(`${originOf(site)}/i#${payloadOf(link)}`);
+    await settled();
+    return { link, context, page, asked, settled };
+  }
+
+  // No app handles the scheme in this browser: the app-missing case.
+  it('asks once, never again after a reload, and keeps the page and the install choice', async () => {
+    const { link, context, page, asked, settled } = await visit(LINUX_UA);
+    expect(asked).toEqual([`agentlink://join#${payloadOf(link)}`]);
+    // The page loaded whole before it asked.
+    expect(
+      await page.evaluate(
+        () =>
+          (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming)
+            .loadEventEnd,
+      ),
+    ).toBeGreaterThan(0);
+    expect(page.url()).toBe(`${originOf(site)}/i#${payloadOf(link)}`);
+    await page.reload();
+    await settled();
+    expect(asked).toHaveLength(1);
+    expect(await page.locator('#way-command').isVisible()).toBe(true);
+    await expectAppLinks(page, link);
+    expect(await page.evaluate(() => history.state as unknown)).toEqual({
+      tried: true,
+      fetches: 0,
+    });
     await context.close();
   });
 
-  it('a damaged invite shows no app link', async () => {
-    const context = await browser.newContext();
-    const page = await context.newPage();
-    await page.goto(`${originOf(siteOn)}/i#abc%27`);
-    await page.waitForFunction(() => document.getElementById('state')?.dataset.ready === 'true');
-    expect(await page.locator('#app-links a[href]').count()).toBe(0);
-    expect(await page.locator('#app-links').isVisible()).toBe(false);
+  it('never asks on a phone, and shows no app link there', async () => {
+    const { context, page, asked } = await visit(
+      'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36',
+    );
+    expect(asked).toEqual([]);
+    expect(await page.locator('#way-app').isVisible()).toBe(false);
+    expect(await page.locator('a[href^="agentlink:"]').count()).toBe(0);
+    expect(await page.locator('#way-phone').isVisible()).toBe(true);
+    expect(await page.locator('#install').isVisible()).toBe(false);
+    await context.close();
+  });
+
+  // WebKit with Safari's own user agent, where it is installed (CI installs Chromium only).
+  it.skipIf(!existsSync(webkit.executablePath()))(
+    'Safari on a Mac: never tries by itself; the button and the install choice are there',
+    async () => {
+      const safari = await webkit.launch();
+      try {
+        const context = await safari.newContext({
+          userAgent:
+            'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',
+        });
+        const page = await context.newPage();
+        const link = await futureLink({ name: 'Marko' });
+        await page.goto(`${originOf(site)}/i#${payloadOf(link)}`);
+        await page.waitForFunction(
+          () => document.getElementById('state')?.dataset.ready === 'true',
+        );
+        await page.waitForTimeout(500);
+        // The mark is set before any try: none here.
+        expect(await page.evaluate(() => history.state as unknown)).toBeNull();
+        await expectAppLinks(page, link, true);
+        expect(await page.locator('#way-download').isVisible()).toBe(true);
+      } finally {
+        await safari.close();
+      }
+    },
+  );
+
+  it('a damaged invite asks for nothing and shows no app link', async () => {
+    const { page, context } = await open('abc%27');
+    expect(await page.locator('a[href^="agentlink:"]').count()).toBe(0);
+    expect(await page.evaluate(() => history.state as unknown)).toBeNull();
     await context.close();
   });
 });

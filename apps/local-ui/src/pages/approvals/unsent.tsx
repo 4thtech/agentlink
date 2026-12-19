@@ -62,9 +62,9 @@ export function UnsentAskActions({
       }
     });
   return (
-    <div className="al-unsent-actions" data-unsent={approvalId}>
+    <div className="al-slot" data-unsent={approvalId}>
       {done ? null : (
-        <div className="al-actions">
+        <div className="al-approval-actions">
           {client.sendAsk === undefined ? null : (
             <Button variant="primary" size="lg" disabled={busy} onClick={() => void retry()}>
               {S.tryAgain}
@@ -109,10 +109,10 @@ export function UnsentAsks({
   }, [client, round]);
   if (asks.length === 0) return null;
   return (
-    <section className="al-unsent" aria-label={S.unsentTitle}>
+    <section className="al-list" aria-label={S.unsentTitle}>
       <h2 className="al-section-title">{S.unsentTitle}</h2>
       {asks.map((a) => (
-        <Surface as="div" level={1} key={a.approvalId} className="al-approval al-unsent-row">
+        <Surface as="div" level={1} key={a.approvalId} className="al-approval">
           <p className="al-text-body">
             {a.name === null ? S.unsentRowNoName : fmt(S.unsentRow, { name: a.name })}
           </p>

@@ -8,21 +8,41 @@ body {
   font-family: var(--font-sans);
   background: var(--al-color-bg-canvas);
   color: var(--al-color-fg-default);
+  /* Text with no style of its own is body text, not the browser's 16 px. */
+  font-size: var(--al-text-body-size);
+  line-height: var(--al-text-body-line);
   -webkit-font-smoothing: antialiased;
   font-variant-numeric: tabular-nums;
 }
 .al-muted {
   color: var(--al-color-fg-muted);
 }
+/* Monospace is for IDs, codes, commands and paths (DESIGN.md); a label is a word. */
 .al-text-label {
   text-transform: uppercase;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
 }
 .al-text-code,
 .al-text-code-lg,
 .al-text-wordmark {
   font-family: var(--font-mono);
   font-variant-ligatures: none;
+}
+/* Older names of the three title sizes, still used by some pages. New code uses .al-text-title-*. */
+.al-text-h1 {
+  font: var(--al-text-title-1-weight) var(--al-text-title-1-size) / var(--al-text-title-1-line)
+    var(--font-sans);
+  letter-spacing: var(--al-text-title-1-tracking);
+}
+.al-text-h2 {
+  font: var(--al-text-title-2-weight) var(--al-text-title-2-size) / var(--al-text-title-2-line)
+    var(--font-sans);
+  letter-spacing: var(--al-text-title-2-tracking);
+}
+.al-text-h3 {
+  font: var(--al-text-title-3-weight) var(--al-text-title-3-size) / var(--al-text-title-3-line)
+    var(--font-sans);
+  letter-spacing: var(--al-text-title-3-tracking);
 }
 .al-preview {
   padding: var(--al-space-5);
@@ -41,6 +61,25 @@ body {
 :focus-visible {
   outline: var(--al-focus-ring-width) solid var(--al-color-focus-ring);
   outline-offset: var(--al-focus-ring-offset);
+}
+
+/* The one link (DESIGN.md). A plain link in text that nobody styled gets it too (no specificity, so
+   any class wins): no browser blue anywhere. */
+.al-link,
+:where(a:not([class])) {
+  color: var(--al-color-fg-link);
+  text-decoration: underline;
+  text-decoration-thickness: from-font;
+  text-underline-offset: 3px;
+}
+.al-link {
+  border-radius: var(--al-radius-xs);
+}
+.al-link:hover {
+  text-decoration-thickness: 2px;
+}
+.al-link > .al-icon {
+  margin-inline-start: var(--al-space-1);
 }
 
 /* brand */
@@ -96,8 +135,10 @@ body {
   gap: var(--al-space-2);
   font-family: var(--font-sans);
   font-weight: var(--al-font-weight-medium);
-  font-size: 13px;
-  line-height: 16px;
+  font-size: var(--al-text-body-sm-size);
+  line-height: var(--al-text-body-sm-line);
+  box-sizing: border-box;
+  text-decoration: none;
   height: var(--al-size-control-md);
   padding: 0 var(--al-space-4);
   border-radius: var(--al-radius-md);
@@ -113,19 +154,15 @@ body {
 .al-btn:hover {
   background: var(--al-color-bg-sunken);
 }
-.al-btn:disabled {
-  opacity: var(--al-opacity-disabled);
-  cursor: not-allowed;
-}
 .al-btn-sm {
   height: var(--al-size-control-sm);
   padding: 0 var(--al-space-3);
-  font-size: 12px;
+  font-size: var(--al-text-caption-size);
 }
 .al-btn-lg {
   height: var(--al-size-control-lg);
   padding: 0 var(--al-space-5);
-  font-size: 14px;
+  font-size: var(--al-text-body-size);
 }
 .al-btn-block {
   width: 100%;
@@ -155,10 +192,18 @@ body {
   border-color: var(--al-color-status-danger-border);
   color: var(--al-color-status-danger-fg);
 }
+/* Off, but readable (about 4.5:1), so the reason beside it makes sense. */
+.al-btn:disabled,
+.al-btn:disabled:hover {
+  background: transparent;
+  border-color: var(--al-color-border-default);
+  color: var(--al-color-fg-subtle);
+  cursor: not-allowed;
+}
 .al-kbd {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  line-height: 16px;
+  font-family: var(--font-sans);
+  font-size: var(--al-text-label-size);
+  line-height: var(--al-text-label-line);
   padding: 0 var(--al-space-1);
   min-width: 16px;
   text-align: center;
@@ -227,7 +272,11 @@ body {
   color: var(--al-color-fg-default);
   padding: 0 var(--al-space-3);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--al-text-body-size);
+}
+/* A field has the same focus ring as every other control: on its well, or on itself without one. */
+.al-input-wrap .al-input:focus,
+.al-input-wrap .al-input:focus-visible {
   outline: none;
 }
 .al-input::placeholder {
@@ -247,7 +296,7 @@ body {
 }
 @media (max-width: 600px) {
   .al-input {
-    font-size: 16px;
+    font-size: var(--al-text-body-lg-size);
   }
   .al-input-wrap {
     height: var(--al-size-control-lg);
@@ -348,16 +397,17 @@ body {
 .al-seg[data-index='3'] {
   --seg-i: 3;
 }
-/* The thumb: the chosen option's tint and 2 px edge, sliding under the options like the knob. */
+/* The thumb: the switch when it is on (its tint and its orange border), sliding like the knob. */
 .al-seg::before {
   content: '';
   position: absolute;
   inset-block: var(--al-space-1);
   inset-inline-start: var(--al-space-1);
   width: calc((100% - 2 * var(--al-space-1)) / var(--seg-n));
+  box-sizing: border-box;
+  border: var(--al-border-width-thin) solid var(--al-color-accent-fg);
   border-radius: var(--al-radius-xs);
   background: var(--al-color-accent-subtle);
-  box-shadow: inset 0 -2px 0 var(--al-color-accent-default);
   transform: translateX(calc(var(--seg-i) * 100%));
   transition: transform var(--al-duration-fast) var(--al-easing-standard);
 }
@@ -379,8 +429,12 @@ body {
   cursor: pointer;
   font-family: var(--font-sans);
 }
-.al-seg-opt.is-on {
+.al-seg-opt:hover {
   color: var(--al-color-fg-default);
+}
+.al-seg-opt.is-on {
+  color: var(--al-color-accent-fg);
+  font-weight: var(--al-font-weight-medium);
 }
 /* The ring goes around the focused option, not the whole track. */
 .al-seg-opt:focus-visible {
@@ -408,7 +462,7 @@ body {
 }
 .al-seg-hint {
   color: var(--al-color-fg-subtle);
-  font-size: 11px;
+  font-size: var(--al-text-label-size);
 }
 .al-check {
   display: inline-flex;
@@ -478,6 +532,9 @@ body {
   color: var(--t-fg);
   white-space: nowrap;
 }
+.al-chip-word {
+  font-weight: var(--al-font-weight-medium);
+}
 .al-chip .al-icon {
   color: var(--t-ic);
 }
@@ -501,7 +558,6 @@ body {
   background: var(--al-color-identity-selfdeclared-bg);
   color: var(--al-color-identity-selfdeclared-fg);
   border-color: var(--al-color-identity-selfdeclared-border);
-  border-style: dashed;
 }
 .al-idl-checked {
   background: var(--al-color-status-success-bg);
@@ -721,7 +777,7 @@ body {
   border-radius: var(--al-radius-xs);
   border: var(--al-border-width-thin) solid var(--al-color-untrusted-border);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--al-text-caption-size);
   color: var(--al-color-untrusted-fg);
   cursor: not-allowed;
 }
@@ -799,9 +855,10 @@ body {
   padding-top: var(--al-space-2);
 }
 .al-approval-actions {
-  display: grid;
-  grid-template-columns: 1fr 1.6fr;
-  gap: var(--al-space-2);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--al-space-3);
 }
 .al-approval-foot {
   margin: 0;
@@ -809,8 +866,6 @@ body {
   align-items: center;
   gap: var(--al-space-2);
   color: var(--al-color-fg-muted);
-  padding-top: var(--al-space-3);
-  border-top: var(--al-border-width-thin) solid var(--al-color-border-subtle);
 }
 .al-astate {
   display: flex;
@@ -829,28 +884,19 @@ body {
   opacity: 0.9;
 }
 
-.al-commit {
-  border-color: var(--al-color-commitment-border);
-}
-.al-commit.is-reject {
-  border-color: var(--al-color-status-danger-border);
-}
+/* One flat card: the head is its first line, not a band of its own. */
 .al-commit-head {
   display: flex;
   gap: var(--al-space-3);
   align-items: flex-start;
-  padding: var(--al-space-4) var(--al-space-5);
-  background: var(--al-color-commitment-bg);
+  padding: var(--al-space-5) var(--al-space-5) 0;
   color: var(--al-color-commitment-fg);
-  border-bottom: var(--al-border-width-thin) solid var(--al-color-commitment-border);
 }
 .al-commit-head h2 {
   color: var(--al-color-fg-default);
 }
 .al-commit.is-reject .al-commit-head {
-  background: var(--al-color-status-danger-bg);
   color: var(--al-color-status-danger-fg);
-  border-color: var(--al-color-status-danger-border);
 }
 .al-commit-head > .al-icon {
   margin-top: 2px;
@@ -1006,7 +1052,7 @@ body {
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  border: var(--al-border-width-thick) dashed var(--al-color-border-strong);
+  border: var(--al-border-width-thin) solid var(--al-color-border-strong);
   color: var(--al-color-fg-subtle);
   background: var(--al-color-bg-canvas);
 }
@@ -1192,7 +1238,7 @@ body {
   color: var(--al-color-fg-default);
 }
 .al-copy.is-hero .al-copy-body {
-  font-size: 14px;
+  font-size: var(--al-text-body-size);
   line-height: 22px;
 }
 .al-copy-ps {
@@ -1239,7 +1285,7 @@ body {
   background: var(--al-color-bg-sunken);
   border: var(--al-border-width-thin) solid var(--al-color-border-default);
   border-radius: var(--al-radius-md);
-  font-size: 20px;
+  font-size: var(--al-text-title-2-size);
 }
 .al-secret-form {
   margin: 0;
@@ -1256,6 +1302,127 @@ body {
   display: flex;
   gap: var(--al-space-3);
   flex-wrap: wrap;
+}
+
+/* Page parts (DESIGN.md): the page header, the group card and the setting row. One flat card, a
+   hairline between rows; the geometry of the Switch rows of Settings › Notifications. */
+.al-pagehead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--al-space-4) var(--al-space-6);
+}
+.al-pagehead-text {
+  flex: 1 1 320px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--al-space-2);
+}
+.al-pagehead-text > * {
+  margin: 0;
+  max-width: 72ch;
+  text-wrap: pretty;
+}
+.al-pagehead-text > h1 {
+  overflow-wrap: anywhere;
+}
+.al-pagehead-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--al-space-3);
+}
+.al-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--al-space-3);
+  min-width: 0;
+}
+.al-group-title {
+  margin: 0;
+  color: var(--al-color-fg-subtle);
+}
+.al-group-card {
+  box-sizing: border-box;
+  padding: var(--al-space-6);
+  border: var(--al-border-width-thin) solid var(--al-color-border-default);
+  border-radius: var(--al-radius-lg);
+  background: var(--al-color-bg-surface);
+}
+.al-group-card.is-rows {
+  padding: 0;
+  overflow: hidden;
+}
+.al-group-card.is-rows > * + * {
+  border-top: var(--al-border-width-thin) solid var(--al-color-border-subtle);
+}
+.al-setrow {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 60px;
+  display: flex;
+  align-items: center;
+  gap: var(--al-space-3) var(--al-space-5);
+  padding: var(--al-space-4) var(--al-space-5);
+  color: inherit;
+  text-decoration: none;
+}
+.al-setrow.is-link:hover {
+  background: var(--al-color-bg-raised);
+}
+.al-setrow.is-link:focus-visible {
+  outline-offset: calc(-1 * var(--al-focus-ring-width));
+}
+.al-setrow-ic {
+  flex: none;
+  display: inline-flex;
+  color: var(--al-color-fg-muted);
+}
+.al-setrow-text {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--al-space-1);
+}
+.al-setrow-title {
+  font-weight: var(--al-font-weight-medium);
+}
+.al-setrow-desc {
+  max-width: 72ch;
+  color: var(--al-color-fg-muted);
+  text-wrap: pretty;
+}
+.al-setrow-state,
+.al-setrow-ctl,
+.al-setrow-go {
+  flex: none;
+}
+.al-setrow-state {
+  color: var(--al-color-fg-muted);
+}
+.al-setrow-go {
+  color: var(--al-color-fg-subtle);
+}
+@media (max-width: 600px) {
+  /* The state and the control move under the text, so the words keep the width. */
+  .al-setrow {
+    flex-wrap: wrap;
+  }
+  .al-setrow-text {
+    flex-basis: calc(100% - 80px);
+  }
+  .al-setrow-state,
+  .al-setrow-ctl {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .al-setrow-ic ~ :is(.al-setrow-state, .al-setrow-ctl) {
+    box-sizing: border-box;
+    padding-inline-start: calc(var(--al-size-icon-lg) + var(--al-space-5));
+  }
 }
 
 /* feedback */
@@ -1284,6 +1451,13 @@ body {
 }
 .al-banner-act {
   flex: none;
+}
+/* One line beside a button: the words and the icon sit in the middle of the button. */
+.al-banner.is-compact:has(> .al-banner-act) {
+  align-items: center;
+}
+.al-banner.is-compact:has(> .al-banner-act) > .al-icon {
+  margin-top: 0;
 }
 .al-banner.is-compact {
   padding: var(--al-space-2) var(--al-space-3);
@@ -1320,8 +1494,7 @@ body {
   padding: var(--al-space-4);
   border-radius: var(--al-radius-lg);
   background: var(--al-color-bg-raised);
-  border: var(--al-border-width-thin) solid var(--al-color-border-default);
-  border-inline-start: 3px solid var(--t-bd);
+  border: var(--al-border-width-thin) solid var(--t-bd);
   color: var(--al-color-fg-default);
   width: 100%;
   box-sizing: border-box;
@@ -1419,7 +1592,8 @@ body {
   gap: var(--al-space-3);
   text-align: center;
   padding: var(--al-space-8) var(--al-space-5);
-  border: var(--al-border-width-thin) dashed var(--al-color-border-default);
+  border: var(--al-border-width-thin) solid var(--al-color-border-default);
+  background: var(--al-color-bg-surface);
   border-radius: var(--al-radius-lg);
   color: var(--al-color-fg-default);
   width: 100%;
@@ -1446,9 +1620,6 @@ body {
   color: var(--al-color-fg-default);
 }
 
-/* The legacy app shell's rules (sidebar, top bar, window bar, tray) are in legacy-shell.css, which
-   the app does not import (W4-HOME). */
-
 /* W4-SHELL (Decision 44 B1): an agent's letter icon, until an icon set exists. Token pairs only. */
 .al-agent-icon {
   display: inline-flex;
@@ -1461,7 +1632,7 @@ body {
   border-radius: 50%;
   border: var(--al-border-width-thin) solid transparent;
   font-family: var(--al-font-family-sans);
-  font-size: 12px;
+  font-size: var(--al-text-caption-size);
   font-weight: var(--al-font-weight-semibold);
   line-height: 1;
   user-select: none;
@@ -1469,7 +1640,7 @@ body {
 .al-agent-icon.is-lg {
   width: 32px;
   height: 32px;
-  font-size: 14px;
+  font-size: var(--al-text-body-size);
 }
 .al-agent-icon.is-accent {
   background: var(--al-color-accent-subtle);
@@ -1538,7 +1709,7 @@ body {
   background: var(--al-color-accent-default);
   color: var(--al-color-fg-on-accent);
   text-align: center;
-  font-size: 11px;
+  font-size: var(--al-text-label-size);
   line-height: 18px;
 }
 
@@ -1564,7 +1735,7 @@ body {
   background: var(--al-color-bg-surface);
   border-top: var(--al-border-width-thin) solid var(--al-color-border-default);
   color: var(--al-color-fg-muted);
-  font-size: 11px;
+  font-size: var(--al-text-label-size);
   flex: none;
 }
 .al-sb-item {
@@ -1677,12 +1848,6 @@ body {
   }
 }
 
-.al-tray-sep {
-  height: 1px;
-  margin: var(--al-space-1) 0;
-  background: var(--al-color-border-subtle);
-}
-
 @media (forced-colors: active) {
   .al-btn,
   .al-chip,
@@ -1690,11 +1855,11 @@ body {
   .al-proof,
   .al-cost,
   .al-card,
+  .al-group-card,
   .al-untrusted,
   .al-input-wrap,
-  .al-switch,
   .al-seg,
-  .al-nav.is-active {
+  .al-switch {
     border: 1px solid CanvasText;
     forced-color-adjust: auto;
   }
@@ -1754,11 +1919,6 @@ body {
   display: flex;
   gap: var(--al-space-3);
   align-items: flex-start;
-  padding: var(--al-space-3);
-  border-radius: var(--al-radius-md);
-  background: var(--al-color-status-info-bg);
-  border: var(--al-border-width-thin) solid var(--al-color-status-info-border);
-  color: var(--al-color-status-info-fg);
 }
 .al-disclosure > .al-icon {
   color: var(--al-color-status-info-icon);
@@ -1968,7 +2128,7 @@ body {
   overflow-y: auto;
   padding: 24px;
   border: 1px solid var(--al-color-border-subtle);
-  border-radius: 16px;
+  border-radius: var(--al-radius-xl);
   background: var(--al-color-bg-raised);
   box-shadow: var(--al-shadow-4);
   animation: al-pay-rise var(--al-duration-slow) var(--al-easing-emphasized) both;
@@ -1981,7 +2141,7 @@ body {
 }
 .al-pay-title {
   margin: 0 0 8px;
-  font-size: 17px;
+  font-size: var(--al-text-title-3-size);
   line-height: 24px;
   font-weight: 600;
 }
@@ -1991,7 +2151,7 @@ body {
 }
 .al-pay-amount {
   margin: 0 0 16px;
-  font-size: 40px;
+  font-size: var(--al-text-display-size);
   line-height: 44px;
   font-weight: 600;
   letter-spacing: -0.025em;
@@ -2002,7 +2162,7 @@ body {
   grid-template-columns: auto 1fr;
   gap: 8px 16px;
   margin: 0 0 16px;
-  font-size: 13px;
+  font-size: var(--al-text-body-sm-size);
   line-height: 18px;
 }
 .al-pay-rows dt {
@@ -2027,7 +2187,7 @@ body {
 .al-pay-trust {
   margin: 0 0 16px;
   color: var(--al-color-fg-muted);
-  font-size: 13px;
+  font-size: var(--al-text-body-sm-size);
   line-height: 18px;
 }
 .al-pay-trust p {
@@ -2072,7 +2232,7 @@ body {
 .al-pay-link {
   align-self: center;
   min-height: 44px;
-  font-size: 13px;
+  font-size: var(--al-text-body-sm-size);
   color: var(--al-color-fg-muted);
 }
 .al-pay-ring {
@@ -2176,7 +2336,7 @@ body {
   }
   .al-pay-sheet {
     max-width: none;
-    border-radius: 16px 16px 0 0;
+    border-radius: var(--al-radius-xl) var(--al-radius-xl) 0 0;
     max-height: 100vh;
   }
   .al-pay-grab {
@@ -2184,7 +2344,7 @@ body {
     width: 36px;
     height: 4px;
     margin: -12px auto 12px;
-    border-radius: 2px;
+    border-radius: var(--al-radius-xs);
     background: var(--al-color-border-default);
   }
 }
@@ -2374,10 +2534,10 @@ button.al-md-chip {
   cursor: copy;
   font: inherit;
   font-family: var(--al-font-family-mono);
-  font-size: 12px;
+  font-size: var(--al-text-caption-size);
 }
 button.al-md-chip:hover {
-  border-style: dashed;
+  border-color: var(--al-color-untrusted-border);
 }
 button.al-md-chip:focus-visible {
   outline: 2px solid var(--al-color-focus-ring);
@@ -2522,4 +2682,9 @@ button.al-md-chip:focus-visible {
   .al-md td {
     border: 1px solid CanvasText;
   }
+}
+/* A chip in a group's name (an uppercase label): the chip keeps its own words, never capitals. */
+.al-group-title .al-chip {
+  text-transform: none;
+  letter-spacing: normal;
 }

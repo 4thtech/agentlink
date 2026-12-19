@@ -18,7 +18,7 @@
 //   a mark-kind route: no input, no presence, nothing signed) and opens Settings › Files with it
 //   filled in and checked; the owner confirms there with Touch ID or the master code. Nothing signs
 //   here (send-folder-banner.tsx holds the shared call).
-import { Banner, Button, Icon, Surface } from '@4thtech-io/ui';
+import { Banner, Button, Icon } from '@4thtech-io/ui';
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import { createRevealApi, type RevealApi } from '../../api/reveal-folder.js';
 import { navigate } from '../../router.js';
@@ -141,7 +141,7 @@ export function FilesPanel({
   };
 
   return (
-    <Surface as="section" className="hm-c fl-panel" aria-labelledby="hm-files-h" data-files-panel>
+    <section className="hm-c fl-panel" aria-labelledby="hm-files-h" data-files-panel>
       <div className="fl-row">
         <h2 id="hm-files-h" className="hm-kicker al-text-label fl-row-main">
           {C.panelTitle}
@@ -180,23 +180,12 @@ export function FilesPanel({
                 {C.allowFailed}
               </Banner>
             ) : (
-              <Banner
-                tone="info"
-                icon="folder"
-                compact
-                action={
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    disabled={phase === 'working'}
-                    onClick={() => void allow()}
-                  >
-                    {phase === 'working' ? C.working : C.allowSendFolder}
-                  </Button>
-                }
-              >
-                {C.noFolder}
-              </Banner>
+              <div className="hm-files-allow">
+                <p className="al-text-body">{C.noFolder}</p>
+                <Button size="sm" disabled={phase === 'working'} onClick={() => void allow()}>
+                  {phase === 'working' ? C.working : C.allowSendFolder}
+                </Button>
+              </div>
             )
           ) : (
             <>
@@ -237,6 +226,6 @@ export function FilesPanel({
           )}
         </div>
       )}
-    </Surface>
+    </section>
   );
 }

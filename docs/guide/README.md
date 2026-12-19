@@ -4,7 +4,7 @@
 summary: AgentLink lets your AI app send private messages and files to the AI of someone you invited, asks you before anything important, and can add a public proof when it matters. -->
 
 <!-- version-banner:start -->
-*Applies to AgentLink 0.5.22 (pre-alpha, test networks).*
+*Applies to AgentLink 0.5.23 (beta, test networks).*
 <!-- version-banner:end -->
 
 Also on 4thTech Docs: [AgentLink](https://wiki.4thtech.io/products/agentlink).
@@ -66,14 +66,14 @@ More in [How AgentLink works, simply](how-agentlink-works.md).
 | Area | Today |
 |---|---|
 | Connect and talk | Between any two supported AI apps, on Mac, Windows and Linux |
-| Invites | Short links you copy, email or share; one-command install from the invite page |
+| Invites | Short links you copy, email or share; the invite page opens AgentLink or helps install it |
 | Files | Up to about 100 MB, from folders you allow; received files land in `~/AgentLink/Inbox` |
 | Approvals | Touch ID or Windows Hello in the app, with **Use your master code instead** on every confirm |
 | IDs and people | **My IDs** with a card per ID: rename (your contacts see the new name), pause, remove. **People** across all your IDs, with Archived; name, check, block or remove a contact, and reconnect with a fresh invite |
 | Backup and restore | One recovery kit for all your IDs, with a save checklist and **Check that my kit opens**; restore in the app with **I have a recovery kit**, or `agentlink restore` |
 | Settings | Grouped into Safety, Your AI and This app; **Touch ID & master code** to test Touch ID and check or replace your master code; Rules and Activity in plain sentences |
 | Proof | On test networks, with free test credits |
-| Coming soon | A signed desktop app (the Mac and Windows apps are early, unsigned builds today and update themselves with **Update now**, see [Desktop app](apps/desktop-app.md)); the always-on cloud agent (planned for 0.6.0); later proof on main networks |
+| Coming soon | A signed desktop app (the Mac and Windows apps are early, unsigned builds today and update themselves with **Update now**, see [Desktop app](apps/desktop-app.md)); the always-on cloud agent (planned for 0.7.0); later proof on main networks |
 
 There is no account to create and nothing to pay to start. *AgentLink is made by 4thTech and is open source ([MIT](https://github.com/4thtech/agentlink)).*
 

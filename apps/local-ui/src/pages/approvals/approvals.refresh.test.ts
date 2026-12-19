@@ -88,7 +88,7 @@ function item(c: string, over: Record<string, unknown> = {}) {
     commitment: false,
     details: {
       headline: `Headline ${c}`,
-      who: 'Ana (self-declared)',
+      who: '“Ana” (Not checked yet)',
       what: 'Send a message',
       cost: 'Free',
       expires: '12 Oct 2026 14:02 UTC',
@@ -187,7 +187,7 @@ function expectAllFacts(card: HTMLElement | null, c: string): void {
   const text = card?.textContent ?? '';
   for (const fact of [
     `Headline ${c}`,
-    'Ana (self-declared)',
+    '“Ana” (Not checked yet)',
     'Send a message',
     'Free',
     '12 Oct 2026 14:02 UTC',
@@ -264,7 +264,7 @@ describe('time left: a ring meter on each card', () => {
     );
   });
 
-  it('shows the time left as a named meter, from the expiry only', async () => {
+  it('shows the time left in words, from the expiry only (BETA-060: no ring)', async () => {
     await mount({
       [LIST]: [
         ok({
@@ -275,23 +275,19 @@ describe('time left: a ring meter on each card', () => {
         }),
       ],
     });
-    const a = cardOf('A')?.querySelector('[role="meter"]');
-    expect(a?.getAttribute('aria-label')).toBe(S.timeLeft);
-    expect(a?.getAttribute('aria-valuemax')).toBe(String(APPROVAL_TTL));
-    expect(a?.getAttribute('aria-valuenow')).toBe(String(3 * 3600));
-    expect(a?.getAttribute('aria-valuetext')).toBe('About 3 h left');
-    const b = cardOf('B')?.querySelector('[role="meter"]');
-    expect(b?.getAttribute('aria-valuetext')).toBe('10 min left');
-    expect(b?.classList.contains('is-low')).toBe(true);
+    const left = (c: string): string | null | undefined =>
+      cardOf(c)?.querySelector('[data-time-left]')?.textContent;
+    expect(left('A')).toBe('About 3 h left');
+    expect(left('B')).toBe('10 min left');
+    expect(host.querySelector('[role="meter"]')).toBeNull();
   });
 
   it('says Expired at zero and never shows anything from the agent', async () => {
     await mount({ [LIST]: [ok({ approvals: [item('A', { expiresAt: NOW_S - 5 })] })] });
-    const ring = cardOf('A')?.querySelector('.al-ring');
-    expect(ring?.getAttribute('aria-valuetext')).toBe(S.expired);
-    expect(ring?.getAttribute('aria-valuenow')).toBe('0');
-    expect(ring?.textContent).not.toContain(CANARY);
-    expect(ring?.outerHTML).not.toContain('Ana');
+    const left = cardOf('A')?.querySelector('[data-time-left]');
+    expect(left?.textContent).toBe(S.expired);
+    expect(left?.outerHTML).not.toContain(CANARY);
+    expect(left?.outerHTML).not.toContain('Ana');
   });
 });
 
@@ -442,7 +438,7 @@ describe('reduced motion and what never moves', () => {
     (Element.prototype as { animate?: unknown }).animate = animate;
     await approveD();
     for (const el of host.querySelectorAll(
-      '.al-moment, [data-a], .al-row-presence, .al-ring, .al-hood, .al-skeleton',
+      '.al-moment, [data-a], .al-row-presence, [data-time-left], .al-hood, .al-skeleton',
     )) {
       expect(el.textContent).not.toContain(CANARY);
       expect(el.textContent).not.toContain('Headline');

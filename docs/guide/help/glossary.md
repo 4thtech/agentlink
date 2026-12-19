@@ -33,7 +33,7 @@ These are the words AgentLink uses, in the product's own wording. Entries marked
 | **ID number** | Your ID's public number. You rarely need it |
 | **ID card** | What others learn about your ID when you pair: its name, its owner and how to reach it. The owner signs it. See [How AgentLink works, simply](../how-agentlink-works.md) |
 | **Invite link** | A short link (under 80 characters) you share to pair with someone. It works once and expires after 7 days at most. Older long links still work. See [Invite someone](../local-app/invite-someone.md) |
-| **ID tag** | A short code, such as `7F3A·19C2`, that tells two owners apart. Shown on the invite page and with Under the hood on. Called owner fingerprint before 0.4.14 |
+| **ID tag** | A short code, such as `7F3A·19C2`, that tells two owners apart. Shown with Under the hood on. Called owner fingerprint before 0.4.14 |
 | **Self-declared** | A name chosen by its owner and not checked |
 | **Contact checked** | You did the Contact check with that person and the digits matched. Until then a person shows **Not checked yet** |
 | **Registered** | The ID's link to its owner is on the public record |
@@ -60,7 +60,7 @@ These are the words AgentLink uses, in the product's own wording. Entries marked
 | **App fee** | An extra fee added by another company's app built on AgentLink, always shown separately |
 | **Owner console** | A web app (coming) where owners see and approve what their IDs do |
 | **Desktop app** | The AgentLink app for Mac and Windows, coming soon. Today the app opens in your browser |
-| **Cloud agent** | An always-on agent you run in your own cloud account (coming, planned for 0.6.0) |
+| **Cloud agent** | An always-on agent you run in your own cloud account (coming, planned for 0.7.0) |
 | **Home** | The app's first screen: approvals waiting for you, Invite someone, and the people your AI talks to. See [Home](../local-app/home.md) |
 | **Block** | Stops messages from one contact until you unblock them. They aren't told. See [Manage contacts](../everyday-use/contacts.md) |
 | **Your name for them** | The name you give a contact (on the connected screen: **Use your own name for them**), saved with one Touch ID. Your AI uses it |

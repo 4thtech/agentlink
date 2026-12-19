@@ -1250,7 +1250,7 @@ All new strings are listed at the end of §27 to §30 and §32. Rules this brief
 - **"Keys" appears only in the Remove sheet** (§29.4), because it is what is deleted; **"retired"** describes what contacts are told. Paths and the `agentlink` entry appear only in the change panel (§30.3) and Advanced.
 - **Touch ID wording is platform-aware** ("Use Touch ID", "Use Windows Hello", "Use a passkey").
 - **Every refusal says what happened and what to do** in one sentence (§29.8); no codes (`agent_changed`, `in_use`) reach the screen.
-- **Names:** only the owner-confirmed alias or the agent's label; others read "Unnamed contact"; a name the other side chose appears only in the untrusted container (I-5). No content on the map (§32).
+- **Names:** the agent's label, and each contact by the app name rule as People shows it (11 §5.2; BETA-060-FINAL replaced "Unnamed contact"), as text only (I-5). No content on the map (§32).
 - **Marks:** the AppMark is a generic letter mark, never a third-party logo, and never the only carrier of the app's name.
 - **Checks:** sentence case, no exclamation marks, no emoji; buttons are verbs; destructive buttons name the effect ("Remove with Touch ID"). A copy test against the 11 §5 banned-word list runs on the new strings (card U3-copy).
 
@@ -1263,7 +1263,7 @@ All new strings are listed at the end of §27 to §30 and §32. Rules this brief
 - **Agents → Map** (the `Segmented` of §29.2). The List is the default and the **text alternative** of the map; the Map is an extra view, lazily loaded.
 - **Messages and Files:** a small **moving-row mark** on a row (and a Contacts row) that has a stream now (§32.3), in the slot right of the §24.3 marker, 12 px, with the word "Sending" or "Receiving".
 - **Map content:** your agents as boxes on the left (label, live dot, **AppMark and app name for each AI app, or "Not connected to an AI app"**), contacts as smaller boxes on the right, and a line when they exchanged anything in the last 24 hours. Line weight follows the pulse counts (§24). A **stream** (a short travelling dash in the flow's direction) runs only while a message or file is moving or arrived in the last minute, then settles. A file in progress shows the determinate fill of Files (§15.1).
-- **No content, ever, on the map.** Names (owner-confirmed; others "Unnamed contact"), activity words and direction only. No text, subject, file name, link or envelope on a box or line, and no preview on hover. Calm and safe while screen sharing. Zero access is unchanged: nothing leaves the device for this view; it works offline.
+- **No content, ever, on the map.** Names (by the app name rule), activity words and direction only. No text, subject, file name, link or envelope on a box or line, and no preview on hover. Calm and safe while screen sharing. Zero access is unchanged: nothing leaves the device for this view; it works offline.
 - **Click opens Messages:** a contact box or a line opens that conversation (switching the open agent first with the §29.1 rules if the line belongs to another agent). An agent box opens Messages for that agent. "+N more" opens Contacts sorted Most active. Nothing else opens.
 
 ### 32.2 Layout
@@ -1324,6 +1324,8 @@ New strings: "Live connections", "List", "Map", "Show quiet", "+{n} more", "+{n}
 **Idea.** A friend without AgentLink opens an invite link from WhatsApp, a text or an email. The page says who invites them, in plain words, and offers **one step**: copy one command, or copy one sentence for their AI. Either way the local app opens, first run v3 (§28) runs, and the last screen is the invite already waiting: "Accept {name}'s invite?". Then they compare the safety code and can exchange messages and files. **Owner decision (Tali, 2026-10-29, invite join).** Spec: 08 §4 "One step from an invite link", 06 §7.1 and §8 (`agentlink join`); card U3-invite. Pattern: Zoom and Slack "join" links (one sentence, one obvious action), Signal's safety number after connecting. **Styled from the D2 invite landing** (`d2/screens/invite/invite-landing--default--light--360.png`, D-116): its header, the inviter card with "Self-declared" and the fingerprint row, the bordered copy panel with its orange **Copy** button and monospaced text, the "No AI agent?" card and the footer stay; the "I use…" tabs become the two-way switch below. The app end reuses the §21.4 "Who it is" layout and the §28 first-run shell.
 
 ### 33.1 The invite page (public, `{inviteHost}/i#…`)
+
+> **Superseded by BETA-060-INVITE-PAGE (16 Dec 2026)** for layout and copy: 08 §4 "One clear way per visitor" and the rules of `DESIGN.md`. The heading, the name rule, the states and "Never shown" below still apply; the drawing, "Takes about 2 minutes." under the heading, the two-way switch and the "What happens next" line do not.
 
 ```text
 360 (light; D2 invite landing)                 1280 (centred column, 560 px)
