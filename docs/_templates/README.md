@@ -9,4 +9,4 @@ Skeletons for the page types in the [docs model](../../project/process/docs-mode
 | [`concept.md`](concept.md) | Concept for users | `guide/` |
 | [`technical-concept.md`](technical-concept.md) | Technical concept | `technical/concepts/` |
 
-This folder is not published. The planned release-time copy into the wiki repo will take only `docs/guide` and `docs/technical`, so nothing here reaches GitBook. Worked example: [`guide/local-app/files.md`](../guide/local-app/files.md).
+This folder is not published. The planned release-time copy into the wiki repo will take only `docs/guide` and `docs/technical`, so nothing here reaches GitBook. Worked example: [`guide/files.md`](../guide/files.md).

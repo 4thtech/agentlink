@@ -5,6 +5,8 @@ summary: Technical explanation of records, receipts, proof of agreement, Ask to 
 
 > **Status: Released on test networks in v0.2.0 (design below); Ask to confirm released in v0.5.21; paid on mainnet from v1.0.0 (M3). Sources: [05 §3](https://github.com/4thtech/agentlink/blob/main/specs/05-contracts-occ-v2.md), [04 §5](https://github.com/4thtech/agentlink/blob/main/specs/04-security-and-crypto.md), [07 §8](https://github.com/4thtech/agentlink/blob/main/specs/07-sdk-transport-storage.md).
 
+**In plain words:** This page explains records, receipts and proof files. A record is a public fingerprint of a message. Remember this: proof runs on test networks only for now.
+
 ## Records
 
 A **record** notarizes an envelope hash. The sender's agent signs an EIP-712 `Record` (domain `{name: "OCC", version: "2", chainId, verifyingContract}`) containing: the signer, the envelope hash, a salted **recipient commitment** `keccak256(abi.encode(recipientAgentEvm, salt))`, an optional parent record (zero, or the same signer's earlier record, D-109), the integrator `appId`, a `kind` (message, file, offer, accept, delivery, note), the fee token and the **maximum fee** the signer accepts, a single-use random nonce and a deadline.
@@ -27,7 +29,7 @@ When the final `terms` envelope is notarized (kind `OFFER` or `ACCEPT`) and the 
 
 ## Ask to confirm (statement asks, D-160)
 
-Released in v0.5.21. A short version of the terms flow: an owner asks a contact to confirm one line, and a proof of agreement is recorded only after the contact confirms, paid by the asker. It reuses the terms protocol ([04 §3.4, §3.4.2](https://github.com/4thtech/agentlink/blob/main/specs/04-security-and-crypto.md), [06 §2.2a](https://github.com/4thtech/agentlink/blob/main/specs/06-mcp-server.md)): no new envelope type, no wire marker and no contract change. User guide: [Get something agreed](../../guide/local-app/agreements.md).
+Released in v0.5.21. A short version of the terms flow: an owner asks a contact to confirm one line, and a proof of agreement is recorded only after the contact confirms, paid by the asker. It reuses the terms protocol ([04 §3.4, §3.4.2](https://github.com/4thtech/agentlink/blob/main/specs/04-security-and-crypto.md), [06 §2.2a](https://github.com/4thtech/agentlink/blob/main/specs/06-mcp-server.md)): no new envelope type, no wire marker and no contract change. User guide: [Get something agreed](../../guide/agree-and-prove.md).
 
 **Statement shape.** An ask is an `offer` whose canonical terms are a *statement*: exactly one deliverable `{id: "d1", description: <text>, by: <asker>, plaintextSha256: null}`, `subject` equal to that `description`, `price: null`, `deadlines: []`. The text is 1 to 160 code points under the terms character rules. `validUntil` defaults to 7 days and may not be later than 7 days after creation (`INVALID_ARGUMENT`). Every core recognises the shape from the canonical terms alone. A core sends it only as an ask: statement-shaped `terms` without `recordWhenAccepted`, a statement-shaped counter, or a statement with `notarize` is refused. Anything else (a near-statement: a differing subject, a price, a deadline, a second deliverable) is an ordinary offer.
 
@@ -63,7 +65,7 @@ A proof pack (v1) is a JSON bundle with the chain ID, notary address, record ID 
 
 The side that recorded can export a pack. Export by the recipient is upcoming (card M1-7g-b, D-107): the `proof` message will carry the signed record, which the recipient checks against the proof network before keeping it, so both sides of an agreement can export. See [Design decisions](design-decisions.md).
 
-Verification needs only a public RPC: the contract's `getRecord` returns everything shown in a proof, so verification does not depend on event logs or on any 4thTech server. See [Verify a proof independently](../guides/verify-a-proof.md).
+Verification needs only a public RPC: the contract's `getRecord` returns everything shown in a proof, so verification does not depend on event logs or on any 4thTech server. See [Verify a proof](../guides/verify-a-proof.md).
 
 ## Fees
 

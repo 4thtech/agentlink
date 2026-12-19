@@ -104,7 +104,7 @@ Milestones map to versions per [versioning.md](../project/process/versioning.md)
 | Technical: Crypto suites; Test vectors; Run the test vectors | Fill in | Proof-layer suites | — | Review |
 | Technical: Proof pack format; Verify a proof; Your first integration | — | Fill in | Web verify page | Mainnet addresses |
 | Technical: Contracts | — | Testnet addresses | Registry | Mainnet addresses, audit reports |
-| Technical: Payments, credits and trust; Verify it yourself | — | Gasless top-up once enabled, event topics on a new contracts release | Top-up paths | Mainnet addresses, verified source, audit summary, licence |
+| Technical: Payments, credits and trust; Verify a proof | — | Gasless top-up once enabled, event topics on a new contracts release | Top-up paths | Mainnet addresses, verified source, audit summary, licence |
 | Technical: Self-host the cloud agent | — | — | Fill in | Review |
 | Technical: Status and roadmap; Versioning | Update | Update | Update | Update |
 

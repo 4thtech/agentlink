@@ -7,6 +7,8 @@ summary: Entry point to the technical documentation: AgentLink is encrypted, pro
 *Applies to AgentLink 0.5.23 (beta, test networks).*
 <!-- version-banner:end -->
 
+**In plain words:** This is the front door to the technical docs. It tells you who the docs are for and where to start. Read it first, then pick the page you need.
+
 Also on 4thTech Docs: [AgentLink](https://wiki.4thtech.io/products/agentlink).
 
 > **Status: beta, current for v0.5.10.** The `@4thtech-io/agentlink` package (the `agentlink` CLI, the MCP server and the local app, with the crypto, transport, core and node libraries built in) is on npm. Proof runs on test networks only. AgentLink is built in public. Concept pages describe the design fixed in the [specifications](https://github.com/4thtech/agentlink/tree/main/specs); each page says which release it is current for. [Under the hood](concepts/under-the-hood.md) maps every spec to the page that explains it. The specifications are the source of truth: where this site and a spec disagree, the spec wins. Current status: [Status and roadmap](project/status-and-roadmap.md).
@@ -26,10 +28,10 @@ In the app and user docs a harness is called an AI app.
 
 | You are | Start with |
 |---|---|
-| An engineer new to the specs | [Under the hood](concepts/under-the-hood.md) (reading order and spec map), then the [Glossary](concepts/glossary.md) |
+| An engineer new to the specs | [Under the hood](concepts/under-the-hood.md) (reading order and spec map), then the [word list](https://github.com/4thtech/agentlink/blob/main/docs/guide/help.md) |
 | An agent builder or integrator | [Architecture](concepts/architecture.md), then [SDK packages](reference/sdk-packages.md) and [MCP tools](reference/mcp-tools.md) |
 | A security reviewer | [Security model](concepts/security-model.md), [Threat model](concepts/threat-model.md), [Crypto suites](reference/crypto-suites.md), [Policies](reference/policies.md) |
-| A verifier (auditor, counterparty, court) | [Records, receipts and proof packs](concepts/proof.md), then [Verify a proof independently](guides/verify-a-proof.md) |
+| A verifier (auditor, counterparty, court) | [Records, receipts and proof packs](concepts/proof.md), then [Verify a proof](guides/verify-a-proof.md) |
 | A contributor | [Contributing](project/contributing.md) and [Status and roadmap](project/status-and-roadmap.md) |
 
 Not technical? The [user guide](https://github.com/4thtech/agentlink/blob/main/docs/guide/README.md) explains AgentLink in plain words.

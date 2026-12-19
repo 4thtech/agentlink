@@ -27,97 +27,21 @@ const GUIDE = join(root, 'docs/guide');
  */
 const ALLOWED = [
   {
-    page: 'help/glossary.md',
-    terms: ['old code names'],
-    reason:
-      'says once which words 0.4.14 renamed (backup code, owner code, safety code, owner fingerprint) so readers of older pages and screenshots find the new ones (D-146)',
-  },
-  {
-    page: 'local-app/first-run.md',
-    terms: ['old code names'],
-    reason:
-      'the version note says the backup code and owner code became the master code in 0.4.14, so a person who saved a "backup code" knows it is the same code (D-146)',
-  },
-  {
-    page: 'local-app/contacts.md',
-    terms: ['agent (the ID)'],
-    reason:
-      'alt text of a screenshot taken before the rename that still shows the old word; remove when retaken (D-144)',
-  },
-  {
-    page: 'local-app/messages.md',
-    terms: ['agent (the ID)'],
-    reason:
-      'alt text of a screenshot taken before the rename that still shows the old word; remove when retaken (D-144)',
-  },
-  {
-    page: 'get-started/README.md',
-    terms: ['MCP', 'harness/envelope'],
-    reason:
-      'the "How it connects: MCP" section is the developer context 11 §5.1 allows: it names the protocol and links the harness configuration reference',
-  },
-  {
-    page: 'get-started/other-ai-apps.md',
+    page: 'connect-your-ai-app.md',
     terms: ['MCP'],
     reason:
-      'this page is for AI apps that add tools "through MCP": the apps label the setting that way, so the reader has to recognise the word',
+      'the short "other AI apps" note is the developer context 11 §5.1 allows: it names the standard (MCP) so a person can check if their AI app supports it',
   },
   {
-    page: 'help/faq.md',
-    terms: ['MCP', 'address'],
+    page: 'help.md',
+    terms: ['MCP', 'nostr/relay', 'harness/envelope', 'contract'],
     reason:
-      'the compatibility answer says which apps support MCP tools (developer context), and "web address" means a website, not an agent address',
-  },
-  {
-    page: 'help/glossary.md',
-    terms: ['MCP', 'nostr/relay', 'harness/envelope'],
-    reason:
-      'the glossary defines "MCP" (how AI apps plug in tools) and "Relay" (an open message server) in plain words, so it has to name them; the "AI app" row says developers call them harnesses (owner decision 2 Nov 2026, 11 §5.1 exception)',
-  },
-  {
-    page: 'get-started/gemini-cli.md',
-    terms: ['policy'],
-    reason: 'cites the "Gemini CLI policy engine", the name of a third-party feature and its page',
-  },
-  {
-    page: 'get-started/opencode-and-antigravity.md',
-    terms: ['harness/envelope'],
-    reason: 'links the harness configuration reference by its page name (technical docs)',
-  },
-  {
-    page: 'everyday-use/allowed-folders.md',
-    terms: ['password'],
-    reason:
-      "names the user's own saved passwords in ~/Library/Keychains, not one of our codes (§5.5)",
-  },
-  {
-    page: 'get-started/protect-your-approvals.md',
-    terms: ['owner key'],
-    reason:
-      'the security note on what changing the code does not protect (old copies of the saved owner key) needs the exact term to stay honest (04 §2.5, 11 §5.3)',
+      'the "Words used" table and the "Which AI apps work?" answer name a few developer terms in one short line each, with a link to the technical page, as developer context 11 §5.1 allows',
   },
   {
     page: 'privacy-and-security.md',
     terms: ['address'],
     reason: 'an IP (connection) address, not an agent address',
-  },
-  {
-    page: 'everyday-use/credits.md',
-    terms: ['token'],
-    reason:
-      'names the test USDC a test-network top-up uses; the card and the page say "test USDC" (11 §5.1 D-111)',
-  },
-  {
-    page: 'local-app/proofs-and-credits.md',
-    terms: ['token'],
-    reason:
-      'the Add credits page and its steps say "test USDC on Base" in the app; the guide quotes it (11 §5.1 D-111)',
-  },
-  {
-    page: 'pricing.md',
-    terms: ['network name', 'token'],
-    reason:
-      'the "how credits are paid" section names the stablecoins and the network a top-up method needs (11 §5.1 D-111, §6.7)',
   },
 ];
 
@@ -147,8 +71,8 @@ describe('user guide vocabulary (M1-36e, 11 §5.1)', () => {
   const all = pages();
 
   it('finds the guide pages', () => {
-    expect(all.length).toBeGreaterThan(20);
-    expect(all).toContain('get-started/README.md');
+    expect(all.length).toBeGreaterThan(10);
+    expect(all).toContain('connect-your-ai-app.md');
   });
 
   it('no guide page uses a banned term outside its reviewed exceptions', () => {
@@ -218,7 +142,7 @@ describe('the guide lint itself (self-test)', () => {
   });
 
   it('an exception covers only its own page', () => {
-    expect(allowFor('pricing.md')).toContain('token');
+    expect(allowFor('privacy-and-security.md')).toContain('address');
     expect(allowFor('everyday-use/messages.md')).toEqual([]);
   });
 });

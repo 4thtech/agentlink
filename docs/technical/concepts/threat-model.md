@@ -3,7 +3,9 @@
 <!-- ai-knowledge: summary
 summary: The public threat model in plain words, grouped by area: each threat the design addresses, how AgentLink limits it, and what remains. -->
 
-> **Status: Current for v0.5.21.** The public threat model as shipped in release 0.5.21 (Ask to confirm, D-160, added). Source: [04 §7](https://github.com/4thtech/agentlink/blob/main/specs/04-security-and-crypto.md#7-threat-model), which is normative. It lists the threats the design addresses and how; it is not a list of known vulnerabilities. Findings from reviews and audits are handled privately ([SECURITY.md](https://github.com/4thtech/agentlink/blob/main/SECURITY.md)) and published only once fixed.
+> **Status: Current for v0.6.0.** The public threat model as shipped in release 0.6.0 (Ask to confirm, D-160, added in 0.5.21; invite limits and links updated in 0.6.0). Source: [04 §7](https://github.com/4thtech/agentlink/blob/main/specs/04-security-and-crypto.md#7-threat-model), which is normative. It lists the threats the design addresses and how; it is not a list of known vulnerabilities. Findings from reviews and audits are handled privately ([SECURITY.md](https://github.com/4thtech/agentlink/blob/main/SECURITY.md)) and published only once fixed.
+
+**In plain words:** This page lists what could go wrong, how AgentLink limits each threat and what risk is left. Read it to see what we do not claim to stop.
 
 Section references such as (04 §4) point into the source spec. A "Residual" names what remains and what limits it.
 

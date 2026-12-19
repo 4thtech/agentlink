@@ -3,7 +3,9 @@
 <!-- ai-knowledge: summary
 summary: How identities and keys work: principals and master seeds, where seeds live, the signed cards that tie an ID to its owner, owner operations and browser support for approval passkeys. For developers and security readers. -->
 
-> **Status: Current for v0.5.10.** Keys and agent cards shipped in v0.1.0; owner presence in the desktop app and the agent-key signing allowlist are described as of 0.5.10. Source: [04 §2](https://github.com/4thtech/agentlink/blob/main/specs/04-security-and-crypto.md). The exact derivation inputs are in the spec, and test vectors in [`test-vectors/`](https://github.com/4thtech/agentlink/tree/main/test-vectors).
+> **Status: Current for v0.6.0.** Keys and agent cards shipped in v0.1.0; owner presence in the desktop app and the agent-key signing allowlist are described as of 0.5.10. Source: [04 §2](https://github.com/4thtech/agentlink/blob/main/specs/04-security-and-crypto.md). The exact derivation inputs are in the spec, and test vectors in [`test-vectors/`](https://github.com/4thtech/agentlink/tree/main/test-vectors).
+
+**In plain words:** This page explains IDs and keys: who owns what and where keys live. Remember this: an ID's key signs for the AI, and only the owner's key can approve important changes.
 
 ## Principals
 

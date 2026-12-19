@@ -1,6 +1,6 @@
 # Docs model: one way to write every AgentLink page
 
-How every public page is built, so the guide, the technical docs, GitBook and the wiki read as one system (owner request, 2026-10-26). Upkeep and publishing: [`docs/MAINTAINING.md`](../../docs/MAINTAINING.md). Templates: [`docs/_templates/`](../../docs/_templates/README.md). Worked example: [Files page](../../docs/guide/local-app/files.md).
+How every public page is built, so the guide, the technical docs, GitBook and the wiki read as one system (owner request, 2026-10-26). Upkeep and publishing: [`docs/MAINTAINING.md`](../../docs/MAINTAINING.md). Templates: [`docs/_templates/`](../../docs/_templates/README.md). Worked example: [Files page](../../docs/guide/files.md).
 
 ## 1. Readers and layers
 
@@ -65,7 +65,7 @@ Every screen guide ends with a table inside **For the technically curious**: *On
 - Guide words follow [11 §5](../../specs/11-claude-design-brief.md#5-vocabulary-and-microcopy); the vocabulary check (`tools/vocabulary.test.mjs`) enforces it.
 - Short sentences. One idea per paragraph. Outcome first, then the next step.
 - Say what changes and what does not ("Nothing was changed").
-- The first use of a product term on a page links to the [glossary](../../docs/guide/help/glossary.md).
+- The first use of a product term on a page links to the [glossary](../../docs/guide/help.md).
 - UI words exactly as the app shows them. The source is the page's `strings.ts`, not memory.
 - Never claim what is not released, and never overstate privacy or legal weight.
 

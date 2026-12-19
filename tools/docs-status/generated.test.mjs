@@ -52,11 +52,11 @@ describe('version banner', () => {
     edit(root, readme, (t) =>
       t.replace(/Applies to AgentLink \d+\.\d+\.\d+/, 'Applies to AgentLink 0.0.1'),
     );
-    edit(root, 'docs/guide/pricing.md', (t) => `${t}\n*Applies to AgentLink 0.5.8.*\n`);
+    edit(root, 'docs/guide/help.md', (t) => `${t}\n*Applies to AgentLink 0.5.8.*\n`);
     const checked = run({ root, check: true });
     expect(checked.problems.some((p) => /guide\/README\.md is out of date/.test(p))).toBe(true);
     expect(checked.problems.filter((p) => /a version stamp outside/.test(p))).toEqual([
-      expect.stringMatching(/^docs\/guide\/pricing\.md:\d+: /),
+      expect.stringMatching(/^docs\/guide\/help\.md:\d+: /),
     ]);
     run({ root });
     expect(readFileSync(join(root, readme), 'utf8')).toMatch(

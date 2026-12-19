@@ -5,6 +5,8 @@ summary: Outline for running the shared test vectors in the repository, for deve
 
 > **Status: Available since v0.1.0.** This page is an outline; the `test-vectors/` directory is in the repository.
 
+**In plain words:** This page tells you how to run the shared test files. Use it to check that your own code reads and writes the same formats as AgentLink.
+
 **Purpose:** let independent implementers and reviewers check their own implementation of the AgentLink formats against the shared vectors.
 
 ## Outline

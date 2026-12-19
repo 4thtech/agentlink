@@ -3,7 +3,9 @@
 <!-- ai-knowledge: summary
 summary: What the OCC v2 contracts do, their key interfaces and guarantees, the ABI package and addresses. Deployed on test networks only. -->
 
-> **Status: Current for v0.5.10.** The contracts are deployed on test networks only (Base Sepolia and Gnosis Chiado, pre-audit) and released AgentLink versions use them for proofs since v0.2.0. There is no mainnet deployment; mainnet (Base, Gnosis) is planned for v1.0.0 (M3), after the external audit. The addresses below are for development and testing only. Source: [05 OCC v2 contracts](https://github.com/4thtech/agentlink/blob/main/specs/05-contracts-occ-v2.md).
+> **Status: Current for v0.6.0.** The contracts are deployed on test networks only (Base Sepolia and Gnosis Chiado, pre-audit) and released AgentLink versions use them for proofs since v0.2.0. There is no mainnet deployment; mainnet (Base, Gnosis) is planned for v1.0.0 (M3), after the external audit. The addresses below are for development and testing only. Source: [05 OCC v2 contracts](https://github.com/4thtech/agentlink/blob/main/specs/05-contracts-occ-v2.md).
+
+**In plain words:** This page says what the OCC v2 contracts do and what they promise. They run on test networks only. The source code stays private until mainnet.
 
 The contract source lives in a separate private repository until mainnet; it is then published under BUSL-1.1. This repository consumes only the exported ABI JSON, through the private in-repo package `@4thtech-io/occ-v2-abi` (see [Interface package](#interface-package)), and the shared test vectors.
 
@@ -34,7 +36,7 @@ function creditsOf(address payer, address token) external view returns (uint256)
 
 ## Guarantees
 
-The full trust model (what the contracts guarantee, what 4thTech can and cannot do, and how to check it without the source) is in [Payments, credits and trust](../concepts/payments-credits-and-trust.md); hands-on checks are in [Verify it yourself](../guides/verify-it-yourself.md).
+The full trust model (what the contracts guarantee, what 4thTech can and cannot do, and how to check it without the source) is in [Payments, credits and trust](../concepts/payments-credits-and-trust.md); hands-on checks are in [Verify a proof](../guides/verify-a-proof.md).
 
 
 - No admin function can move, freeze or reduce a payer's credits; pausing blocks new charges, never withdrawals.

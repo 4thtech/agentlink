@@ -61,7 +61,7 @@ The ten security invariants I-1 to I-10 (zero access to keys and plaintext, a co
 
 ## Glossary
 
-The technical glossary for readers outside this folder (with the user-facing terms) is [docs/technical/concepts/glossary.md](../docs/technical/concepts/glossary.md).
+The technical glossary for readers outside this folder (with the user-facing terms) is [the guide word list](../docs/guide/help.md).
 
 | Term | Meaning |
 |---|---|

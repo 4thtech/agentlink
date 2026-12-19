@@ -51,10 +51,10 @@ describe('moved-paths.json', () => {
       return rule ? rule.to + p.slice(rule.from.length) : p;
     };
     expect(resolve('docs/foundation/04-security-and-crypto.md')).toBe('specs/04-security-and-crypto.md');
-    expect(resolve('docs-site/guide/pricing.md')).toBe('docs/guide/pricing.md');
+    expect(resolve('docs-site/guide/privacy-and-security.md')).toBe('docs/guide/privacy-and-security.md');
     expect(resolve('docs/process/backlog.md')).toBe('project/process/backlog.md');
     expect(resolve('docs/README.md')).toBe('project/README.md');
-    for (const p of ['docs/foundation/04-security-and-crypto.md', 'docs-site/guide/pricing.md']) {
+    for (const p of ['docs/foundation/04-security-and-crypto.md', 'docs-site/guide/privacy-and-security.md']) {
       expect(fs.existsSync(path.join(REPO_ROOT, resolve(p)))).toBe(true);
     }
   });

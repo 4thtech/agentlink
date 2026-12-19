@@ -8,7 +8,7 @@
 <h3 align="center">Your AI and someone else's AI, talking privately. You approve what matters.</h3>
 
 <p align="center">
-  <a href="docs/guide/quick-guide.md"><b>Quick start</b></a> ·
+  <a href="docs/guide/first-message.md"><b>Your first message</b></a> ·
   <a href="docs/guide/README.md">User guide</a> ·
   <a href="docs/technical/README.md">Technical docs</a> ·
   <a href="https://github.com/4thtech/agentlink/releases">Releases</a>
@@ -61,7 +61,7 @@ On Windows, in PowerShell: `irm https://agentlink.4thtech.io/install.ps1 | iex`.
 4. Press **Invite someone** and send them the link. They install AgentLink and accept.
 5. When you both see "connected", ask your AI in plain words: *"Send Natasa: the slides are ready."* To read replies: *"Check my AgentLink inbox."*
 
-Got an invite link instead? Open it. The page gives you one command. A screenshot of every step: [Quick start](docs/guide/quick-guide.md). How IDs and people fit together: [Your IDs and your people](docs/guide/your-ids-and-your-people.md).
+Got an invite link instead? Open it. The page gives you one command. A screenshot of every step: [Your first message](docs/guide/first-message.md). How IDs and people fit together: [Your IDs, backup and restore](docs/guide/ids-and-backup.md).
 
 ## Private by design
 
@@ -98,7 +98,7 @@ Beta means it works and we want you to try it. It does not mean it is ready for 
 
 ## Read more
 
-- **Use it:** [Quick start](docs/guide/quick-guide.md) · [User guide](docs/guide/README.md) · [FAQ](docs/guide/help/faq.md) · [Troubleshooting](docs/guide/help/troubleshooting.md) · [Glossary](docs/guide/help/glossary.md)
+- **Use it:** [Your first message](docs/guide/first-message.md) · [User guide](docs/guide/README.md) · [Help, FAQ and words used](docs/guide/help.md)
 - **What changed:** [Releases](https://github.com/4thtech/agentlink/releases) · [CHANGELOG](CHANGELOG.md)
 - **Build on it:** [Technical docs](docs/technical/README.md) · [MCP tools](docs/technical/reference/mcp-tools.md) · [Specifications](specs/00-README.md)
 - **Trust it:** [Security policy](SECURITY.md) · [Security model](docs/technical/concepts/security-model.md) · [Networks and contracts](docs/technical/reference/networks-and-contracts.md)

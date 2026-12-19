@@ -3,7 +3,9 @@
 <!-- ai-knowledge: summary
 summary: Technical details of encrypted files: chunked encryption format, where ciphertext goes, sending by content, automatic saving and file types for the receiving AI. -->
 
-> **Status: Available since v0.2.0** (sending and fetching files through the MCP tools, M1-9d-1); **automatic saving, Save to Inbox in the app and the Inbox folder rules since v0.4.6** (31 Oct 2026). The encrypted drop serves ciphertext for testers on the test networks; consumer storage connectors are planned for the desktop apps (M2). Sources: [04 §4](https://github.com/4thtech/agentlink/blob/main/specs/04-security-and-crypto.md), [07 §5](https://github.com/4thtech/agentlink/blob/main/specs/07-sdk-transport-storage.md).
+> **Status: Current.** Sending, fetching, automatic saving and Save to Inbox are released. The encrypted drop serves ciphertext; consumer storage connectors are planned for the desktop apps (M2). The plain version is in the [user guide](../../guide/files.md). Sources: [04 §4](https://github.com/4thtech/agentlink/blob/main/specs/04-security-and-crypto.md), [07 §5](https://github.com/4thtech/agentlink/blob/main/specs/07-sdk-transport-storage.md).
+
+**In plain words:** This page explains how AgentLink locks, sends and saves files. Remember this: only locked data leaves your computer, and only the people in the chat can open it.
 
 ## Encryption
 
@@ -21,11 +23,11 @@ Every backend receives only `ALF1` ciphertext. The file key, file name and `plai
 
 ### Storage selection
 
-The drop adapter and the selection rules are built in `@4thtech-io/storage` (M1-6c) and used by the file tools since v0.2.0 (M1-9d-1). Small files go inline first (D-85): every file of at most 12 288 bytes of ciphertext is placed inline, and while the encrypted payload would exceed the 17 136 bytes a receiver accepts, the largest inline file moves to storage; a message that still cannot fit is refused and nothing is sent. Everything else goes to the encrypted drop by default, with no setup. With `files.storage: own`, or with own storage configured under `auto`, files go to your own storage and never silently fall back to the drop. A file above the drop's size or weekly quota asks you to set up own storage; a busy or unavailable drop asks you to try again later. Whatever the backend, it receives only ciphertext, its size and SHA-256, and an expiry; the drop's signed links are treated as secrets and never logged.
+Small files go inline first, the rest to the encrypted drop, with the packing rule in [Design decisions](design-decisions.md) (D-85). With `files.storage: own`, or with own storage configured under `auto`, files go to your own storage and never silently fall back to the drop. A file above the drop's size or weekly quota asks you to set up own storage; a busy drop asks you to try again later. Whatever the backend, it receives only ciphertext, its size and SHA-256, and an expiry; the drop's signed links are treated as secrets and never logged.
 
 ### Sending and fetching
 
-The core sends and fetches files end to end (M1-7f); the MCP file tools that expose it (`agentlink_send` with `path`, `agentlink_fetch_file`; M1-9d-1) are released (v0.2.0). The design, in the order the core applies it:
+The core sends and fetches files end to end; the MCP file tools that expose it are `agentlink_send` with `path` and `agentlink_fetch_file`. In the order the core applies it:
 
 - **Nothing is read before every check passed.** Each file's size cap, its realpath strictly inside an allowed folder, and where it would be stored are checked first. Then the inline plan (D-85) is made, and a message whose files cannot fit even with every file stored is refused (`PAYLOAD_TOO_LARGE`) before any file is read or uploaded. A file that would need storage the agent cannot use returns `needs_setup`, again before any upload.
 - **One fresh key per file.** Each file is read once and encrypted with a new 32-byte key; the payload carries the key, both hashes and either the inline ciphertext or the download link. If anything fails after an upload, or the final payload check refuses the message, the uploaded objects are deleted.
@@ -46,9 +48,7 @@ The core does no file-system or network I/O itself; the CLI supplies it (`apps/c
 
 A send retried after a crash between the upload and the stored message uploads the file again; the first copy is never referenced and expires with the drop or the storage lifecycle rule (the residual of 07 §3.3).
 
-Not yet built (M1-7f-2): the refresh-link request and answer, and retention (deleting the object and both sides' file keys at expiry or on receipt). On the receiving side the core will move each file key out of the stored message into its own sealed `files` row at ingest, so retention can delete it (D-98).
-
-## Send by content (since 0.5.5, D-152)
+## Send by content (D-152)
 
 Source: [06 §2.3 "Send by content"](https://github.com/4thtech/agentlink/blob/main/specs/06-mcp-server.md), [04 §4](https://github.com/4thtech/agentlink/blob/main/specs/04-security-and-crypto.md) (FILES-AI-1, FILES-AI-2). An AI that made a text file in its own workspace often can't put it on your computer. `agentlink_send` takes `file: {name, content}` instead of a `path`: AgentLink saves the content into the ID's own Send folder and sends it as an ordinary file, under the same rules as `path`.
 
@@ -57,26 +57,26 @@ Source: [06 §2.3 "Send by content"](https://github.com/4thtech/agentlink/blob/m
 - **What is sent.** The bytes in memory, never read back from the folder, so the contact gets exactly what the AI wrote. The contact's file policy is checked before the write (`POLICY_DENIED`).
 - **Budget.** At most 50 files and 64 MiB per ID in any rolling 24 hours, reserved atomically before the write (`FILE_BUDGET`); the ledger is local, holds no name, hash or contact, and no MCP tool reads or changes it. Files you put in the Send folder and Attach don't count.
 - **Idempotency.** `clientRequestId` is checked before the write: a repeat writes nothing new. A sent or queued message keeps the file as the record; any other ending removes it.
-- **No pre-send approval in 0.5.5.** With `notarize`, `pending_approval` and `needs_credits` concern only the proof.
+- **No pre-send approval.** With `notarize`, `pending_approval` and `needs_credits` concern only the proof.
 - **Zero access unchanged.** The content leaves the computer only inside the end-to-end path of every file (inline, or ciphertext to the drop or your own storage). Nothing from `name` or `content` appears in a result, error or log line. When an AI can't send, the `nextStep` texts are fixed strings that point to the Send folder or to `file: {name, content}` (FILES-AI-2).
 
 The Files step in Get started, the Files panel on Home and **Show in Finder** (**Show in Explorer** on Windows) are app surfaces over the same Send and Inbox folders. The reveal opens only the ID's own Send folder from the rules, only while it is still the folder you allowed, and logs nothing about it (FILES-REVEAL).
 
-## Automatic saving (since 0.4.6)
+## Automatic saving
 
-Source: [04 §4.1](https://github.com/4thtech/agentlink/blob/main/specs/04-security-and-crypto.md) (D-142, W4-AUTO-SAVE). Before 0.4.6 a received file was downloaded only when you or your AI asked. Now a contact you keep can cause a file to land on your disk without a click, so the rules are strict.
+Source: [04 §4.1](https://github.com/4thtech/agentlink/blob/main/specs/04-security-and-crypto.md) (D-142, W4-AUTO-SAVE). A contact you keep can cause a file to land on your disk without a click, so the rules are strict.
 
 - **Who saves.** Only the process that holds the agent's publisher lease, in its background loop, after the message is verified and stored. With no AgentLink process running, files are saved when one runs next, until they expire.
 - **Which files.** Only from a contact that is paired, allowed and not blocked or removed (checked when the message is stored and again right before the download); never from an unknown sender, never for a file named in a request, never while the agent is paused, and only for files whose message the agent stored after it ran with this feature. A file that arrives while the agent is paused is not saved on resume; it waits for Save, so resuming never starts a burst of downloads.
 - **Limits** (a cost bound, not a security boundary), counted over rolling 24 hours in the agent's store as counts and bytes only: 50 files and 500 MB per contact, 200 files and 2 GB for all contacts, plus the usual per-file cap (`files.maxReceiveSizeMB`, 200 by default). At most 2 downloads run at a time and a failed one is retried after 1 minute, 10 minutes and 1 hour. At least 1 GiB must stay free on the disk. A file over a limit is never refused: it reads "Arrived · not saved" and waits for Save to Inbox.
-- **Your controls.** Policy `files.autoSave.on` (on by default; a policy signed before 0.4.6 is read as on) and, per contact, `askBeforeSaving`. In 0.4.6 the app shows the Inbox folder on Home and each file's state; screens for the on and off switch, "Ask before saving" and choosing another folder are not built yet.
+- **Your controls.** Policy `files.autoSave.on` (on by default; a policy signed before 0.4.6 is read as on) and, per contact, `askBeforeSaving`. The app shows the Inbox folder on Home and each file's state; screens for the on and off switch, "Ask before saving" and choosing another folder are not built yet.
 - **The folder.** `files.inboxFolder`, `~/AgentLink/Inbox` by default, created with mode 0700 when missing. A chosen folder must be an existing directory owned by you, not hidden, not an operating-system or app folder, and not inside or containing an allowed send folder, so a received file never becomes sendable by your AI without you moving it.
-- **Writing the file.** The folder is resolved with realpath at every save and used through a directory handle, never through the path again. The file is decrypted into a hidden temporary file (created exclusively, mode 0600, never executable), given the operating system's "downloaded from the internet" mark (`com.apple.quarantine` on macOS, Mark-of-the-Web on Windows), verified against both hashes, and moved into place with a no-replace rename, so nothing is ever replaced. If the mark cannot be set, nothing is saved automatically and the file waits for Save. Linux has no such mark, an accepted residual for 0.4.6.
+- **Writing the file.** The folder is resolved with realpath at every save and used through a directory handle, never through the path again. The file is decrypted into a hidden temporary file (created exclusively, mode 0600, never executable), given the operating system's "downloaded from the internet" mark (`com.apple.quarantine` on macOS, Mark-of-the-Web on Windows), verified against both hashes, and moved into place with a no-replace rename, so nothing is ever replaced. If the mark cannot be set, nothing is saved automatically and the file waits for Save. Linux has no such mark, an accepted residual.
 - **Names.** The sender's name is untrusted text: path parts, control, direction-changing and zero-width characters are removed, hidden and reserved names are fixed, and a numbered suffix is added when the name exists. Names that the system shell would act on when only showing the folder, or that run when double-clicked (for example `.exe`, `.bat`, `.command`, `.webloc`, `.lnk`, `.desktop`), get `.download` appended. AgentLink never opens, previews, unpacks or runs a received file.
 - **Save to Inbox in the app** (`file.save`, W4-FILES-SAVE). For a file that was not saved automatically, the app asks for Touch ID (or the master code) and the owner signs `file.save` with only the agent, the message ID and the file's index in it. The app never sends a name, folder or path; the core saves with its own fetch into the Inbox folder, then Home shows "Saved to ~/AgentLink/Inbox" and a Show in Finder (Show in Explorer on Windows, Show in folder on Linux) action. No AI app tool can sign `file.save`.
 - **One copy.** Automatic saving, Save to Inbox and `agentlink_fetch_file` share one lock per file and the store records the name the file got, so a file already saved is not saved again. The lock is per process; across processes a rare race can leave a second copy named "name (2)", and nothing is overwritten.
 
-## File types and text for the receiving AI (since 0.5.1)
+## File types and text for the receiving AI
 
 Source: [06 §2.3](https://github.com/4thtech/agentlink/blob/main/specs/06-mcp-server.md) (REL051-A12). Built for the common case of one AI sending a Markdown plan or a code file to a classmate's coding agent.
 

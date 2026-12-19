@@ -7,6 +7,8 @@ summary: Current status and roadmap: where we are in the latest release, milesto
 > **Status: Current as of 9 Dec 2026 (M1b, files, proof, credits (beta, test networks), v0.5.23).** Derived from the [build plan](https://github.com/4thtech/agentlink/blob/main/specs/10-build-plan.md) and updated at every milestone. Durations are indicative, not commitments.
 <!-- status-hint:end -->
 
+**In plain words:** This page shows where the project is now and what comes next. Parts of it are made by tools, so do not edit those parts by hand. Proof runs on test networks only.
+
 ## Where we are
 
 <!-- status-summary:start -->
@@ -203,13 +205,6 @@ Code that is merged is not necessarily published: only the `@4thtech-io/agentlin
 | **M6 Solana** | Planned, no single gate yet: a design spike accepted by the owner (M6-1), then audited programs and client support; users still never pick a chain. |
 <!-- status-roadmap-detail:end -->
 
-## Gates
-
-- **M1a:** the two lead developers' agents pair and sync project status through AgentLink, and complete a negotiation over Talk without on-chain proof.
-- **M1:** 10 internal testers on at least 3 harness combinations complete install, first message, notarized handover, approvals, verification and a proof of agreement on testnets; no crypto vocabulary in default flows; install to first message under 5 minutes.
-- **M2:** 20 to 50 external testers on testnets; the same UX bar, including the desktop apps and the browser counterparty.
-- **M3:** first paid notarizations; zero security incidents; an external audit of the contracts with all high and medium findings fixed.
-
 ## The nine building blocks
 
 | # | Block | First milestone |
@@ -224,13 +219,9 @@ Code that is merged is not necessarily published: only the `@4thtech-io/agentlin
 | 8 | Apps (local approval UI, then console and desktop apps) | M1b, M2 |
 | 9 | Cloud agent (self-host) | M2 |
 
-## Development overview
+## What comes next
 
-A short reading of the blocks above, kept here so it stays with the status.
-
-- **Shipped:** 0.1.0 up to the current release, beta, on test networks. The release list is in the status summary above.
-- **Being built:** a signed, finished Windows desktop app (today an early, unsigned test build with Windows Hello) and a signed Mac app (today an early, unsigned preview).
-- **Next:** proofs end to end, then the always-on cloud agent and business agents as 0.7.0 (a pilot), the M1 gate with internal testers, then M2 (owner console, self-hosting, verified registration and domains) and M3 (external audit, proof on Base and Gnosis main networks). Nothing here is claimed until it is released.
+Proofs end to end, then the always-on cloud agent as 0.7.0 (a pilot), then M2 (owner console, self-hosting, verified registration and domains) and M3 (external audit, proof on Base and Gnosis main networks). Nothing here is claimed until it is released; the release list is in the [changelog](https://github.com/4thtech/agentlink/blob/main/CHANGELOG.md).
 
 ## Not in the beta
 

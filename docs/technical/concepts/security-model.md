@@ -3,7 +3,9 @@
 <!-- ai-knowledge: summary
 summary: The security model as shipped: the invariants, core design, owner presence, and desktop and local app security features. -->
 
-> **Status: Current for v0.5.13.** This page describes the security model as shipped in release 0.5.13. Source: [04 Security and crypto](https://github.com/4thtech/agentlink/blob/main/specs/04-security-and-crypto.md), which is normative; any change to it needs a recorded decision.
+> **Status: Current for v0.6.0.** This page describes the security model as shipped in release 0.6.0. Source: [04 Security and crypto](https://github.com/4thtech/agentlink/blob/main/specs/04-security-and-crypto.md), which is normative; any change to it needs a recorded decision.
+
+**In plain words:** This page is the security promise of AgentLink, in full. Remember this: the ten invariants never bend. Owner approval is needed for anything that matters.
 
 ## Invariants
 

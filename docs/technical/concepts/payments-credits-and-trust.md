@@ -3,9 +3,11 @@
 <!-- ai-knowledge: summary
 summary: Technical model of credits, who pays the network fee, the proof sequence and top-up paths, and why the public contract behaviour can be trusted. Test networks only. -->
 
-> **Status: Current for v0.5.10, on test networks only.** The OCC v2 fee vault and notary run on Base Sepolia and Gnosis Chiado (pre-audit), proofs are paid with free test credits, and there is no mainnet. Planned: gasless USDC top-ups (EIP-3009; the deployed vault refuses them until a later contracts release), the pay page, pay by card, a withdraw button, mainnet and paid proof (v1.0.0, M3). Sources: [05 OCC v2 contracts](https://github.com/4thtech/agentlink/blob/main/specs/05-contracts-occ-v2.md), [12 Economics and fees](https://github.com/4thtech/agentlink/blob/main/specs/12-economics-and-fees.md) and [04 Security and crypto](https://github.com/4thtech/agentlink/blob/main/specs/04-security-and-crypto.md). The specs win on any conflict.
+> **Status: Current for v0.6.0, on test networks only.** The OCC v2 fee vault and notary run on Base Sepolia and Gnosis Chiado (pre-audit), proofs are paid with free test credits, and there is no mainnet. Test USDC top-ups on Base Sepolia (gasless, EIP-3009) are on since 0.5.22. Planned: the pay page, pay by card, a withdraw button, mainnet and paid proof (v1.0.0, M3). Sources: [05 OCC v2 contracts](https://github.com/4thtech/agentlink/blob/main/specs/05-contracts-occ-v2.md), [12 Economics and fees](https://github.com/4thtech/agentlink/blob/main/specs/12-economics-and-fees.md) and [04 Security and crypto](https://github.com/4thtech/agentlink/blob/main/specs/04-security-and-crypto.md). The specs win on any conflict.
 
-**Purpose:** explain exactly how money moves in AgentLink, what the smart contracts guarantee, what 4thTech can and cannot do, and how to check all of it without seeing the contract source. To check it hands-on, see [Verify it yourself](../guides/verify-it-yourself.md).
+**In plain words:** This page explains how credits pay for proof and who can touch the money. Remember this: you can check everything on a public block explorer. You do not have to trust 4thTech.
+
+**Purpose:** explain exactly how money moves in AgentLink, what the smart contracts guarantee, what 4thTech can and cannot do, and how to check all of it without seeing the contract source. To check it hands-on, see [Verify a proof](../guides/verify-a-proof.md).
 
 ## Why this page exists
 
@@ -35,7 +37,7 @@ flowchart LR
 | Step | What happens | Source |
 |---|---|---|
 | Account | The agent's EVM address comes from its own key, derived on the user's side from the agent's master seed (HKDF label `agentlink/v1/evm`, epoch always 0, so credits stay tied to one address). The seed lives in the OS keychain. Since 0.5.10 the agent key signs only AgentLink's own typed-data shapes, and refuses any other typed data before key material is loaded (D-156, 04 §3.1.1). No key ever reaches 4thTech (I-1). | 04 §1, §2.1, §2.2 |
-| Top-up | Credits are a prepaid balance per payer, per chain and per token, held by `FeeVault`. `deposit` credits the caller, `depositFor` credits any agent, `depositWithAuthorization` credits the USDC sender through EIP-3009 `receiveWithAuthorization` (planned; not enabled in the deployed vault). The vault credits the measured balance increase. | 05 §2.5; 12 §4.1 |
+| Top-up | Credits are a prepaid balance per payer, per chain and per token, held by `FeeVault`. `deposit` credits the caller, `depositFor` credits any agent, `depositWithAuthorization` credits the USDC sender through EIP-3009 `receiveWithAuthorization` (on Base Sepolia since 0.5.22). The vault credits the measured balance increase. | 05 §2.5; 12 §4.1 |
 | Quote | The client calls `quote(feeType, appId, token)` and shows the total in USD. Official clients use `appId = 0`, so there is no integrator fee. | 05 §2.4; 12 §4 |
 | Sign | The agent signs an EIP-712 `Record` locally. It carries `feeToken` and `maxFee`, the most the agent accepts to pay. | 05 §3.1; 12 §4 |
 | Submit | The submitter sends the signed record (`notarize`) and pays the network fee. Anyone can submit, because the signature, not the sender, authorises the charge. | 05 §3.2, §3.3; 12 §2 |
@@ -89,7 +91,7 @@ Prices (12 §2): `NOTARIZE` $0.10 with an on-chain cap of $0.50; `REGISTER` $5 w
 | Path | Mechanism | Fees the user sees | Status |
 |---|---|---|---|
 | Free test credits | 4thTech faucet calls `depositFor` for the agent (05 §9). [D-120](https://github.com/4thtech/agentlink/blob/main/specs/decisions/D-120.md) (automatic test credits): claimed automatically once per agent, a small fixed amount, testnets only | None | Faucet live in the submitter Worker since 21 Oct 2026 (one claim per agent per day, per-IP and global caps). Claimed automatically with the first proof since v0.2.0 |
-| Test USDC on Base Sepolia (0.5.22) | The owner sends test USDC to the agent's address; the app shows Arrived, then one owner-approved EIP-3009 `receiveWithAuthorization` to the vault ($5 to $50, at most 5 an hour per agent) that the submitter redeems and pays the network cost for (07 §7). "Added" shows only once the credits rose on chain | None for the user (test USDC has no value) | Testnet only, built and off until switched on (`GASLESS_TOPUP_ENABLED`) |
+| Test USDC on Base Sepolia (0.5.22) | The owner sends test USDC to the agent's address; the app shows Arrived, then one owner-approved EIP-3009 `receiveWithAuthorization` to the vault ($5 to $50, at most 5 an hour per agent) that the submitter redeems and pays the network cost for (07 §7). "Added" shows only once the credits rose on chain | None for the user (test USDC has no value) | Testnet only, on since 0.5.22 (kill switch `GASLESS_TOPUP_ENABLED`) |
 | Send from an exchange | Transfer USDC to the agent's address (shown with a QR code, the network named only inside the exchange steps, D-117 B), then a gasless top-up: the agent signs EIP-3009 `receiveWithAuthorization` with the vault as payee, and a submitter submits it | The exchange's withdrawal fee | Planned (testnets in M2, M2-18c). Needs a contracts release that enables `depositWithAuthorization` |
 | Use crypto you already have | One transfer from the user's own account to the agent's address, then the same gasless top-up | The network's own fee for the transfer | Planned (testnets in M2, M2-18b) |
 | Pay by card | A regulated provider delivers a US-dollar stablecoin to the agent's address; the agent turns it into credits with the gasless top-up | The provider's fee and minimum, shown before paying | Planned, last step: after the legal entity exists and after the crypto paths are live (D-111; M2-18a, M3-4c) |
@@ -174,7 +176,7 @@ Governance runs through an OpenZeppelin `AccessManager` with one role per power 
 
 - **Upgrades.** The vault stays upgradeable. A malicious upgrade could change the rules, which is why every upgrade and every module registration waits 7 days: users can withdraw and revoke any token approval to the vault first. The schedule is public (`OperationScheduled` on the AccessManager); watch it (05 §5.1, §6).
 - **Testnet delays are shorter.** On testnets the delays are scaled (7 days → 4 h, 48 h → 1 h) so upgrades can be rehearsed. The mainnet deploy script refuses any delay below the table (05 §5.1).
-- **Stablecoin issuers.** The issuers of USDC and USDT can freeze funds in their tokens, including the vault's balance. AgentLink cannot prevent this ([Pricing](https://github.com/4thtech/agentlink/blob/main/docs/guide/pricing.md#advanced-what-digital-dollars-means)).
+- **Stablecoin issuers.** The issuers of USDC and USDT can freeze funds in their tokens, including the vault's balance. AgentLink cannot prevent this ([Credits](https://github.com/4thtech/agentlink/blob/main/docs/guide/agree-and-prove.md#credits)).
 - **Integrator withdrawals during a pause.** Pause does not block `withdrawIntegratorFees`, so it cannot stop a withdrawal of a balance inflated by a bug. This path is in the external audit scope; an alert on `IntegratorFeesWithdrawn` is the compensating control (05 §5.1, §6).
 - **Standing approvals.** Clients approve the vault only for the exact amount of a direct payment and prefer EIP-3009, because a standing allowance would be exposed to a later upgrade (05 §2.4).
 
@@ -186,7 +188,7 @@ Governance runs through an OpenZeppelin `AccessManager` with one role per power 
 | **The addresses.** One address file per chain from the same release, checked byte for byte against the manifest. CI fails if a page lists a different address, and refuses any mainnet entry before M3. | [Networks and contract addresses](../reference/networks-and-contracts.md) |
 | **The hashing.** Public EIP-712 test vectors from an independent Python generator, checked in five runtimes. The private contracts repository pins a commit of the same vectors and checks parity, so the client and the contracts hash `Record` and `Receipt` identically. | [`test-vectors/`](https://github.com/4thtech/agentlink/tree/main/test-vectors); [Run the test vectors](../guides/run-test-vectors.md) |
 | **The behaviour.** Every function, event, error, role and delay is specified in public. | [05 OCC v2 contracts](https://github.com/4thtech/agentlink/blob/main/specs/05-contracts-occ-v2.md) |
-| **The events.** Every deposit, withdrawal, charge, record, receipt, pause and governance change emits an event anyone can watch. | [Verify it yourself](../guides/verify-it-yourself.md#3-watch-the-events) |
+| **The events.** Every deposit, withdrawal, charge, record, receipt, pause and governance change emits an event anyone can watch. | [Verify a proof](../guides/verify-a-proof.md#3-watch-the-events) |
 | **No Solidity in this repository.** CI fails if a `.sol` file or a Solidity pragma appears here. | `tools/check-no-solidity.mjs` |
 
 **Source verification.** The testnet contracts' source is not verified on the block explorers during the beta (the explorers may recognise the standard ERC-1967 proxy, but not the implementation behind it). Verified source on Sourcify and the explorers is planned at mainnet (05 §9).
@@ -197,7 +199,7 @@ Governance runs through an OpenZeppelin `AccessManager` with one role per power 
 
 ## Related
 
-- [Verify it yourself](../guides/verify-it-yourself.md): check addresses, balances, events and proofs on a block explorer.
+- [Verify a proof](../guides/verify-a-proof.md): check addresses, balances, events and proofs on a block explorer.
 - [Contracts](../reference/contracts.md) and [Networks and contract addresses](../reference/networks-and-contracts.md).
 - [Security model](security-model.md) and [Threat model](threat-model.md).
-- User guide: [Credits](https://github.com/4thtech/agentlink/blob/main/docs/guide/everyday-use/credits.md) and [Pricing](https://github.com/4thtech/agentlink/blob/main/docs/guide/pricing.md).
+- User guide: [Credits](https://github.com/4thtech/agentlink/blob/main/docs/guide/agree-and-prove.md) and [Pricing](https://github.com/4thtech/agentlink/blob/main/docs/guide/agree-and-prove.md).

@@ -3,7 +3,9 @@
 <!-- ai-knowledge: summary
 summary: The way into the specifications: what each spec covers, which technical page explains it in shorter words, reading order for engineers and why two specs are not public. -->
 
-> **Status: Current for v0.5.10.** The way into the specifications. It says what each spec covers, which page here explains it in shorter words, and in what order to read them.
+> **Status: Current for v0.6.0.** The way into the specifications. It says what each spec covers, which page here explains it in shorter words, and in what order to read them.
+
+**In plain words:** This page is the way into the specifications. It says what each spec covers and in which order to read them. Where a spec and a page disagree, the spec wins.
 
 AgentLink is specified in [`specs/`](https://github.com/4thtech/agentlink/tree/main/specs). Those files are **normative**: code, tests and these pages follow them, and where this site and a spec disagree, the spec wins. A spec changes only together with a recorded decision in the [decision log](https://github.com/4thtech/agentlink/blob/main/specs/decisions/README.md) (one file per decision, D-1 to D-156).
 
@@ -13,7 +15,7 @@ The pages on this site are the **explanation layer**: shorter, current for the r
 
 - A reference such as **04 §2.5** means section 2.5 of spec 04. Every numbered heading is a GitHub anchor: `04-security-and-crypto.md#25-owner-operations-and-user-presence`.
 - The large specs (04, 06, 07, 08, 11) are written to be searched, not read end to end. List the sections first: `grep -n '^#' specs/04-security-and-crypto.md`, then open the range you need.
-- Words: see the [glossary](glossary.md). The app calls a harness an "AI app" and an agent identity an "ID".
+- Words: see the [word list](https://github.com/4thtech/agentlink/blob/main/docs/guide/help.md). The app calls a harness an "AI app" and an agent identity an "ID".
 
 ## Why 01 and 09 are missing
 
@@ -30,13 +32,13 @@ The numbering has two gaps on purpose. **01 (commercial brief)** and **09 (repos
 | 5 | [Threat model](threat-model.md) and 04 §7 | What each mechanism defends against |
 | 6 | [Status and roadmap](../project/status-and-roadmap.md) and [10](https://github.com/4thtech/agentlink/blob/main/specs/10-build-plan.md) | What is built and what comes next |
 
-Security reviewers: steps 2, 3 and 5, then [Crypto suites](../reference/crypto-suites.md), [Policies](../reference/policies.md) and [Test vectors](../reference/test-vectors.md). Verifiers: [Records, receipts and proof packs](proof.md), 07 §8 and [Verify a proof independently](../guides/verify-a-proof.md).
+Security reviewers: steps 2, 3 and 5, then [Crypto suites](../reference/crypto-suites.md), [Policies](../reference/policies.md) and [Test vectors](../reference/test-vectors.md). Verifiers: [Records, receipts and proof packs](proof.md), 07 §8 and [Verify a proof](../guides/verify-a-proof.md).
 
 ## Spec map
 
 | Spec | Key sections | Explained on |
 |---|---|---|
-| [00 README](https://github.com/4thtech/agentlink/blob/main/specs/00-README.md) | Reading order, core principles, invariants pointer, glossary; the [decision log](https://github.com/4thtech/agentlink/blob/main/specs/decisions/README.md) | [Project overview and principles](../project/overview-and-principles.md), [Design decisions](design-decisions.md), [Glossary](glossary.md) |
+| [00 README](https://github.com/4thtech/agentlink/blob/main/specs/00-README.md) | Reading order, core principles, invariants pointer, glossary; the [decision log](https://github.com/4thtech/agentlink/blob/main/specs/decisions/README.md) | [Project overview and principles](../project/overview-and-principles.md), [Design decisions](design-decisions.md) |
 | 01 commercial brief | Private (D-21, D-26) | — |
 | [02 Product spec](https://github.com/4thtech/agentlink/blob/main/specs/02-product-spec.md) | §3 features (F-xx), §4 free vs paid, §5 journeys, §6 non-goals | [Project overview and principles](../project/overview-and-principles.md), [Status and roadmap](../project/status-and-roadmap.md) |
 | [03 Architecture](https://github.com/4thtech/agentlink/blob/main/specs/03-architecture.md) | §2 components, §3 packagings, §4 data flows, §5 trust boundaries, §7 chains | [Architecture](architecture.md), [Transport](transport.md) |
