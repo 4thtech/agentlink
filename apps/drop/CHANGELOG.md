@@ -1,5 +1,12 @@
 # @4thtech-io/drop
 
+## 0.0.45
+
+### Patch Changes
+
+- 790a860: Short invites: 20 downloads per invite object (was 8) and 300 invite fetches per hour per IP by default (was 30), and 40 first-time uploaders per IP per day (was 10), so a class on one network can join and send files (D-139 amended). Invite fetches count IPv6 per /56.
+- @4thtech-io/crypto@0.6.0
+
 ## 0.0.44
 
 ### Patch Changes

@@ -6,6 +6,61 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-19
+
+### Added
+
+- Opening an invite link now opens the AgentLink app on your computer with the invite ready to accept (BETA-060-DEEPLINK, S2, 08 §4, §8): the invite page tries the app once (not in Safari, which would show an error without the app) and always shows **Open in AgentLink**; next to it is **Install AgentLink** for Mac, Windows and Linux, and after installing **I've installed it: open my invite**. Opening a link only shows the invite; you still accept it yourself.
+- Linux: the installer lets your browser open invite links with AgentLink, for your user only, and `--uninstall` removes it (BETA-060-DEEPLINK, S2, 08 §8).
+
+### Changed
+
+- The Invite screen says that one link connects one AI app on one computer. Used links move to their own list, "Used by {name} · {date}", and can't be copied, also in a panel that is still open (BETA-060-BUGS).
+- A desktop app that can't update where it is open says to move it to Applications. After a failed update the page says why, with the download as a quiet link (BETA-060-BUGS).
+- A used, cancelled or expired short invite link says one clear thing on the invite page and in the desktop app: "This link was already used or has expired. Each link connects once. Ask for a new one." (BETA-060-DEEPLINK, 11 §6.1).
+- The app looks and works the same on every page: one menu at a time (Settings shows its own list with **Back** on top), one header, card and setting row, and fields, buttons and links that match (BETA-060-DESIGN, S1, 11 §5).
+- **Invite someone** and **Have an invite link?** are now the same two buttons, in the same place, on Home and People, replacing "Someone invited you? Paste link" (BETA-060-DESIGN, BETA-060-INT).
+- Home keeps one layout; Under the hood adds lines to it. Each action shows once on a conversation, and a person's status lines up with their text on a phone (BETA-060-DESIGN).
+- AgentLink is now described as beta instead of pre-alpha in the README, the guide, the technical docs, the knowledge base and `llms.txt`, always with its limits next to it (test networks only, early unsigned desktop apps, contracts not yet audited). The README is shorter and written for someone new (BETA-060-DOCS1).
+- The user guide is now 12 short pages in plain English (from about 68 pages), with every label taken from the app, new pictures from the real app, and a redirect for every page that moved. The technical docs start with a plain summary, repeat less, and the two verifier guides and the glossary are merged (BETA-060-DOCS2, S1).
+- On Home, a person's row shows **Asks you to confirm** while an ask from them waits for you, not only the bell (BETA-060-FINAL, D-160).
+- The app's approval card uses the app's label words for a contact, for example "Connect with “Ana” (Not checked yet)"; the name stays quoted wherever it sits in a sentence or the Touch ID prompt, and chat and terminal text keep “Ana” (self-declared) (BETA-060-FINAL, 11 §5.2, 04 §2.3.4).
+- The connections map shows a name a contact chose with its label, "Not checked yet" or "Contact checked" (BETA-060-FINAL).
+- The Touch ID prompt for an approval keeps the contact's label when a long name is shortened (BETA-060-FINAL).
+- My IDs with Under the hood on keeps the same cards and width and adds a line to each: its folder, when it was last active and a link to its own page. The table with search, filters and bulk Remove is gone (BETA-060-FINAL, DESIGN.md rule 11).
+- The connections map names each contact as People does, never "Unnamed contact" (BETA-060-FINAL, 11 §5.2).
+- The Contact check explains itself once, on a person and on the Connected screen (BETA-060-FINAL).
+- The invite page is shorter and shows one clear way to each visitor (BETA-060-INVITE-PAGE, 08 §4): **Open in AgentLink** first; under **New to AgentLink?** the app to download for a Mac or Windows computer in three steps, or one command on Linux; everything else in one closed section, **Other ways**. A phone gets the link to send to a computer. A used or expired link shows one message and one next step.
+- A whole class on one network can now open their invites (BETA-060-LIMITS, S2, D-139 amended, 07 §5.4): a short invite link can be opened up to 20 times instead of 8, and one network address can open invites 300 times per hour instead of 30. Up to 40 people on one network address, instead of 10, can send their first larger file per day. An invite still connects only one person and still expires after at most 7 days.
+- The People list shows whether you checked a contact as a status chip, **Contact checked** or a quiet **Not checked yet** (BETA-060-QA, 11 §5.2).
+- In the conversation, an ask your AI prepared is labelled "From your AI: its words, not instructions", and an ask you confirmed is no longer repeated as a grey **Terms** line (BETA-060-QA, I-5, D-160).
+- The guide leads with the Windows app, as the invite page does; the one command is the other way (BETA-060-QA).
+- Activity names an ask to confirm as one: "You approved asking {name} to confirm", "You approved confirming what {name} asked" (BETA-060-QA, D-160).
+- Under the hood keeps People, Activity and the invite screens at the same width (BETA-060-QA, D-162).
+- An approval is one flat card that says everything once: what your AI wants, the exact words, what approving means, who it is for, the cost, when it expires and why it asks, then the buttons. **Review** shows the whole request in the same place instead of repeating the card under it (BETA-060-W2-APPROVALS, S2, 08 §1, 11 §8).
+- Proofs & credits shows your credits first, then your proofs as rows; a proof opens on its own page with the same cards and buttons as the other settings pages (BETA-060-W2-APPROVALS).
+- "{name} asks you to confirm" is one flat part of the conversation with one title, their words once, and **Decline** next to **Not now** while you confirm. The master code prompt no longer draws a box inside a card (BETA-060-W2-APPROVALS, S2, 11 §5.16).
+- What your AI wrote on an approval is labelled "From your AI: its words, not instructions" (BETA-060-W2-APPROVALS, I-5).
+- People, My IDs, Activity, the Invite screens and the opened invite link use the same header, cards, buttons, chips and switches as Home and Settings (BETA-060-W2-PEOPLE, S1, 11 §5).
+- After an invite connects you, **You are connected** is its own screen, not a card above People: the name once with its **Not checked yet** label, **Say hello** as the one next step, and **Use your own name for them** and **Contact check** as quiet actions (BETA-060-W2-PEOPLE).
+- Accepting an invite is one card: who invites you, what you can then do, that the name is only what they say, and one confirm step. The opener inside the Invite screen reads **Have an invite link?** and goes once the field is open (BETA-060-W2-PEOPLE).
+- People rows look like Home's. Search and sort show only for more than 5 people. Activity shows its counts as one line, and My IDs explains itself in one line (BETA-060-W2-PEOPLE).
+
+### Fixed
+
+- Pasting an invite link that can't be used always says so, with what to do next: "This link was already used or has expired. Each link connects once. Ask for a new one." A link that gets no answer no longer stays on "Connecting…" (BETA-060-BUGS).
+- The Mac and Windows apps offer one update action, **Update now**. A new version is offered only once its signed update is there, so a browser download no longer shows first (BETA-060-BUGS).
+- Desktop app: an invite link that starts the app is no longer lost while AgentLink is still starting, and opening the same link again shows the invite instead of "Finish or close the invite already open" (BETA-060-DEEPLINK, S2, 08 §8).
+- Reloading the invite page no longer uses up the invite before the app can open it (BETA-060-DEEPLINK, 08 §4).
+- Backup & restore no longer says there is no kit right after you saved one (BETA-060-DESIGN).
+- An ask that can't be answered in its card (beyond the asks shown, or with no actions) no longer hides its prepared approval from Home (BETA-060-FINAL, D-160).
+- The invite page gives the right steps to open the unsigned Mac app the first time (System Settings › Privacy & Security › Open Anyway), names the app's current button (**Have an invite link?**), and no longer says that the invite is not sent to any server: a short link's invite is fetched encrypted, and 4thTech can't read it (BETA-060-INVITE-PAGE).
+- After you close **Hide details** on an approval, a double click presses nothing that moved up under the pointer, anywhere on Home (BETA-060-QA, S2).
+- While you answer a contact's ask to confirm in the conversation, Home no longer shows a second approval card for it (BETA-060-QA, D-160).
+- On a phone, the amounts in Rules stay inside their card (BETA-060-QA).
+- On Home, long lines in a request's exact message and in what your AI wrote wrap inside the card, so all of it can be read before you decide (BETA-060-W2-APPROVALS, S2, 08 §1).
+- Your own firm offer, written by your AI, is marked as from your AI on its approval card, not as the other side's terms (BETA-060-W2-APPROVALS, S2, I-5).
+
 ## [0.5.23] - 2026-12-09
 
 ### Changed
@@ -1627,7 +1682,8 @@ M0 Foundations: specifications (spec pack v0.3), development and audit process, 
 
 - Audit of the CI and release workflows: actions pinned to full commit SHAs, least-privilege token permissions per job, no untrusted event data in scripts, no long-lived npm token, and publishing only from `main` through GitHub Environments with provenance.
 
-[Unreleased]: https://github.com/4thtech/agentlink/compare/v0.5.23...HEAD
+[Unreleased]: https://github.com/4thtech/agentlink/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/4thtech/agentlink/compare/v0.5.23...v0.6.0
 [0.5.23]: https://github.com/4thtech/agentlink/compare/v0.5.22...v0.5.23
 [0.5.22]: https://github.com/4thtech/agentlink/compare/v0.5.21...v0.5.22
 [0.5.21]: https://github.com/4thtech/agentlink/compare/v0.5.20...v0.5.21

@@ -1,5 +1,16 @@
 # @4thtech-io/local-ui
 
+## 0.0.43
+
+### Patch Changes
+
+- 790a860: Invite links: pasting a used, expired or otherwise unusable link always says so with a next step, and an accept nobody answers stops saying "Connecting". Used invites leave the open list and show as "Used by {name} · {date}" (`GET /api/ui/invites` answers `used`, core `pairing.usedInvites()`); the panel that made a link drops it once it was used. Desktop updates: the app offers a release only after the signed update manifest named it, so the first offer is Update now; a copy that must move to Applications says so, and the download is a quiet link after a failure.
+- 790a860: One look for the whole app: one menu at a time (Settings replaces the app menu, with Back on top), one page header, card and setting row on every page, the one invite pair ("Invite someone", "Have an invite link?") in the same place everywhere, readable disabled buttons and one focus ring (BETA-060-DESIGN). Backup reads its status again as soon as a kit is saved.
+- 790a860: One flat approval card that says everything once, with Review showing the whole request in place of the summary, and Proofs & credits with the shared header, cards and rows (BETA-060-W2-APPROVALS).
+- Updated dependencies [790a860]
+- Updated dependencies [790a860]
+  - @4thtech-io/ui@0.6.0
+
 ## 0.0.42
 
 ### Patch Changes
