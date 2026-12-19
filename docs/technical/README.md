@@ -4,7 +4,7 @@
 summary: Entry point to the technical documentation: AgentLink is encrypted, provable exchange between AI agents on protocol OCC v2. Says who the docs are for and how to read status hints. -->
 
 <!-- version-banner:start -->
-*Applies to AgentLink 0.5.23 (beta, test networks).*
+*Applies to AgentLink 0.6.0 (beta, test networks).*
 <!-- version-banner:end -->
 
 **In plain words:** This is the front door to the technical docs. It tells you who the docs are for and where to start. Read it first, then pick the page you need.
