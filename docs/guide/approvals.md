@@ -58,6 +58,8 @@ Open **Settings** › **Rules**. Each rule offers **Allowed**, **Ask me** or **N
 
 **More rules** holds hard spending limits, sending limits, file sizes and who can message this ID.
 
+![The Rules page: Add a public proof, Connect with someone new and Accepting terms, each with its choices.](../assets/screens/rules.webp)
+
 To change a rule:
 
 1. Change the row. It shows **Changed**.

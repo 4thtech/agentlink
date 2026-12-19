@@ -19,6 +19,8 @@ You are the owner of every ID. Only you approve important things.
 
 Open **My IDs**. Each ID has a card with its name, the AI apps that use it, and its people.
 
+![My IDs: the card for Tali, used by Claude Code, with Invite someone, Rename and Pause.](../assets/screens/my-ids.webp)
+
 *Rename.* Press **Rename**, type the new name, and press Rename with Touch ID. Your contacts see the new name. You can rename an ID 3 times a day.
 
 ![Renaming an ID: the Name field with Rename with Touch ID and Cancel.](../assets/screens/id-rename.webp)
@@ -36,6 +38,8 @@ Open **My IDs**. Each ID has a card with its name, the AI apps that use it, and 
 ## Your people
 
 **People** lists everyone your AI can message. You add a person with an invite. See [Invite someone](invite-someone.md).
+
+![People: Natasa, not checked yet, with Invite someone and Have an invite link?.](../assets/screens/people-all-ids.webp)
 
 - With two or more IDs, choose **All my IDs** to see everyone. **Find a person** searches by name.
 - **Archive** (in a person's ⋯ menu) moves them to **Archived**. Nothing is deleted.

@@ -32,6 +32,8 @@ import {
   until,
 } from '../test/app-world.js';
 import { futureLink } from '../test/invite/fixtures.js';
+import { FEE_UNITS } from '../../packages/core/src/testing/chain.js';
+import { agentIdOf, fakeProofNetwork } from '../test/journey/helpers-agree.js';
 import { CONNECT_WITH } from '../test/journey/helpers-wizard.js';
 import {
   ACCEPT_WITH,
@@ -62,7 +64,6 @@ const USED = new Set([
   'get-started-connected',
   'get-started-pick-app',
   'home-first',
-  'home-under-the-hood',
   'home',
   'id-remove',
   'id-rename',
@@ -232,7 +233,9 @@ describe('docs screens', () => {
     if (browser === undefined) throw new Error('no browser');
     const files = builtAppFiles();
     if (files === undefined) throw new Error('build the local app first (pnpm docs:screens does)');
-    const world = journeyWorld();
+    // BETA-060-DOCS2: the repo's fake proof network (no chain, no network), so proofs and asks work.
+    const network = fakeProofNetwork();
+    const world = journeyWorld({ proofs: network.proofs });
     const pcA = await world.computer();
     const pcB = await world.computer();
     // Tali has Claude Code on this computer, so Get started finds it and connects it.
@@ -382,7 +385,7 @@ describe('docs screens', () => {
     await step('people', async () => {
       await goTo(a, 'People');
       await a.getByText('Natasa').first().waitFor();
-      await shot(a, 'people');
+      await shot(a, 'people-all-ids');
       await a.getByRole('list', { name: 'Your people' }).getByText('Natasa').first().click();
       await a.getByRole('region', { name: 'Natasa' }).first().waitFor();
       await a.waitForTimeout(600);
@@ -462,7 +465,7 @@ describe('docs screens', () => {
       await a.keyboard.press('Escape');
       await goTo(a, 'My IDs');
       await a.getByRole('heading', { name: 'My IDs', level: 1 }).first().waitFor();
-      await shot(a, 'ids');
+      await shot(a, 'my-ids');
       const card = a.getByRole('main').getByRole('region', { name: 'Tali', exact: true }).first();
       await card.getByRole('button', { name: 'Rename', exact: true }).click();
       await a.getByLabel('Name', { exact: true }).fill('Tali R');
@@ -526,6 +529,33 @@ describe('docs screens', () => {
       if (await confirm.isVisible()) await confirm.click();
       await code.waitFor({ timeout: 30_000 });
       await shot(a, 'recovery-kit-saved');
+    });
+
+    // ---- BETA-060-DOCS2: Rules, Proofs & credits, and the Ask to confirm sheet ----
+    await step('credits', async () => {
+      network.notary.fund(await agentIdOf(pcA), 10n * FEE_UNITS);
+    });
+    await step('rules', async () => {
+      await a.goto(new URL('/settings/rules', a.url()).toString());
+      await a.getByRole('heading', { name: 'Rules', level: 1 }).first().waitFor();
+      await a.waitForTimeout(800);
+      await shot(a, 'rules');
+    });
+    await step('proofs', async () => {
+      await a.goto(new URL('/settings/proofs', a.url()).toString());
+      await a.getByRole('heading', { level: 1 }).first().waitFor();
+      await a.waitForTimeout(1200);
+      await shot(a, 'proofs-list');
+    });
+    await step('ask to confirm', async () => {
+      await navTo(a, 'Home');
+      await a.getByText('Natasa').first().click();
+      const ask = a.getByRole('button', { name: /^Ask Natasa to confirm this message$/ }).last();
+      await ask.waitFor({ timeout: 30_000 });
+      await ask.click();
+      await a.getByRole('button', { name: 'Continue', exact: true }).first().waitFor();
+      await a.waitForTimeout(600);
+      await shot(a, 'agree-ask-sheet');
     });
   });
 });

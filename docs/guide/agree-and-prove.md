@@ -38,6 +38,8 @@ Use this for one short line, like "Delivery on 15 Dec, €500".
 1. On **Home**, open the person.
 2. Under a message you sent, press **Ask to confirm**. Or press **Ask to confirm…** under the conversation and write one line, up to 160 characters.
 3. Read the sheet. It shows your exact words and the cost.
+
+   ![The Ask to confirm sheet under a message: the exact words, the price, what becomes public, and Continue or Discard.](../assets/screens/agree-ask-sheet.webp)
 4. Press **Continue** and confirm with Touch ID or your master code.
 5. The ask says "Waiting for" your contact. Until they answer, you can **Change** or **Withdraw** it.
 
@@ -62,6 +64,8 @@ Open **Settings** › **Proofs & credits**. **Your proofs** lists each proof wit
 
 - **Check proof** checks it against the public record.
 - **Save proof file** saves a file to `AgentLink/Proofs`. Anyone can check that file. It holds no message content.
+
+![Proofs & credits: how many proofs are left, and the list of your proofs, still empty.](../assets/screens/proofs-list.webp)
 
 To check a proof file, ask your AI: "Check this proof file." Or run `npx -y @4thtech-io/agentlink@latest verify` and the file's path.
 
