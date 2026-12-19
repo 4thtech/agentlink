@@ -3,3 +3,7 @@ root: ./
 structure:
   readme: README.md
   summary: SUMMARY.md
+
+redirects:
+  concepts/glossary: ../help.md
+  guides/verify-it-yourself: guides/verify-a-proof.md
