@@ -11,7 +11,7 @@
   max-inline-size: 100%;
   min-block-size: 100dvh;
   padding: var(--al-space-4);
-  background: var(--al-color-bg-default);
+  background: var(--al-color-bg-canvas);
   color: var(--al-color-fg-default);
 }
 .cp-block {
@@ -46,7 +46,7 @@
   flex: 1 0 100%;
 }
 
-/* 2. Needs you: an orange left edge when not zero, as the Home tile. */
+/* 2. Needs you: an orange border when not zero, as the Home tile. */
 .cp-soonest {
   overflow-wrap: anywhere;
 }
@@ -106,7 +106,6 @@
   display: flex;
   align-items: center;
   min-block-size: 32px;
-  color: var(--al-color-fg-muted);
 }
 
 /* 4. Credits, one line; 5. footer, the one full-width button. */
@@ -114,13 +113,6 @@
   padding: 0;
   border: 0;
   background: transparent;
-}
-.cp .al-btn {
-  box-sizing: border-box;
-  text-decoration: none;
-}
-.cp-footer .al-btn {
-  inline-size: 100%;
 }
 .cp-asof {
   margin: 0;

@@ -27,6 +27,12 @@ const NEVER_SAY =
   /\b(wallet|address|private key|seed phrase|transactions?|tx|gas|mint|notari[sz]e|smart contract|on-chain|blockchain|base|gnosis|chains?|usdc|usdt|tokens?|deposit|faucet|hash|nostr|relays?|encryption key|decrypt|polic(y|ies)|harness|envelopes?|agent card|mcp|owner key|signature|keystore|contract|legally binding|commitments?|password)\b/i;
 
 let host: HTMLElement;
+/** The card whose heading reads `title` (the shared Card names its section by its heading). */
+const sectionTitled = (title: string): HTMLElement | undefined =>
+  [...host.querySelectorAll<HTMLElement>('section')].find(
+    (s) => s.querySelector('h2')?.textContent === title,
+  );
+
 let root: Root;
 
 beforeEach(() => {
@@ -196,7 +202,7 @@ describe('Rules: two groups, current values (UX audit 6a; RU-2…RU-6)', () => {
   it('Everyday shows four rules; More rules starts collapsed', async () => {
     await mount({ 'GET /api/ui/rules': RULES() });
     expect(host.querySelector('h1')?.textContent).toBe('Rules');
-    const everyday = host.querySelector('section[aria-labelledby="rules-everyday"]');
+    const everyday = sectionTitled(S.everyday);
     expect(everyday?.querySelectorAll('.rl-row')).toHaveLength(4);
     expect(everyday?.textContent).toContain(S.proofTitle);
     expect(everyday?.textContent).toContain(S.invitesTitle);
@@ -209,6 +215,30 @@ describe('Rules: two groups, current values (UX audit 6a; RU-2…RU-6)', () => {
     expect(inputLabelled(S.budget)?.value).toBe('5');
     expect(inputLabelled(S.askOver)?.value).toBe('0.2');
     expect(radio(S.termsTitle, S.askEveryTime)?.getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('every three-way rule lists Allowed, Ask me, Never in that order, and no default moves', async () => {
+    await mount({ 'GET /api/ui/rules': RULES() });
+    const labels = (group: string): string[] =>
+      [...host.querySelectorAll(`[role="radiogroup"][aria-label="${group}"] [role="radio"]`)].map(
+        (r) => r.textContent?.trim() ?? '',
+      );
+    const checked = (group: string): string | undefined =>
+      host
+        .querySelector(
+          `[role="radiogroup"][aria-label="${group}"] [role="radio"][aria-checked="true"]`,
+        )
+        ?.textContent?.trim();
+    expect(labels(S.proofTitle)).toEqual([S.allowed, S.askMe, S.never]);
+    expect(labels(S.termsTitle)).toEqual([S.allow, S.askEveryTime, S.never]);
+    expect(labels(S.invitesTitle)).toEqual([S.allow, S.askMe]);
+    // The stored values did not move with the order: these are what the signed rules hold.
+    expect(checked(S.proofTitle)).toBe(S.allowed);
+    expect(checked(S.termsTitle)).toBe(S.askEveryTime);
+    expect(checked(S.invitesTitle)).toBe(S.askMe);
+    await click(radio(S.invitesTitle, S.allow));
+    expect(checked(S.invitesTitle)).toBe(S.allow);
+    expect(host.querySelector('.rl-unsaved')?.textContent).toContain(S.changes(1));
   });
 
   it('More rules: unknown senders, who can message, files, exports, auto-accept and the limits', async () => {
@@ -345,7 +375,7 @@ describe('saving: review every warning, then one owner operation (D-119; I-4)', 
     await click(radio(S.invitesTitle, S.allow));
     await click(radio(S.termsTitle, S.allow));
     await click(buttonByText(S.reviewSave));
-    const confirm = host.querySelector('section[aria-labelledby="rules-confirm"]');
+    const confirm = sectionTitled(S.confirmTitle);
     expect(confirm).not.toBeNull();
     const boxes = [
       ...(confirm?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]') ?? []),
@@ -406,7 +436,7 @@ describe('saving: review every warning, then one owner operation (D-119; I-4)', 
     await click(switchNamed(S.sellTitle));
     await type(inputLabelled(S.sellMin), '50');
     await click(buttonByText(S.reviewSave));
-    const confirm = host.querySelector('section[aria-labelledby="rules-confirm"]');
+    const confirm = sectionTitled(S.confirmTitle);
     expect(confirm?.textContent).toContain(warningText('sell_auto_accept', { amount: '$50.00' }));
   });
 
@@ -583,8 +613,8 @@ describe('spending limits: confirmed on the sheet (D-132)', () => {
     await click(buttonByText(S.reviewSave));
     // No code field on the review: the sheet asks for the check.
     expect(inputLabelled(S.codeLabel)).toBeNull();
-    const box = host.querySelector<HTMLInputElement>(
-      'section[aria-labelledby="rules-confirm"] input[type="checkbox"]',
+    const box = sectionTitled(S.confirmTitle)?.querySelector<HTMLInputElement>(
+      'input[type="checkbox"]',
     );
     expect(buttonByText(S.continueToConfirm)?.disabled).toBe(true);
     await click(box);
@@ -626,7 +656,7 @@ describe('spending limits: confirmed on the sheet (D-132)', () => {
     await click([...document.querySelectorAll('button')].find((b) => b.textContent === P.cancel));
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(srv.calls.some((c) => c.url === '/api/ui/pay-confirm/finish')).toBe(false);
-    expect(host.querySelector('section[aria-labelledby="rules-confirm"]')).not.toBeNull();
+    expect(sectionTitled(S.confirmTitle)).not.toBeNull();
   });
 });
 

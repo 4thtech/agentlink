@@ -4,7 +4,7 @@
 // bar); its people and rules (the open agent's; another agent's page offers to open it); what
 // changed while the page was open; and saving its recovery kit (WP-11). Labels and names are text only:
 // labels in their own bidi run, contact names under the name rule (I-5, 11 §5.2).
-import { AgentIcon, Button, ContactName, Icon, useHood } from '@4thtech-io/ui';
+import { AgentIcon, Button, ContactName, Icon, Link, useHood } from '@4thtech-io/ui';
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import type { OwnerClient } from '../contacts/owner.js';
 import type { AppsApi } from '../apps/api.js';
@@ -215,9 +215,7 @@ export function AgentDetail({
           ) : (
             <>
               <RulesLines rules={rules.rules} />
-              <a className="ag-link al-text-body-sm" href="/settings/rules">
-                {S.seeRules}
-              </a>
+              <Link href="/settings/rules">{S.seeRules}</Link>
             </>
           )}
         </Section>
@@ -247,11 +245,7 @@ export function AgentDetail({
               ))}
             </ul>
           )}
-          {current ? (
-            <a className="ag-link al-text-body-sm" href="/activity">
-              {S.seeAllActivity}
-            </a>
-          ) : null}
+          {current ? <Link href="/activity">{S.seeAllActivity}</Link> : null}
         </Section>
 
         <Section title={S.backup}>

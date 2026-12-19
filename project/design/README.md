@@ -1,6 +1,6 @@
 # Design intake and status
 
-The owner (Tali) designs the brand and the app in **Claude Design**, following the brief in `specs/11-claude-design-brief.md`. The single file to paste or upload into Claude Design is **[`claude-design-handoff.md`](claude-design-handoff.md)**, derived from the brief. The design arrives in three drops (D-30; schedule in `specs/10-build-plan.md` → *Design deliveries*). **Agents check this file before any UI work.**
+The owner (Tali) designs the brand and the app in **Claude Design**, following the brief in `specs/11-claude-design-brief.md`. The single file to paste or upload into Claude Design is **[`claude-design-handoff.md`](claude-design-handoff.md)**, derived from the brief. The design arrives in three drops (D-30; schedule in `specs/10-build-plan.md` → *Design deliveries*). **Agents check this file and [`DESIGN.md`](../../DESIGN.md) before any UI work.**
 
 ## Status
 
@@ -109,7 +109,12 @@ Every wave-4 screen takes motion and loading from the kit in `@4thtech-io/ui` (`
 
 ## Rules for agents
 
-1. **Check the Status and the screen index first.** This file is the only design status (D-116, LL-16). A surface with a screen in the index is built **styled** from it, after DESIGN-ADJ-1, using `packages/ui`. Only a surface with no screen is built functional and unstyled: semantic HTML, accessible markup (WCAG 2.2 AA, keyboard navigation, visible focus) and placeholder CSS variables. **Never invent a visual design**, colour scheme, icon or brand for it.
+1. **Two references, in this order (D-116, amended by D-162).**
+   - **[`DESIGN.md`](../../DESIGN.md)** at the repository root is the look of the app: the one-page rules, the shared parts in `packages/ui` and when to use each. It applies to every surface.
+   - **The screen index above** says which surfaces have a delivered screen. That screen, after DESIGN-ADJ-1, is the basis of what the surface contains and how it is laid out. Where it shows an older control, status, link or corner, `DESIGN.md` wins.
+   - A surface with **no** delivered screen is built styled from `DESIGN.md` and the shared parts, like its neighbours. Do not leave it unstyled and do not wait for a screen.
+   - **Never invent** a colour scheme, an icon set, a brand element or a new kind of control. If the shared parts do not cover a need, extend one in `packages/ui` and add it to `DESIGN.md` in the same PR, or ask the owner.
+   - `node tools/check-ui-consistency.mjs` (part of `pnpm lint`) must pass. Its exceptions list may only shrink.
 2. **Copy.** Until the D1 copy sheet lands, user-facing strings follow the vocabulary in 11 §5 and live in externalized string files, so they can be swapped without code changes. The product name is `{productName}` in strings, never hard-coded in images.
 3. **Implementation target** (11 §11.7):
    - tokens become CSS variables plus JSON in `packages/ui`;
@@ -117,9 +122,10 @@ Every wave-4 screen takes motion and loading from the kit in `@4thtech-io/ui` (`
    - fonts and icons are self-hosted;
    - light, dark and increased-contrast themes;
    - no external CDNs.
-4. **Fidelity.** Implement the design as delivered. Any deviation, whether technical, accessibility or security (e.g. the CSP forbids something), is written up in the PR and needs the owner's OK.
+4. **Fidelity.** Implement a delivered screen as delivered, with the controls of `DESIGN.md`. Any deviation, whether technical, accessibility or security (e.g. the CSP forbids something), is written up in the PR and needs the owner's OK.
 5. **Intake.** The orchestrator routes design-to-code work to Sonnet, and anything touching keys, passkeys, approvals or the deposit page to Opus (S1/S2 per `project/process/audit-rules.md`).
 6. **Keep the handoff in sync.** A PR that changes 11 updates `claude-design-handoff.md` in the same PR, or says in the PR why it doesn't need to. On conflict, 11 wins.
+7. **Design tooling (impeccable).** The optional design skill *impeccable* is installed locally by each person (source: https://impeccable.style); it is not part of this repository and nothing in the repo depends on it. When you install it, turn its telemetry off. The rules above apply to anything it suggests: `DESIGN.md` and `packages/ui` stay the reference, and `node tools/check-ui-consistency.mjs` must pass.
 
 ## How the owner delivers
 

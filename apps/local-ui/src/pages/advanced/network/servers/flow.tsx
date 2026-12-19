@@ -174,7 +174,7 @@ export function ServersFlow({
         {step === 1 ? (
           <>
             <p className="al-text-body al-muted">{S.addBody}</p>
-            <form className="nw-card" onSubmit={add}>
+            <form className="nw" onSubmit={add}>
               <TextField
                 label={S.fieldLabel}
                 placeholder={S.fieldPlaceholder}
@@ -196,7 +196,7 @@ export function ServersFlow({
             </form>
             {rows.length === 0 ? null : (
               <section aria-label={S.testResults}>
-                <ul className="nw-list nw-scroll" tabIndex={0}>
+                <ul className="al-group-card is-rows nw-scroll" tabIndex={0}>
                   {rows.map((r) => (
                     <ResultRow
                       key={r.id}
@@ -223,7 +223,7 @@ export function ServersFlow({
         {step === 2 ? (
           <>
             <p className="al-text-body al-muted">{S.count(usable.length, max)}</p>
-            <ul className="nw-list nw-scroll" tabIndex={0} aria-label={S.listLabel}>
+            <ul className="al-group-card is-rows nw-scroll" tabIndex={0} aria-label={S.listLabel}>
               {usable.map((r) => (
                 <ListRow key={r.id} row={r} onRemove={() => remove(r.id)} />
               ))}

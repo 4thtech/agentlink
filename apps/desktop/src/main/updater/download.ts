@@ -8,7 +8,12 @@ import { mkdtemp, open, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createSha256, encodeHex } from '@4thtech-io/crypto';
-import { UpdateRefusal, allowedDownloadUrl, type UpdateAsset } from './manifest.js';
+import {
+  UpdateRefusal,
+  allowedDownloadUrl,
+  type RefusalCode,
+  type UpdateAsset,
+} from './manifest.js';
 
 export const MAX_REDIRECTS = 5;
 export const DOCUMENT_TIMEOUT_MS = 20_000;
@@ -29,6 +34,8 @@ export async function fetchAllowed(
   url: string,
   fetchImpl: FetchLike,
   timeoutMs: number,
+  /** What a 404 means to the caller (the update document: `not_published`). */
+  notFound: RefusalCode = 'download_failed',
 ): Promise<Response> {
   const signal = AbortSignal.timeout(timeoutMs);
   let current = allowedDownloadUrl(url);
@@ -60,6 +67,7 @@ export async function fetchAllowed(
       continue;
     }
     await response.body?.cancel().catch(() => undefined);
+    if (response.status === 404) throw new UpdateRefusal(notFound);
     return fail();
   }
   return fail();
@@ -86,7 +94,7 @@ export async function fetchDocument(
   maxBytes: number,
   fetchImpl: FetchLike,
 ): Promise<Uint8Array> {
-  const response = await fetchAllowed(url, fetchImpl, DOCUMENT_TIMEOUT_MS);
+  const response = await fetchAllowed(url, fetchImpl, DOCUMENT_TIMEOUT_MS, 'not_published');
   const declared = Number(response.headers.get('content-length') ?? '0');
   if (declared > maxBytes) {
     await response.body?.cancel().catch(() => undefined);

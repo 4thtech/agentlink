@@ -1,124 +1,27 @@
-/* The join screen (U3-invite; b11 §33.2): the §28 first-run shell's centred card (520 px, level 2;
-   full width with a 16 px gutter at 360) and the §21.4 "Who it is" block. Tokens only; nothing here
-   animates. */
-.jn-card {
-  display: grid;
-  gap: var(--al-space-5);
-  max-inline-size: 520px;
+/* The opened invite link (focused page, no menu): one column like every page, the cards are the
+   shared Card and FriendCard. Layout only. */
+.jn-page {
   inline-size: 100%;
+  max-inline-size: 560px;
   margin-inline: auto;
-  padding: var(--al-space-7);
-  border: var(--al-border-width-thin) solid var(--al-color-border-default);
-  border-radius: var(--al-radius-lg);
-  background: var(--al-color-bg-raised);
-  box-shadow: var(--al-shadow-2);
+  padding-block-start: var(--al-space-7);
   box-sizing: border-box;
 }
-.jn-card h1 {
+.jn-stack {
+  display: grid;
+  gap: var(--al-space-4);
+}
+.jn-stack p,
+.jn-stack h1 {
   margin: 0;
   overflow-wrap: anywhere;
 }
-.jn-card h1:focus {
+.jn-stack h1:focus {
   outline: none;
-}
-.jn-card p {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.jn-badge {
-  border: var(--al-border-width-thin) dashed var(--al-color-border-default);
-  border-radius: var(--al-radius-sm);
-  padding-inline: var(--al-space-2);
-  color: var(--al-color-fg-muted);
 }
 .jn-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--al-space-3);
   align-items: center;
-}
-.jn-actions > * {
-  min-block-size: 44px;
-}
-@media (max-width: 480px) {
-  .jn-card {
-    padding: var(--al-space-5);
-  }
-  .jn-actions {
-    flex-direction: column;
-    align-items: stretch;
-  }
-}
-
-/* W4-PEOPLE-INVITE (prototype v23 A6, A7): the friend's card and the Connected moment. Motion comes
-   from the U0 kit classes (al-reveal, al-press); nothing here animates by itself. */
-.jn-friend {
-  gap: var(--al-space-6);
-}
-.jn-letter {
-  inline-size: 48px;
-  block-size: 48px;
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--al-radius-full);
-  background: var(--al-color-accent-subtle);
-  color: var(--al-color-accent-default);
-  font-weight: var(--al-font-weight-semibold);
-  font-size: 20px;
-}
-.jn-head {
-  display: grid;
-  gap: var(--al-space-3);
-}
-.jn-title {
-  font-size: 28px;
-  line-height: 34px;
-  font-weight: var(--al-font-weight-semibold);
-  letter-spacing: -0.02em;
-}
-.jn-lead {
-  font-size: 16px;
-  line-height: 24px;
-}
-.jn-accept {
-  display: grid;
-  gap: var(--al-space-3);
-}
-.jn-primary {
-  min-block-size: 52px;
-  justify-content: center;
-  gap: var(--al-space-3);
-  font-size: 16px;
-}
-.jn-not-now {
-  justify-self: center;
-  min-block-size: 44px;
-  padding-inline: var(--al-space-4);
-  border: 0;
-  background: transparent;
-  color: var(--al-color-fg-muted);
-  font: inherit;
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.jn-declined {
-  padding: var(--al-space-3);
-  border: var(--al-border-width-thin) solid var(--al-color-border-default);
-  border-radius: var(--al-radius-sm);
-  background: var(--al-color-bg-sunken);
-  color: var(--al-color-fg-muted);
-  font-size: 13px;
-  text-align: center;
-}
-.jn-moment {
-  inline-size: 100%;
-}
-@media (max-width: 480px) {
-  .jn-title {
-    font-size: 24px;
-    line-height: 30px;
-  }
 }

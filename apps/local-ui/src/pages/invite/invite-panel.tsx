@@ -21,8 +21,18 @@
 //   dependable way when there is no mail app), Share (only where the browser has a share sheet).
 // - Under the hood: the invite's facts, a long link instead (D-139 fallback, nothing stored on the
 //   service) and the QR code.
-import { Button, COPIED_MS, InlineError, SkeletonLine, useHood } from '@4thtech-io/ui';
+import {
+  Button,
+  COPIED_MS,
+  Card,
+  InlineError,
+  PageNotice,
+  SkeletonLine,
+  Switch,
+  useHood,
+} from '@4thtech-io/ui';
 import { useCallback, useEffect, useId, useRef, useState, type ReactElement } from 'react';
+import { CONTACTS_CHANGED } from '../../api/contact-changes.js';
 import { createAgentsApi, type AgentsApi } from '../agents/api.js';
 import { InviteNameGate } from '../agents/name-update.js';
 import { createInviteApi, type CreatedInvite, type InviteApi } from '../contacts/invite-api.js';
@@ -31,7 +41,7 @@ import { PresenceButton } from '../contacts/presence-button.js';
 import { CONTACTS_STRINGS as CS } from '../contacts/strings.js';
 import { QrCode } from '../proofs/qr.js';
 import { CheckMark, CopyMark, MailIcon, ShareIcon } from './icons.js';
-import { INVITE_STRINGS as S, linkLabel, mailtoOf, worksFor } from './strings.js';
+import { INVITE_STRINGS as S, linkLabel, mailtoOf, usedLine, worksFor } from './strings.js';
 import {
   clearUnsentInvites,
   forgetScreenInvite,
@@ -78,6 +88,15 @@ interface Made {
 
 /** SEC-INVITE-CAPS: `confirm` waits for the owner's Create invite (presence). */
 type Phase = 'confirm' | 'making' | 'ready' | 'error';
+
+/** BETA-060-BUGS: how often an open panel asks whether its link still works. */
+const LINK_POLL_MS = 5_000;
+
+/** What the panel says once its link stopped working (the link itself is dropped). */
+interface Ended {
+  readonly line: string | undefined;
+  readonly sentence: string;
+}
 
 /** True when the browser has a share sheet that takes this text. */
 function canShareText(text: string): boolean {
@@ -132,6 +151,7 @@ export function InvitePanel({
   const [useOldName, setUseOldName] = useState(false);
   const [made, setMade] = useState<Made | undefined>(undefined);
   const [error, setError] = useState<string | undefined>(undefined);
+  const [ended, setEnded] = useState<Ended | undefined>(undefined);
   const [shared, setShared] = useState(false);
   const [copied, setCopied] = useState<'idle' | 'copied' | 'failed'>('idle');
   const [copiedMessage, setCopiedMessage] = useState<'idle' | 'copied' | 'failed'>('idle');
@@ -343,6 +363,56 @@ export function InvitePanel({
     onLink?.(made !== undefined);
   }, [made]);
 
+  // BETA-060-BUGS: one link = one connection. While the panel is open it asks this app whether its
+  // link still works (a contacts event, the tab coming back, every few seconds, and before each
+  // copy, share or email). It reads the list of open invites, never the link itself. Once the link was used, cancelled or ran out, it leaves the page: the box, the QR code,
+  // Copy, Email and Share. Any other answer (the app is busy or offline) changes nothing.
+  const stillOpen = useCallback(async (): Promise<boolean> => {
+    const current = madeRef.current;
+    if (current === undefined) return false;
+    if (invites.listed === undefined) return true;
+    const out = await invites.listed().catch(() => undefined);
+    if (out === undefined || out.open.some((o) => o.inviteId === current.id)) return true;
+    if (madeRef.current !== current) return false;
+    madeRef.current = undefined;
+    sharedRef.current = false;
+    forgetScreenInvite();
+    if (!live.current) return false;
+    setMade(undefined);
+    setQr(false);
+    const used = out.used.find((u) => u.inviteId === current.id);
+    setEnded(
+      used === undefined
+        ? { line: undefined, sentence: S.linkEnded }
+        : { line: usedLine(used.name, used.usedAt), sentence: S.usedOnce },
+    );
+    setAnnounce(S.linkEnded);
+    return false;
+  }, [invites]);
+  useEffect(() => {
+    if (made === undefined || invites.listed === undefined) return undefined;
+    const ask = (): void => {
+      if (!document.hidden) void stillOpen();
+    };
+    const timer = setInterval(ask, LINK_POLL_MS);
+    window.addEventListener(CONTACTS_CHANGED, ask);
+    window.addEventListener('focus', ask);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener(CONTACTS_CHANGED, ask);
+      window.removeEventListener('focus', ask);
+    };
+  }, [made, invites, stillOpen]);
+  const makeAnother = (): void => {
+    setEnded(undefined);
+    setShared(false);
+    keptRef.current = false;
+    setCopied('idle');
+    setCopiedMessage('idle');
+    setError(undefined);
+    setPhase('confirm');
+  };
+
   const markShared = (): void => {
     sharedRef.current = true;
     setShared(true);
@@ -383,6 +453,10 @@ export function InvitePanel({
   const finalInvite = (): CreatedInvite | Promise<CreatedInvite | undefined> | undefined => {
     const current = madeRef.current;
     const pending = pendingRef.current;
+    // BETA-060-BUGS: asked first, so a link used a moment ago is never copied, shared or emailed.
+    if (pending === undefined && current !== undefined && invites.listed !== undefined) {
+      return stillOpen().then((open) => (open ? current.invite : undefined));
+    }
     // SEC-INVITE-CAPS: one presence makes one link; a pending one is waited for, nothing new is made.
     if (pending !== undefined) {
       return pending.promise.then((m) => m?.invite ?? madeRef.current?.invite);
@@ -506,8 +580,35 @@ export function InvitePanel({
   };
 
   const wanted = name.trim();
+  const announcer = (
+    <p className="al-visually-hidden" role="status" aria-live="polite">
+      {announce}
+    </p>
+  );
+  if (ended !== undefined) {
+    return (
+      <div className="inv-panel">
+        <PageNotice
+          tone="info"
+          title={ended.line ?? ended.sentence}
+          actions={
+            <Button className="al-press" onClick={makeAnother}>
+              {S.makeNew}
+            </Button>
+          }
+        >
+          {ended.line === undefined ? undefined : ended.sentence}
+        </PageNotice>
+        {announcer}
+      </div>
+    );
+  }
   return (
     <div className="inv-panel">
+      <div className="inv-one">
+        <p className="al-text-body-sm">{S.oneLink}</p>
+        <p className="al-text-body-sm al-muted">{S.ownComputer}</p>
+      </div>
       <form
         className="inv-name"
         onSubmit={(e) => {
@@ -554,161 +655,155 @@ export function InvitePanel({
         />
       )}
       {phase === 'confirm' && nameGate === undefined && made === undefined ? (
-        <section className="inv-card al-reveal inv-confirm" aria-label={S.createStatement}>
-          <label className="al-text-body-sm inv-long">
-            <input
-              type="checkbox"
-              checked={wantLong}
-              onChange={(e) => setWantLong(e.currentTarget.checked)}
-            />{' '}
-            {S.createLong}
-          </label>
-          <PresenceButton
-            withSensor={S.createWith}
-            withCode={S.createWithCode}
-            statement={S.createStatement}
-            busy={false}
-            error={error}
-            notUsed={CS.passkeyNotUsed}
-            onProof={(proof) => void make(wanted, wantLong, useOldName, proof)}
-            owner={owner}
-          />
-          <p className="al-text-body-sm al-muted inv-create-note" aria-hidden="true">
-            {S.createStatement}
-          </p>
-        </section>
+        <Card label={S.createStatement} className="al-reveal inv-confirm">
+          <div className="inv-stack">
+            <Switch label={S.createLong} checked={wantLong} onChange={setWantLong} />
+            <PresenceButton
+              withSensor={S.createWith}
+              withCode={S.createWithCode}
+              statement={S.createStatement}
+              busy={false}
+              error={error}
+              notUsed={CS.passkeyNotUsed}
+              onProof={(proof) => void make(wanted, wantLong, useOldName, proof)}
+              owner={owner}
+            />
+            <p className="al-text-body-sm al-muted inv-create-note" aria-hidden="true">
+              {S.createStatement}
+            </p>
+          </div>
+        </Card>
       ) : null}
       {(nameGate !== undefined && made === undefined) || phase === 'confirm' ? null : (
-        <section className="inv-card al-reveal" aria-label={linkLabel(wanted)}>
-          <span className="inv-eyebrow">{linkLabel(wanted)}</span>
-          <div className="inv-row">
-            <div
-              ref={boxRef}
-              className="inv-link"
-              // A long link scrolls inside its box: the box takes focus so it can be read by keyboard.
-              tabIndex={0}
-              role="group"
-              aria-label={linkLabel(wanted)}
-              data-state={ready ? 'ready' : 'making'}
-              aria-busy={ready ? undefined : 'true'}
-            >
-              {invite !== undefined && phase !== 'making' ? (
-                invite.inviteUrl
-              ) : phase === 'error' ? null : (
-                <>
-                  <SkeletonLine width={70} />
-                  <span className="al-visually-hidden">{S.making}</span>
-                </>
-              )}
-            </div>
-            <Button
-              variant="primary"
-              className="inv-copy al-press"
-              disabled={!usable}
-              onClick={copy}
-            >
-              <span className="inv-btn-in">
-                {copied === 'copied' ? <CheckMark /> : <CopyMark />}
-                {copied === 'copied' ? S.copied : S.copy}
-              </span>
-            </Button>
-          </div>
-          <div className="inv-ways">
-            {/* A real link: the mail app opens when there is one. Nothing tells us it did, so the
-                click is not "sent" (Copy invite message is); it fixes the name and keeps Skip for
-                now from cancelling the invite, which then waits until it expires. */}
-            {usable ? (
-              <a
-                className="al-btn al-btn-secondary al-press inv-email"
-                href={mailtoOf(invite.shareText)}
-                onClick={email}
+        <Card title={linkLabel(wanted)} className="al-reveal inv-made">
+          <div className="inv-stack">
+            <div className="inv-row">
+              <div
+                ref={boxRef}
+                className="inv-url"
+                // A long link scrolls inside its box: the box takes focus so it can be read by keyboard.
+                tabIndex={0}
+                role="group"
+                aria-label={linkLabel(wanted)}
+                data-state={ready ? 'ready' : 'making'}
+                aria-busy={ready ? undefined : 'true'}
+              >
+                {invite !== undefined && phase !== 'making' ? (
+                  invite.inviteUrl
+                ) : phase === 'error' ? null : (
+                  <>
+                    <SkeletonLine width={70} />
+                    <span className="al-visually-hidden">{S.making}</span>
+                  </>
+                )}
+              </div>
+              <Button
+                variant="primary"
+                className="inv-copy al-press"
+                disabled={!usable}
+                onClick={copy}
               >
                 <span className="inv-btn-in">
-                  <MailIcon />
-                  {S.email}
-                </span>
-              </a>
-            ) : (
-              <Button className="al-press" disabled>
-                <span className="inv-btn-in">
-                  <MailIcon />
-                  {S.email}
+                  {copied === 'copied' ? <CheckMark /> : <CopyMark />}
+                  {copied === 'copied' ? S.copied : S.copy}
                 </span>
               </Button>
+            </div>
+            <div className="inv-ways">
+              {/* A real link: the mail app opens when there is one. Nothing tells us it did, so the
+                click is not "sent" (Copy invite message is); it fixes the name and keeps Skip for
+                now from cancelling the invite, which then waits until it expires. */}
+              {usable ? (
+                <a
+                  className="al-btn al-btn-secondary al-press inv-email"
+                  href={mailtoOf(invite.shareText)}
+                  onClick={email}
+                >
+                  <span className="inv-btn-in">
+                    <MailIcon />
+                    {S.email}
+                  </span>
+                </a>
+              ) : (
+                <Button className="al-press" disabled>
+                  <span className="inv-btn-in">
+                    <MailIcon />
+                    {S.email}
+                  </span>
+                </Button>
+              )}
+              <Button className="al-press" disabled={!usable} onClick={copyMessage}>
+                <span className="inv-btn-in">
+                  {copiedMessage === 'copied' ? <CheckMark /> : <CopyMark />}
+                  {S.copyMessage}
+                </span>
+              </Button>
+              {invite !== undefined && canShareText(invite.shareText) ? (
+                <Button className="al-press" disabled={!usable} onClick={share}>
+                  <span className="inv-btn-in">
+                    <ShareIcon />
+                    {S.share}
+                  </span>
+                </Button>
+              ) : null}
+            </div>
+            <p className="al-text-body-sm al-muted inv-note">{worksFor(days)}</p>
+            {fellBack ? <p className="al-text-body-sm inv-note">{S.fellBack}</p> : null}
+            {copiedMessage === 'copied' ? (
+              <p className="al-text-body-sm inv-status" role="status">
+                <CheckMark />
+                <span>{S.copiedMessage}</span>
+              </p>
+            ) : null}
+            {copied === 'failed' || copiedMessage === 'failed' ? (
+              <InlineError>{S.copyFailed}</InlineError>
+            ) : null}
+            {shareFailed ? <InlineError>{S.shareFailed}</InlineError> : null}
+            {error === undefined ? null : (
+              <InlineError
+                action={
+                  <Button size="sm" onClick={() => setPhase('confirm')}>
+                    {S.tryAgain}
+                  </Button>
+                }
+              >
+                {error}
+              </InlineError>
             )}
-            <Button className="al-press" disabled={!usable} onClick={copyMessage}>
-              <span className="inv-btn-in">
-                {copiedMessage === 'copied' ? <CheckMark /> : <CopyMark />}
-                {S.copyMessage}
-              </span>
-            </Button>
-            {invite !== undefined && canShareText(invite.shareText) ? (
-              <Button className="al-press" disabled={!usable} onClick={share}>
-                <span className="inv-btn-in">
-                  <ShareIcon />
-                  {S.share}
-                </span>
-              </Button>
+            {hood && invite !== undefined ? (
+              <section className="inv-details al-expand" aria-label={S.details}>
+                <h3 className="al-text-label al-muted">{S.details}</h3>
+                <dl className="inv-facts al-text-body-sm">
+                  <dt>{S.kind}</dt>
+                  <dd>{invite.format === 'short' ? S.kindShort : S.kindLong}</dd>
+                  <dt>{S.expires}</dt>
+                  <dd className="inv-mono">{exact(invite.expiresAt)}</dd>
+                </dl>
+                <div className="inv-ways">
+                  <Button
+                    size="sm"
+                    aria-expanded={qr}
+                    disabled={!ready}
+                    onClick={() => {
+                      if (!qr) markShared();
+                      setQr((on) => !on);
+                    }}
+                  >
+                    {qr ? S.hideQr : S.showQr}
+                  </Button>
+                </div>
+                {qr ? (
+                  <figure className="inv-qr al-reveal">
+                    <QrCode value={invite.inviteUrl} label={S.qrLabel} className="inv-qr-code" />
+                    <figcaption className="al-text-caption al-muted">{S.qrCaption}</figcaption>
+                  </figure>
+                ) : null}
+              </section>
             ) : null}
           </div>
-          <p className="al-text-body-sm al-muted inv-note">{worksFor(days)}</p>
-          {fellBack ? <p className="al-text-body-sm inv-note">{S.fellBack}</p> : null}
-          {copiedMessage === 'copied' ? (
-            <p className="al-text-body-sm inv-status" role="status">
-              <CheckMark />
-              <span>{S.copiedMessage}</span>
-            </p>
-          ) : null}
-          {copied === 'failed' || copiedMessage === 'failed' ? (
-            <InlineError>{S.copyFailed}</InlineError>
-          ) : null}
-          {shareFailed ? <InlineError>{S.shareFailed}</InlineError> : null}
-          {error === undefined ? null : (
-            <InlineError
-              action={
-                <Button size="sm" onClick={() => setPhase('confirm')}>
-                  {S.tryAgain}
-                </Button>
-              }
-            >
-              {error}
-            </InlineError>
-          )}
-          {hood && invite !== undefined ? (
-            <section className="inv-details al-expand" aria-label={S.details}>
-              <h3 className="inv-eyebrow">{S.details}</h3>
-              <dl className="inv-facts al-text-body-sm">
-                <dt>{S.kind}</dt>
-                <dd>{invite.format === 'short' ? S.kindShort : S.kindLong}</dd>
-                <dt>{S.expires}</dt>
-                <dd className="inv-mono">{exact(invite.expiresAt)}</dd>
-              </dl>
-              <div className="inv-ways">
-                <Button
-                  size="sm"
-                  aria-expanded={qr}
-                  disabled={!ready}
-                  onClick={() => {
-                    if (!qr) markShared();
-                    setQr((on) => !on);
-                  }}
-                >
-                  {qr ? S.hideQr : S.showQr}
-                </Button>
-              </div>
-              {qr ? (
-                <figure className="inv-qr al-reveal">
-                  <QrCode value={invite.inviteUrl} label={S.qrLabel} className="inv-qr-code" />
-                  <figcaption className="al-text-caption al-muted">{S.qrCaption}</figcaption>
-                </figure>
-              ) : null}
-            </section>
-          ) : null}
-        </section>
+        </Card>
       )}
-      <p className="al-visually-hidden" role="status" aria-live="polite">
-        {announce}
-      </p>
+      {announcer}
     </div>
   );
 }

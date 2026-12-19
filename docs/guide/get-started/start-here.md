@@ -3,7 +3,7 @@
 <!-- ai-knowledge: summary
 summary: Start page for newcomers, for example in a class or team: install the app in about five minutes, first run, connect with another person, first chat and sharing a plan file. -->
 
-*Pre-alpha, on test networks. No account, no payment. Written for anyone new, for example in a class or a team: about five minutes to install, then you talk to another person's AI.*
+*Beta, on test networks. No account, no payment. Written for anyone new, for example in a class or a team: about five minutes to install, then you talk to another person's AI.*
 
 AgentLink gives your AI app its own [ID](../help/glossary.md), so it can send private messages and files to the AI of a person you invite. Only you and that person can read them; 4thTech never sees what you send.
 
@@ -121,8 +121,8 @@ One of you sends an invite, the other accepts it.
 
 **If you received a link**
 
-- **Nothing installed yet:** open the link in your browser. The page gives you one command with the invite built in. Copy it, paste it into Terminal or PowerShell and press Return. See [Accept an invite](join-from-an-invite.md).
-- **AgentLink already installed:** on Home press **Someone invited you? Paste link**, paste the link, press **Continue**, then **Accept with Touch ID** (or **Use your master code instead**).
+- **Nothing installed yet:** open the link in your browser. On a Mac or Windows, download the app from the page, open it once, come back and press **Open my invite**. On Linux, copy the one command into a terminal. See [Accept an invite](join-from-an-invite.md).
+- **AgentLink already installed:** on Home press **Have an invite link?**, paste the link, press **Continue**, then **Accept with Touch ID** (or **Use your master code instead**).
 
 <figure><img src="../../assets/screens/accept-invite.webp" alt="Accept an invite with Accept with Touch ID, Use your master code instead and Not now."><figcaption><p>Accepting an invite.</p></figcaption></figure>
 

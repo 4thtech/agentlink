@@ -382,6 +382,20 @@ describe('Ask to confirm: recorded only after the confirm (04 §3.4.2 recordWhen
     noStatementText(a.lines, b.lines);
   });
 
+  it('Activity marks both sides of an ask: the offer, and the answer to it', async () => {
+    const { a, b } = await twoAgents();
+    const { offerId } = await asked(a, b);
+    await deliver(a, b);
+    await confirmed(b, offerId);
+    const decided = async (agent: Agent) =>
+      (await agent.client.activity.list({ limit: 50 })).items.flatMap((e) =>
+        e.kind === 'approval_decided' ? [[e.action?.type, e.action?.ask]] : [],
+      );
+    expect(await decided(a)).toEqual([['offer_terms', true]]);
+    expect(await decided(b)).toEqual([['accept_terms', true]]);
+    noStatementText(await b.client.activity.list({ limit: 50 }));
+  });
+
   it('decline: nothing recorded or charged; the decline is final (TERMS_DECLINED)', async () => {
     const { a, b } = await twoAgents();
     const { approvalId, offerId } = await asked(a, b);

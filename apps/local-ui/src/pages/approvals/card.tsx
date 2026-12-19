@@ -33,9 +33,15 @@
 // a long text must be shown once before Approve is enabled. A request whose content could not be
 // shown has no Approve (the server refuses it too). "From your AI" is folded and captioned as not
 // needed to decide. The master code step names who and the cost.
+//
+// BETA-060-W2-APPROVALS (presentation only): one flat card, read in one order: who asks, their exact
+// words (marked as theirs), what approving means, the facts (who, cost, expiry, why), then the
+// actions. Review swaps the summary for the full request, so nothing is drawn twice, and it stays the
+// step that unlocks Approve for terms and exact content (08 §1 (h)). Deny never needs Review.
 import {
   Button,
-  RingMeter,
+  Icon,
+  StatusChip,
   SuccessMoment,
   Surface,
   useHood,
@@ -109,7 +115,7 @@ export function decisionText(answer: DecideAnswer): string {
 
 /**
  * The server's approval lifetime in seconds (packages/types APPROVAL_TTL_SECONDS; a test keeps them
- * in step): the full ring. A request never has more time than this.
+ * in step). A request never has more time than this.
  */
 export const APPROVAL_TTL = 86_400;
 
@@ -134,19 +140,15 @@ function useNowSeconds(): number {
   return now;
 }
 
-/** A ring meter for the time left (B-11 §16): the expiry number only, never the agent's words. */
+/** The time left in words, from the expiry number only, never the agent's words. */
 export function TimeLeft({ expiresAt }: { expiresAt: number }): ReactElement {
   const now = useNowSeconds();
   const left = Math.max(0, Math.min(APPROVAL_TTL, Math.floor(expiresAt - now)));
   return (
-    <RingMeter
-      label={S.timeLeft}
-      value={left}
-      max={APPROVAL_TTL}
-      text={timeLeftText(left)}
-      countdown
-      size="sm"
-    />
+    <span className="al-approval-exp al-text-body-sm al-muted" data-time-left="">
+      <Icon name="clock" size={14} />
+      {timeLeftText(left)}
+    </span>
   );
 }
 
@@ -207,11 +209,96 @@ export function Statuses({ lines }: { lines: readonly string[] }): ReactElement 
   );
 }
 
+/** The card's first line: that it waits for the owner, and for how long. */
+function CardTop({ item }: { item: ApprovalItem }): ReactElement {
+  return (
+    <div className="al-approval-top">
+      <StatusChip tone="warning" icon="approval">
+        {S.cardTitle}
+      </StatusChip>
+      <TimeLeft expiresAt={item.expiresAt} />
+    </div>
+  );
+}
+
 /**
- * The card's content: headline, facts, terms, the exact content (SEC-CARD-FULLTEXT), then what the
- * AI chose (marked as theirs, folded: not needed to decide). `expanded` / `onExpand` let the card
- * know a long content was shown; without them the block keeps its own state.
+ * Whether the What row would only repeat the headline. The core builds the headline as its fixed
+ * words for What, then the contact (apps/cli render.ts `headlineOf`); an ask's is "Ask {name} to
+ * confirm" and its terms start with the same What. Read from the core's fixed text only, never from
+ * the AI's arguments. Who, Cost, Expires and Why are always shown.
  */
+function whatInHeadline(item: ApprovalItem): boolean {
+  const d = item.details;
+  if (d === undefined) return false;
+  return (d.headline ?? d.what).startsWith(d.what) || d.terms?.[0] === d.what;
+}
+
+/**
+ * Everything the owner decides on, after the headline: the terms or the exact content
+ * (SEC-CARD-FULLTEXT), the facts, then what the AI chose (marked as theirs, folded: not needed to
+ * decide). `expanded` / `onExpand` let the card know a long content was shown.
+ */
+function ApprovalBody({
+  item,
+  expanded,
+  onExpand,
+}: {
+  item: ApprovalItem;
+  expanded: boolean;
+  onExpand: () => void;
+}): ReactElement | null {
+  const d = item.details;
+  const hood = useHood();
+  if (d === undefined) return null;
+  // Ids, hashes and flags are plumbing: Under the hood only (11 §5).
+  const fromAi = hood || d.terms === undefined ? d.fromAi : d.fromAi.filter((f) => !isPlumbing(f));
+  const rows: readonly (readonly [string, string])[] = [
+    [S.who, d.who],
+    ...(whatInHeadline(item) ? [] : ([[S.what, d.what]] as const)),
+    [S.cost, d.cost],
+    [S.expires, d.expires],
+    [S.why, d.rule],
+  ];
+  return (
+    <>
+      {d.terms !== undefined && d.terms.length > 0 ? (
+        <TermsDetails lines={d.terms} showAdvanced={hood} what={d.what} />
+      ) : null}
+      {d.content === undefined ? null : (
+        <ContentBlock content={d.content} expanded={expanded} onExpand={onExpand} />
+      )}
+      {d.contentMissing === true ? <ContentMissing /> : null}
+      <dl className="al-approval-rows al-text-body">
+        {rows.map(([label, value]) => (
+          <div key={label} className="al-arow">
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {fromAi.length > 0 ? (
+        <details className="al-from-ai">
+          <summary className="al-text-body-sm">{S.fromAiNotNeeded}</summary>
+          <figure className="al-untrusted" role="group" aria-label={S.fromAi}>
+            <figcaption className="al-untrusted-label al-text-caption">{S.fromAi}</figcaption>
+            <dl className="al-untrusted-body">
+              {fromAi.map((f, i) => (
+                <div key={i}>
+                  <dt>{f.name}</dt>
+                  <dd>
+                    <pre>{f.value}</pre>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </figure>
+        </details>
+      ) : null}
+    </>
+  );
+}
+
+/** The whole request: the top line, the headline, then everything the owner decides on. */
 export function ApprovalFacts({
   item,
   expanded,
@@ -222,113 +309,52 @@ export function ApprovalFacts({
   onExpand?: () => void;
 }): ReactElement {
   const d = item.details;
-  const hood = useHood();
   const [ownExpanded, setOwnExpanded] = useState(false);
-  const shown = expanded ?? ownExpanded;
-  const expand = onExpand ?? (() => setOwnExpanded(true));
-  const fromAi =
-    d === undefined
-      ? []
-      : hood
-        ? d.fromAi
-        : d.terms === undefined
-          ? d.fromAi
-          : d.fromAi.filter((f) => !isPlumbing(f));
   return (
     <>
-      <div className="al-approval-top">
-        <p className="al-approval-type">{S.cardTitle}</p>
-        <TimeLeft expiresAt={item.expiresAt} />
-      </div>
-      {d === undefined ? (
-        <h2>{item.summary}</h2>
-      ) : (
-        <>
-          <h2>{d.headline ?? d.what}</h2>
-          <dl className="al-approval-rows">
-            {(
-              [
-                [S.who, d.who],
-                [S.what, d.what],
-                [S.cost, d.cost],
-                [S.expires, d.expires],
-                [S.why, d.rule],
-              ] as const
-            ).map(([label, value]) => (
-              <div key={label} className="al-arow">
-                <dt>{label}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
-          </dl>
-          {d.terms !== undefined && d.terms.length > 0 ? (
-            <TermsDetails
-              lines={d.terms}
-              showAdvanced={hood}
-              {...(isAsk(item) ? { label: S.fromAi } : {})}
-            />
-          ) : null}
-          {d.content === undefined ? null : (
-            <ContentBlock content={d.content} expanded={shown} onExpand={expand} />
-          )}
-          {d.contentMissing === true ? <ContentMissing /> : null}
-          {/* Ids, hashes and flags are plumbing: Under the hood only (11 §5). */}
-          {fromAi.length > 0 ? (
-            <details className="al-from-ai">
-              <summary>{S.fromAiNotNeeded}</summary>
-              <figure className="al-untrusted" role="group" aria-label={S.fromAi}>
-                <figcaption className="al-untrusted-label">{S.fromAi}</figcaption>
-                <dl className="al-untrusted-body">
-                  {fromAi.map((f, i) => (
-                    <div key={i}>
-                      <dt>{f.name}</dt>
-                      <dd>
-                        <pre>{f.value}</pre>
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </figure>
-            </details>
-          ) : null}
-        </>
-      )}
+      <CardTop item={item} />
+      <h2 className="al-text-title-3">{d === undefined ? item.summary : (d.headline ?? d.what)}</h2>
+      <ApprovalBody
+        item={item}
+        expanded={expanded ?? ownExpanded}
+        onExpand={onExpand ?? (() => setOwnExpanded(true))}
+      />
     </>
   );
 }
 
 /**
- * W4-INBOX: the compact card's head (d2 `negotiation-thread--waiting-for-approval`): the kind and
- * the time left, the headline, and one line with who, what and the cost. The server's display
- * strings only, as plain text; the AI's arguments stay in Details, in the untrusted container.
+ * W4-INBOX: the compact card's head (d2 `negotiation-thread--waiting-for-approval`): the time left
+ * and one line with who, what and the cost. The server's display strings only, as plain text. The cost stays
+ * here with Review open too (11 §8: consequences and cost first).
  */
-export function CompactHead({ item }: { item: ApprovalItem }): ReactElement {
+export function CompactHead({
+  item,
+  reviewing,
+}: {
+  item: ApprovalItem;
+  reviewing: boolean;
+}): ReactElement {
   const d = item.details;
   return (
     <>
-      <div className="al-approval-top">
-        <p className="al-approval-type">{S.cardTitle}</p>
-        <TimeLeft expiresAt={item.expiresAt} />
-      </div>
+      <CardTop item={item} />
       {/* N3: one line, never a heading or a link: the core's fixed-template line and the cost. */}
-      <p className="al-approval-line al-approval-what">
+      <p className="al-approval-line al-approval-what al-text-title-3">
         {d === undefined ? item.summary : (d.headline ?? d.what)}
         {/* IR-N3-1 #4: a headline names who; without one, the core's who (or "a contact"). */}
-        {d === undefined || d.headline !== undefined
+        {reviewing || d === undefined || d.headline !== undefined
           ? null
           : ` · ${d.who.trim() === '' ? S.aContact : d.who}`}
         {d === undefined ? null : <span className="al-muted">{` · ${d.cost}`}</span>}
       </p>
-      {d?.terms !== undefined && d.terms.length > 0 ? (
-        <TermsSummary lines={d.terms} {...(isAsk(item) ? { label: S.fromAi } : {})} />
-      ) : null}
     </>
   );
 }
 
 /** The footer every approval carries (11 §6.2.1 security copy). */
 export function ApprovalFoot(): ReactElement {
-  return <p className="al-approval-foot">{S.cannotApprove}</p>;
+  return <p className="al-approval-foot al-text-body-sm">{S.cannotApprove}</p>;
 }
 
 /**
@@ -373,28 +399,25 @@ export function CodeForm({
         <input
           ref={input}
           id={id}
-          className="al-input al-mono"
+          className="al-input al-text-code"
           type={shown ? 'text' : 'password'}
           autoComplete="off"
           spellCheck={false}
           autoCapitalize="off"
           autoCorrect="off"
-          aria-describedby={`${hintId} ${hintId}-earlier`}
+          aria-describedby={hintId}
         />
-        <button
-          type="button"
-          className="al-btn al-btn-ghost al-btn-sm al-toggle"
+        <Button
+          variant="ghost"
+          size="sm"
           aria-pressed={shown}
           aria-controls={id}
           onClick={() => setShown((s) => !s)}
         >
           {shown ? S.hide : S.show}
-        </button>
+        </Button>
       </div>
-      <p id={hintId} className="al-field-hint">
-        {S.codeHint}
-      </p>
-      <p id={`${hintId}-earlier`} className="al-field-hint">
+      <p id={hintId} className="al-field-hint al-text-body-sm">
         {EARLIER_OWNER_CODE_HINT}
       </p>
       {/* OWNER-START-OVER (D-153): the way out when the master code is lost. */}
@@ -441,7 +464,7 @@ export function CodeStep({
       {children}
       <CodeForm label={S.codeLabel} submit={codeSubmit} onCode={onCode} />
       {onCancel === undefined ? null : (
-        <Button variant="ghost" size="sm" onClick={onCancel}>
+        <Button variant="ghost" size="sm" className="ap-quiet" onClick={onCancel}>
           {S.cancel}
         </Button>
       )}
@@ -582,6 +605,11 @@ export function PresenceAction({
   );
 }
 
+/** Why a request is decided on its own, under its facts. */
+function AloneNote({ children }: { readonly children: string }): ReactElement {
+  return <p className="al-note al-text-body-sm">{children}</p>;
+}
+
 /** One request with its own Approve and Deny (a commitment, a paid request, or `/approve/<id>`). */
 export function SingleApproval({
   item,
@@ -590,6 +618,7 @@ export function SingleApproval({
   sheet,
   onDecided,
   onLeft,
+  onCollapse,
   compact = false,
 }: {
   item: ApprovalItem;
@@ -600,11 +629,14 @@ export function SingleApproval({
   onDecided?: () => void;
   /** The decided card has collapsed out; the page keeps this line in its place. */
   onLeft?: (line: string) => void;
+  /** Review is closing: what is below moves up, perhaps under the pointer. */
+  onCollapse?: () => void;
   /**
    * N3 (run1113 D3, the compact card on Home): one line with what the AI wants, the time left,
-   * "Approve with Touch ID", "Deny with Touch ID" and "Review", which opens the full approval in
-   * place (the facts, the quoted terms, the AI's words in their untrusted container, the footer and
-   * Under the hood). Collapsed, nothing the AI wrote is drawn.
+   * "Approve with Touch ID", "Deny with Touch ID" and "Review", which puts the full request in the
+   * summary's place (the quoted terms or content, the facts, the AI's words in their untrusted
+   * container, the footer). Collapsed, the AI's arguments are not drawn. Home draws the Under the
+   * hood line itself.
    */
   compact?: boolean;
 }): ReactElement | null {
@@ -741,13 +773,8 @@ export function SingleApproval({
     }
   };
 
-  const full = (
-    <>
-      <ApprovalFacts item={item} expanded={contentShown} onExpand={() => setContentShown(true)} />
-      {item.commitment ? <p className="al-note">{S.termsAlone}</p> : null}
-      {item.paid ? <p className="al-note">{S.paidAlone}</p> : null}
-    </>
-  );
+  const expand = (): void => setContentShown(true);
+  const terms = item.details?.terms;
   const reading = mode.kind === 'reading';
 
   if (!row.mounted) return null;
@@ -756,18 +783,66 @@ export function SingleApproval({
       <Surface
         as="section"
         level={step !== undefined || paying ? 2 : 1}
-        className={compact ? 'al-approval al-approval-compact' : 'al-approval'}
+        className="al-approval"
         {...(APPROVAL_ID.test(item.approvalId) ? { 'data-approval': item.approvalId } : {})}
         {...(outcome === undefined ? {} : { 'data-outcome': outcome })}
       >
-        {compact ? <CompactHead item={item} /> : full}
+        {compact ? (
+          <>
+            <CompactHead item={item} reviewing={reviewing} />
+            {/* One place: the summary, or (Review) the full request instead of it. */}
+            <div id={reviewId} className="al-approval-review">
+              {reviewing ? (
+                <>
+                  <ApprovalBody item={item} expanded={contentShown} onExpand={expand} />
+                  {item.paid || item.commitment ? (
+                    <AloneNote>{item.paid ? S.paidAlone : S.termsAlone}</AloneNote>
+                  ) : null}
+                  <ApprovalFoot />
+                </>
+              ) : (
+                <>
+                  {terms !== undefined && terms.length > 0 ? (
+                    <TermsSummary lines={terms} what={item.details?.what} />
+                  ) : null}
+                  {noContent ? <ContentMissing /> : null}
+                </>
+              )}
+            </div>
+          </>
+        ) : (
+          <>
+            <ApprovalFacts item={item} expanded={contentShown} onExpand={expand} />
+            {item.commitment ? <AloneNote>{S.termsAlone}</AloneNote> : null}
+            {item.paid ? <AloneNote>{S.paidAlone}</AloneNote> : null}
+            <ApprovalFoot />
+          </>
+        )}
         <div className="al-slot">
           {owner.ready && actions ? (
-            // Deny first, Approve as the wider primary (D1); neither is a default button (11 §8).
+            // Deny first, Approve as the primary (D1); neither is a default button (11 §8).
             <div className="al-approval-actions">
               <Button size="lg" disabled={reading} onClick={() => open('deny')}>
                 {proof === undefined ? S.deny : fmt(S.denyWith, { sensor })}
               </Button>
+              {compact ? (
+                <Button
+                  // Review is the next step while it is what unlocks Approve; else it is quiet. It comes
+                  // before Approve, so Approve never appears under the pointer that pressed Review.
+                  variant={
+                    step === undefined && (termsHidden || contentHidden) ? 'primary' : 'ghost'
+                  }
+                  size="lg"
+                  aria-expanded={reviewing}
+                  aria-controls={reviewId}
+                  onClick={() => {
+                    if (reviewing) onCollapse?.();
+                    setReviewing(!reviewing);
+                  }}
+                >
+                  {reviewing ? S.hideReview : S.review}
+                </Button>
+              ) : null}
               {/* F30/F31: while the code step is open, its button is the one orange button. */}
               {termsHidden || contentHidden || noContent ? null : (
                 <Button
@@ -780,23 +855,16 @@ export function SingleApproval({
                   {proof !== undefined && !item.paid ? fmt(S.approveWith, { sensor }) : S.approve}
                 </Button>
               )}
-              {compact ? (
-                <Button
-                  variant="ghost"
-                  size="lg"
-                  aria-expanded={reviewing}
-                  aria-controls={reviewId}
-                  onClick={() => setReviewing((r) => !r)}
-                >
-                  {reviewing ? S.hideReview : S.review}
-                </Button>
-              ) : null}
               {dismissable ? (
                 <Button variant="ghost" size="lg" onClick={() => void dismiss()}>
                   {S.dismiss}
                 </Button>
               ) : null}
-              {proof !== undefined ? <UseCodeInstead onClick={() => setCodeMode(true)} /> : null}
+            </div>
+          ) : null}
+          {owner.ready && actions && proof !== undefined ? (
+            <div className="ap-code-instead">
+              <UseCodeInstead onClick={() => setCodeMode(true)} />
             </div>
           ) : null}
           {outcome === 'approved' ? <ApprovedMoment /> : null}
@@ -832,22 +900,7 @@ export function SingleApproval({
             </CodeStep>
           )}
         </div>
-        {compact ? (
-          reviewing ? (
-            <div id={reviewId} className="al-approval-review al-expand">
-              {full}
-              <ApprovalFoot />
-              <UnderTheHood fields={approvalHoodFields(item)} />
-            </div>
-          ) : (
-            <div id={reviewId} hidden />
-          )
-        ) : (
-          <>
-            <ApprovalFoot />
-            <UnderTheHood fields={approvalHoodFields(item)} />
-          </>
-        )}
+        {compact ? null : <UnderTheHood fields={approvalHoodFields(item)} />}
         {paying ? (
           <PayConfirm
             {...(sheet.payConfirm === undefined ? {} : { client: sheet.payConfirm })}

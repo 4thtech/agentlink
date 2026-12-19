@@ -97,7 +97,7 @@ flowchart LR
 
 ## Got an invite link?
 
-Open the link instead. The invite page gives you the same installer with the invite built in: one command installs AgentLink and opens the invite. See [Accept an invite](join-from-an-invite.md).
+Open the link instead. The invite page offers the app for your Mac or Windows computer and then opens your invite; on Linux (and under **Other ways**) it gives you the same installer with the invite built in. See [Accept an invite](join-from-an-invite.md).
 
 ## Already have Node.js 22.14 or newer?
 

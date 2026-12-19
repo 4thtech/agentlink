@@ -1,5 +1,6 @@
 // Actions and form controls (M1-35b; d1/components/Button, Kbd, TextField, Switch, Segmented).
 import {
+  type AnchorHTMLAttributes,
   useId,
   useRef,
   useState,
@@ -11,7 +12,7 @@ import {
   type TextareaHTMLAttributes,
 } from 'react';
 import { Icon } from './brand.js';
-import { cx } from './util.js';
+import { cx, safeHref } from './util.js';
 
 export interface KbdProps {
   children: ReactNode;
@@ -34,7 +35,8 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 /**
- * Verb-first, sentence-case action. It never autofocuses: there is no default button on approval
+ * Three kinds (DESIGN.md): primary, secondary and quiet (`ghost`); `danger` is the red of a
+ * secondary button, for deleting. Verb-first, sentence-case action. It never autofocuses: there is no default button on approval
  * surfaces (11 §8), so `autoFocus` is dropped here for every caller.
  */
 export function Button({
@@ -68,6 +70,43 @@ export function Button({
       {iconRight === undefined ? null : <Icon name={iconRight} size={16} />}
       {kbd === undefined ? null : <Kbd>{kbd}</Kbd>}
     </button>
+  );
+}
+
+export interface ButtonLinkProps extends AnchorHTMLAttributes<HTMLAnchorElement> {
+  href: string;
+  variant?: ButtonProps['variant'];
+  size?: ButtonProps['size'];
+  icon?: string;
+  block?: boolean;
+}
+
+/** A button that opens a page: a real link (it can open in a new tab) with the button's look. */
+export function ButtonLink({
+  variant = 'secondary',
+  size = 'md',
+  icon,
+  block,
+  href,
+  className,
+  children,
+  ...rest
+}: ButtonLinkProps): ReactElement {
+  return (
+    <a
+      {...rest}
+      href={safeHref(href)}
+      className={cx(
+        'al-btn',
+        `al-btn-${variant}`,
+        `al-btn-${size}`,
+        block === true && 'al-btn-block',
+        className,
+      )}
+    >
+      {icon === undefined ? null : <Icon name={icon} size={size === 'lg' ? 18 : 16} />}
+      <span>{children}</span>
+    </a>
   );
 }
 
@@ -185,6 +224,19 @@ export function TextArea({
         </div>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * The switch's square track, for a control that is the switch itself (the top bar's Under the hood).
+ * Decoration: the control around it has the role, the state and the name.
+ */
+export function SwitchTrack({ on }: { readonly on: boolean }): ReactElement {
+  return (
+    <span className={cx('al-switch', on && 'is-on')} aria-hidden="true">
+      <span className="al-switch-knob" />
+      <span className="al-switch-state al-text-label">{on ? 'On' : 'Off'}</span>
+    </span>
   );
 }
 

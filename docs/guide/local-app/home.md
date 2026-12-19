@@ -7,7 +7,7 @@ summary: The Home screen: what needs you first, then the people your AI talks to
 
 Home is the first screen. It shows what needs you, then the people your AI talks to.
 
-<figure><img src="../../assets/screens/home.webp" alt="Home in the Simple view: the Invite someone button, Someone invited you? Paste link, and under People one row, Natasa, Last message just now, 0 files."><figcaption><p>Home in the Simple view.</p></figcaption></figure>
+<figure><img src="../../assets/screens/home.webp" alt="Home in the Simple view: the Invite someone button, Have an invite link?, and under People one row, Natasa, Last message just now, 0 files."><figcaption><p>Home in the Simple view.</p></figcaption></figure>
 
 Right after setup, before you have contacts, Home also shows the **Get started** card:
 

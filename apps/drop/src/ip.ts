@@ -1,5 +1,6 @@
 // The per-IP rate-limit bucket of the encrypted drop (07 §5.4, 04 §4): IPv4 per address, IPv6 per
-// /64, so one host cannot escape the per-IP limits by rotating through its own /64. The bucket text is
+// /64, so one host cannot escape the per-IP limits by rotating through its own /64. Invite fetches
+// count IPv6 per /56, since one connection often holds many /64s (D-139, amended 16 Dec 2026). The bucket text is
 // never stored or logged as is: the Worker keys its rate counters by an HMAC of it (index.ts).
 
 const IPV4 = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
@@ -48,10 +49,10 @@ function ipv6Hextets(text: string): number[] | null {
 
 /**
  * The rate-limit bucket for a client address (`CF-Connecting-IP`): the IPv4 address itself, or the
- * IPv6 /64 prefix as four zero-padded hextets plus `::/64`. An IPv4-mapped IPv6 address counts as
+ * IPv6 prefix (/64, or /56 when asked) as four zero-padded hextets plus `::/64` or `::/56`. An IPv4-mapped IPv6 address counts as
  * its IPv4 address. A missing or malformed address goes to the shared bucket `unknown`.
  */
-export function ipBucket(ip: string | null): string {
+export function ipBucket(ip: string | null, v6Prefix: 56 | 64 = 64): string {
   if (typeof ip !== 'string' || ip.length === 0 || ip.length > 45) return 'unknown';
   if (IPV4.test(ip)) return ip;
   if (!ip.includes(':')) return 'unknown';
@@ -71,5 +72,6 @@ export function ipBucket(ip: string | null): string {
     return `${String(h6 >> 8)}.${String(h6 & 0xff)}.${String(h7 >> 8)}.${String(h7 & 0xff)}`;
   }
   const pad = (n: number): string => n.toString(16).padStart(4, '0');
-  return `${pad(h0)}:${pad(h1)}:${pad(h2)}:${pad(h3)}::/64`;
+  const subnet = v6Prefix === 56 ? h3 & 0xff00 : h3;
+  return `${pad(h0)}:${pad(h1)}:${pad(h2)}:${pad(subnet)}::/${String(v6Prefix)}`;
 }

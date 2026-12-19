@@ -49,67 +49,19 @@
 
 /* The shell (UI-REFRESH-f, B-11 §3, §13.2, §6 row 11). */
 
-/* The material resets the border shorthand, so each part names its hairline here, on the content
-   side (the legacy sidebar and top bar rules are in legacy-shell.css). */
+/* The material resets the border shorthand, so each part names its hairline here, on the content side. */
 
 .al-statusbar.al-chrome {
   border-top-width: var(--al-border-width-thin);
 }
 
-@media (max-width: 600px) {
-  /* The sidebar is the bottom bar: its hairline moves from the right edge to the top. */
-
-  /* The switch keeps its name for assistive technology; the words give way. */
-  .al-topbar .al-switch-text {
-    display: none;
-  }
-}
-
-/* Route change: only the page fades in with a 4 px rise; the chrome does not flash. The browser
-   draws these only where View Transitions exist, and the app never starts one with reduced motion.
-   UI-REFRESH-t: the browser keeps two pictures for each named part. Naming the whole document, or
-   the content box (as tall as a 200-row list), made every route change paint pictures of pixels
-   nobody sees and dropped 3 to 5 frames at 4x CPU. Now only the viewport-sized body (top bar and
-   page) is named; the sidebar and status bar stay live. */
+/* Route change: the page alone moves (motion.css names it); the document is not named, so the chrome
+   does not flash (UI-REFRESH-t: a named document cost dropped frames on every route change). */
 :root {
   view-transition-name: none;
 }
 
-@keyframes al-page-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-@keyframes al-page-out {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
-}
 ::view-transition-old(root),
 ::view-transition-new(root) {
-  animation: none;
-}
-::view-transition-old(al-page) {
-  animation: al-page-out var(--al-duration-fast) var(--al-easing-exit) both;
-}
-::view-transition-new(al-page) {
-  animation: al-page-in var(--al-duration-fast) var(--al-easing-enter) both;
-}
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-old(al-page),
-  ::view-transition-new(al-page) {
-    animation: none;
-  }
-}
-:root[data-motion='reduced']::view-transition-old(al-page),
-:root[data-motion='reduced']::view-transition-new(al-page) {
   animation: none;
 }

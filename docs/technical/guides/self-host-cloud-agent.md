@@ -3,7 +3,7 @@
 <!-- ai-knowledge: skip
 summary: Planned outline for self-hosting the always-on cloud agent in your own cloud account; not yet available. -->
 
-> **Status: Planned for v0.6.0 (M2-3, D-131), Claude only at first.** This page is an outline; the template does not exist yet.
+> **Status: Planned for v0.7.0 (M2-3, D-131), Claude only at first.** This page is an outline; the template does not exist yet.
 
 **Purpose:** deploy an always-on AgentLink agent into your own Cloudflare account and connect remote-only harnesses (ChatGPT developer mode, claude.ai custom connectors).
 
@@ -25,4 +25,4 @@ summary: Planned outline for self-hosting the always-on cloud agent in your own 
 - Connect ChatGPT and claude.ai
 - Updating, rotating secrets and removing the deployment
 
-**Filled in at:** v0.6.0, backlog card DOCS-CLOUD. Spec: [08 §3](https://github.com/4thtech/agentlink/blob/main/specs/08-clients-console-cloud.md).
+**Filled in at:** v0.7.0, backlog card DOCS-CLOUD. Spec: [08 §3](https://github.com/4thtech/agentlink/blob/main/specs/08-clients-console-cloud.md).

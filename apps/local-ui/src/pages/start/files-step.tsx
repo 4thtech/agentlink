@@ -13,7 +13,7 @@
 //   D-99 checks, D-119 ticks, Touch ID / Windows Hello in a browser or the master code; never WebAuthn
 //   in the desktop app's window). It only adds a folder through the one existing signed route.
 // - The tip of the AI app picked in step 1: fixed text, never a status (the app can't see it).
-import { Banner, Button, Icon, Skeleton } from '@4thtech-io/ui';
+import { Banner, Button, Skeleton } from '@4thtech-io/ui';
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { createRevealApi, type RevealApi } from '../../api/reveal-folder.js';
 import { navigate } from '../../router.js';
@@ -156,7 +156,6 @@ export function FilesStep({
     <section className="st-screen st-w-600" aria-labelledby="st-h" data-files-step>
       <BackButton onBack={onBack} label={F.back} />
       <div className="st-intro">
-        <span className="st-eyebrow">{F.eyebrow}</span>
         <h1 id="st-h" ref={title} tabIndex={-1} className="st-title-2">
           {F.title}
         </h1>
@@ -166,12 +165,9 @@ export function FilesStep({
         <Banner tone="warning">{T.sendNotConfirmed}</Banner>
       ) : null}
       {body}
-      <div className="st-panel">
-        <p className="al-text-label">{C.aiAppHeading}</p>
-        <p className="al-text-body-sm al-muted" data-app-tip>
-          <Icon name="info" size={14} /> {appTip(appName, computer)}
-        </p>
-      </div>
+      <p className="al-text-body-sm al-muted" data-app-tip>
+        {C.aiAppHeading}: {appTip(appName, computer)}
+      </p>
       <div className="st-row st-end">
         <Button variant="ghost" size="lg" onClick={onSkip}>
           {F.skip}

@@ -79,12 +79,19 @@ const labels = (): string[] =>
   [...host.querySelectorAll('button')].map((b) => (b.textContent ?? '').trim());
 
 describe('Backup & restore', () => {
-  it('has one h1 with the lead, the three columns, two lists and the restore and move rows', async () => {
+  it('has one h1 with the lead, the three parts of a kit, two lists and the restore and move rows', async () => {
     await show(BACKED_UP);
     expect(host.querySelectorAll('h1')).toHaveLength(1);
     expect(host.querySelector('h1')?.textContent).toBe(S.title);
     expect(text()).toContain(S.lead);
-    expect(host.querySelectorAll('.bk-col')).toHaveLength(3);
+    // BETA-060-DESIGN: the three columns are three setting rows now, with the same words.
+    for (const t of [S.colFileTitle, S.colFileBody, S.colCodeTitle, S.colBackTitle, S.colBackBody])
+      expect(text()).toContain(t);
+    expect(text()).toContain(S.colCodeBody);
+    // No card inside a card.
+    expect(
+      host.querySelector('.al-group-card .al-group-card, .al-group-card .al-surface'),
+    ).toBeNull();
     expect(text()).toContain(S.neverToAi);
     expect(text()).toContain(S.comesBackTitle);
     expect(text()).toContain(S.againTitle);

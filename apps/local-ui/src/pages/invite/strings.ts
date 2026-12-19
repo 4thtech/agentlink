@@ -6,7 +6,15 @@ import { sensorWord } from '../../presence-word.js';
 export const INVITE_STRINGS = {
   title: 'Invite someone',
   intro: 'Send them this link. When they accept, your AIs can talk.',
-  back: 'Home',
+  // BETA-060-BUGS (owner): one link = one connection, said before a link is made.
+  oneLink: 'One link connects one AI app on one computer. Make a new link for each.',
+  ownComputer:
+    'Connecting another computer of your own? Make a link here, then paste it into AgentLink on that computer.',
+  usedLinks: 'Used links',
+  usedOnce: 'This link no longer works. Each link connects once.',
+  linkEnded:
+    'This link no longer works: it was used, cancelled or ran out. Each link connects once.',
+  makeNew: 'Make a new link',
   whoFor: 'Who is it for?',
   optional: 'Optional',
   whoForHint: "Only for your list. It isn't sent anywhere.",
@@ -90,6 +98,8 @@ export const INVITE_STRINGS = {
   // UX1113-N1 (run1113b B §3): naming is optional and one gesture; "check" means only the Contact
   // check (the identity), never the name.
   useOwnName: 'Use your own name for them',
+  useOwnNameWhy: 'A name only you see, and your AI uses. Optional.',
+  checkWhy: (name: string): string => `Make sure it's really ${name}. Optional.`,
   yourNameForThem: 'Your name for them',
   yourNameHint: 'Only you see it. Your AI uses this name.',
   saveWith: (sensor: string): string => `Save with ${sensor}`,
@@ -98,8 +108,6 @@ export const INVITE_STRINGS = {
   notSaved: 'Not saved. Try again.',
   saved: 'Saved.',
   nameSummary: (alias: string): string => `Name this contact ${alias}.`,
-  optionalCheck: (name: string): string =>
-    `Optional: make sure it's really ${name}. Contact check →`,
   checkPurpose: (name: string): string =>
     `Optional. Read these 12 digits to ${name} by phone. If they match, nobody tampered with your invite. Nothing to save.`,
   copyMessage: 'Copy invite message',
@@ -111,11 +119,11 @@ export const INVITE_STRINGS = {
 } as const;
 
 /**
- * W4-WIRE-2 (Decision 52 (3)): "Have an invite link? Paste it" on the Invite screen. The refusal
+ * W4-WIRE-2 (Decision 52 (3)): "Have an invite link?" on the Invite screen. The refusal
  * sentences are the old Add contact sheet's (11 §5), kept word for word.
  */
 export const PASTE_STRINGS = {
-  open: 'Have an invite link? Paste it',
+  open: 'Have an invite link?',
   /** The paste screen (IR-W4-WIRE-2X-1): the option on its own, no link of yours is made. */
   title: 'Accept an invite',
   get intro(): string {
@@ -130,11 +138,17 @@ export const PASTE_STRINGS = {
   own: 'This is your own invite.',
   damaged: "This link isn't a complete AgentLink invite. Ask for it again.",
   cantUse: "This invite can't be used here.",
+  // BETA-060-BUGS (owner's words): the service no longer has the link and does not say why.
   unavailable:
-    "This invite can't be used anymore. It may have expired, been used or been cancelled. Ask for a new one.",
+    'This link was already used or has expired. Each link connects once. Ask for a new one.',
+  ownNext:
+    'Send it to the person you want to connect, or paste it into AgentLink on your other computer.',
+  paused: 'This ID is paused. Resume it, then choose Continue again.',
   askForNew: 'Ask the person who sent it for a new invite.',
   another: 'Paste another link',
-  busy: "AgentLink couldn't check the invite just now. Try again in a minute.",
+  busy: "AgentLink couldn't check the invite just now. Check your internet connection, then choose Continue again.",
+  acceptBusy:
+    "AgentLink couldn't connect just now. Check your internet connection, then try again.",
   offline: "Can't reach AgentLink on this computer. Try again in a minute.",
   notConnected: "Couldn't connect with this invite. Nothing was changed. Check it again.",
   thisAgent: 'this ID',
@@ -156,6 +170,18 @@ export function waitingLine(name: string | null, days: number): string {
   const who = name ?? 'them';
   if (days <= 0) return `Waiting for ${who} to accept · the link ends today`;
   return `Waiting for ${who} to accept · link works ${days === 1 ? '1 more day' : `${String(days)} more days`}`;
+}
+
+const USED_DAY = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+});
+
+/** BETA-060-BUGS: "Used by Marko · 14 Dec 2026" (the name is the one the list shows: text only). */
+export function usedLine(name: string | null, usedAtMs: number): string {
+  const day = USED_DAY.format(new Date(usedAtMs));
+  return name === null ? `Used · ${day}` : `Used by ${name} · ${day}`;
 }
 
 /** The menu button's accessible name. */
@@ -231,12 +257,14 @@ export const FEEDBACK_STRINGS = {
   // invite was used, cancelled or the inviter is just away, and never who else answered.
   noAnswer: (name: string): string =>
     `No answer from ${name} yet. If this invite was already used or cancelled, it won't connect. Ask ${name} for a new one.`,
+  // BETA-060-BUGS: a waiting accept whose invite ran out leaves the list; the page says so.
+  ranOut: (name: string): string =>
+    `The invite from ${name} ran out and didn't connect. Ask ${name} for a new one.`,
   already: (name: string): string => `You're already connected to ${name}. Connect again?`,
   againResets: 'Connecting again starts the Contact check over.',
   checkAction: 'Check the code',
   connectingLabel: 'Connections in progress',
   // W5-PASTE-ENTRY.
-  pasteEntry: 'Someone invited you? Paste link',
   pasteFromClipboard: 'Paste from clipboard',
   clipboardEmpty: "There's no AgentLink invite link on the clipboard.",
   clipboardBlocked: "Couldn't read the clipboard. Paste the link with your keyboard instead.",

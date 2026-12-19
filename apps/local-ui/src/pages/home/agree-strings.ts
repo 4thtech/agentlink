@@ -56,11 +56,9 @@ export const AGREE_STRINGS = Object.freeze({
   decline: 'Decline',
   more: (n: number, name: string): string => `${String(n)} more asks from ${name}`,
   // Confirm sheet.
-  confirmTitle: (name: string): string => `${name} asks you to confirm`,
   commits: 'Confirming commits you to these words.',
   aiCant: "Your AI can't confirm this for you.",
   freeForYou: (name: string): string => `Free for you. ${name} pays for the proof.`,
-  costLabel: 'Cost',
   receiptLine: 'This is public: anyone can see that your AgentLink ID accepted it, and when.',
   confirmWith: (sensor: string): string => `Confirm with ${sensor}`,
   confirmWithCode: 'Confirm with your master code',

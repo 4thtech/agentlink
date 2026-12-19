@@ -16,6 +16,7 @@ import {
 } from '../../src/main/main.js';
 import { WINDOW_PARTITION } from '../../src/main/security.js';
 import type { ReleaseChecker } from '../../src/main/updater/release-check.js';
+import type { AppUpdateView } from '../../src/shared/app-update.js';
 import {
   INSTANCE_COPY,
   instanceRecord,
@@ -432,6 +433,54 @@ describe('runShell startup', () => {
     expect(sent().at(-1)).toMatchObject({ type: 'app-update', state: 'downloading' });
   });
 
+  it('BETA-060-BUGS: a release found later is asked about in the signed manifest; a check says it is the person', async () => {
+    let publish: (view: AppUpdateView) => void = () => undefined;
+    let daily: ((latest: string) => void) | undefined;
+    let base: AppUpdateView = { state: 'current', current: '0.5.2', latest: '', download: '' };
+    const fake = {
+      view: () => base,
+      start: () => Promise.resolve(),
+      check: () => Promise.resolve(base),
+    } as unknown as ReleaseChecker;
+    const calls: string[] = [];
+    const { electron, children, proc } = setup([], {
+      releaseChecker: (_electron, onChange, onDaily) => {
+        publish = onChange;
+        daily = onDaily;
+        return fake;
+      },
+      inAppUpdater: () => ({
+        view: (view) => ({ ...view, installable: false, percent: 0 }),
+        follow: (latest, again) =>
+          void calls.push(`follow ${latest}${again === true ? ' again' : ''}`),
+        check: (manual) => {
+          calls.push(manual === true ? 'check by the person' : 'check');
+          return Promise.resolve();
+        },
+        install: () => false,
+        restart: () => false,
+      }),
+    });
+    await runShell(electron, proc);
+    await new Promise((r) => setTimeout(r, 0));
+    children[0]?.stream.push(readyLine());
+    expect(calls).toEqual(['check']);
+    base = {
+      state: 'available',
+      current: '0.5.2',
+      latest: '0.5.3',
+      download:
+        'https://github.com/4thtech/agentlink/releases/download/v0.5.3/AgentLink-0.5.3-mac-arm64.dmg',
+    };
+    publish(base);
+    expect(calls).toEqual(['check', 'follow 0.5.3']);
+    daily?.('0.5.3');
+    expect(calls.at(-1)).toBe('follow 0.5.3 again');
+    children[0]?.stream.push(`${JSON.stringify({ v: 1, type: 'app-update-check' })}\n`);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(calls.at(-1)).toBe('check by the person');
+  });
+
   it('locks every webContents that is ever created', async () => {
     const { electron, proc } = setup();
     await runShell(electron, proc);
@@ -488,6 +537,10 @@ describe('runShell deep links', () => {
     });
     await runShell(electron, proc);
     expect(seen).toEqual([`agentlink://join#${SHORT}`]);
+    // An invite is sent once the core is ready (BETA-060-DEEPLINK).
+    const sessionUrl = `http://localhost:4321/settings/home?t=${'t'.repeat(43)}`;
+    children[0]?.stream.push(`${JSON.stringify({ v: 1, type: 'ready', sessionUrl })}\n`);
+    await Promise.resolve();
     expect(children[0]?.stream.written).toEqual([
       `${JSON.stringify({ v: 1, type: 'invite', link: INVITE })}\n`,
     ]);
@@ -498,6 +551,10 @@ describe('runShell deep links', () => {
       toInviteLink: () => 'https://evil.example/i#x',
     });
     await runShell(electron, proc);
+    // An invite is sent once the core is ready (BETA-060-DEEPLINK).
+    const sessionUrl = `http://localhost:4321/settings/home?t=${'t'.repeat(43)}`;
+    children[0]?.stream.push(`${JSON.stringify({ v: 1, type: 'ready', sessionUrl })}\n`);
+    await Promise.resolve();
     expect(children[0]?.stream.written).toEqual([]);
   });
 

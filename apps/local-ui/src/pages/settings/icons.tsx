@@ -29,6 +29,15 @@ const ICONS = {
       'M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z',
     ),
   ],
+  // BETA-060-DESIGN (Lucide hard-drive): Storage, so the folded menu has no two folders.
+  drive: [
+    p('M22 12H2'),
+    p(
+      'M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z',
+    ),
+    p('M6 16h.01'),
+    p('M10 16h.01'),
+  ],
   appearance: [['circle', { cx: '12', cy: '12', r: '10' }], p('M12 2a10 10 0 0 0 0 20Z')],
   sun: [
     ['circle', { cx: '12', cy: '12', r: '4' }],

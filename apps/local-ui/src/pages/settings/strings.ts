@@ -4,7 +4,6 @@
 import { sensorWord } from '../../presence-word.js';
 export const SETTINGS_STRINGS = {
   title: 'Settings',
-  back: 'Settings',
   navLabel: 'Settings pages',
   groups: { safety: 'Safety', ai: 'Your AI', app: 'This app' },
   backup: {

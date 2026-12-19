@@ -267,7 +267,6 @@ export function LiveDot({ state, label, live = false, className }: LiveDotProps)
             <circle cx="8" cy="8" r="5" opacity="0.4" />
             <circle
               ref={arcRef}
-              className="al-ld-arc"
               cx="8"
               cy="8"
               r="5"
@@ -307,11 +306,11 @@ export function LiveDot({ state, label, live = false, className }: LiveDotProps)
           </>
         ) : null}
       </svg>
-      <span className="al-ld-word al-text-label" aria-hidden={live ? 'true' : undefined}>
+      <span className="al-text-caption" aria-hidden={live ? 'true' : undefined}>
         {label ?? word}
       </span>
       {live ? (
-        <span className="al-visually-hidden al-ld-live" role="status" aria-live="polite">
+        <span className="al-visually-hidden" role="status" aria-live="polite">
           {said}
         </span>
       ) : null}
@@ -490,10 +489,10 @@ export function SuccessMoment({ kind, label, className }: SuccessMomentProps): R
           </svg>
         ) : null}
       </span>
-      <span className="al-moment-text al-text-body-sm" aria-hidden="true">
+      <span className="al-text-body-sm" aria-hidden="true">
         {label ?? MOMENT[kind]}
       </span>
-      <span className="al-visually-hidden al-moment-live" role="status" aria-live="polite">
+      <span className="al-visually-hidden" role="status" aria-live="polite">
         {said}
       </span>
     </span>

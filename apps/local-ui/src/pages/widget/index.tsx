@@ -585,7 +585,7 @@ export function WidgetPage({
             {approvals > 0 && !offline ? (
               <button
                 type="button"
-                className="al-btn al-btn-primary al-btn-sm wg-block-btn"
+                className="al-btn al-btn-primary al-btn-sm al-btn-block"
                 data-wg-nav
                 onClick={go('approvals', model.soleApproval)}
               >

@@ -164,6 +164,8 @@ export interface ExportKitProps {
   readonly hasKit?: boolean;
   /** How Check my kit runs (default: R1's restore check, save-checklist.ts); tests inject theirs. */
   readonly checkKit?: CheckKit | null | undefined;
+  /** Called as soon as the server says the kit is saved, so the page reads the record again. */
+  readonly onSaved?: (() => void) | undefined;
   /** Called after Done, so the page can read the record again. */
   readonly onDone?: (() => void) | undefined;
   /** Tests inject the print window opener. */
@@ -216,6 +218,7 @@ export function ExportKit({
   known,
   hasKit = false,
   checkKit,
+  onSaved,
   onDone,
   openWindow,
 }: ExportKitProps): ReactElement {
@@ -244,6 +247,7 @@ export function ExportKit({
         if (outcome.kind === 'saved') {
           setCopied(false);
           setPhase({ kind: 'saved', kit: outcome.kit });
+          onSaved?.();
         } else if (outcome.kind === 'retry') {
           setPhase({ kind: 'confirm', error: outcome.message });
         } else {

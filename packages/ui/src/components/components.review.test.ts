@@ -7,6 +7,13 @@ import * as ui from './index.js';
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]): string =>
   renderToStaticMarkup(el).replaceAll('&#x27;', "'");
 
+/** Every part that takes an address (safeHref, util.ts). */
+const LINK_PARTS = [
+  ['Link', (href: string) => h(ui.Link, { href }, 'X')],
+  ['ButtonLink', (href: string) => h(ui.ButtonLink, { href }, 'X')],
+  ['SettingRow', (href: string) => h(ui.SettingRow, { title: 'X', href })],
+] as const;
+
 describe('IR-M1-35b-1', () => {
   const approval = { type: 'proof', agent: 'a', headline: 'h' } as const;
 
@@ -66,11 +73,9 @@ describe('IR-M1-35b-1', () => {
     ).toContain('Verified domain');
   });
 
-  it('6: a nav link goes only to /, # or https:', () => {
+  it.each(LINK_PARTS)('6: a %s goes only to /, # or https:', (_name, part) => {
     const href = (value: string): string | undefined =>
-      /href="([^"]*)"/.exec(
-        html(h(ui.AppShell, { nav: [{ icon: 'users', label: 'X', href: value }] })),
-      )?.[1];
+      /href="([^"]*)"/.exec(html(part(value)))?.[1];
     expect(href('/contacts')).toBe('/contacts');
     expect(href('#top')).toBe('#top');
     expect(href('https://example.com/a')).toBe('https://example.com/a');
@@ -87,11 +92,9 @@ describe('IR-M1-35b-1', () => {
     }
   });
 
-  it('IR-2 1: a nav href with a tab or line break is refused', () => {
+  it.each(LINK_PARTS)('IR-2 1: a %s address with a tab or line break is refused', (_name, part) => {
     const href = (value: string): string | undefined =>
-      /href="([^"]*)"/.exec(
-        html(h(ui.AppShell, { nav: [{ icon: 'users', label: 'X', href: value }] })),
-      )?.[1];
+      /href="([^"]*)"/.exec(html(part(value)))?.[1];
     for (const bad of ['/\t/evil.example', '/\n/evil.example', '/\r/evil.example', 'https:\t//x']) {
       expect(href(bad), JSON.stringify(bad)).toBe('#');
     }

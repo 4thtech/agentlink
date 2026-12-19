@@ -4,7 +4,6 @@
 // conversation, file or skeleton rule of the Home screen may paint such a full-area tint again.
 import { describe, expect, it } from 'vitest';
 import peopleCss from './people.css?raw';
-import homeCss from './home.css?raw';
 import fileReaderCss from './file-reader.css?raw';
 import attachCss from './attach-composer.css?raw';
 
@@ -34,7 +33,7 @@ describe('opened conversation: no full-area tint', () => {
   });
 
   it('the Home screen styles have none', () => {
-    for (const css of [peopleCss, homeCss, fileReaderCss, attachCss]) {
+    for (const css of [peopleCss, fileReaderCss, attachCss]) {
       expect(css.length).toBeGreaterThan(0);
       expect(tintedOverlays(css)).toEqual([]);
     }

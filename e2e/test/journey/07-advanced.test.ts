@@ -67,7 +67,7 @@ describe('chapter 7: advanced', () => {
     // Notifications is a real Settings page now (N4-N7): a row in the list that leads to its page.
     expect(await page.locator('a[href="/settings/notifications"]').count()).toBeGreaterThan(0);
     // Advanced is a row that leads to its page now (the in-place list is gone).
-    expect(await page.locator('a.set-row[href="/settings/advanced"]').count()).toBe(1);
+    expect(await page.locator('a.al-setrow[href="/settings/advanced"]').count()).toBe(1);
     expect(
       await sections(page)
         .getByRole('link', { name: /Live activity/ })
@@ -80,6 +80,11 @@ describe('chapter 7: advanced', () => {
     await page.waitForTimeout(500);
     const beforeHood = await layoutShiftScore(page);
     await page.getByRole('switch', { name: 'Under the hood', exact: true }).click();
+    // BETA-060-DESIGN: one menu at a time; the Advanced group is in the app menu, so go Back to it.
+    await page
+      .getByRole('navigation', { name: 'Settings pages' })
+      .getByRole('link', { name: /^Back(,|$)/ })
+      .click();
     await sections(page)
       .getByRole('link', { name: /Live activity/ })
       .waitFor();
@@ -165,8 +170,13 @@ describe('chapter 7: advanced', () => {
     await page.getByRole('switch', { name: 'Under the hood', exact: true }).click();
     await viaSheet('Activity', 'Activity');
     await viaSheet('Settings', 'Settings');
-    // Go to (the search button on a phone) reaches Activity as well, also from the fleet table,
-    // whose own filters are comboboxes too (the walkthrough's helper picked theirs).
+    // BETA-060-DESIGN: in Settings the sheet is the settings list; Back returns to the app menu.
+    await page.locator('.al-topnav-btn').click();
+    await page
+      .getByRole('navigation', { name: 'Settings pages' })
+      .getByRole('link', { name: /^Back(,|$)/ })
+      .click();
+    // Go to (the search button on a phone) reaches Activity as well, also from My IDs Under the hood.
     await viaSheet('My IDs', 'My IDs');
     await goTo(page, 'Activity');
     await page.getByRole('heading', { name: 'Activity', level: 1 }).first().waitFor();

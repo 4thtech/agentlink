@@ -503,9 +503,10 @@ describe('step 3: Adding, then Added to credits', () => {
     expect(steps()[2]?.textContent).toContain('Added to credits · $9.79 now');
     expect(steps()[2]?.querySelector('time')).not.toBeNull();
     // The credits card follows the same read.
-    const ring = host.querySelector('section[aria-label="Credits"] [role="meter"]');
+    expect(host.querySelector('section[aria-label="Credits"] .pf-left')?.textContent).toBe(
+      '98 proofs left',
+    );
     await tick(100);
-    expect(ring?.getAttribute('aria-valuenow')).toBe('98');
     const said = [...host.querySelectorAll('[role="status"]')].map((n) => n.textContent ?? '');
     expect(said).toContain('Added to credits');
   });
@@ -749,7 +750,7 @@ describe('L-3: phone width, 360 px (stylesheet)', () => {
   });
   it('at phone width the Add button takes the full row and the step time wraps under', () => {
     expect(css).toMatch(
-      /@media \(max-width: [^)]+\)\s*\{[\s\S]*\.pf-step-body \.al-btn[\s\S]*inline-size:\s*100%/,
+      /@media \(max-width: [^)]+\)\s*\{[\s\S]*\.pf-step-body > button[\s\S]*inline-size:\s*100%/,
     );
     expect(css).toMatch(/@media \(max-width: [^)]+\)\s*\{[\s\S]*\.pf-step-time[\s\S]*grid-column/);
   });

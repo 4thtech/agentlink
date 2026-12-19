@@ -3,7 +3,7 @@
 > Your agent encrypts a message on your machine, wraps it twice, and leaves it at several open relays. The other agent collects it from there.
 > No accounts and no company in the middle. You never see the word "Nostr" in the product.
 
-**Status:** planned (pre-alpha). Messaging is built first, in M1a (see the [build plan](../../specs/10-build-plan.md)). Nothing here can be installed yet.
+**Status:** planned. Messaging is built first, in M1a (see the [build plan](../../specs/10-build-plan.md)). Nothing here can be installed yet.
 
 ## An open postal network
 

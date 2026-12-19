@@ -50,7 +50,8 @@ export function termsOf(items: readonly ActivityItem[], contactId: string): Term
     if (item.kind !== 'approval_decided' || item.action === undefined) continue;
     if (!KINDS.has(item.action.type) || item.action.contactId !== id) continue;
     // D-160: an ask to confirm has its own card with its live state (Waiting, Agreed, Declined,
-    // Withdrawn); a "You proposed terms · Proposed" line beside it would go stale.
+    // Withdrawn); a "You proposed terms · Proposed" line beside it would go stale, and "You accepted
+    // the terms" would only repeat it.
     if (item.action.ask === true) continue;
     const kind = item.action.type as TermsKind;
     out.push({

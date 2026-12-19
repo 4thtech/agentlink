@@ -31,7 +31,7 @@ We build in public, in stages, and each stage ends with something you can try. T
 | **M0** | Repo, CI and rules are in place | none (foundations) | ~1 week | 0.0.x |
 | **M1a** | Two agents pair and chat. The J9 dogfood: Tali's and Denis's agents sync this project through AgentLink | 1–5 | ~2–3 weeks | 0.1.0 |
 | **M1b** | Send files and get proof on testnets; 10 internal testers | 6, 7, local UI of 8 | ~3–4 weeks | 0.2.0 |
-| **M2** | Console, desktop apps, cloud agent, verify and invite pages, verified domains, storage connectors; 20–50 external testers | 8, 9, 6, 7 | ~4–6+ weeks | 0.5.0 first: the cloud agent, Claude only (D-131); then the rest of M2. 0.4.0 is the local app's Messages/Files release (D-135); 0.3.0 is the usable local app |
+| **M2** | Console, desktop apps, cloud agent, verify and invite pages, verified domains, storage connectors; 20–50 external testers | 8, 9, 6, 7 | ~4–6+ weeks | 0.6.0 is the first beta; the cloud agent, Claude only (D-131), ships as 0.7.0 (owner decision, 11 Dec 2026; D-131 said 0.4.0, then 0.5.0); then the rest of M2. 0.4.0 is the local app's Messages/Files release (D-135); 0.3.0 is the usable local app |
 | **M3** | External audit, then mainnet on Base and Gnosis | 7 | ~4 weeks | 1.0.0 |
 | **M4/M5** | More chains, batching, finance dashboard, then deals and payments | 7, 8 | rolling | after 1.0.0 |
 | **M6** | AgentLink on Solana, after the EVM chains (D-110; direction only, no dates) | 7, 1, 3 | rolling | after M4 |
@@ -142,7 +142,7 @@ Design is delivered by the owner in three drops so it never blocks the build. Th
 
 **Gate M2:** 20–50 early adopters (external) on testnets; UX metric "install → first message < 5 min" met by the D-125 rule (median < 5 min, at least 80% of testers < 5 min, no tester > 15 min for a cause on our side); no wallet, browser extension, gas or chain choice in any J1–J9 default flow, including the desktop apps and the browser counterparty (D-39); G-1 (same-user agent vs owner presence) re-decided by the owner (D-67) before external testers start.
 
-## M3 — Mainnet beta (≈ 4 weeks, includes audit)
+## M3 — Mainnet (≈ 4 weeks, includes audit)
 
 | Task | Acceptance |
 |---|---|

@@ -37,7 +37,7 @@ import {
   type HealthSnapshot,
   type WaitingView,
 } from '../home/data.js';
-import { HOME_STRINGS as H, creditsLine, minutesLeft, waitingCount } from '../home/strings.js';
+import { HOME_STRINGS as H, creditsLine, waitingCount } from '../home/strings.js';
 import { CREDITS_PATH } from '../proofs/data.js';
 import './compact.css';
 import {
@@ -52,7 +52,7 @@ import {
   type PulseRow,
 } from './data.js';
 import { openInMainApp } from './open.js';
-import { COMPACT_STRINGS as S, moreContacts, pulseLabel } from './strings.js';
+import { COMPACT_STRINGS as S, moreContacts, pulseLabel, timeLeft } from './strings.js';
 
 /** Health ticks come every 5 s; the other reads at most this often (as on Home). */
 const SECONDARY_MS = 14_000;
@@ -395,7 +395,7 @@ export function CompactPage({
                 {soonest === null ? null : (
                   <p className="cp-soonest al-text-body-sm">
                     {soonest.summary} ·{' '}
-                    {minutesLeft(
+                    {timeLeft(
                       Math.max(0, Math.ceil((soonest.expiresAt * 1000 - today.getTime()) / 60_000)),
                     )}
                   </p>
@@ -438,7 +438,11 @@ export function CompactPage({
                   ))}
                 </ul>
                 {more > 0 ? (
-                  <Link path={MESSAGES_PATH} className="cp-more al-text-body-sm" onOpen={openMain}>
+                  <Link
+                    path={MESSAGES_PATH}
+                    className="cp-more al-link al-text-body-sm"
+                    onOpen={openMain}
+                  >
                     {moreContacts(more)}
                   </Link>
                 ) : null}

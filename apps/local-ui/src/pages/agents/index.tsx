@@ -1,14 +1,16 @@
 // W4-AGENTS (W4 UX v2 "three layers", A8 and A11; was U3-h, b11 §29.2): the Agents section. One
-// route, two layers: simple, a card per agent with its live line and its actions; Under the hood,
-// the same route as a fleet table (Decision 47: the screen morphs in place, never another route
-// tree). `/agents/<name>` is one agent's own page. The live state comes from the one shared live
+// route, two layers: a card per agent with its live line and its actions; Under the hood keeps the
+// same cards and width and adds a facts line to each (BETA-060-FINAL; Decision 47: in place, never
+// another route tree). `/agents/<name>` is one agent's own page. The live state comes from the one shared live
 // store (api/live.ts), so the page updates by itself; actions go through the owner client and the
 // presence gate (the page never signs). Pause, Resume and the AI apps act on the open agent only;
 // on another agent the page switches to it first and carries on after the switch (intent.ts).
 // Labels are rendered as text only, in their own bidi run (I-5).
 import {
   Button,
+  ButtonLink,
   EmptyState,
+  PageHeader,
   SkeletonGate,
   SkeletonList,
   SkeletonTable,
@@ -37,9 +39,8 @@ import { createAgentsApi, type AgentsApi } from './api.js';
 import { orderAgents, stateOf, tidyCandidates, type AgentRow, type AgentsList } from './data.js';
 import { AgentDetail } from './detail.js';
 import { createDetailApi, type DetailApi } from './detail-api.js';
-import { Fleet, fleetSummary } from './fleet.js';
+import { fleetSummary } from './hood-lines.js';
 import { FitStrip } from './fit-strip.js';
-import { PlusIcon } from './icons.js';
 import { recordLive } from './history.js';
 import { forgetIntent, rememberIntent, takeIntent, type IntentAction } from './intent.js';
 import { CardNameNote, PausedBanner, PauseSheet, ResumeGate } from './parts.js';
@@ -268,7 +269,7 @@ export function AgentsPage({
     if (told && open !== undefined) notify({ text: S.renamedTold(open.label) });
     changed();
   };
-  // WP-1 (R-1): the note Under the hood and on the open ID's own page (the Simple card has its own).
+  // WP-1 (R-1): the note on the open ID's own page (the card has its own).
   const cardNote =
     open === undefined || cardName === undefined ? null : (
       <CardNameNote
@@ -378,45 +379,45 @@ export function AgentsPage({
       );
   } else {
     const head = (
-      <div className="ag-head">
-        <div className="ag-head-text">
-          <h1 className="al-text-h1">
+      <PageHeader
+        className="ag-head"
+        title={
+          <>
             {S.title}
             {hood && list !== undefined ? <span className="ag-count">{rows.length}</span> : null}
-          </h1>
-          <p className="al-text-body-sm al-muted">
-            {hood && list !== undefined ? fleetSummary(rows) : S.intro}
-          </p>
-        </div>
-        <div className="ag-head-tools">
-          {hood && MapView !== undefined ? (
-            <span className="ag-views">
-              <Button
-                variant={view === 'list' ? 'secondary' : 'ghost'}
-                size="sm"
-                aria-pressed={view === 'list'}
-                onClick={() => setView('list')}
-              >
-                {S.list}
-              </Button>
-              <Button
-                variant={view === 'map' ? 'secondary' : 'ghost'}
-                size="sm"
-                aria-pressed={view === 'map'}
-                onClick={() => setView('map')}
-              >
-                {S.map}
-              </Button>
-            </span>
-          ) : null}
-          {list?.switchable === false ? null : (
-            <a className="al-btn al-btn-primary al-btn-md" href={NEW_AGENT_PATH}>
-              <PlusIcon />
-              {S.newAgent}
-            </a>
-          )}
-        </div>
-      </div>
+          </>
+        }
+        lead={hood && list !== undefined ? fleetSummary(rows) : S.intro}
+        actions={
+          <>
+            {hood && MapView !== undefined ? (
+              <span className="ag-views">
+                <Button
+                  variant={view === 'list' ? 'secondary' : 'ghost'}
+                  size="sm"
+                  aria-pressed={view === 'list'}
+                  onClick={() => setView('list')}
+                >
+                  {S.list}
+                </Button>
+                <Button
+                  variant={view === 'map' ? 'secondary' : 'ghost'}
+                  size="sm"
+                  aria-pressed={view === 'map'}
+                  onClick={() => setView('map')}
+                >
+                  {S.map}
+                </Button>
+              </span>
+            ) : null}
+            {list?.switchable === false ? null : (
+              <ButtonLink variant="primary" icon="plus" href={NEW_AGENT_PATH}>
+                {S.newAgent}
+              </ButtonLink>
+            )}
+          </>
+        }
+      />
     );
     const content = failed ? (
       errorBox
@@ -426,34 +427,30 @@ export function AgentsPage({
         <EmptyState
           title={S.empty}
           action={
-            <a className="al-btn al-btn-primary al-btn-md" href={NEW_AGENT_PATH}>
+            <ButtonLink variant="primary" href={NEW_AGENT_PATH}>
               {S.connectAiApp}
-            </a>
+            </ButtonLink>
           }
         />
       </>
     ) : hood && view === 'map' && MapView !== undefined ? (
       <MapView agents={rows} onShowList={() => setView('list')} onSwitch={doSwitch} />
-    ) : hood ? (
-      <>
-        {cardNote}
-        <Fleet
-          rows={rows}
-          now={now}
-          onPause={onPause}
-          onResume={onResume}
-          onRemove={(picked) => setRemoveQueue(picked)}
-        />
-      </>
     ) : (
+      // BETA-060-FINAL: one layout in both layers; Under the hood only adds lines to each card.
       <div className="ag-cards">
         <FitStrip rows={rows} />
+        {hood ? (
+          <p className="al-text-body-sm al-muted" data-harness-hint>
+            {S.harnessHint}
+          </p>
+        ) : null}
         {rows.map((row) => (
           <AgentCard
             key={row.name}
             row={row}
             tidy={tidy.has(row.name)}
             duplicate={duplicates.has(row.name)}
+            hood={hood}
             actions={{
               api,
               owner,
@@ -487,9 +484,9 @@ export function AgentsPage({
         {state.kind === 'error' && list !== undefined ? (
           <p className="al-text-body-sm" role="alert">
             {S.loadError}{' '}
-            <button type="button" className="ag-link" onClick={reread}>
+            <Button variant="ghost" size="sm" onClick={reread}>
               {S.tryAgain}
-            </button>
+            </Button>
           </p>
         ) : null}
         <SkeletonGate

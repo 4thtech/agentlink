@@ -30,6 +30,7 @@ import {
 import { CONTACTS_STRINGS as C } from '../contacts/strings.js';
 import {
   Button,
+  Card,
   CopyButton,
   InlineError,
   ProgressBar,
@@ -442,7 +443,7 @@ function Reached({ at }: { at: number | undefined }): ReactElement | null {
   if (at === undefined) return null;
   const date = new Date(at);
   return (
-    <time className="pf-step-time al-text-code" dateTime={date.toISOString()}>
+    <time className="pf-step-time al-text-body-sm" dateTime={date.toISOString()}>
       {CLOCK.format(date)}
     </time>
   );
@@ -579,14 +580,14 @@ function CheckLine({
   if (s.stopped) {
     return (
       <>
-        <p className="pf-step-note al-text-caption al-muted">{S.stoppedChecking}</p>
+        <p className="pf-step-note al-text-body-sm al-muted">{S.stoppedChecking}</p>
         <Button size="sm" onClick={onCheckAgain}>
           {S.checkAgain}
         </Button>
       </>
     );
   }
-  return s.failed ? <p className="pf-step-note al-text-caption al-muted">{S.readFailed}</p> : null;
+  return s.failed ? <p className="pf-step-note al-text-body-sm al-muted">{S.readFailed}</p> : null;
 }
 
 /** The polite announcement, set one tick after a step change so screen readers say it. */
@@ -661,13 +662,13 @@ export function AddCreditsTrack({
             <>
               {long ? (
                 <>
-                  <p className="pf-step-note al-text-caption al-muted">{S.stepWaitingLong}</p>
+                  <p className="pf-step-note al-text-body-sm al-muted">{S.stepWaitingLong}</p>
                   <Button size="sm" variant="ghost" onClick={onShowDetails}>
                     {S.showDetails}
                   </Button>
                 </>
               ) : (
-                <p className="pf-step-note al-text-caption al-muted">{S.stepWaitingHint}</p>
+                <p className="pf-step-note al-text-body-sm al-muted">{S.stepWaitingHint}</p>
               )}
               <CheckLine s={s} onCheckAgain={onCheckAgain} />
             </>
@@ -694,13 +695,13 @@ export function AddCreditsTrack({
                   {addAmount(funds.addable.usd)}
                 </Button>
                 {about === null && reserve === null ? null : (
-                  <p className="pf-step-note al-text-caption al-muted">
+                  <p className="pf-step-note al-text-body-sm al-muted">
                     {[about, reserve].filter((t) => t !== null).join(' ')}
                   </p>
                 )}
               </>
             ) : (
-              <p className="pf-step-note al-text-caption al-muted">{short ?? S.noFundsForFee}</p>
+              <p className="pf-step-note al-text-body-sm al-muted">{short ?? S.noFundsForFee}</p>
             )
           ) : null}
         </Step>
@@ -760,7 +761,7 @@ export function AddCreditsPanel({
     el.focus({ preventScroll: true });
   };
   return (
-    <section className="al-credits pf-topup" aria-label={S.addCreditsTitle}>
+    <Card label={S.addCreditsTitle} className="pf-topup">
       <h2 className="al-text-title-3">{S.addCreditsTitle}</h2>
       <p className="al-text-body-sm">{S.addCreditsIntro}</p>
       <AmountGuide net={net} price={price} />
@@ -778,7 +779,7 @@ export function AddCreditsPanel({
           <dd>{S.coin}</dd>
         </dl>
         <QrCode value={net.address} label={S.qrLabel} exposeValue />
-        <div className="al-text-caption al-muted">{S.addressLabel}</div>
+        <div className="al-text-body-sm al-muted">{S.addressLabel}</div>
         <div className="pf-address-row">
           <code className="pf-address al-text-code">{net.address}</code>
           <CopyButton
@@ -790,7 +791,7 @@ export function AddCreditsPanel({
           />
         </div>
       </div>
-      <p className="al-text-caption al-muted">{S.privacy}</p>
+      <p className="al-text-body-sm al-muted">{S.privacy}</p>
       {s === undefined ? null : (
         <AddCreditsTrack
           s={s}
@@ -801,11 +802,11 @@ export function AddCreditsPanel({
         />
       )}
       {soon.map((n) => (
-        <p key={n} className="al-text-caption al-muted">
+        <p key={n} className="al-text-body-sm al-muted">
           {comingSoon(n)}
         </p>
       ))}
-    </section>
+    </Card>
   );
 }
 
@@ -944,7 +945,7 @@ export function ConfirmMove({
   };
 
   return (
-    <section className="al-credits pf-confirm" aria-label={S.confirmTitle}>
+    <Card label={S.confirmTitle} className="pf-confirm">
       <h2 className="al-text-title-3">
         {deposit ? addAmount(move.money.usd) : withdrawAmount(move.money.usd)}
       </h2>
@@ -967,7 +968,7 @@ export function ConfirmMove({
         <dt className="al-muted">{S.networkLabel}</dt>
         <dd>{name}</dd>
       </dl>
-      <p className="al-text-caption al-muted">
+      <p className="al-text-body-sm al-muted">
         {deposit
           ? move.net.method === 'sponsored'
             ? S.gaslessNote
@@ -1022,6 +1023,6 @@ export function ConfirmMove({
           </div>
         </form>
       )}
-    </section>
+    </Card>
   );
 }

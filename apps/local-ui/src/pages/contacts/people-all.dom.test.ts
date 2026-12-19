@@ -129,7 +129,7 @@ function setValue(el: HTMLInputElement | HTMLSelectElement, value: string): void
 }
 
 describe('People across all IDs (WP-P2)', () => {
-  it('with one ID: no filter and no "with {ID}"; the search is there', async () => {
+  it('with one ID: no filter and no "with {ID}"; no search for a short list', async () => {
     await mount({
       status: 'ok',
       switchable: true,
@@ -137,8 +137,18 @@ describe('People across all IDs (WP-P2)', () => {
     });
     expect(filter()).toBeNull();
     expect(host.querySelector('.ct-with')).toBeNull();
-    expect(search()?.placeholder).toBe(ALL_IDS.search);
+    // BETA-060-W2-PEOPLE: the search and the sort are for a long list (more than 5 people).
+    expect(search()).toBeNull();
     expect(rows()).toHaveLength(2);
+  });
+
+  it('with one ID and more than 5 people: the search is there', async () => {
+    const six = Array.from({ length: 6 }, (_, i) =>
+      person(`0x${String(i + 1).padStart(40, '0')}`, `Person ${String(i + 1)}`),
+    );
+    await mount(undefined, six);
+    expect(search()?.placeholder).toBe(ALL_IDS.search);
+    expect(rows()).toHaveLength(6);
   });
 
   it('when the all-IDs read is missing the page keeps the open ID’s list', async () => {
@@ -157,7 +167,7 @@ describe('People across all IDs (WP-P2)', () => {
       'with Tali',
     ]);
     expect(idRows()).toHaveLength(1);
-    expect(idRows()[0]?.querySelector('.al-contact-name')?.textContent).toBe('2 people');
+    expect(idRows()[0]?.querySelector('.ct-name')?.textContent).toBe('2 people');
     expect(idRows()[0]?.querySelector('.ct-with bdi')?.textContent).toBe('macbook-agent-1');
     expect(idRows()[0]?.querySelector('button')?.textContent).toBe('Open');
     expect(idRows()[0]?.querySelector('button')?.getAttribute('aria-label')).toBe(
@@ -202,7 +212,7 @@ describe('People across all IDs (WP-P2)', () => {
     await mount(twoIds(1, HOSTILE_ID, [person(MARKO, HOSTILE)]), [person(MARKO, HOSTILE)]);
     expect(host.querySelector('img')).toBeNull();
     expect(host.querySelector('.ct-row b, .ct-idrow b')).toBeNull();
-    expect(rows()[0]?.querySelector('.al-contact-name bdi')?.textContent).toBe(HOSTILE);
+    expect(rows()[0]?.querySelector('.ct-name bdi')?.textContent).toBe(HOSTILE);
     expect(idRows()[0]?.querySelector('.ct-with bdi')?.textContent).toBe(HOSTILE_ID);
     expect([...(filter()?.options ?? [])].map((o) => o.textContent)).toContain(HOSTILE_ID);
   });

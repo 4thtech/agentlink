@@ -37,7 +37,7 @@ export interface Limits {
   readonly uploadTargetSeconds: number;
   /** Largest short-invite object (`ALI1`, 04 §3.6.2; not configurable). */
   readonly inviteMaxSize: number;
-  /** Downloads per invite object (D-139 (7); not configurable). */
+  /** Downloads per invite object (D-139 (7), amended 16 Dec 2026; not configurable). */
   readonly inviteDownloadLimit: number;
   /** Invite uploads per drop key per hour. */
   readonly inviteKeyUploadsPerHour: number;
@@ -45,7 +45,7 @@ export interface Limits {
   readonly inviteKeyUploadsPerDay: number;
   /** Live invite objects per drop key. */
   readonly inviteKeyLive: number;
-  /** Unauthenticated invite fetches per IP (IPv6 /64) in any rolling hour, 404s included. */
+  /** Unauthenticated invite fetches per IP (IPv6 /56) in any rolling hour, 404s included. */
   readonly inviteIpFetchesPerHour: number;
   /** Invite fetches for the whole drop per hour (global ceiling). */
   readonly inviteFetchesPerHour: number;
@@ -57,7 +57,7 @@ export const DEFAULTS: Limits = Object.freeze({
   weeklyQuota: GiB,
   keyUploadsPerHour: 60,
   keyRequestsPerHour: 240,
-  ipNewKeysPerDay: 10,
+  ipNewKeysPerDay: 40,
   ipRequestsPerHour: 3_000,
   ipReportsPerHour: 20,
   globalBytesPerDay: 500 * GiB,
@@ -66,11 +66,11 @@ export const DEFAULTS: Limits = Object.freeze({
   maxExpirySeconds: 7 * 86_400,
   uploadTargetSeconds: 15 * 60,
   inviteMaxSize: 17_441,
-  inviteDownloadLimit: 8,
+  inviteDownloadLimit: 20,
   inviteKeyUploadsPerHour: 20,
   inviteKeyUploadsPerDay: 100,
   inviteKeyLive: 50,
-  inviteIpFetchesPerHour: 30,
+  inviteIpFetchesPerHour: 300,
   inviteFetchesPerHour: 20_000,
 });
 

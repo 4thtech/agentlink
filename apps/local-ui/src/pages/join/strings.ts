@@ -11,6 +11,7 @@ export const JOIN_STRINGS = {
   selfDeclared: 'Not checked yet',
   fingerprintLabel: 'ID TAG',
   until: (date: string): string => `until ${date}`,
+  worksUntil: (date: string): string => `Invite works until ${date}`,
   isThisWho: 'Is this who you expected?',
   forAgent: (agent: string): string => `For: ${agent}`,
   afterConnect: (name: string): string => `After you connect, compare the 12 digits with ${name}.`,

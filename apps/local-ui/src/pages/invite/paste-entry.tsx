@@ -1,16 +1,16 @@
-// W5-PASTE-ENTRY (owner test of 0.4.6, 1 Nov: the paste entry was hard to find): "Someone invited
-// you? Paste link" on Home, in Get started and on People, and an opt-in clipboard check.
+// W5-PASTE-ENTRY: the paste entry is the shared "Have an invite link?" (layout/invite-actions.tsx);
+// this file keeps the marker and the opt-in clipboard check.
 //
 // - The entry is a plain link to People's paste screen (`/contacts?paste`, a fixed marker with no
 //   data); the marker leaves the address at once.
 // - The clipboard is read only (a) when the owner clicks "Paste from clipboard", or (b) when the
-//   window gains focus, after the owner turned that on once (a checkbox; this browser only). It is
+//   window gains focus, after the owner turned that on once (the square switch; this browser only). It is
 //   never read silently otherwise. Only one AgentLink invite link counts (paste-invite.ts
 //   inviteLinkOf, fail closed); on focus it is only offered ("Use the invite link you copied?"),
 //   never checked or sent on its own. The clipboard text never leaves this page: it goes into the
 //   paste field, and the owner's Continue sends the link to this computer's own server as before.
-import { Button } from '@4thtech-io/ui';
-import { useEffect, useId, useState, type ReactElement } from 'react';
+import { Button, Switch } from '@4thtech-io/ui';
+import { useEffect, useState, type ReactElement } from 'react';
 import { INTERIM_PEOPLE_PATH } from '../../nav.js';
 import { inviteLinkOf } from './invite-link-of.js';
 import { FEEDBACK_STRINGS as F } from './strings.js';
@@ -20,15 +20,6 @@ export const PASTE_MARKER = 'paste';
 export const PASTE_HREF = `${INTERIM_PEOPLE_PATH}?${PASTE_MARKER}`;
 /** This browser's opt-in to the focus check (a per-viewer convenience; nothing else is stored). */
 export const CLIPBOARD_OPT_IN_KEY = 'agentlink.clipboardInviteCheck';
-
-/** "Someone invited you? Paste link": opens People's paste screen. */
-export function PasteEntryLink({ className }: { readonly className?: string }): ReactElement {
-  return (
-    <a className={className ?? 'inv-link-button'} href={PASTE_HREF}>
-      {F.pasteEntry}
-    </a>
-  );
-}
 
 function optedIn(): boolean {
   try {
@@ -67,7 +58,6 @@ export interface ClipboardOfferProps {
 
 /** "Paste from clipboard", the one-time opt-in to the focus check, and its offer. */
 export function ClipboardOffer({ onFound }: ClipboardOfferProps): ReactElement {
-  const optId = useId();
   const [on, setOn] = useState(optedIn);
   const [offer, setOffer] = useState<string | undefined>(undefined);
   const [note, setNote] = useState<string | undefined>(undefined);
@@ -122,19 +112,14 @@ export function ClipboardOffer({ onFound }: ClipboardOfferProps): ReactElement {
         {F.pasteFromClipboard}
       </Button>
       {note === undefined ? null : <p className="al-text-body-sm al-muted">{note}</p>}
-      <label className="inv-clip-opt al-text-body-sm al-muted" htmlFor={optId}>
-        <input
-          id={optId}
-          type="checkbox"
-          checked={on}
-          onChange={(e) => {
-            const next = e.currentTarget.checked;
-            setOptIn(next);
-            setOn(next);
-          }}
-        />
-        {F.clipboardOptIn}
-      </label>
+      <Switch
+        label={F.clipboardOptIn}
+        checked={on}
+        onChange={(next) => {
+          setOptIn(next);
+          setOn(next);
+        }}
+      />
     </div>
   );
 }

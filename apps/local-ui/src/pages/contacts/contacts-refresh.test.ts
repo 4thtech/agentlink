@@ -141,11 +141,11 @@ describe('UI-REFRESH-i: rows and the detail sheet', () => {
     [`/api/ui/contacts/${MARKO}/safety-code`]: { status: 'ok', code: CODE },
   };
 
-  it('puts the rows on a level 1 surface', async () => {
+  it('puts the rows in one flat card, as Home does (BETA-060-W2-PEOPLE)', async () => {
     await mount(routes);
     const list = document.body.querySelector('ul.ct-list');
-    expect(list?.getAttribute('data-level')).toBe('1');
-    expect(list?.classList.contains('al-surface')).toBe(true);
+    expect(list?.classList.contains('al-group-card')).toBe(true);
+    expect(list?.classList.contains('is-rows')).toBe(true);
   });
 
   it('opens no sheet at load, so the page and the navigation stay usable', async () => {

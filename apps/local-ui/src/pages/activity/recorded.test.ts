@@ -50,6 +50,26 @@ describe('Activity page: the recorded feed (QA2 N7)', () => {
     expect(grey(terms!)).toContain('Asked by your AI');
   });
 
+  it('D-160: an ask to confirm is named as one, with no claim about who prepared it', () => {
+    const decided = (action: string, decision = 'approved') =>
+      parsed([
+        {
+          kind: 'approval_decided',
+          at: 1_760_000_000,
+          decision,
+          action,
+          contactId: ANA,
+          ask: true,
+          ...(action === 'offer_terms' ? { costUsd: '0.1' } : {}),
+        },
+      ])[0]!;
+    expect(sentence(decided('offer_terms'))).toBe('You approved asking Ana to confirm');
+    expect(grey(decided('offer_terms'))).toBe('Charged only when they confirm · $0.10');
+    expect(sentence(decided('accept_terms'))).toBe('You approved confirming what Ana asked');
+    expect(grey(decided('accept_terms'))).toBe('Free for you');
+    expect(grey(decided('accept_terms', 'denied'))).not.toContain('Asked by your AI');
+  });
+
   it('the connection after accepting their invite does not say "You accepted" again', () => {
     const connected = parsed(RECORDED_FEED.B.items).find((i) => i.kind === 'contact_connected');
     expect(sentence(connected!)).toBe('You and Ana are now connected');

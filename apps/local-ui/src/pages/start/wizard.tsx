@@ -7,7 +7,19 @@
 // Motion comes from the U0 kit only (al-reveal, al-pop, al-draw, al-press); under reduced motion the
 // kit turns every one into a fade. Names from the server (an app, the agent) are rendered as text.
 import { IdExplainerCard } from './id-explainer.js';
-import { Button, Icon, Lockup, Skeleton, TextField } from '@4thtech-io/ui';
+import {
+  Button,
+  ButtonLink,
+  Card,
+  Icon,
+  Link,
+  Lockup,
+  agentIconTone,
+  agentInitial,
+  SettingRow,
+  Skeleton,
+  TextField,
+} from '@4thtech-io/ui';
 import {
   useState,
   type FormEvent,
@@ -114,13 +126,13 @@ export function WizardFrame({
           <SetupExitLinks />
           {hideSkip ? (
             // Keeps its room (no layout shift when the mode is known), but is not there to use.
-            <span className="st-skip st-skip-gone al-text-body-sm" aria-hidden="true">
+            <span className="al-btn al-btn-ghost al-btn-sm st-skip st-skip-gone" aria-hidden="true">
               {W.skip}
             </span>
           ) : (
-            <a className="st-skip al-text-body-sm" href="/" onClick={skip}>
+            <ButtonLink variant="ghost" size="sm" className="st-skip" href="/" onClick={skip}>
               {W.skip}
-            </a>
+            </ButtonLink>
           )}
         </div>
       </header>
@@ -239,11 +251,23 @@ function foundLine(t: AppTile, mac: boolean): string {
   return `${mac ? P.found : P.foundElsewhere}${t.open ? P.openNow : ''}`;
 }
 
-function TerminalGlyph(): ReactElement {
+/**
+ * One mark per AI app: its first letter in its own colour (no logos, nothing fetched). The letter is
+ * drawn by the style from `data-letter`, so the tile's text stays the app's name and its state.
+ */
+export function AppGlyph({
+  id,
+  name,
+}: {
+  readonly id: string;
+  readonly name: string;
+}): ReactElement {
   return (
-    <span className="st-tile-icon" aria-hidden="true">
-      <Icon name="terminal" size={18} />
-    </span>
+    <span
+      className={`al-agent-icon is-lg is-${agentIconTone(id)} st-app-letter`}
+      data-letter={agentInitial(name)}
+      aria-hidden="true"
+    />
   );
 }
 
@@ -290,7 +314,7 @@ export function PickStep({
           {KNOWN_APPS.map((t) => (
             <div key={t.id} className="st-tile is-loading">
               <span className="st-tile-top">
-                <TerminalGlyph />
+                <AppGlyph id={t.id} name={t.name} />
               </span>
               <span className="st-tile-name">{CARD_LABELS[t.id] ?? t.name}</span>
               <span className="st-tile-skel">
@@ -314,7 +338,7 @@ export function PickStep({
                 onClick={() => onChoose(t.id)}
               >
                 <span className="st-tile-top">
-                  <TerminalGlyph />
+                  <AppGlyph id={t.id} name={t.name} />
                   {selected ? (
                     <span className="st-tile-check al-pop" aria-hidden="true">
                       <Icon name="check" size={14} strokeWidth={3} />
@@ -357,9 +381,9 @@ export function PickStep({
       {eyebrow === P.eyebrow ? (
         <p className="st-note">
           {P.restoreLead}{' '}
-          <a href="/restore/kit" data-restore-link="">
+          <Link href="/restore/kit" data-restore-link="">
             {P.restore}
-          </a>
+          </Link>
         </p>
       ) : null}
     </section>
@@ -470,16 +494,14 @@ export function AgentCard({
   readonly action?: ReactNode;
 }): ReactElement {
   return (
-    <div className="st-agent">
-      <span className="st-agent-letter" aria-hidden="true">
-        {[...name][0]?.toUpperCase() ?? ''}
-      </span>
-      <span className="st-agent-words">
-        <span className="st-agent-name">{name}</span>
-        <span className="st-note">{line}</span>
-      </span>
-      {action}
-    </div>
+    <Card rows label={name}>
+      <SettingRow
+        icon={<span className="st-agent-letter">{[...name][0]?.toUpperCase() ?? ''}</span>}
+        title={name}
+        description={line}
+        control={action}
+      />
+    </Card>
   );
 }
 
@@ -604,10 +626,9 @@ export function ConnectedStep({
       {connected && appName !== undefined ? (
         <>
           <p className="st-note">{D.restart(appName)}</p>
-          <div className="st-then">
-            <span className="st-eyebrow">{D.then}</span>
-            <span>{D.example(appName)}</span>
-          </div>
+          <p className="st-note">
+            {D.then} {D.example(appName)}
+          </p>
         </>
       ) : null}
     </section>
@@ -654,11 +675,16 @@ export function InviteStep({
         <p className="st-lead">{I.body}</p>
       </div>
       {panel ?? (
-        <div className="st-panel al-reveal st-delay-1">
-          <a className="al-btn al-btn-primary al-btn-lg al-press" href={inviteHref}>
-            <Icon name="user-plus" size={18} />
+        <div className="al-reveal st-delay-1">
+          <ButtonLink
+            variant="primary"
+            size="lg"
+            icon="user-plus"
+            className="al-press"
+            href={inviteHref}
+          >
             {I.create}
-          </a>
+          </ButtonLink>
         </div>
       )}
       <div className="st-row st-end">
@@ -697,33 +723,37 @@ export function SendFolderCard({
 }): ReactElement {
   const [pressed, setPressed] = useState(chosen);
   return (
-    <div className="st-agent" data-send-folder-card>
-      <span className="st-tile-icon" aria-hidden="true">
-        <Icon name="folder" size={18} />
-      </span>
-      <span className="st-agent-words">
-        <span className="al-text-caption al-muted">{C.filesLabel}</span>
-        <span className="al-text-code">{folder}</span>
-        {pressed ? (
-          <span className="al-text-caption al-muted" data-change-later>
-            {C.filesChangeLater}
-          </span>
-        ) : null}
-      </span>
-      {onChange === undefined ? null : (
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={C.filesChangeLabel}
-          aria-pressed={pressed}
-          onClick={() => {
-            setPressed(true);
-            onChange?.();
-          }}
+    <div data-send-folder-card>
+      <Card rows label={C.filesLabel}>
+        <SettingRow
+          icon={<Icon name="folder" size={20} />}
+          title={C.filesLabel}
+          description={<span className="al-text-code">{folder}</span>}
+          {...(onChange === undefined
+            ? {}
+            : {
+                control: (
+                  <Button
+                    size="sm"
+                    aria-label={C.filesChangeLabel}
+                    aria-pressed={pressed}
+                    onClick={() => {
+                      setPressed(true);
+                      onChange();
+                    }}
+                  >
+                    {C.filesChange}
+                  </Button>
+                ),
+              })}
         >
-          {C.filesChange}
-        </Button>
-      )}
+          {pressed ? (
+            <span className="al-text-caption al-muted" data-change-later>
+              {C.filesChangeLater}
+            </span>
+          ) : null}
+        </SettingRow>
+      </Card>
     </div>
   );
 }

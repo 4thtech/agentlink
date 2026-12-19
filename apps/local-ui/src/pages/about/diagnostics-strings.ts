@@ -1,7 +1,6 @@
 // Advanced › Diagnostics copy (W4-SETTINGS-ADVANCED; prototype v23 "Diagnostics"; 11 §5). The report
 // holds versions, statuses and counts only.
 export const DIAGNOSTICS_STRINGS = {
-  eyebrow: 'Advanced',
   title: 'Diagnostics',
   app: 'AgentLink',
   subtitle: 'local app on this computer',

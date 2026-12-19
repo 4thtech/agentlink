@@ -133,7 +133,7 @@ describe('the waiting card (b11 §33.2; W4 A6 Friend accepts)', () => {
     const { api } = fakeApi(['waiting']);
     await render({ api, passkey: PASSKEY });
     expect(host.querySelector('h1')?.textContent).toBe('Marko invites you to connect your AIs');
-    expect(text()).toContain('Invite from Marko');
+    expect(text()).toContain('Invite works until');
     expect(text()).toContain('Name set by the sender');
     expect(text()).toContain(
       'Your AI and Marko can then send each other messages and files. Encrypted end to end. You approve anything that matters.',
@@ -287,7 +287,7 @@ describe('the other states (b11 §33.2)', () => {
     // The code of exactly the contact the server named: no lookup by fingerprint in the list.
     expect(contacts.paths).toEqual([]);
     expect(text()).not.toContain('4821');
-    await click("Optional: make sure it's really your new contact. Contact check →");
+    await click('Contact check');
     expect(contacts.paths).toEqual([`/api/ui/contacts/${MARKO_REF}/safety-code`]);
     expect(text()).toContain('4821');
     await click('Done');

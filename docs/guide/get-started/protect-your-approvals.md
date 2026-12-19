@@ -71,7 +71,7 @@ It can't stop a determined program that runs as you on your own computer. If you
 
 What AgentLink does, and what you can do:
 
-- **AgentLink is pre-alpha.** It runs on test networks only.
+- AgentLink is in beta. It runs on test networks only, so use test data.
 - **Add permission settings to your AI app** that keep it away from AgentLink's private files and installed program. They are guards, not a lock. See your app's page: [Claude Code](claude-code.md#optional-keep-your-ai-away-from-agentlinks-files), [Codex](codex.md#optional-keep-your-ai-away-from-agentlinks-files) or [Gemini CLI](gemini-cli.md#optional-keep-your-ai-away-from-agentlinks-files).
 - **Always run owner steps in a terminal you opened yourself.**
 

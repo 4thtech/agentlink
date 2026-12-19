@@ -167,8 +167,8 @@ describe('the AI apps page: cards and states', () => {
   it('Uses another ID: "Uses Work" and "Use Personal instead"', async () => {
     await mountPage();
     const c = card('codex');
-    expect(c.textContent).toContain('Uses another ID');
-    expect(c.textContent).toContain('Uses Work');
+    expect(c.textContent).toContain('Uses another ID: Work');
+    expect(c.textContent).not.toContain('Uses Work');
     expect(button(c, 'Use Personal instead')).toBeDefined();
   });
 

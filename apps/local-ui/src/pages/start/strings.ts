@@ -103,7 +103,6 @@ export const PICK_STEP = {
 /** A1, step 2: confirm it's you (the platform's sensor, or the master code). */
 export const CONNECT_STEP = {
   back: 'Back',
-  eyebrow: (app: string): string => `Create ${app}'s ID`,
   title: "Confirm it's you",
   // FIRSTRUN-ANY-PLATFORM: the platform's own word (first-run SENSOR), or "your master code".
   body: (app: string, sensor: string): string =>
@@ -114,8 +113,7 @@ export const CONNECT_STEP = {
   rename: 'Change name',
   renameLabel: (name: string): string => `Change the ID's name (${name})`,
   connect: (sensor: string): string => `Connect with ${sensor}`,
-  restartNote: (app: string): string =>
-    `Nothing to copy or paste. If ${app} is open, we ask you to restart it.`,
+  restartNote: (app: string): string => `If ${app} is open, we ask you to restart it.`,
   noApp: 'Pick your AI app first.',
   // FILES-ONB-1 (D-152; 11 §5.7 "Connect step, files card"; proposed, owner confirms at merge).
   filesLabel: 'Your AI may send files from',
@@ -154,7 +152,6 @@ export const CONNECTED_STEP = {
 
 /** FILES-ONB-1 (D-152; 11 §5.7 "Files step"; proposed, owner confirms at merge): step 4 of 5. */
 export const FILES_STEP = {
-  eyebrow: 'Files',
   title: 'Sending and receiving files',
   choose: 'Add folder…',
   next: 'Continue',

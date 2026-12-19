@@ -137,7 +137,7 @@ export function FolderLine({
             </span>
           )}
           {line === undefined ? null : <span className="al-text-caption al-muted">{line}</span>}
-          {chip === undefined ? null : <span className="fl-line-chip">{chip}</span>}
+          {chip === undefined ? null : <span className="fl-line-state">{chip}</span>}
         </div>
         {actions === undefined ? null : <div className="fl-row-actions">{actions}</div>}
       </div>
@@ -355,7 +355,7 @@ export function FolderChooser({
   return (
     <div className="fl-chooser" data-folder-chooser={purpose}>
       {step.kind === 'idle' || step.kind === 'picking' || step.kind === 'refused' ? (
-        <span ref={button} className="fl-chooser-btn">
+        <span ref={button} className="fl-chooser-anchor">
           <Button
             variant={variant}
             size="sm"

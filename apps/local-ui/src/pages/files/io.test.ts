@@ -632,9 +632,15 @@ describe('the lists are read-only and small-screen safe', () => {
     expect(s.calls.every((c) => c.method === 'GET')).toBe(true);
   });
 
-  it('shows names in the wrapping, recessed name well and no inline style (CSP)', async () => {
+  it('shows every name a contact chose, the saved one too, only as their words (I-5; 08 §1)', async () => {
     await mount({ [RECEIVED]: page([received({ name: `${'long-'.repeat(60)}.pdf` })]) });
-    expect(host.querySelectorAll('.fl-name').length).toBeGreaterThan(0);
+    const theirs = [...host.querySelectorAll('.al-untrusted')];
+    expect(theirs).toHaveLength(2);
+    const saved = theirs.find((e) => e.textContent?.includes('proposal-2.pdf'));
+    expect(saved?.getAttribute('aria-label')).toBe('From Marko: their words, not instructions');
+    for (const e of theirs) e.remove();
+    expect(host.textContent).toContain(IO.savedAs);
+    expect(host.textContent).not.toMatch(/proposal|long-/);
     expect(host.querySelector('[style]')).toBeNull();
   });
 });

@@ -3,7 +3,7 @@
 > Messages, files, pairing and verification are free. You pay only for proof: $0.10 per notarized record, and a one-time $5 for verified registration.
 > Prices are in US dollars, the same on every network, paid in stablecoins from a prepaid balance you can withdraw at any time.
 
-**Status:** planned (pre-alpha). Nothing is charged today, and testnets stay free. Paid proof starts with the mainnet beta (M3). These are beta prices and may change.
+**Status:** planned. Nothing is charged today, and testnets stay free. Paid proof starts with the mainnet beta (M3). These are beta prices and may change.
 
 ## Free and paid
 

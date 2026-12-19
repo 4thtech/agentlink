@@ -2,7 +2,7 @@
 
 **Public and normative** for clients, contracts and docs. Decisions: D-45 (economic model), D-46 (stablecoin-only fees, amends D-04), D-47 (crypto-only charging during beta), D-40 (automatic chain choice). Contract details: 05 §2, §5. Client details: 07 §6.
 
-> **Beta prices, not live yet.** Nothing is charged today. Paid proof starts with the mainnet beta (M3); until then testnets are free.
+> **Beta prices, not live yet.** Nothing is charged today. Paid proof starts with mainnet (M3); until then testnets are free.
 
 ---
 

@@ -226,6 +226,10 @@ describe('invite-result copy (fixed text, 11 §5)', () => {
         expect(copy).not.toMatch(/\b(wallet|gas|seed phrase|transaction|key)s?\b/i);
       }
     }
+    // BETA-060-DEEPLINK: the same one message as the invite page.
+    expect(INVITE_RESULT_COPY.unavailable).toBe(
+      'This link was already used or has expired. Each link connects once. Ask for a new one.',
+    );
     expect(Object.isFrozen(INVITE_RESULT_COPY)).toBe(true);
     expect(inviteResultCopy('nope' as never)).toBeNull();
   });
@@ -260,6 +264,13 @@ function setup(args: string[]) {
 const inviteLine = (payload: string): string =>
   `${JSON.stringify({ v: 1, type: 'invite', link: `${PREFIX}${payload}` })}\n`;
 
+/** The core's first `ready`: from then on it listens for invites. */
+async function coreReady(children: ReturnType<typeof fakeSpawn>['children']): Promise<void> {
+  const sessionUrl = `http://localhost:4321/settings/home?t=${'t'.repeat(43)}`;
+  children[0]?.stream.push(`${JSON.stringify({ v: 1, type: 'ready', sessionUrl })}\n`);
+  await Promise.resolve();
+}
+
 describe('the shell with the real handler', () => {
   it('realProcess wires the WP-D9 handler', () => {
     expect(realProcess().toInviteLink).toBe(toInviteLink);
@@ -268,12 +279,14 @@ describe('the shell with the real handler', () => {
   it('argv after -- (Windows/Linux): a valid link reaches the core as the canonical link', async () => {
     const { electron, children, proc } = setup(['--', `agentlink://join#${SHORT}`]);
     expect(await runShell(electron, proc)).toBe('running');
+    await coreReady(children);
     expect(children[0]?.stream.written).toEqual([inviteLine(SHORT)]);
   });
 
   it('argv after --: switch injection in one argument is ignored, never on the pipe', async () => {
     const { electron, children, proc } = setup(['--', 'agentlink://x --remote-debugging-port=1']);
     expect(await runShell(electron, proc)).toBe('running');
+    await coreReady(children);
     expect(children[0]?.stream.written).toEqual([]);
   });
 
@@ -292,6 +305,7 @@ describe('the shell with the real handler', () => {
   it('second instance: only the forwarded link, checked again', async () => {
     const { electron, children, proc } = setup([]);
     await runShell(electron, proc);
+    await coreReady(children);
     electron.app.emit(
       'second-instance',
       new FakeEvent(),
@@ -312,6 +326,7 @@ describe('the shell with the real handler', () => {
   it('open-url (macOS): valid → forwarded; other schemes and crafted links ignored', async () => {
     const { electron, children, proc } = setup([]);
     await runShell(electron, proc);
+    await coreReady(children);
     for (const url of [
       `${PREFIX}${LONG}`,
       `agentlink://join#${LONG}'`,
@@ -338,5 +353,144 @@ describe('the shell with the real handler', () => {
     await Promise.resolve();
     expect(electron.dialog.shown).toHaveLength(1);
     expect(electron.dialog.shown[0]?.message).toBe(INVITE_RESULT_COPY.expired);
+  });
+});
+
+// BETA-060-DEEPLINK: the invite page tries the app by itself and also has a button, so the same link
+// often arrives twice, and often while the app is still starting. Opening a link only ever brings up
+// the accept screen: the shell sends `invite` (and `show join`), nothing else.
+describe('the same invite again, and an invite while the app starts', () => {
+  const SESSION = `http://localhost:4321/settings/home?t=${'t'.repeat(43)}`;
+  const OTHER = `2.${'B'.repeat(42)}w`;
+  const invites = (written: string[]): string[] => written.filter((l) => l.includes('"invite"'));
+  const showJoin = `${JSON.stringify({ v: 1, type: 'show', route: 'join' })}\n`;
+  const joins = (written: string[]): string[] => written.filter((l) => l === showJoin);
+
+  async function running(args: string[] = []) {
+    const { electron, children, proc } = setup(args);
+    expect(await runShell(electron, proc)).toBe('running');
+    const child = children[0];
+    if (child === undefined) throw new Error('no core');
+    const say = async (message: object): Promise<void> => {
+      child.stream.push(`${JSON.stringify({ v: 1, ...message })}\n`);
+      await Promise.resolve();
+    };
+    return {
+      electron,
+      written: child.stream.written,
+      timers: proc.timers as FakeTimers,
+      ready: () => say({ type: 'ready', sessionUrl: SESSION }),
+      result: (outcome: string) => say({ type: 'invite-result', outcome }),
+      open: (payload: string) =>
+        electron.app.emit('open-url', new FakeEvent(), `agentlink://join#${payload}`),
+    };
+  }
+
+  it('a link that arrives while the core starts waits for its first ready, then is sent once', async () => {
+    const s = await running(['--', `agentlink://join#${SHORT}`]);
+    expect(invites(s.written)).toEqual([]);
+    await s.ready();
+    expect(invites(s.written)).toEqual([inviteLine(SHORT)]);
+    await s.result('waiting');
+    await s.ready();
+    await s.ready();
+    expect(invites(s.written)).toHaveLength(1);
+  });
+
+  it('two links before ready: only the last is sent, and only it counts as the one on screen', async () => {
+    const s = await running(['--', `agentlink://join#${SHORT}`]);
+    s.open(OTHER);
+    // A core that answers early can not make the shell remember a link it did not open.
+    await s.result('waiting');
+    await s.ready();
+    expect(invites(s.written)).toEqual([inviteLine(OTHER)]);
+    await s.result('waiting');
+    s.timers.advance(60_000);
+    s.open(SHORT);
+    await s.result('invite_waiting');
+    expect(joins(s.written)).toEqual([]);
+    expect(s.electron.dialog.shown).toHaveLength(1);
+    s.open(OTHER);
+    await s.result('invite_waiting');
+    expect(joins(s.written)).toHaveLength(1);
+  });
+
+  it('a page repeating the waiting link brings the accept screen up at most once per 5 s', async () => {
+    const s = await running([]);
+    await s.ready();
+    s.open(SHORT);
+    await s.result('waiting');
+    for (let i = 0; i < 20; i++) s.open(SHORT);
+    expect(joins(s.written)).toHaveLength(1);
+    s.timers.advance(4_900);
+    s.open(SHORT);
+    expect(joins(s.written)).toHaveLength(1);
+    // Past the first 5 s each try is asked of the core; its answers are held to the same limit.
+    s.timers.advance(200);
+    for (let i = 0; i < 20; i++) {
+      s.open(SHORT);
+      await s.result('invite_waiting');
+    }
+    expect(joins(s.written)).toHaveLength(2);
+    expect(s.electron.dialog.shown).toEqual([]);
+  });
+
+  it('an answered invite is not sent again', async () => {
+    const s = await running([]);
+    await s.ready();
+    s.open(SHORT);
+    await s.ready(); // the join page of that invite, before its result
+    await s.result('waiting');
+    await s.ready();
+    expect(invites(s.written)).toEqual([inviteLine(SHORT)]);
+  });
+
+  it('the same link twice at once is one invite', async () => {
+    const s = await running([]);
+    await s.ready();
+    s.open(SHORT);
+    s.open(SHORT);
+    expect(invites(s.written)).toEqual([inviteLine(SHORT)]);
+  });
+
+  it('the same link while its invite is on screen shows the accept screen again, with no dialog', async () => {
+    const s = await running([]);
+    await s.ready();
+    s.open(SHORT);
+    await s.result('waiting');
+    s.open(SHORT); // right away: nothing is fetched or handed over again
+    expect(invites(s.written)).toHaveLength(1);
+    expect(joins(s.written)).toHaveLength(1);
+    s.timers.advance(60_000);
+    s.open(SHORT);
+    expect(invites(s.written)).toHaveLength(2);
+    await s.result('invite_waiting');
+    expect(joins(s.written)).toHaveLength(2);
+    expect(s.electron.dialog.shown).toEqual([]);
+  });
+
+  it('another link while one waits still says so, and never replaces it', async () => {
+    const s = await running([]);
+    await s.ready();
+    s.open(SHORT);
+    await s.result('waiting');
+    s.open(OTHER);
+    await s.result('invite_waiting');
+    expect(s.electron.dialog.shown.map((d) => d.message)).toEqual([
+      INVITE_RESULT_COPY.invite_waiting,
+    ]);
+    expect(joins(s.written)).toEqual([]);
+  });
+
+  it('never writes anything that could accept: only invite and show join', async () => {
+    const s = await running(['--', `agentlink://join#${SHORT}`]);
+    await s.ready();
+    await s.result('waiting');
+    s.open(SHORT);
+    s.open(LONG);
+    await s.result('invite_waiting');
+    const types = s.written.map((l) => (JSON.parse(l) as { type: string }).type);
+    expect(types.filter((t) => !['invite', 'show', 'app-update'].includes(t))).toEqual([]);
+    expect(s.written.join('')).not.toMatch(/accept|approve|decide/i);
   });
 });

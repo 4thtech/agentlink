@@ -1,121 +1,150 @@
-/* Proofs and credits layout (d1 Local-proofs): the list beside the credits card; on a narrow
-   window the card wraps below the list (no breakpoint needed). Design tokens only: the side column
-   is half the content width token, the credits card's own size (360px, .al-credits). */
-.pf-layout {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--al-space-7);
-  align-items: flex-start;
-  margin-top: var(--al-space-6);
-}
-.pf-side {
-  flex: 1 1 calc(var(--al-layout-max-content) / 2);
+/* Proofs & credits (d1 Local-proofs; BETA-060-DESIGN): the credits card, then the proofs as rows, on
+   the shared page header, cards and setting rows (components.css). Tokens only. */
+.pf-page {
   display: flex;
   flex-direction: column;
-  gap: var(--al-space-5);
+  gap: var(--al-space-7);
 }
-.pf-side > p {
+.pf-page :is(h2, p) {
   margin: 0;
 }
-.pf-list {
-  flex: 999 1 0;
-  min-inline-size: 55%;
+.pf-page :is(p, .al-pagehead p) {
+  max-width: 72ch;
+  text-wrap: pretty;
+}
+.pf-money,
+.pf-list,
+.pf-end,
+.pf-credits > div,
+:is(.pf-topup, .pf-confirm) > div {
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   gap: var(--al-space-4);
 }
+.pf-credits > div,
+:is(.pf-topup, .pf-confirm) > div {
+  align-items: flex-start;
+}
+.pf-balance {
+  display: flex;
+  flex-direction: column;
+  gap: var(--al-space-1);
+}
+
+/* The proofs: one row each, as a setting row: what it is and its facts, its status, Details. */
 .pf-table {
   width: 100%;
   border-collapse: collapse;
 }
-.pf-table th,
 .pf-table td {
+  padding: var(--al-space-4) 0 var(--al-space-4) var(--al-space-5);
   text-align: left;
-  padding: var(--al-space-4) var(--al-space-5);
-  border-bottom: var(--al-border-width-thin) solid var(--al-color-border-default);
   vertical-align: middle;
 }
-.pf-table tbody tr:last-child td {
-  border-bottom: 0;
+.pf-table td:first-child {
+  width: 100%;
 }
-.pf-table th {
-  color: var(--al-color-fg-muted);
+.pf-table td:last-child {
+  padding-inline-end: var(--al-space-5);
 }
-.pf-dir {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--al-space-3);
-}
-/* PROOF-LIST-DETAIL: row button, detail sheet (design Proof-detail). */
-/* 0.5.21 owner preview: each row's visible "Details" (the designed ghost button; the row opens too). */
-.pf-table .pf-details {
+.pf-table td:not(:first-child) {
   text-align: right;
   white-space: nowrap;
 }
-.pf-open {
-  background: none;
-  border: 0;
-  padding: 0;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-  text-align: left;
+.pf-table tr + tr > td {
+  border-top: var(--al-border-width-thin) solid var(--al-color-border-subtle);
 }
-.pf-open:hover .pf-dir,
-.pf-open:focus-visible .pf-dir {
-  text-decoration: underline;
-}
-.pf-detail {
-  display: grid;
-  gap: var(--al-space-4, 16px);
-}
-.pf-crumb-back {
-  background: none;
-  border: 0;
-  padding: 0;
-  color: inherit;
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}
-.pf-stamp {
+.pf-what {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--al-space-4, 16px);
+  gap: var(--al-space-5);
 }
-.pf-detail-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: var(--al-space-4, 16px);
+.pf-what > .al-icon {
+  flex: none;
+  color: var(--al-color-fg-muted);
+}
+.pf-what-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--al-space-1);
+}
+.pf-name {
+  font-weight: var(--al-font-weight-medium);
+  overflow-wrap: anywhere;
+}
+.pf-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pf-open:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 600px) {
+  /* The status and the button move under the words, so the words keep the width. */
+  .pf-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .pf-table td:first-child {
+    grid-column: 1 / -1;
+    box-sizing: border-box;
+    padding: var(--al-space-4) var(--al-space-5) 0;
+  }
+  .pf-table td:nth-child(2) {
+    text-align: left;
+  }
+  .pf-table tr + tr > td:not(:first-child) {
+    border-top: 0;
+  }
+}
+.pf-more {
+  align-self: flex-start;
+  margin-block-start: var(--al-space-4);
+}
+
+/* One proof. */
+.pf-back {
+  align-self: flex-start;
+  margin-inline-start: calc(-1 * var(--al-space-3));
+  margin-block-end: calc(-1 * var(--al-space-5));
+}
+.pf-back > .al-icon {
+  transform: rotate(180deg);
 }
 .pf-timeline {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
-  gap: var(--al-space-2, 8px);
 }
 .pf-timeline li {
   display: flex;
   align-items: center;
-  gap: var(--al-space-2, 8px);
+  gap: var(--al-space-4);
+  padding: var(--al-space-4) var(--al-space-5);
+}
+.pf-timeline li + li {
+  border-top: var(--al-border-width-thin) solid var(--al-color-border-subtle);
+}
+.pf-timeline li > .al-icon {
+  color: var(--al-color-status-success-icon);
 }
 .pf-timeline li time {
   margin-inline-start: auto;
-}
-
-.pf-more {
-  align-self: flex-start;
+  color: var(--al-color-fg-muted);
 }
 
 /* M1-11c-a4c: Add credits by QR and Withdraw credits (topup-ux.md 3c). Tokens only. */
-.pf-topup h2,
-.pf-confirm h2,
 .pf-facts {
   margin: 0;
-}
-.pf-facts {
   display: grid;
   grid-template-columns: max-content 1fr;
   gap: var(--al-space-2) var(--al-space-5);
@@ -157,6 +186,9 @@
   gap: var(--al-space-4);
   inline-size: 100%;
 }
+.pf-advanced > button {
+  margin-inline-start: calc(-1 * var(--al-space-3));
+}
 .pf-advanced {
   display: flex;
   flex-direction: column;
@@ -189,22 +221,6 @@
   :root:not([data-theme]) .pf-qr-dot {
     fill: var(--al-color-fg-default);
   }
-}
-
-/* UI-REFRESH-l: the credits card is a level-2 surface (depth.css); the older card chrome steps aside
-   and the ring sits at the end of the top row. */
-.pf-side .al-credits.al-surface--l2 {
-  background: var(--al-color-bg-raised);
-  border-color: transparent;
-}
-.pf-side .al-credits-top {
-  align-items: center;
-  gap: var(--al-space-4);
-}
-
-/* The wrapper adds no box: the ring stays the flex child it was. */
-.pf-ring {
-  display: contents;
 }
 
 /* UX2-e2: the Add credits tracker (B-11 §23.1-§23.3). Three rows: a marker column wide enough for
@@ -331,17 +347,7 @@
     grid-column: 2;
     grid-row: 2;
   }
-  .pf-step-body .al-btn {
+  .pf-step-body > button {
     inline-size: 100%;
   }
-}
-
-/* 0.5.22 preview: the plain link beside the detail buttons, and the secondary check-state line. */
-.pf-link {
-  color: var(--al-color-fg-link);
-  text-decoration: underline;
-  font: inherit;
-}
-.pf-unchecked {
-  margin-inline-start: var(--al-space-2);
 }

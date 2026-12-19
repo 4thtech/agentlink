@@ -249,7 +249,7 @@ export function DialogFrame({
         <h2 id={`${id}-title`} ref={heading} className="al-dialog-title" tabIndex={-1}>
           {title}
         </h2>
-        <div className="al-dialog-body">{children}</div>
+        <div>{children}</div>
       </section>
     </div>,
   );

@@ -489,10 +489,7 @@ export function PayConfirmSheet(props: PayConfirmSheetProps): ReactElement {
               {view.changes.map((c) => (
                 <div key={c.label} className="al-pay-row">
                   <dt>{c.label}</dt>
-                  <dd
-                    className="al-pay-change"
-                    aria-label={fill(P.changedTo, { old: c.old, new: c.new })}
-                  >
+                  <dd aria-label={fill(P.changedTo, { old: c.old, new: c.new })}>
                     <span className="al-pay-old">{c.old}</span>
                     <span className="al-pay-arrow" aria-hidden="true">
                       {' → '}

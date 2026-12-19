@@ -260,23 +260,6 @@ describe('TextField', () => {
   });
 });
 
-describe('TrayMenu and AppShell keyboard', () => {
-  it('moves through the tray items with the arrow keys', () => {
-    mount(h(ui.TrayMenu, { os: 'macos', approvals: 1 }));
-    const items = [...host.querySelectorAll<HTMLElement>('[role="menuitem"]')];
-    expect(items.length).toBeGreaterThanOrEqual(3);
-    act(() => items[0]!.focus());
-    key(items[0]!, 'ArrowDown');
-    expect(document.activeElement).toBe(items[1]);
-    key(items[1]!, 'ArrowUp');
-    expect(document.activeElement).toBe(items[0]);
-  });
-  it('AppShell nav links are real links in a labelled nav', () => {
-    mount(fixtures['AppShell/default']!());
-    expect(host.querySelectorAll('nav[aria-label="Main"] a').length).toBe(2);
-  });
-});
-
 describe('XSS fixtures render inert in every component (I-5)', () => {
   const hostile: Record<string, ReactElement> = {
     ContactName: h(ui.ContactName, { alias: XSS, fingerprint: 'AB' }),

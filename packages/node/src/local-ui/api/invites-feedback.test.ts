@@ -352,3 +352,41 @@ describe('R1-CLASS-01/06: a waiting accept answers startedAt', () => {
     }
   });
 });
+
+// BETA-060-BUGS: used invites leave the open list and are answered apart: who used them and when,
+// never a link.
+describe('used invites in the list', () => {
+  const ID = 'AQEBAQEBAQEBAQEBAQEBAQ';
+  const list = async (used: unknown): Promise<Record<string, unknown>> => {
+    const port = {
+      list: () => Promise.resolve([]),
+      ...(used === undefined ? {} : { used }),
+    } as unknown as LocalUiInviteAcceptPort;
+    return (await invitesListRoute.handler(context({ invites: port }), request())).body as Record<
+      string,
+      unknown
+    >;
+  };
+
+  it('answers the ID, the name and when, only', async () => {
+    const body = await list(() =>
+      Promise.resolve([
+        { inviteId: ID, name: 'Marko', usedAt: EXPIRES, link: LINK },
+        { inviteId: 'BwcHBwcHBwcHBwcHBwcHBw', name: null, usedAt: EXPIRES },
+      ]),
+    );
+    expect(body['used']).toEqual([
+      { inviteId: ID, name: 'Marko', usedAt: '2027-01-15T08:00:00Z' },
+      { inviteId: 'BwcHBwcHBwcHBwcHBwcHBw', name: null, usedAt: '2027-01-15T08:00:00Z' },
+    ]);
+    expect(JSON.stringify(body)).not.toContain(LINK);
+  });
+
+  it('is left out when there is none, when it cannot be read, or on an older port', async () => {
+    expect('used' in (await list(undefined))).toBe(false);
+    expect('used' in (await list(() => Promise.resolve([])))).toBe(false);
+    expect('used' in (await list(() => Promise.reject(new Error('x'))))).toBe(false);
+    const bad = await list(() => Promise.resolve([{ inviteId: 'nope', name: 'X', usedAt: 1 }]));
+    expect('used' in bad).toBe(false);
+  });
+});

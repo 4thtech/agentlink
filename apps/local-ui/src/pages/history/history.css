@@ -16,19 +16,6 @@
 .hs-counts {
   font-weight: 600;
 }
-.hs-switch {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--al-space-2);
-}
-.hs-switch > span {
-  display: flex;
-  flex-direction: column;
-}
-.hs-help {
-  font-size: 13px;
-}
-
 .hs-pick {
   inline-size: 18px;
   block-size: 18px;

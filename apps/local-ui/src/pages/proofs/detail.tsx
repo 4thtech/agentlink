@@ -6,7 +6,16 @@
 // this computer; "Save proof file" asks it to write the proof file to AgentLink/Proofs. Neither
 // sends the document key: that choice (with an approval) is a later part of B-8, so this page
 // offers no way to include it. Only fixed words come back; nothing from the server is shown as text.
-import { Button, Icon, PageNotice, ProofBadge, Surface } from '@4thtech-io/ui';
+import {
+  Banner,
+  Button,
+  ButtonLink,
+  Card,
+  Icon,
+  PageHeader,
+  ProofBadge,
+  SettingRow,
+} from '@4thtech-io/ui';
 import { useState, type ReactElement } from 'react';
 import type { ApiClient } from '../../api/client.js';
 import {
@@ -36,11 +45,7 @@ const TIME = new Intl.DateTimeFormat(undefined, {
 
 function Moment({ seconds }: { seconds: number }): ReactElement {
   const date = new Date(seconds * 1000);
-  return (
-    <time className="al-text-code" dateTime={date.toISOString()}>
-      {TIME.format(date)}
-    </time>
-  );
+  return <time dateTime={date.toISOString()}>{TIME.format(date)}</time>;
 }
 
 /** The receipts of a row as words: "Delivered · Opened · Accepted", or why there are none. */
@@ -99,88 +104,84 @@ export function ProofDetail({ row, api, onBack }: ProofDetailProps): ReactElemen
   };
 
   return (
-    <section className="pf-detail" aria-label={title}>
-      <nav className="pf-crumbs al-text-body-sm" aria-label={S.back}>
-        <button type="button" className="pf-crumb-back" onClick={onBack}>
-          {S.back}
-        </button>
-        <span aria-hidden="true"> / </span>
-        <span aria-current="page">{title}</span>
-      </nav>
-      <Surface as="div" level={2} className="pf-stamp">
-        <div>
-          <h2 className="al-text-title-1">{title}</h2>
-          <p className="al-text-body-sm al-muted">
+    <section className="pf-page" aria-label={title}>
+      <Button variant="ghost" size="sm" icon="chevron-right" className="pf-back" onClick={onBack}>
+        {S.back}
+      </Button>
+      <PageHeader
+        title={title}
+        lead={
+          <>
             <Moment seconds={row.createdAt} />
-            {name === undefined || agreement ? null : ` · ${name}`}
+            {name === undefined ? null : (
+              <span className="pf-parties">{` · ${agreement ? `You · ${name}` : name}`}</span>
+            )}
+            {row.contact?.selfDeclared === true ? (
+              <>
+                {' · '}
+                <span className="pf-unchecked">{S.notCheckedYet}</span>
+              </>
+            ) : null}
+            {row.cost === undefined ? null : ` · ${COST_WORDS[row.cost]}`}
+          </>
+        }
+        actions={<ProofBadge state={row.state} />}
+      />
+      <Card title={S.receiptsHeading} rows={receipts.length > 0}>
+        {receipts.length === 0 ? (
+          <p className="al-text-body al-muted">
+            {row.receiptNote === undefined ? noReceiptsWords(name) : NOTE_WORDS[row.receiptNote]}
           </p>
-          {row.contact?.selfDeclared === true ? (
-            <p className="al-text-body-sm al-muted pf-unchecked">{S.notCheckedYet}</p>
-          ) : null}
-          {agreement && name !== undefined ? (
-            <p className="al-text-body-sm al-muted pf-parties">{`You · ${name}`}</p>
-          ) : null}
-        </div>
-        <ProofBadge state={row.state} />
-      </Surface>
-      <div className="pf-detail-grid">
-        <Surface as="section" level={2} aria-label={S.receiptsHeading}>
-          <h3 className="al-text-label al-muted">{S.receiptsHeading}</h3>
-          {receipts.length === 0 ? (
-            <p className="al-text-body-sm al-muted">
-              {row.receiptNote === undefined ? noReceiptsWords(name) : NOTE_WORDS[row.receiptNote]}
-            </p>
-          ) : (
-            <ol className="pf-timeline">
-              {receipts.map((r) => (
-                <li key={r.kind}>
-                  <Icon name="check" size={16} />
-                  <span>{RECEIPT_WORDS[r.kind]}</span>
-                  {r.at === undefined ? null : <Moment seconds={r.at} />}
-                </li>
-              ))}
-            </ol>
-          )}
-          {row.cost === undefined ? null : (
-            <p className="al-text-body-sm al-muted">{COST_WORDS[row.cost]}</p>
-          )}
-        </Surface>
-        <Surface as="section" level={2} aria-label={S.provesHeading}>
-          <h3 className="al-text-label al-muted">{S.provesHeading}</h3>
-          <p className="al-text-body">{agreement ? S.agreementProves : S.proves}</p>
-          <h3 className="al-text-label al-muted">{S.doesntHeading}</h3>
-          <p className="al-text-body-sm al-muted">{agreement ? S.agreementDoesnt : S.doesnt}</p>
-        </Surface>
-      </div>
-      <div className="pf-actions">
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={row.id === undefined || check.kind === 'working'}
-          onClick={runCheck}
-        >
-          {check.kind === 'working' ? S.checking : S.checkProof}
-        </Button>
-        <Button
-          size="sm"
-          disabled={row.id === undefined || save.kind === 'working'}
-          onClick={runSave}
-        >
-          {save.kind === 'working' ? S.saving : S.saveProof}
-        </Button>
-        {row.contact?.id === undefined ? null : (
-          <a className="al-link pf-link" href={conversationHref(row.contact.id)}>
-            {S.openConversation}
-          </a>
+        ) : (
+          <ol className="pf-timeline al-text-body">
+            {receipts.map((r) => (
+              <li key={r.kind}>
+                <Icon name="check" size={16} />
+                <span>{RECEIPT_WORDS[r.kind]}</span>
+                {r.at === undefined ? null : <Moment seconds={r.at} />}
+              </li>
+            ))}
+          </ol>
         )}
+      </Card>
+      <Card label={S.provesHeading} rows>
+        <SettingRow
+          icon={<Icon name="check" size={20} />}
+          title={S.provesHeading}
+          description={agreement ? S.agreementProves : S.proves}
+        />
+        <SettingRow
+          icon={<Icon name="info" size={20} />}
+          title={S.doesntHeading}
+          description={agreement ? S.agreementDoesnt : S.doesnt}
+        />
+      </Card>
+      <div className="pf-end">
+        <div className="pf-actions">
+          <Button disabled={row.id === undefined || check.kind === 'working'} onClick={runCheck}>
+            {check.kind === 'working' ? S.checking : S.checkProof}
+          </Button>
+          <Button disabled={row.id === undefined || save.kind === 'working'} onClick={runSave}>
+            {save.kind === 'working' ? S.saving : S.saveProof}
+          </Button>
+          {row.contact?.id === undefined ? null : (
+            <ButtonLink href={conversationHref(row.contact.id)}>{S.openConversation}</ButtonLink>
+          )}
+        </div>
+        <Said outcome={check} />
+        <Said outcome={save} />
+        <p className="al-text-body-sm al-muted">{S.exportLine}</p>
       </div>
-      <p className="al-text-caption al-muted">{S.exportLine}</p>
-      {check.kind === 'done' || check.kind === 'failed' ? (
-        <PageNotice tone={check.kind === 'done' ? 'success' : 'warning'} title={check.line} />
-      ) : null}
-      {save.kind === 'done' || save.kind === 'failed' ? (
-        <PageNotice tone={save.kind === 'done' ? 'success' : 'warning'} title={save.line} />
-      ) : null}
     </section>
+  );
+}
+
+/** What a button's work came to, next to the buttons. */
+function Said({ outcome }: { readonly outcome: Outcome }): ReactElement | null {
+  if (outcome.kind !== 'done' && outcome.kind !== 'failed') return null;
+  return (
+    <Banner tone={outcome.kind === 'done' ? 'success' : 'warning'} compact>
+      {outcome.line}
+    </Banner>
   );
 }

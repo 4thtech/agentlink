@@ -165,7 +165,8 @@
   block-size: 24px;
   background: var(--al-color-accent-subtle);
   color: var(--al-color-accent-fg);
-  font: var(--al-font-weight-bold) 11px var(--al-font-family-mono);
+  font-weight: var(--al-font-weight-bold);
+  font-size: var(--al-text-caption-size);
 }
 .nwd-chip-av.is-id {
   background: var(--al-color-accent-default);

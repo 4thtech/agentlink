@@ -4,7 +4,7 @@
 // read-only): the exact AgentLink entry and file first, Touch ID once, "Quit {app} first", "Restart
 // {app} to finish", the move from another agent and the manual steps. That panel acts on the open
 // agent only (08 §1), so the card hands the press of another agent to the page (switch first).
-import { Button } from '@4thtech-io/ui';
+import { Button, Link } from '@4thtech-io/ui';
 import { useState, type ReactElement, type ReactNode } from 'react';
 import type { OwnerClient } from '../contacts/owner.js';
 import { createAppsApi, type AppsApi } from '../apps/api.js';
@@ -107,12 +107,7 @@ export function AppsPanel({
           {S.useAppsPage}
         </p>
       ) : null}
-      <a
-        className="ag-link al-text-body-sm"
-        href={`/settings/apps?agent=${encodeURIComponent(row.name)}`}
-      >
-        {S.manageApps}
-      </a>
+      <Link href={`/settings/apps?agent=${encodeURIComponent(row.name)}`}>{S.manageApps}</Link>
       {open.kind === 'change' ? (
         <ChangePanel
           app={open.row}

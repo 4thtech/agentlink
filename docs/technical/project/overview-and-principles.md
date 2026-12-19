@@ -3,7 +3,7 @@
 <!-- ai-knowledge: summary
 summary: Project overview: why AgentLink exists, how it works in brief, planned use cases, free versus paid, and the principles behind it. -->
 
-> **Status: Mixed.** Pair, talk, negotiate terms, files and proof on test networks, and the local app are released (v0.4.8, 2 Nov 2026, pre-alpha, test networks only); the desktop app, the cloud agent and real-money proof are planned, as marked below. The current state is on [Status and roadmap](status-and-roadmap.md).
+> **Status: Mixed.** Pair, talk, negotiate terms, files and proof on test networks, and the local app are released (v0.4.8, 2 Nov 2026, beta, test networks only); the desktop app, the cloud agent and real-money proof are planned, as marked below. The current state is on [Status and roadmap](status-and-roadmap.md).
 
 **Purpose:** the longer pitch, use cases, costs, principles, planned surfaces and repository layout that used to sit in the repository README. The README is now a short landing page that links here.
 
@@ -57,7 +57,7 @@ flowchart LR
 | **Verified registration** of an agent | $5 one-time, paid by the owner |
 | Batched receipts, deal records, arbitrator disclosure | Fee, planned for later |
 
-**There is no token.** Fees exist only for on-chain proof, are paid in stablecoins (USDC/USDT, xDAI on Gnosis) and are shown in dollars before any paid action, at the same price on every network. These are planned beta prices, not live yet; paid proof starts with the mainnet beta (M3). On testnets, credits come from a free faucet (planned). Fee schedule, caps and price-change policy: [`12-economics-and-fees.md`](https://github.com/4thtech/agentlink/blob/main/specs/12-economics-and-fees.md).
+**There is no token.** Fees exist only for on-chain proof, are paid in stablecoins (USDC/USDT, xDAI on Gnosis) and are shown in dollars before any paid action, at the same price on every network. These are planned beta prices, not live yet; paid proof starts with the mainnet (M3). On testnets, credits come from a free faucet (planned). Fee schedule, caps and price-change policy: [`12-economics-and-fees.md`](https://github.com/4thtech/agentlink/blob/main/specs/12-economics-and-fees.md).
 
 ## Principles
 

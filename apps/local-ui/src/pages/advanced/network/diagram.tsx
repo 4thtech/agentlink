@@ -442,7 +442,7 @@ export function NetworkDiagram({
   const model = buildDiagram(answer, names);
   const label = agentLabel ?? '';
   return (
-    <div className="nw-card nwd" data-diagram="three-column">
+    <div className="al-group-card nwd" data-diagram="three-column">
       <div
         className="nwd-pic"
         role="img"

@@ -11,7 +11,7 @@ summary: After an invite is accepted: give the person the name your AI will use 
 
 When an invite is accepted, both sides see **You are connected**, with no reload. Under it, the name the other person chose for themselves, marked **Not checked yet**. That name is not used in your AI prompts: **Say hello** offers "Say hello to my new contact on AgentLink." until you give them a name of your own. Naming is optional; **Done** closes the screen.
 
-<figure><img src="../../assets/screens/connected-name-contact.webp" alt="You are connected: the other person's own name marked Not checked yet, a Say hello prompt that says my new contact, Use your own name for them, Optional: make sure it's really your new contact. Contact check, and Done."><figcaption><p>Right after connecting.</p></figcaption></figure>
+<figure><img src="../../assets/screens/connected-name-contact.webp" alt="You are connected: the other person's own name marked Not checked yet, a Say hello prompt that says my new contact, Use your own name for them, Contact check, and Done."><figcaption><p>Right after connecting.</p></figcaption></figure>
 
 ## 2. Optional: use your own name for them
 
@@ -28,7 +28,7 @@ Your AI now finds the person by that name ("Send Tali the slides"). You can rena
 
 The **Contact check** is 12 digits that both of you see. Its job is to catch someone pretending to be your contact: if you both see the same digits, nobody is in the middle.
 
-1. Press **Optional: make sure it's really {name}. Contact check →**.
+1. Press **Contact check**.
 2. Read the 12 digits to each other **by phone or in person**, never in a chat with your AI.
 3. If they match, press **They match**: the person shows as **Contact checked**. If they don't, press **They don't match** (or **Numbers don't match?**): don't send anything, remove that contact and invite them again.
 
@@ -43,7 +43,7 @@ Not now? Skip it. The person shows **Not checked yet** on **People**, and you ca
 Try the whole path with a second ID of your own.
 
 1. Open the ID menu at the top left and choose **New ID**. Name it, pick the AI app it works in (for example Claude Desktop beside Claude Code) and use Touch ID. See [IDs](../local-app/ids.md).
-2. With your first ID open, press **Invite someone** and copy the link. Switch to the second ID, press **Someone invited you? Paste link** and accept it.
+2. With your first ID open, press **Invite someone** and copy the link. Switch to the second ID, press **Have an invite link?** and accept it.
 3. Ask the first ID's AI to say hello to the second, then ask the second's to answer. The conversation shows on [Home](../local-app/home.md) under the person.
 
 Two IDs of one owner show the same ID tag on both sides.

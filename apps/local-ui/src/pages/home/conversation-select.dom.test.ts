@@ -28,6 +28,7 @@ const THREAD: Thread = {
 let host: HTMLElement;
 let root: Root;
 beforeEach(() => {
+  selecting = false;
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -40,6 +41,13 @@ afterEach(() => {
 const button = (pattern: RegExp): HTMLButtonElement | undefined =>
   [...host.querySelectorAll('button')].find((b) => pattern.test((b.textContent ?? '').trim()));
 
+/** BETA-060-DESIGN: Select mode starts from the person's ⋯ menu; Home holds it and hands it in. */
+let selecting = false;
+const select = async (onDelete: (ids: readonly string[]) => void): Promise<void> => {
+  selecting = true;
+  await show(onDelete);
+};
+
 async function show(onDelete: (ids: readonly string[]) => void): Promise<void> {
   await act(async () => {
     root.render(
@@ -50,6 +58,10 @@ async function show(onDelete: (ids: readonly string[]) => void): Promise<void> {
         thread: THREAD,
         loadEarlier: () => Promise.resolve(),
         onDelete,
+        selecting,
+        onSelecting: (on: boolean) => {
+          selecting = on;
+        },
       }),
     );
   });
@@ -60,9 +72,8 @@ describe('the conversation: select messages, then Delete (RET-4)', () => {
     const onDelete = vi.fn();
     await show(onDelete);
     expect(host.querySelectorAll('input[type="checkbox"]')).toHaveLength(0);
-    await act(async () => {
-      button(/^Select$/)?.click();
-    });
+    await select(onDelete);
+    expect(document.activeElement).toBe(host.querySelector('input[type="checkbox"]'));
     const boxes = [...host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
     expect(boxes).toHaveLength(2);
     expect(button(/^Delete 0 messages$/)?.disabled).toBe(true);
@@ -121,17 +132,17 @@ describe('the conversation: select messages, then Delete (RET-4)', () => {
   it('Cancel leaves Select mode and chooses nothing', async () => {
     const onDelete = vi.fn();
     await show(onDelete);
-    await act(async () => {
-      button(/^Select$/)?.click();
-    });
+    await select(onDelete);
     await act(async () => {
       button(/^Cancel$/)?.click();
     });
+    expect(selecting).toBe(false);
+    await show(onDelete);
     expect(host.querySelectorAll('input[type="checkbox"]')).toHaveLength(0);
     expect(onDelete).not.toHaveBeenCalled();
   });
 
-  it('without a delete handler there is no Select', async () => {
+  it('without a delete handler there is nothing to select; the thread shows no Select button', async () => {
     await act(async () => {
       root.render(
         createElement(Conversation, {
@@ -140,9 +151,12 @@ describe('the conversation: select messages, then Delete (RET-4)', () => {
           pro: false,
           thread: THREAD,
           loadEarlier: () => Promise.resolve(),
+          selecting: true,
         }),
       );
     });
-    expect(button(/^Select$/)).toBeUndefined();
+    expect(button(/^Delete/)).toBeUndefined();
+    await show(vi.fn());
+    expect(button(/^Select/)).toBeUndefined();
   });
 });

@@ -42,8 +42,8 @@ For the agreement flow ("Ask to confirm", D-160) the owner needs two IDs that al
   cd <copy>/e2e && ./preview/agree-preview.sh --proofs testnet
   ```
 
-  Options: `--chiado` (also Gnosis Chiado), `--names Tali,Marko` (the two names), `--proofs off` (default; no proofs). Ctrl+C or closing the window stops everything; delete the printed `agentlink-preview-*` folder afterwards.
-- **Guards (refused before anything starts).** `--proofs` other than `testnet` or `off` (so mainnet, or any other word); an unknown option (there is no flag for a custom endpoint); HOME or TMPDIR that is not a fresh `agentlink-preview-*` folder under the system temp folder (never the real home, inside it or above it, links are followed); `XDG_CONFIG_HOME`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME` or `AGENTLINK_HOME` pointing outside it (the script unsets them); any chain that is not Base Sepolia (84532) or Chiado (10200).
+  Options: `--chiado` (also Gnosis Chiado), `--names Tali,Marko` (the two names), `--proofs pretend` (pretend proofs and credits inside the window, no network; Marko already asks Tali to confirm one line), `--proofs off` (default; no proofs). Ctrl+C or closing the window stops everything; delete the printed `agentlink-preview-*` folder afterwards.
+- **Guards (refused before anything starts).** `--proofs` other than `testnet`, `pretend` or `off` (so mainnet, or any other word); an unknown option (there is no flag for a custom endpoint); HOME or TMPDIR that is not a fresh `agentlink-preview-*` folder under the system temp folder (never the real home, inside it or above it, links are followed); `XDG_CONFIG_HOME`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME` or `AGENTLINK_HOME` pointing outside it (the script unsets them); any chain that is not Base Sepolia (84532) or Chiado (10200).
 - **Agents never start it.** It opens browser windows on his screen; he runs it. The plan's click script (agreement-flow plan section 5, phase 1) follows step 3.
 
 ## Verify

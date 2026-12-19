@@ -24,6 +24,7 @@ import {
   type TransparencyPref,
 } from '../../prefs/index.js';
 import { APPEARANCE_STRINGS as S } from './strings.js';
+import './appearance.css';
 
 export interface AppearancePageProps {
   /** Test seams. */

@@ -20,6 +20,7 @@ import { useEffect, useState, type ReactElement } from 'react';
 import { inDesktopApp } from '../../desktop.js';
 import { NOTIFY_SETTINGS_STRINGS as S } from '../../layout/notification-strings.js';
 import { readStoredUiSettings, saveUiSettings } from '../../prefs/index.js';
+import '../appearance/appearance.css';
 
 /** The switches shown in a browser: only the one something reads there. */
 const SHOWN_BROWSER: readonly NotifyPrefKey[] = ['approvals'];

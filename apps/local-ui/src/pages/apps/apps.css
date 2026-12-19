@@ -1,59 +1,32 @@
-/* AI apps (U3-i, b11 §30): the cards, the change panel and the manual steps. Design tokens only, no
-   inline styles (CSP). At 1440 the cards form a grid of up to three columns (min 300 px); at 600 px
-   and under one column, cards at full width and the button full width. */
+/* AI apps: the shared page header, card and setting rows (components.css): one row per app with its
+   name, a plain status and one action. Here: the list, the status words, the change panel and the
+   manual steps. Design tokens only, no inline styles (CSP). */
 .ap-page {
   display: flex;
   flex-direction: column;
-  gap: var(--al-space-5);
-  max-width: 960px;
+  gap: var(--al-space-7);
+  inline-size: 100%;
 }
 .ap-page h1,
 .ap-page p {
   margin: 0;
 }
-.ap-head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--al-space-4);
-  align-items: baseline;
-  justify-content: space-between;
-}
 .ap-live:empty {
   display: none;
 }
-.ap-grid {
+.ap-list {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
-  gap: var(--al-space-4);
-  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
 }
-.ap-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--al-space-2);
-  padding: var(--al-space-4) var(--al-space-5);
-  border: var(--al-border-width-thin) solid var(--al-color-border-subtle);
-  border-radius: var(--al-radius-lg);
-  background: var(--al-color-bg-surface);
-}
-.ap-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--al-radius-sm);
-  border: var(--al-border-width-thin) solid var(--al-color-border-default);
-  background: var(--al-color-bg-sunken);
-  color: var(--al-color-fg-muted);
+.ap-list > li + li {
+  border-block-start: var(--al-border-width-thin) solid var(--al-color-border-subtle);
 }
 .ap-state {
-  display: flex;
+  display: inline-flex;
   gap: var(--al-space-2);
   align-items: center;
+  color: var(--al-color-fg-muted);
 }
 .ap-warn {
   color: var(--al-color-status-warning-fg);
@@ -61,22 +34,15 @@
 .ap-ok {
   color: var(--al-color-status-success-fg);
 }
-.ap-card-actions {
+.ap-detail {
+  display: block;
+}
+.ap-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--al-space-3);
   align-items: center;
-  margin-top: auto;
-  padding-top: var(--al-space-2);
-}
-.ap-link {
-  background: none;
-  border: 0;
-  padding: 0;
-  font-family: inherit;
-  color: var(--al-color-fg-link, var(--al-color-fg-default));
-  text-decoration: underline;
-  cursor: pointer;
+  justify-content: flex-end;
 }
 .ap-sheet-body p {
   margin: 0;
@@ -100,8 +66,8 @@
   border: var(--al-border-width-thin) solid var(--al-color-border-subtle);
   border-radius: var(--al-radius-md);
   background: var(--al-color-bg-sunken);
-  font-family: var(--al-font-mono, monospace);
-  font-size: 0.8125rem;
+  font-family: var(--font-mono);
+  font-size: var(--al-text-code-size);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   user-select: text;
@@ -117,7 +83,17 @@
   .ap-entries {
     grid-template-columns: 1fr;
   }
-  .ap-card-actions > button {
+}
+.ap-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--al-space-3);
+  align-items: center;
+  margin-top: auto;
+  padding-top: var(--al-space-2);
+}
+@media (max-width: 600px) {
+  .ap-panel-actions > button {
     width: 100%;
   }
 }

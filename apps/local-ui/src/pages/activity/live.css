@@ -4,13 +4,7 @@
   min-inline-size: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--al-space-4);
-  max-inline-size: 960px;
-  margin-inline: auto;
-}
-.ls-title h1,
-.ls-title p {
-  margin: 0;
+  gap: var(--al-space-6);
 }
 .ls-state {
   display: inline-flex;
@@ -39,8 +33,10 @@
   padding: 2px var(--al-space-4);
   white-space: nowrap;
 }
+/* A time stamp is secondary text: 4.5:1 on the log well in both themes (it was the border colour). */
 .ls-time {
-  color: var(--al-color-border-strong);
+  color: var(--al-color-fg-muted);
+  font-variant-numeric: tabular-nums;
 }
 .ls-kind {
   min-inline-size: 9ch;

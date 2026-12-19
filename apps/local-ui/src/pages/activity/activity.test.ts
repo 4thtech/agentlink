@@ -212,7 +212,7 @@ describe('Activity page (WP-A2)', () => {
     for (const row of rows()) {
       expect(sentenceOf(row).trim().length).toBeGreaterThan(0);
       expect(row.querySelector('.al-act-grey')?.textContent?.trim().length).toBeGreaterThan(0);
-      expect(row.querySelector('.al-act-pill')?.textContent?.trim().length).toBeGreaterThan(0);
+      expect(row.querySelector('.al-chip')?.textContent?.trim().length).toBeGreaterThan(0);
       expect(row.textContent).not.toMatch(/\{|undefined|null/);
     }
     expect(host.querySelector('table')).toBeNull();
@@ -324,7 +324,7 @@ describe('Activity page (WP-A2)', () => {
       const a = dl?.querySelector('a');
       if (a !== null && a !== undefined) expect(a.getAttribute('href')).toMatch(/^\//);
       else
-        expect(row.querySelector('.al-act-pill')?.textContent).toMatch(
+        expect(row.querySelector('.al-chip')?.textContent).toMatch(
           /Approved|By your rules|Denied|Cancelled/,
         );
       click(row.querySelector('button'));
@@ -345,11 +345,12 @@ describe('counts, filters and search', () => {
     await mount(apiWith(async () => ok({ items: [...ALL_KINDS, ...old] })));
     // approved: 2 (Natasa file, bare); rules: 1; denied+blocked: denied 1 + sender 1 + contact 1; proofs: recorded + received.
     expect(counts()).toEqual([
-      '2approved by youlast 7 days',
-      '1allowed by your ruleswithout asking',
-      '3denied or blockednothing was sent',
-      '2proofs added$0.05 in credits',
+      '2 approved by you',
+      '1 allowed by your rules',
+      '3 denied or blocked',
+      '2 proofs added',
     ]);
+    expect(host.querySelector('.al-act-summary')?.textContent).toContain('$0.05 in credits');
     const buttons = [...host.querySelectorAll<HTMLButtonElement>('.al-act-count')];
     for (const [i, n] of [2, 1, 3, 2].entries()) {
       click(buttons[i]);
@@ -365,7 +366,7 @@ describe('counts, filters and search', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(NOW);
     await mount(apiWith(async () => ok({ items: ALL_KINDS.slice(7, 8) })));
-    expect(counts()[3]).toContain(S.countProofsNoCredits);
+    expect(host.querySelector('.al-act-summary')?.textContent).toContain(S.countProofsNoCredits);
   });
 
   it('filters by Approvals, Proofs, People & IDs and Safety', async () => {
@@ -432,7 +433,7 @@ describe('counts, filters and search', () => {
 
   it('writes pills in sentence case', async () => {
     await mount(apiWith(async () => ok({ items: ALL_KINDS })));
-    for (const pill of host.querySelectorAll('.al-act-pill')) {
+    for (const pill of host.querySelectorAll('.al-act-head .al-chip')) {
       expect(pill.className).not.toContain('al-text-label');
       expect(pill.textContent).toMatch(/^[A-Z]/);
     }

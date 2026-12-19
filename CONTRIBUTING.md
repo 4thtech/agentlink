@@ -4,7 +4,7 @@ Thank you for your interest. AgentLink is built in public, and this page explain
 
 ## Project stage
 
-AgentLink is **pre-alpha** and works today on test networks: the CLI, MCP server and local app ship on npm as [`@4thtech-io/agentlink`](https://www.npmjs.com/package/@4thtech-io/agentlink), and an early Mac app is attached to each [release](https://github.com/4thtech/agentlink/releases). That shapes how you can help:
+AgentLink is **beta** and works today on test networks only (the contracts are not yet audited, and the desktop apps are early and unsigned): the CLI, MCP server and local app ship on npm as [`@4thtech-io/agentlink`](https://www.npmjs.com/package/@4thtech-io/agentlink), and an early Mac app is attached to each [release](https://github.com/4thtech/agentlink/releases). That shapes how you can help:
 
 - **Issues** for bugs, feedback, questions, ideas and reports of unclear or inconsistent spec text. Reading and challenging the [specs](specs/00-README.md) is genuinely useful.
 - **Code contributions** are welcome. Please open an issue before investing time in a larger pull request, so we can tell you whether it fits the plan.

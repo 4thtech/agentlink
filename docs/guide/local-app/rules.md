@@ -3,13 +3,13 @@
 <!-- ai-knowledge: summary
 summary: The Rules page: choose per rule whether your AI may act without asking (Allowed, Ask me or Never) for proofs, new connections and accepting terms, plus other everyday rules. -->
 
-*Open it from **Settings** › **Rules** (in the **Your AI** group) or from **Rules** on an ID's card in [My IDs](ids.md). The one-row-per-rule layout, the **Changed** tag and the **Rules for** picker are new in 0.5.0.*
+*Open it from **Settings** › **Rules** (in the **Your AI** group) or from **Rules** on an ID's card in [My IDs](ids.md). The one-row-per-rule layout, the dot on a changed row and the **Rules for** picker are new in 0.5.0.*
 
 Rules decide what your AI may do without asking you: *"What your AI may do without asking you. Everything else waits for your approval on Home."* **Rules in force** at the top sums up what your AI follows right now. With two or more IDs, **Rules for** picks the ID; each ID has its own rules.
 
 <figure><img src="../../assets/screens/rules.webp" alt="Rules for Ana. Rules in force: Add a public proof Allowed, New contacts Ask me, Accepting terms Ask me. Under Everyday, Add a public proof is marked Changed and set to Ask me, with a budget of 5 dollars in any 24 hours and Ask me over 1 dollar; Connect with someone new and Accepting terms are on Ask me, recommended. More rules: 5 rules, all at their defaults. A bar at the bottom: 1 change, Saving asks for Touch ID, Discard and Review and save."><figcaption><p>One change waiting: the row is marked Changed, and the bar says what saving asks for.</p></figcaption></figure>
 
-Each rule is one row with its choices (**Allowed**, **Ask me**, **Never**; the safe choice is marked *recommended*):
+Each rule is one row with its choices (**Allowed**, **Ask me**, **Never**; the safe choice is named on its row, as *Recommended*):
 
 - **Everyday:** **Add a public proof** (with its budget in any 24 hours), **Connect with someone new** and **Accepting terms**.
 - **Connect with someone new** covers accepting an invite: your AI asks before it accepts one. Invites you make are confirmed with Touch ID or your master code; your AI's are limited (below).
@@ -29,7 +29,7 @@ All counts are for any 24 hours. Offers, accepts and rejects of terms count towa
 
 ## Change a rule
 
-1. Change what you want. Each changed row shows **Changed**, and a bar at the bottom counts your changes. It names how saving is confirmed (**Touch ID** on a Mac, **Windows Hello** on Windows, *your passkey* elsewhere, or your master code) and says when a change lets your AI do more without asking.
+1. Change what you want. Each changed row shows a dot (a screen reader says **Changed**), and a bar at the bottom counts your changes. It names how saving is confirmed (**Touch ID** on a Mac, **Windows Hello** on Windows, *your passkey* elsewhere, or your master code) and says when a change lets your AI do more without asking.
 2. Press **Review and save**. Before saving, the page lists in plain words everything the change lets your AI do without asking. Tick each one.
 3. Confirm once with Touch ID or your master code. **Discard** drops your changes. If you leave the page with changes that aren't saved, it asks first.
 

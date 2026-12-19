@@ -58,6 +58,8 @@ export const FIRST_RUN = {
 
   // 11 §5.5 "Master code at first run" (D-130 (1)).
   backupTitle: 'Your master code',
+  /** The progress line's name for this screen (the step is still Connect). */
+  stepName: 'Master code',
   doneBody: 'Approvals on this computer are protected.',
   // M1-11s-c-c: shown prominently, before the code, when no passkey protects approvals.
   doneNoPasskeyTitle: 'Save your master code — you need it to approve.',
@@ -122,7 +124,6 @@ export const FIRST_RUN = {
   tryAgain: 'Try again',
   startAgain: 'Start again',
   /** W4-WIZARD: step 2 without an app found on this computer. */
-  yourAiApp: 'your AI app',
   noAppYet: 'Connect an AI app later',
   noAppCreateBody:
     "We create your ID. No AI app is connected yet: install one, then connect it in Settings > AI apps. Your confirmation proves it's you.",

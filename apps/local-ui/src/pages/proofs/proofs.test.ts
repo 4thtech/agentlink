@@ -116,7 +116,7 @@ describe('ProofsPage', () => {
     });
     const card = host.querySelector('section[aria-label="Credits"]');
     expect(card).not.toBeNull();
-    const big = card?.querySelector('.al-credits-bal');
+    const big = card?.querySelector('.pf-left');
     expect(big?.textContent).toBe('48 proofs left');
     expect(card?.textContent).toContain('$4.80');
     expect(card?.textContent).toContain(PROOFS_STRINGS.testCredits);
@@ -154,7 +154,7 @@ describe('ProofsPage', () => {
       [LIST]: { status: 'ok', items: [] },
       [CREDITS]: { ...OK_CREDITS, proofsLeft: 1, balance: '$0.10' },
     });
-    expect(host.querySelector('.al-credits-bal')?.textContent).toBe('1 proof left');
+    expect(host.querySelector('.pf-left')?.textContent).toBe('1 proof left');
   });
 
   it('without a network to pay on: no Add credits, no free test credits button, no QR code', async () => {
@@ -219,10 +219,6 @@ describe('ProofsPage', () => {
     expect(rows[2]?.textContent).toContain('Proof needs credits');
     expect(rows[3]?.textContent).toContain("Proof wasn't recorded");
     expect([...host.querySelectorAll('thead th')].map((t) => t.getAttribute('scope'))).toEqual([
-      'col',
-      'col',
-      'col',
-      'col',
       'col',
       'col',
       'col',
@@ -335,7 +331,7 @@ describe('ProofsPage', () => {
       [LIST]: { status: 'ok', items: [] },
       [CREDITS]: { ...noPrice, partial: true },
     });
-    expect(host.querySelector('.al-credits-bal')?.textContent).toBe('48 proofs left');
+    expect(host.querySelector('.pf-left')?.textContent).toBe('48 proofs left');
     expect(text()).toContain(PROOFS_STRINGS.creditsPartial);
     expect(text()).not.toContain('One proof costs');
   });
@@ -356,13 +352,13 @@ describe('ProofsPage', () => {
       [CREDITS]: { ...OK_CREDITS, price: '10c' },
     });
     expect(text()).toContain(PROOFS_STRINGS.creditsUnavailable);
-    expect(host.querySelector('.al-credits-bal')).toBeNull();
+    expect(host.querySelector('.pf-left')).toBeNull();
   });
 
   it('shows a calm error when the list cannot be loaded', async () => {
     await mount({ [LIST]: new Error('offline'), [CREDITS]: OK_CREDITS });
     expect(text()).toContain(PROOFS_STRINGS.listUnavailable);
-    expect(host.querySelector('.al-credits-bal')?.textContent).toBe('48 proofs left');
+    expect(host.querySelector('.pf-left')?.textContent).toBe('48 proofs left');
   });
 
   it('real credits (not test credits) show the price line from the server', async () => {

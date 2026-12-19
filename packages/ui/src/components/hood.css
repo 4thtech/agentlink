@@ -7,7 +7,7 @@
   border: var(--al-border-width-thin) solid var(--al-color-border-subtle);
   border-radius: var(--al-radius-lg);
   font-family: var(--al-font-family-mono);
-  font-size: 12px;
+  font-size: var(--al-text-caption-size);
   line-height: 18px;
   color: var(--al-color-fg-muted);
   animation: al-hood-in var(--al-duration-base) var(--al-easing-enter) both;

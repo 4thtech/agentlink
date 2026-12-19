@@ -2,7 +2,7 @@
 // place a network is chosen. "Automatic (recommended)" first, then the supported test networks. The
 // choice is `proofs.defaultChain`, saved through the signed-rules route: a review, then one owner
 // step with the owner's presence (the same gate as every other rules change). The page never signs.
-import { Banner, InlineError, Segmented, Sheet, Skeleton } from '@4thtech-io/ui';
+import { Banner, Card, InlineError, Segmented, Sheet, Skeleton } from '@4thtech-io/ui';
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { createApiClient, type ApiClient, type OwnerPresence } from '../../../api/client.js';
 import { OwnerButton, gateMessage } from '../../agents/owner-gate.js';
@@ -136,42 +136,38 @@ export function ProofNetwork({
   };
 
   return (
-    <section
-      id="proof-network"
-      className="ad-proof-network"
-      aria-labelledby="ad-proof-network-h"
-      data-proof-network
-    >
-      <h2 id="ad-proof-network-h" className="al-text-title-2">
-        {S.title}
-      </h2>
-      <p className="al-text-body al-muted">{S.intro}</p>
-      <Skeleton loading={read.kind === 'loading'} lines={2}>
-        {read.kind === 'unavailable' ? (
-          <p className="al-text-body al-muted">{S.unavailable}</p>
-        ) : read.kind === 'ok' ? (
-          <Segmented
-            label={S.groupLabel}
-            value={read.choice}
-            onChange={(v) => void choose(v as NetworkChoice | 'custom')}
-            options={[
-              ...CHOICES.map((c) => ({ value: c, label: S.options[c] })),
-              // Wave C audit C2: an unknown stored value shows as Custom (selecting it does nothing).
-              ...(read.choice === 'custom' ? [{ value: 'custom', label: S.custom }] : []),
-            ]}
-          />
-        ) : null}
-      </Skeleton>
-      {read.kind === 'ok' && read.choice === 'auto' ? (
-        <p className="al-text-body-sm al-muted">{S.autoHint}</p>
-      ) : null}
-      {read.kind === 'ok' && read.choice === 'custom' ? (
-        <p className="al-text-body-sm al-muted">{S.customHint}</p>
-      ) : null}
-      {done ? (
-        // N1 notice lint: the shared toast announces it; the line stays as the page's own record.
-        <p className="al-text-body-sm">{S.saved}</p>
-      ) : null}
+    <div id="proof-network" className="ad-proof-network" data-proof-network>
+      <Card title={S.title}>
+        <div className="ad-proof-network-body">
+          <p className="al-text-body al-muted">{S.intro}</p>
+          <Skeleton loading={read.kind === 'loading'} lines={2}>
+            {read.kind === 'unavailable' ? (
+              <p className="al-text-body al-muted">{S.unavailable}</p>
+            ) : read.kind === 'ok' ? (
+              <Segmented
+                label={S.groupLabel}
+                value={read.choice}
+                onChange={(v) => void choose(v as NetworkChoice | 'custom')}
+                options={[
+                  ...CHOICES.map((c) => ({ value: c, label: S.options[c] })),
+                  // Wave C audit C2: an unknown stored value shows as Custom (selecting it does nothing).
+                  ...(read.choice === 'custom' ? [{ value: 'custom', label: S.custom }] : []),
+                ]}
+              />
+            ) : null}
+          </Skeleton>
+          {read.kind === 'ok' && read.choice === 'auto' ? (
+            <p className="al-text-body-sm al-muted">{S.autoHint}</p>
+          ) : null}
+          {read.kind === 'ok' && read.choice === 'custom' ? (
+            <p className="al-text-body-sm al-muted">{S.customHint}</p>
+          ) : null}
+          {done ? (
+            // N1 notice lint: the shared toast announces it; the line stays as the page's own record.
+            <p className="al-text-body-sm">{S.saved}</p>
+          ) : null}
+        </div>
+      </Card>
       {pending !== undefined ? (
         <Sheet open title={S.sheetTitle} onClose={close} closeLabel={S.close}>
           <div className="ad-proof-network-sheet">
@@ -201,6 +197,6 @@ export function ProofNetwork({
           </div>
         </Sheet>
       ) : null}
-    </section>
+    </div>
   );
 }

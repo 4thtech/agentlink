@@ -9,7 +9,7 @@
 //   approve"); the owner shows it once before Approve is enabled (the card asks `needsExpand`).
 // - Each file: name, size, type. Check codes (>= 80 bits) are labelled "Check code"; the other side
 //   can compare them.
-import { InlineError } from '@4thtech-io/ui';
+import { Button, InlineError } from '@4thtech-io/ui';
 import type { ReactElement } from 'react';
 import { inertText, type ApprovalContent } from '@4thtech-io/types/ui-contract/approval-content';
 import { APPROVAL_STRINGS as S, fmt } from './strings.js';
@@ -57,19 +57,25 @@ export function ContentBlock({
   const text = inertText(content.text);
   return (
     <section className="al-content" aria-label={content.label}>
-      <p className="al-content-label">{content.label}</p>
-      <pre className="al-content-text" dir="auto" data-content-text="">
+      <p className="al-content-label al-text-body-sm">{content.label}</p>
+      <pre className="al-content-text al-text-body" dir="auto" data-content-text="">
         {open ? text : preview(text)}
       </pre>
-      <p className="al-content-length al-muted">
+      <p className="al-content-length al-text-body-sm al-muted">
         {long && !expanded
           ? fmt(S.showAllToApprove, { count: count(content.length) })
           : fmt(S.contentLength, { count: count(content.length) })}
+        {content.checkCode === undefined ? null : (
+          <>
+            {` · ${S.checkCode} `}
+            <code className="al-text-code">{content.checkCode}</code>
+          </>
+        )}
       </p>
       {long && !expanded ? (
-        <button type="button" className="al-btn al-btn-ghost al-btn-sm" onClick={onExpand}>
+        <Button size="sm" onClick={onExpand}>
           {S.showAll}
-        </button>
+        </Button>
       ) : null}
       {content.files.length > 0 ? (
         <ul className="al-content-files">
@@ -79,21 +85,14 @@ export function ContentBlock({
                 {inertText(f.name).replace(/[\n\t]/g, ' ')}
               </span>
               <span className="al-muted">{` · ${f.size} · ${f.type}`}</span>
-              <span className="al-check">
-                <span className="al-check-label">{S.checkCode}</span>{' '}
-                <code className="al-mono">{f.checkCode}</code>
+              <span className="al-check al-text-body-sm">
+                {S.checkCode} <code className="al-text-code">{f.checkCode}</code>
               </span>
             </li>
           ))}
         </ul>
       ) : null}
-      {content.checkCode === undefined ? null : (
-        <p className="al-check">
-          <span className="al-check-label">{S.checkCode}</span>{' '}
-          <code className="al-mono">{content.checkCode}</code>
-        </p>
-      )}
-      <p className="al-field-hint">{S.checkCodeHint}</p>
+      <p className="al-content-length al-text-body-sm al-muted">{S.checkCodeHint}</p>
     </section>
   );
 }

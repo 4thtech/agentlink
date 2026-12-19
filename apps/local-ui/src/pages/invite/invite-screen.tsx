@@ -3,22 +3,21 @@
 // screen, A6) and Done. Rendered in place by People (`/contacts?invite`) until Home takes it.
 // W4-WIRE-2 (Decision 52 (3)): a small "Have an invite link? Paste it" accepts an invite someone sent
 // you (paste-invite.tsx), in place of the old Add contact sheet.
-import { Button } from '@4thtech-io/ui';
+import { Button, PageHeader } from '@4thtech-io/ui';
 import { useId, useState, type ReactElement } from 'react';
 import { createInviteApi, type InviteApi } from '../contacts/invite-api.js';
+import { FriendCard } from './friend-card.js';
 import { FingerprintIcon } from './icons.js';
 import { InvitePanel, type InvitePanelProps } from './invite-panel.js';
 import { useOwnName } from './own-name.js';
 import { PasteInvite, type PasteInviteProps } from './paste-invite.js';
-import { INVITE_STRINGS as S, PASTE_STRINGS as P, invitesYou, letterOf } from './strings.js';
+import { INVITE_STRINGS as S, PASTE_STRINGS as P } from './strings.js';
 import './invite.css';
 
 export interface InviteScreenProps extends InvitePanelProps {
   /** Your name as the friend sees it in the preview; by default the open agent's name. */
   readonly sender?: string;
   readonly onDone: () => void;
-  /** Where the back link goes (Home by default). */
-  readonly backHref?: string;
   /** W4-WIRE-2: "Paste it": the passkey, and what follows an accepted invite. */
   readonly paste?: Omit<PasteInviteProps, 'invites'>;
 }
@@ -28,65 +27,39 @@ export function TheirView({ sender }: { sender: string }): ReactElement {
   const who = sender === '' ? 'Your ID' : sender;
   return (
     <figure className="inv-theirs al-reveal" aria-label={S.theirsLabel}>
-      <div className="inv-friend-card">
-        <div className="inv-friend-who">
-          <span className="inv-avatar inv-avatar--me" aria-hidden="true">
-            {letterOf(who)}
-          </span>
-          <span className="inv-badge al-text-caption">{S.nameBySender}</span>
-        </div>
-        <p className="inv-friend-title">{invitesYou(who)}</p>
-        <p className="al-text-body-sm al-muted">{S.acceptBody(who)}</p>
-        <span className="inv-fake-primary" aria-hidden="true">
+      <FriendCard name={who} preview>
+        <span className="al-btn al-btn-primary al-btn-lg inv-fake-primary" aria-hidden="true">
           <FingerprintIcon />
           Accept with Touch ID
         </span>
-        <p className="al-text-caption al-muted inv-center">{S.noAgentLinkYet}</p>
-      </div>
+        <p className="al-text-caption al-muted">{S.noAgentLinkYet}</p>
+      </FriendCard>
     </figure>
   );
 }
 
 export interface PasteScreenProps extends Omit<PasteInviteProps, 'onOpen' | 'startOpen'> {
   readonly onDone: () => void;
-  readonly backHref?: string;
 }
 
 /**
  * W4-WIRE-2 (IR-W4-WIRE-2X-1): "Have an invite link? Paste it" on its own: the field at once and no
  * invite panel, so accepting someone's invite never makes a link of yours.
  */
-export function PasteScreen({ onDone, backHref = '/', ...paste }: PasteScreenProps): ReactElement {
+export function PasteScreen({ onDone, ...paste }: PasteScreenProps): ReactElement {
+  // Once a link is read, the card and its own actions are all there is: "Not now" is the way out.
+  const [carded, setCarded] = useState(false);
   return (
     <div className="inv-screen al-reveal">
-      <a className="inv-back" href={backHref}>
-        <svg
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <path d="m15 18-6-6 6-6" />
-        </svg>
-        {S.back}
-      </a>
-      <div className="inv-head">
-        <h1 className="inv-title">{P.title}</h1>
-        <p className="inv-intro al-muted">{P.intro}</p>
-      </div>
-      <PasteInvite {...paste} startOpen />
-      <div className="inv-foot">
-        <span />
-        <Button size="lg" className="al-press" onClick={onDone}>
-          {S.done}
-        </Button>
-      </div>
+      <PageHeader title={P.title} {...(carded ? {} : { lead: P.intro })} />
+      <PasteInvite {...paste} startOpen onCard={setCarded} />
+      {carded ? null : (
+        <div className="inv-foot">
+          <Button className="al-press" onClick={onDone}>
+            {S.done}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
@@ -94,7 +67,6 @@ export function PasteScreen({ onDone, backHref = '/', ...paste }: PasteScreenPro
 export function InviteScreen({
   sender: givenSender,
   onDone,
-  backHref = '/',
   paste,
   invites: givenInvites,
   ...panel
@@ -104,56 +76,21 @@ export function InviteScreen({
   const [invites] = useState<InviteApi>(() => givenInvites ?? createInviteApi());
   const [theirs, setTheirs] = useState(false);
   const theirsId = useId();
-  // SEC-INVITE-CAPS UX: Create invite is the one primary action until a link is on screen.
-  const [linkShown, setLinkShown] = useState(false);
   return (
     <div className="inv-screen al-reveal">
-      <a className="inv-back" href={backHref}>
-        <svg
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <path d="m15 18-6-6 6-6" />
-        </svg>
-        {S.back}
-      </a>
-      <div className="inv-head">
-        <h1 className="inv-title">{S.title}</h1>
-        <p className="inv-intro al-muted">{S.intro}</p>
-      </div>
-      <InvitePanel
-        {...panel}
-        invites={invites}
-        onLink={(shown) => {
-          setLinkShown(shown);
-          panel.onLink?.(shown);
-        }}
-      />
+      <PageHeader title={S.title} lead={S.intro} />
+      <InvitePanel {...panel} invites={invites} />
       <PasteInvite invites={invites} {...paste} />
       <div className="inv-foot">
-        <button
-          type="button"
-          className="inv-link-button"
+        <Button
+          variant="ghost"
           aria-expanded={theirs}
           aria-controls={theirsId}
           onClick={() => setTheirs((on) => !on)}
         >
           {theirs ? S.hideTheirs : S.seeTheirs}
-        </button>
-        <Button
-          size="lg"
-          variant={linkShown ? 'primary' : 'secondary'}
-          className="al-press"
-          onClick={onDone}
-        >
+        </Button>
+        <Button className="al-press" onClick={onDone}>
           {S.done}
         </Button>
       </div>

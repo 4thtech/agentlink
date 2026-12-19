@@ -9,7 +9,7 @@
 // 4. A 10-second "Undo" toast; Undo cancels and nothing is deleted. When the window ends, the page
 //    reads the outcome and says it ("Moved 2 files to the Trash.", or the Windows note).
 // Another party's name is text only (I-5). Nothing here logs.
-import { Button, InlineError } from '@4thtech-io/ui';
+import { Button, InlineError, Switch } from '@4thtech-io/ui';
 import { useEffect, useId, useMemo, useRef, useState, type ReactElement } from 'react';
 import { notify } from '../../notices/index.js';
 import { createOwnerClient, type OwnerResult, type PresenceProof } from '../contacts/owner.js';
@@ -147,7 +147,6 @@ export function DeleteSheet({
   const titleId = useId();
   const whatId = useId();
   const ageId = useId();
-  const switchId = useId();
   const [include, setInclude] = useState<Include>(fixedInclude ?? 'both');
   const [age, setAge] = useState<number | undefined>(target.olderThanDays);
   const [plan, setPlan] = useState<Plan>({ kind: 'loading' });
@@ -253,31 +252,35 @@ export function DeleteSheet({
         <div className="hs-choices">
           <label htmlFor={whatId} className="hs-field al-text-body-sm">
             <span>{S.what}</span>
-            <select
-              id={whatId}
-              className="al-input"
-              value={include}
-              onChange={(e) => setInclude(e.target.value as Include)}
-            >
-              <option value="both">{S.whatBoth}</option>
-              <option value="messages">{S.whatMessages}</option>
-              <option value="files">{S.whatFiles}</option>
-            </select>
+            <span className="al-input-wrap">
+              <select
+                id={whatId}
+                className="al-input"
+                value={include}
+                onChange={(e) => setInclude(e.target.value as Include)}
+              >
+                <option value="both">{S.whatBoth}</option>
+                <option value="messages">{S.whatMessages}</option>
+                <option value="files">{S.whatFiles}</option>
+              </select>
+            </span>
           </label>
           <label htmlFor={ageId} className="hs-field al-text-body-sm">
             <span>{S.olderThan}</span>
-            <select
-              id={ageId}
-              className="al-input"
-              value={age === undefined ? '' : String(age)}
-              onChange={(e) => setAge(e.target.value === '' ? undefined : Number(e.target.value))}
-            >
-              {AGES.map(([days, words]) => (
-                <option key={words} value={days === undefined ? '' : String(days)}>
-                  {words}
-                </option>
-              ))}
-            </select>
+            <span className="al-input-wrap">
+              <select
+                id={ageId}
+                className="al-input"
+                value={age === undefined ? '' : String(age)}
+                onChange={(e) => setAge(e.target.value === '' ? undefined : Number(e.target.value))}
+              >
+                {AGES.map(([days, words]) => (
+                  <option key={words} value={days === undefined ? '' : String(days)}>
+                    {words}
+                  </option>
+                ))}
+              </select>
+            </span>
           </label>
         </div>
       ) : null}
@@ -322,18 +325,12 @@ export function DeleteSheet({
       <p className="al-text-body-sm al-muted">{S.keptWhat}</p>
       {ready?.truncated === true ? <p className="al-text-body-sm">{S.more}</p> : null}
       {!choose && fixedInclude === undefined ? (
-        <label htmlFor={switchId} className="hs-switch al-text-body-sm">
-          <input
-            id={switchId}
-            type="checkbox"
-            checked={include === 'both'}
-            onChange={(e) => setInclude(e.target.checked ? 'both' : 'messages')}
-          />
-          <span>
-            <span>{S.alsoFiles}</span>
-            <span className="al-muted hs-help">{S.alsoFilesHelp}</span>
-          </span>
-        </label>
+        <Switch
+          label={S.alsoFiles}
+          description={S.alsoFilesHelp}
+          checked={include === 'both'}
+          onChange={(on) => setInclude(on ? 'both' : 'messages')}
+        />
       ) : null}
       <div className="hs-actions">
         {ready !== undefined && !empty ? (

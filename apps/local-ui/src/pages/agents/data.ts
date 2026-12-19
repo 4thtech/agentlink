@@ -233,13 +233,6 @@ export function stateOf(row: AgentRow): AgentState {
   return row.state ?? (row.running ? 'ready' : 'offline');
 }
 
-/** W7-ID-B3 (D-144 (c)): the names of the AI apps that use this ID (set up or running it). */
-export function usedByNames(row: AgentRow): readonly string[] {
-  return appsOf(row)
-    .filter((x) => x.state !== 'not_set_up')
-    .map((x) => x.name);
-}
-
 /** The AI apps of a row with their states (an older row: its names, Ready or Not running). */
 export function appsOf(row: AgentRow): readonly AppLive[] {
   if (row.appStates !== undefined) return row.appStates;
@@ -341,72 +334,4 @@ export function appDot(app: AppLive): AgentDotState {
 export function dotOf(row: AgentRow): AgentDotState {
   const state = stateOf(row);
   return state === 'offline' ? 'off' : state;
-}
-
-// ---------------------------------------------------------- W4-AGENTS: the fleet table (A11)
-
-export type FleetStatus = 'all' | AgentState;
-export type FleetSort = 'activity' | 'name' | 'status';
-export interface FleetQuery {
-  readonly q: string;
-  readonly status: FleetStatus;
-  /** An app id, or `all`. */
-  readonly app: string;
-  readonly sort: FleetSort;
-}
-
-const STATUS_RANK: Readonly<Record<AgentState, number>> = {
-  working: 0,
-  ready: 1,
-  idle: 2,
-  offline: 3,
-  paused: 4,
-};
-
-const byLabel = (a: AgentRow, b: AgentRow): number =>
-  a.label.localeCompare(b.label) || a.name.localeCompare(b.name);
-
-/** The newest moment the agent was seen: now while live, else its last seen (0 when never). */
-function seenAt(row: AgentRow): number {
-  const s = stateOf(row);
-  if (s === 'working' || s === 'ready' || s === 'idle') return Number.MAX_SAFE_INTEGER;
-  return row.lastSeenAt ?? 0;
-}
-
-const runsApp = (row: AgentRow, test: (a: AppLive) => boolean): boolean =>
-  appsOf(row).some((a) => a.state !== 'not_set_up' && test(a));
-
-/** Search (label and AI app names), filter (status, AI app) and sort; "Removal not finished" last. */
-export function fleetRows(rows: readonly AgentRow[], query: FleetQuery): AgentRow[] {
-  const q = query.q.trim().toLowerCase();
-  const shown = rows.filter(
-    (r) =>
-      (q === '' ||
-        r.label.toLowerCase().includes(q) ||
-        runsApp(r, (a) => a.name.toLowerCase().includes(q))) &&
-      (query.status === 'all' ||
-        stateOf(r) === query.status ||
-        (query.status === 'ready' && stateOf(r) === 'idle')) &&
-      (query.app === 'all' || runsApp(r, (a) => a.id === query.app)),
-  );
-  const tail = (r: AgentRow): number => (r.removing ? 1 : 0);
-  return shown.sort((a, b) => {
-    const t = tail(a) - tail(b);
-    if (t !== 0) return t;
-    if (query.sort === 'name') return byLabel(a, b);
-    const rank = STATUS_RANK[stateOf(a)] - STATUS_RANK[stateOf(b)];
-    if (query.sort === 'status') return rank || byLabel(a, b);
-    return rank || seenAt(b) - seenAt(a) || byLabel(a, b);
-  });
-}
-
-/** Every AI app that runs one of the agents, once, by name. */
-export function appChoices(rows: readonly AgentRow[]): { id: string; name: string }[] {
-  const seen = new Map<string, string>();
-  for (const r of rows) {
-    for (const a of appsOf(r)) {
-      if (a.state !== 'not_set_up' && !seen.has(a.id)) seen.set(a.id, a.name);
-    }
-  }
-  return [...seen].map(([id, name]) => ({ id, name })).sort((a, b) => a.id.localeCompare(b.id));
 }

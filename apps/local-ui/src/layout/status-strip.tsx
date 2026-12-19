@@ -191,7 +191,7 @@ export function StatusStrip({
   const facts = useServerFacts();
   return (
     <div className={`al-strip ${VT_CLASS.strip}`} role="region" aria-label={S.liveStatus}>
-      <ul className="al-strip-list al-text-code">
+      <ul className="al-strip-list">
         {items.map((item) => (
           <li key={item.label} className="al-strip-item" title={`${item.label} ${item.value}`}>
             {item.state === undefined ? null : <LiveDot state={item.state} />}

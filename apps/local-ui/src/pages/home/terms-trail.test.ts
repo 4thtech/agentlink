@@ -30,8 +30,14 @@ describe('termsOf', () => {
     ]);
   });
 
-  it('the ask flag only counts on offer_terms', () => {
-    const items = parseFeed({ items: [decided(30, { action: 'accept_terms', ask: true })] });
-    expect(termsOf(items ?? [], CONTACT).map((e) => e.state)).toEqual(['accepted']);
+  it('leaves out your answer to their ask too; the flag never counts on a counter-offer', () => {
+    const items = parseFeed({
+      items: [
+        decided(30, { action: 'accept_terms', ask: true }),
+        decided(31, { action: 'reject_terms', ask: true }),
+        decided(32, { action: 'counter_terms', ask: true }),
+      ],
+    });
+    expect(termsOf(items ?? [], CONTACT).map((e) => e.state)).toEqual(['answered']);
   });
 });

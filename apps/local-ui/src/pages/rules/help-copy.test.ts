@@ -69,7 +69,7 @@ async function pageText(notarize: string, unknownSenders: string): Promise<strin
     });
   }
   // Open "More rules", where the unknown-senders row lives.
-  const more = host.querySelector<HTMLButtonElement>('.rl-more-btn');
+  const more = host.querySelector<HTMLButtonElement>('.rl-more-row');
   act(() => more?.click());
   return host.textContent ?? '';
 }

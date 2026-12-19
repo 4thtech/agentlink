@@ -1,67 +1,46 @@
-/* Settings > Storage (REL051-RET1; same surfaces and tokens as the Settings pages, design-1112 §3.1). */
+/* Settings > Storage: the shared page header, cards and setting rows (components.css). Here: the
+   column, the select's width, the filter switch and the padded lines inside a card. Tokens only. */
+.sto-page {
+  gap: var(--al-space-7);
+}
 .sto-page h1,
 .sto-page h2,
 .sto-page h3,
 .sto-page p {
   margin: 0;
 }
-.sto-coming {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--al-space-4);
-  padding: var(--al-space-5);
-}
-.sto-tag {
-  font-size: 13px;
-  padding: 2px var(--al-space-3);
-  border-radius: 999px;
-  border: var(--al-border-width-thin) solid var(--al-color-border-default);
-  color: var(--al-color-fg-muted);
-}
-.sto-sub {
-  font-weight: 600;
-  margin-block-start: var(--al-space-2);
-}
-.sto-row {
-  display: flex;
-  align-items: center;
-  gap: var(--al-space-4);
-  min-block-size: 56px;
-  padding: var(--al-space-3) var(--al-space-4);
-  border-block-end: var(--al-border-width-thin) solid var(--al-color-border-subtle);
-}
-.sto-row:last-child {
-  border-block-end: 0;
-}
-.sto-row-text {
-  flex: 1;
-  min-inline-size: 0;
+.sto-extra {
   display: flex;
   flex-direction: column;
-  overflow-wrap: anywhere;
+  gap: var(--al-space-3);
+  padding: var(--al-space-4) var(--al-space-5);
 }
-.sto-row-title {
-  font-weight: 600;
-  font-size: 15px;
+.sto-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--al-space-3);
+}
+.sto-sub {
+  padding: var(--al-space-4) var(--al-space-5) var(--al-space-2);
+  color: var(--al-color-fg-subtle);
 }
 .sto-size {
-  flex: none;
-  font-size: 15px;
   font-variant-numeric: tabular-nums;
   color: var(--al-color-fg-default);
 }
-/* RET-4: Free up space filters. */
-.sto-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--al-space-3);
-  margin-block-start: var(--al-space-2);
+/* A select sits in the field box; every select in Settings is this wide. */
+.sto-select {
+  inline-size: calc(var(--al-space-8) * 7);
+  max-inline-size: 100%;
 }
-.sto-check {
-  display: flex;
-  align-items: center;
-  gap: var(--al-space-2);
-  min-block-size: 36px;
+.sto-page label.al-setrow {
+  cursor: pointer;
+}
+.sto-switch-in:focus-visible + .al-setrow-ctl {
+  outline: var(--al-focus-ring-width) solid var(--al-color-focus-ring);
+  outline-offset: var(--al-focus-ring-offset);
+}
+.sto-extra:empty {
+  display: none;
 }

@@ -2,7 +2,7 @@
 // each object. One class, five kinds of instance, each named by the Worker:
 //   `k:<drop key hex>`  nonces seen, signed-request and upload rates, rolling 7-day quota;
 //   `i:<HMAC of the IP bucket>`  signed-request ceiling, reports and fresh-key admissions per IP
-//     (IPv6 /64);
+//     (IPv6 /64), and invite fetches per IP (IPv6 /56, so an instance of its own);
 //   `global`  the global cap only (upload grants touch it, nothing else does);
 //   `metrics:<0..7>`  shards of the aggregate counters (the only metrics the drop keeps);
 //   `o:<object id>`  one object: owner key, size, expiry, part states, downloads;

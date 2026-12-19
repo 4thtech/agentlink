@@ -67,9 +67,6 @@ body {
   margin: 0;
   color: var(--al-color-fg-muted);
 }
-.muted {
-  color: var(--al-color-fg-muted);
-}
 .subtle {
   color: var(--al-color-fg-subtle);
 }
@@ -157,9 +154,6 @@ body {
 .wg-sub {
   display: block;
 }
-.wg-block-btn {
-  inline-size: 100%;
-}
 .wg-avatar {
   position: relative;
   flex: none;
@@ -172,7 +166,7 @@ body {
   background: var(--al-color-bg-sunken);
   border: var(--al-border-width-thin) solid var(--al-color-border-default);
   color: var(--al-color-fg-muted);
-  font-size: 12px;
+  font-size: var(--al-text-caption-size);
   font-weight: var(--al-font-weight-semibold);
 }
 .wg-avatar-dot {
@@ -214,7 +208,7 @@ body {
   border-radius: var(--al-radius-full);
   background: var(--al-color-bg-sunken);
   border: var(--al-border-width-thin) solid var(--al-color-border-strong);
-  font-size: 11px;
+  font-size: var(--al-text-caption-size);
   font-weight: var(--al-font-weight-semibold);
 }
 
@@ -363,7 +357,7 @@ body {
   display: flex;
   gap: var(--al-space-2);
 }
-.wg-foot-actions .al-btn {
+.wg-foot-actions > * {
   flex: 1 1 0;
   min-inline-size: 0;
 }
@@ -378,7 +372,7 @@ body {
 
 .wg-kbd {
   font-family: var(--al-font-family-mono);
-  font-size: 11px;
+  font-size: var(--al-text-caption-size);
   line-height: 16px;
   padding: 0 2px;
   min-inline-size: 16px;

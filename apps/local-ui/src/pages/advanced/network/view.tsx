@@ -12,7 +12,7 @@
 // - Health is a dot that differs by shape as well as colour, always with its word beside it.
 //   Proposed defaults, pending the owner's confirmation (easy to change: TONES and DOT_SHAPE):
 //   "can't reach" and "slow" use the warning tone, not danger.
-import { Banner, Button, formatContactName, Skeleton } from '@4thtech-io/ui';
+import { Banner, Button, formatContactName, Icon, SettingRow, Skeleton } from '@4thtech-io/ui';
 import {
   useCallback,
   useEffect,
@@ -278,7 +278,7 @@ export function NetworkView({
         ) : null}
       </div>
       <div className="nw-head">
-        <h2 className="al-text-title-3">{S.serversHeading}</h2>
+        <h2 className="al-group-title al-text-label">{S.serversHeading}</h2>
         {answer.mode === null ? null : (
           // NET-VIEW-0514-1: a static status chip, not the shell's `.al-chip` (the agent switcher's
           // pill button). It only names the mode: nothing here looks clickable.
@@ -316,6 +316,16 @@ export function NetworkView({
           }}
         />
       </div>
+      {answer.agent !== 'running' ? null : (
+        <div className="nw-facts al-text-body-sm al-muted">
+          {answer.checkedAt === null ? null : (
+            <p className="nw-checked">{S.lastChecked(agoText(answer.checkedAt, clock))}</p>
+          )}
+          <p className="nw-shared">
+            {answer.sharedLink.on ? S.sharedOn(answer.sharedLink.programs) : S.sharedOff}
+          </p>
+        </div>
+      )}
       {answer.agent === 'needs_setup' || answer.agent === 'not_running' ? null : (
         <Reach
           top={reachTop}
@@ -327,16 +337,6 @@ export function NetworkView({
           names={names}
           offline={offline}
         />
-      )}
-      {answer.checkedAt === null || answer.agent !== 'running' ? null : (
-        <p className="al-text-body-sm al-muted nw-checked">
-          {S.lastChecked(agoText(answer.checkedAt, clock))}
-        </p>
-      )}
-      {answer.agent !== 'running' ? null : (
-        <p className="al-text-body-sm al-muted nw-shared">
-          {answer.sharedLink.on ? S.sharedOn(answer.sharedLink.programs) : S.sharedOff}
-        </p>
       )}
       <ServersEntry />
     </section>
@@ -439,7 +439,7 @@ function Headline({
 }
 
 function Chevron(): ReactElement {
-  return <span className="nw-chev" aria-hidden="true" />;
+  return <Icon name="chevron-down" size={16} className="nw-chev" />;
 }
 
 /** The servers: problems first, own servers folded after OWN_VISIBLE, old read-only ones in a group. */
@@ -489,46 +489,40 @@ function Servers({
   );
   if (own.length + old.length === 0) return null;
   return (
-    <>
-      {own.length === 0 ? null : (
-        <ul className="nw-list">
-          {shown.map(row)}
-          {toggle ? (
-            <li className="nw-srv">
-              <div>
-                <Button size="sm" aria-expanded={showAll} onClick={onShowAll}>
-                  {showAll ? S.showFewerServers : S.showAllServers(own.length)}
-                </Button>
-              </div>
-            </li>
-          ) : null}
-        </ul>
-      )}
+    <ul className="al-group-card is-rows nw-list">
+      {shown.map(row)}
+      {toggle ? (
+        <li className="nw-srv">
+          <div>
+            <Button size="sm" aria-expanded={showAll} onClick={onShowAll}>
+              {showAll ? S.showFewerServers : S.showAllServers(own.length)}
+            </Button>
+          </div>
+        </li>
+      ) : null}
       {old.length === 0 ? null : (
-        <ul className="nw-list">
-          <li className="nw-srv is-fold is-old" title={S.oldGroupHint}>
-            <button
-              type="button"
-              className="nw-srv-top nw-srv-btn"
-              aria-expanded={oldOpen}
-              aria-controls={oldId}
-              onClick={onOld}
-            >
-              <span className="nw-host al-text-body-sm">{S.oldGroup(old.length, until)}</span>
-              {oldDown === 0 ? null : (
-                <span className="nw-state al-text-body-sm">{S.oldGroupDown(oldDown)}</span>
-              )}
-              <Chevron />
-            </button>
-          </li>
-          {oldOpen ? (
-            <li id={oldId} className="nw-fold">
-              <ul>{old.map(row)}</ul>
-            </li>
-          ) : null}
-        </ul>
+        <li className="nw-srv is-fold is-old" title={S.oldGroupHint}>
+          <button
+            type="button"
+            className="nw-srv-top nw-srv-line"
+            aria-expanded={oldOpen}
+            aria-controls={oldId}
+            onClick={onOld}
+          >
+            <span className="nw-host al-text-body-sm">{S.oldGroup(old.length, until)}</span>
+            <span className="nw-state al-text-body-sm">
+              {oldDown === 0 ? null : S.oldGroupDown(oldDown)}
+            </span>
+            <Chevron />
+          </button>
+        </li>
       )}
-    </>
+      {old.length > 0 && oldOpen ? (
+        <li id={oldId} className="nw-fold">
+          <ul>{old.map(row)}</ul>
+        </li>
+      ) : null}
+    </ul>
   );
 }
 
@@ -608,7 +602,7 @@ function ServerCard({
     <li className={`nw-srv is-fold${legacy ? ' is-old' : ''}`} data-state={s.state}>
       <button
         type="button"
-        className="nw-srv-top nw-srv-btn"
+        className="nw-srv-top nw-srv-line"
         aria-expanded={open}
         aria-controls={detailId}
         onClick={onToggle}
@@ -666,49 +660,58 @@ function Reach({
   const { total, sharing } = answer.contacts;
   const rows = answer.contactHosts;
   return (
-    <div className="nw-card" ref={top}>
-      <div className="nw-reach">
-        <div>
-          <h3 className="al-text-title-3">{S.reachHeading}</h3>
-          <p className="al-text-body al-muted nw-summary">
-            {total === 0 ? S.noContacts : `${S.reaches(sharing)} · ${S.reach(sharing, total)}`}
+    <div className="al-group" ref={top}>
+      <h2 className="al-group-title al-text-label">{S.reachHeading}</h2>
+      <div className="al-group-card is-rows nw-reach">
+        <SettingRow
+          title={total === 0 ? S.noContacts : S.reaches(sharing)}
+          {...(total === 0
+            ? {}
+            : {
+                description: S.reach(sharing, total),
+                control: (
+                  <Button size="sm" aria-expanded={expanded} onClick={onToggle}>
+                    {expanded ? S.hideContacts : S.showContacts}
+                  </Button>
+                ),
+              })}
+        />
+        {!expanded || total === 0 ? null : rows === undefined ? (
+          <p className="nw-contact al-text-body-sm al-muted">
+            {offline ? S.contactsFailed : S.contactsLoading}
           </p>
-        </div>
-        {total === 0 ? null : (
-          <Button size="sm" aria-expanded={expanded} onClick={onToggle}>
-            {expanded ? S.hideContacts : S.showContacts}
-          </Button>
+        ) : (
+          <ul className="nw-contacts">
+            {rows.map((c) => (
+              <li key={c.ref} className="nw-contact">
+                <div className="al-text-body nw-contact-name">
+                  {names?.get(c.ref) ?? S.someoneUnknown}
+                </div>
+                <div className="al-text-body-sm al-muted">
+                  {S.contactServers(c.servers, c.shared)}
+                </div>
+                <ul className="nw-hosts al-text-code al-muted">
+                  {c.hosts.map((h) => {
+                    const mine = answer.servers.find((s) => s.host === h);
+                    const tag =
+                      mine === undefined
+                        ? S.notShared
+                        : mine.kind === 'legacy'
+                          ? S.oldReadOnly
+                          : '';
+                    return (
+                      <li key={h} title={h} className={mine?.kind === 'own' ? 'is-shared' : ''}>
+                        {h}
+                        {tag === '' ? '' : ` · ${tag}`}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </li>
+            ))}
+          </ul>
         )}
       </div>
-      {!expanded || total === 0 ? null : rows === undefined ? (
-        <p className="al-text-body-sm al-muted">{offline ? S.contactsFailed : S.contactsLoading}</p>
-      ) : (
-        <ul className="nw-contacts">
-          {rows.map((c) => (
-            <li key={c.ref} className="nw-contact">
-              <div className="al-text-body nw-contact-name">
-                {names?.get(c.ref) ?? S.someoneUnknown}
-              </div>
-              <div className="al-text-body-sm al-muted">
-                {S.contactServers(c.servers, c.shared)}
-              </div>
-              <ul className="nw-hosts al-text-code al-muted">
-                {c.hosts.map((h) => {
-                  const mine = answer.servers.find((s) => s.host === h);
-                  const tag =
-                    mine === undefined ? S.notShared : mine.kind === 'legacy' ? S.oldReadOnly : '';
-                  return (
-                    <li key={h} title={h} className={mine?.kind === 'own' ? 'is-shared' : ''}>
-                      {h}
-                      {tag === '' ? '' : ` · ${tag}`}
-                    </li>
-                  );
-                })}
-              </ul>
-            </li>
-          ))}
-        </ul>
-      )}
     </div>
   );
 }

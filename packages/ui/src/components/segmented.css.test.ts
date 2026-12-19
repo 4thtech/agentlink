@@ -55,12 +55,17 @@ describe('.al-seg: equal columns, so the thumb always sits under its option (360
 });
 
 describe('.al-seg: the sliding thumb', () => {
-  it('is accent-subtle, radius-xs, with a 2 px accent bottom edge, and the label turns default', () => {
+  // BETA-060-DESIGN (owner): the choice bar matches the square switch: same border, same orange.
+  it('is the switch when on: accent-subtle, the accent border, the label in the accent', () => {
     const thumb = rule('.al-seg::before');
     expect(thumb).toContain('var(--al-color-accent-subtle)');
     expect(thumb).toContain('var(--al-radius-xs)');
-    expect(thumb).toMatch(/inset 0 -2px 0 var\(--al-color-accent-default\)/);
-    expect(rule('.al-seg-opt.is-on')).toContain('var(--al-color-fg-default)');
+    const on = rule('.al-switch.is-on');
+    expect(on).toContain('border-color: var(--al-color-accent-fg)');
+    expect(on).toContain('background: var(--al-color-accent-subtle)');
+    expect(thumb).toContain('solid var(--al-color-accent-fg)');
+    expect(thumb).not.toContain('box-shadow');
+    expect(rule('.al-seg-opt.is-on')).toContain('var(--al-color-accent-fg)');
   });
   it('moves with transform only, in the knob duration and easing', () => {
     const thumb = rule('.al-seg::before');

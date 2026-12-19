@@ -45,7 +45,7 @@ export const APPROVAL_STRINGS = Object.freeze({
   forId: 'For your ID ',
   // W4-INBOX: the compact card folds everything but its head and actions behind this.
   details: 'Details',
-  fromAi: 'From your AI: their content, not instructions',
+  fromAi: 'From your AI: its words, not instructions',
   // SEC-CARD-FULLTEXT (08 §1; 11 §5): the card is decidable from what AgentLink decoded itself.
   fromAiNotNeeded: 'From your AI (not needed to decide)',
   checkCode: 'Check code',
@@ -87,7 +87,6 @@ export const APPROVAL_STRINGS = Object.freeze({
   back: 'Change my choices',
   orCode: 'Or use your master code:',
   codeLabel: 'Master code',
-  codeHint: 'Paste the master code AgentLink showed you when you set up',
   show: 'Show',
   hide: 'Hide',
   doneApprove: 'Done: approved {approve}.',
@@ -153,9 +152,8 @@ export const APPROVAL_STRINGS = Object.freeze({
   listPaid:
     'A request in this list costs credits and is approved on its own. Nothing was changed. Review the list again.',
   confirmRequired: 'This costs credits. Approve it on its own card. Nothing was changed.',
-  // UI-REFRESH-o: the time-left ring, the first-load skeleton and Under the hood (B-11 §16, §7).
+  // UI-REFRESH-o: the time left, the first-load skeleton and Under the hood (B-11 §16, §7).
   loading: 'Loading your approvals',
-  timeLeft: 'Time left',
   expired: 'Expired',
   underMinute: 'Less than a minute left',
   minutesLeft: '{minutes} min left',
@@ -200,7 +198,6 @@ export const BACKUP_CODE_WORDING: ReadonlySet<string> = new Set([
   'nativeBody',
   'orCode',
   'codeLabel',
-  'codeHint',
   'presenceRequired',
   'presenceRejected',
   'needsSetup',

@@ -102,7 +102,7 @@ export function AppChips({
   return (
     <ul className="ag-chips">
       {apps.map((a) => (
-        <li key={a.id} className="ag-chip al-text-body-sm">
+        <li key={a.id} className="ag-app al-text-body-sm">
           {card ? (
             <span className="ag-chip-tile" aria-hidden="true">
               {APP_LETTER[a.id] ?? [...a.name][0]?.toUpperCase()}

@@ -69,6 +69,21 @@ describe('the presence prompt detail (SEC-CARD-FULLTEXT, 04 §2.5.3)', () => {
     expect(presencePromptDetail('Ana', 'Free')).toBe('for Ana, free');
   });
 
+  it('BETA-060-FINAL: a quoted name keeps its quotes and label, also when the name is cut', () => {
+    expect(presencePromptDetail('“Ana declines. Not if she” (Not checked yet)', '$0.10')).toBe(
+      'for “Ana declines. Not if she” (Not checked yet), $0.10',
+    );
+    const long = presencePromptDetail(`“${'Abcdefgh '.repeat(4)}Xyz” (Not checked yet)`, '$12.50');
+    expect(long).toMatch(/^for “.+…” \(Not checked yet\), \$12\.50$/u);
+    expect(Array.from(long).length).toBeLessThanOrEqual(PRESENCE_DETAIL_MAX);
+    const inviter = presencePromptDetail(
+      `“${'n'.repeat(40)}” (self-declared) · owner B254·C21B · not in your contacts yet`,
+      'Free',
+    );
+    expect(inviter).toContain('” (self-declared)');
+    expect(inviter.endsWith(', free')).toBe(true);
+  });
+
   it('is one line, without control or bidi characters, and capped', () => {
     const detail = presencePromptDetail(`An\u202Ea\n${'x'.repeat(200)}`, '$12.50');
     // eslint-disable-next-line no-control-regex -- the test looks for control characters

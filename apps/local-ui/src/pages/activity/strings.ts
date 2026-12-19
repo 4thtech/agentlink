@@ -14,12 +14,11 @@ export const ACTIVITY_COPY = {
   // Counts (last 7 days); each one is a filter
   countsLabel: 'The last 7 days. Choose one to show only those.',
   countApproved: 'approved by you',
-  countApprovedSub: 'last 7 days',
+  lastWeek: 'Last 7 days:',
   countRules: 'allowed by your rules',
-  countRulesSub: 'without asking',
   countBlocked: 'denied or blocked',
-  countBlockedSub: 'nothing was sent',
   countProofs: 'proofs added',
+  countProof: 'proof added',
   countProofsNoCredits: 'no credits used',
   countProofsCredits: '{usd} in credits',
   // Filters, search, live state
@@ -42,6 +41,9 @@ export const ACTIVITY_COPY = {
   denied: 'You denied {action}',
   cancelled: 'You cancelled {action}',
   askedByAi: 'Asked by your AI',
+  /** D-160: an approved ask to confirm, and your answer to theirs (who prepared it is not stored). */
+  askCharged: 'Charged only when they confirm',
+  askFree: 'Free for you',
   // QA2: accepting an invite is the owner's own act (also when done in the app), never "asked by".
   inviteAccepted: ["You accepted {who}'s invite", 'You accepted an invite'] as Pair,
   inviteDeclined: ["You declined {who}'s invite", 'You declined an invite'] as Pair,
@@ -65,6 +67,9 @@ export const ACTIVITY_COPY = {
   actAddProof: ['adding proof to a message to {who}', 'adding proof to a message'] as Pair,
   actAcceptInvite: ['accepting an invite from {who}', 'accepting an invite'] as Pair,
   actOfferTerms: ['offering terms to {who}', 'offering terms'] as Pair,
+  // D-160: an ask to confirm, and your answer to theirs (never the words of the ask, I-5).
+  actAsk: ['asking {who} to confirm', 'asking a contact to confirm'] as Pair,
+  actConfirmAsk: ['confirming what {who} asked', 'confirming what a contact asked'] as Pair,
   actAcceptTerms: ['accepting terms from {who}', 'accepting terms'] as Pair,
   actRejectTerms: ['rejecting terms from {who}', 'rejecting terms'] as Pair,
   actCounterTerms: [
@@ -82,6 +87,8 @@ export const ACTIVITY_COPY = {
   whatAddProof: 'Add proof to a message',
   whatAcceptInvite: 'Accept an invite',
   whatOfferTerms: 'Offer terms',
+  whatAsk: 'Ask to confirm',
+  whatConfirmAsk: 'Confirm an ask',
   whatAcceptTerms: 'Accept terms',
   whatRejectTerms: 'Reject terms',
   whatCounterTerms: 'Answer terms with your own',

@@ -82,7 +82,7 @@ describe('Message network', () => {
   });
   it('shows neither facts nor a false "no answer" while the first answer is on its way', async () => {
     await mount(() => new Promise(() => undefined));
-    expect(host.querySelector('dl')).toBeNull();
+    expect(host.querySelector('.al-setrow')).toBeNull();
     expect(host.textContent).not.toContain(S.unknown);
   });
   it('uses plain words (11 §5)', () => {

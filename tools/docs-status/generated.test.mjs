@@ -27,7 +27,7 @@ const edit = (root, rel, fn) =>
 describe('version banner', () => {
   it('renders the version, stage and networks', () => {
     expect(renderBanner({ version: 'v0.5.11' })).toBe(
-      '*Applies to AgentLink 0.5.11 (pre-alpha, test networks).*',
+      '*Applies to AgentLink 0.5.11 (beta, test networks).*',
     );
     expect(renderBanner({ version: 'v1.0.0', stage: 'beta', networks: 'main' })).toBe(
       '*Applies to AgentLink 1.0.0 (beta, main networks).*',
@@ -40,12 +40,10 @@ describe('version banner', () => {
         'a.md',
         '<!-- version-banner:start -->\nApplies to AgentLink 0.5.11\n<!-- version-banner:end -->\n',
       ],
-      ['b.md', '# B\n\n*Applies to AgentLink 0.5.8, a pre-alpha release.*\n'],
+      ['b.md', '# B\n\n*Applies to AgentLink 0.5.8, a beta release.*\n'],
       ['c.md', 'Applies to AgentLink when ready (no number)\n'],
     ];
-    expect(strayStamps(files)).toEqual([
-      'b.md:3: *Applies to AgentLink 0.5.8, a pre-alpha release.*',
-    ]);
+    expect(strayStamps(files)).toEqual(['b.md:3: *Applies to AgentLink 0.5.8, a beta release.*']);
   });
 
   it('keeps the marked banner current, and a stray stamp fails the check', () => {
@@ -62,7 +60,7 @@ describe('version banner', () => {
     ]);
     run({ root });
     expect(readFileSync(join(root, readme), 'utf8')).toMatch(
-      /<!-- version-banner:start -->\n\*Applies to AgentLink \d+\.\d+\.\d+ \(pre-alpha, test networks\)\.\*\n<!-- version-banner:end -->/,
+      /<!-- version-banner:start -->\n\*Applies to AgentLink \d+\.\d+\.\d+ \(beta, test networks\)\.\*\n<!-- version-banner:end -->/,
     );
   });
 });

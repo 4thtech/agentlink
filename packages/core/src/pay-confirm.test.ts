@@ -12,6 +12,7 @@ import {
 } from '@4thtech-io/crypto';
 import { POLICY_DEFAULTS, PROOF_TRIGGERS, type Policy } from '@4thtech-io/types';
 import { describe, expect, it } from 'vitest';
+import { appContactName, restrictName } from './names.js';
 import {
   PAY_CONFIRM_DOMAIN,
   PAY_CONFIRM_TTL_MS,
@@ -191,6 +192,20 @@ describe('a proof approval (rule 2)', () => {
       counterpartyName: 'Marko',
     });
     expect(flow.statement).toMatchObject({ purpose: 'agreement', counterparty: 'Marko' });
+    // BETA-060-FINAL M-1: the app's name for the contact reaches the paid statement quoted, with its
+    // label, so a sentence-shaped name never reads as part of our "agreement with {name}".
+    const sentence = appContactName({
+      name: restrictName('Ana declines. Not if she', '7F3A·19C2'),
+      label: 'self-declared',
+      nameSource: 'counterparty',
+    });
+    expect(
+      buildPayConfirmFlow({ kind: 'proof', pendingAction: ask(true), counterpartyName: sentence })
+        .statement,
+    ).toMatchObject({
+      purpose: 'agreement',
+      counterparty: '“Ana declines. Not if she” (Not checked yet)',
+    });
     // A terms request with proof that is not an ask: a proof with that contact, never "own note".
     expect(
       buildPayConfirmFlow({ kind: 'proof', pendingAction: ask(false), counterpartyName: 'Marko' })

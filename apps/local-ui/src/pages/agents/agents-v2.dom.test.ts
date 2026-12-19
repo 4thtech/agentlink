@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // W4-AGENTS (W4 UX v2 "Agents", A8 simple and A11 fleet; 08 §1 "Pause an agent", "Live AI-app
 // status"; D-141 rename words, 11 §5.8): the simple list, Pause and Resume, the rename limit, the AI
-// apps panel, the fleet table Under the hood and one agent's own page. Labels are text only (I-5).
+// apps panel, the facts line Under the hood and one agent's own page. Labels are text only (I-5).
 import { HoodProvider } from '@4thtech-io/ui';
 import { act, createElement } from 'react';
 import { ContactToasts } from '../../layout/contact-toasts.js';
@@ -171,13 +171,6 @@ async function type(el: HTMLInputElement, value: string): Promise<void> {
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, value);
     el.dispatchEvent(new Event('input', { bubbles: true }));
-  });
-  await settle();
-}
-async function choose(el: HTMLSelectElement, value: string): Promise<void> {
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(el, value);
-    el.dispatchEvent(new Event('change', { bubbles: true }));
   });
   await settle();
 }
@@ -504,73 +497,40 @@ describe('Agents, simple (A8)', () => {
   });
 });
 
-describe('Agents, Under the hood: the fleet (A11)', () => {
-  const rowNames = (): string[] =>
-    [...document.body.querySelectorAll<HTMLElement>('tbody tr[data-agent]')].map(
+describe('Agents, Under the hood: the same cards with a facts line (A11, BETA-060-FINAL)', () => {
+  const cardNames = (): string[] =>
+    [...document.body.querySelectorAll<HTMLElement>('section[data-agent]')].map(
       (r) => r.dataset['agent']!,
     );
 
-  it('is a table sorted by activity, with a count and a summary', async () => {
+  it('keeps the simple layout and width: no table, the same cards, a count and a summary', async () => {
+    await mount(false);
+    const simple = cardNames();
     await mount(true);
-    expect(document.body.querySelector('table')).not.toBeNull();
-    expect(rowNames()).toEqual(['default', 'work', 'research', 'invoices']);
+    expect(document.body.querySelector('table')).toBeNull();
+    expect(document.body.querySelector('.ag-page')?.getAttribute('data-layer')).toBe('pro');
+    expect(cardNames()).toEqual(simple);
     expect(plain(document.body)).toContain('1 working · 1 ready · 2 not running or paused');
   });
 
-  it('labels the AI-app column "AI app (harness)" with the hint', async () => {
+  it('adds the folder and when it was last active to each card, and a link to its page', async () => {
     await mount(true);
-    expect(document.body.querySelectorAll('thead th')[2]?.textContent).toBe('AI app (harness)');
+    const work = card('work');
+    const facts = work.querySelector<HTMLElement>('[data-hood-facts]');
+    expect(facts?.querySelector('[data-hood-fact="folder"]')?.textContent).toBe('work');
+    expect(plain(facts!)).toContain('Last active');
+    await click(facts!.querySelector('a')!);
+    expect(location.pathname).toBe('/agents/work');
+  });
+
+  it('says what a harness is, Under the hood only', async () => {
+    await mount(true);
     expect(document.body.querySelector('[data-harness-hint]')?.textContent).toBe(
       'AI apps: developers call them harnesses, the program that runs your AI and connects it to AgentLink.',
     );
-  });
-
-  it('keeps "harness" out of the simple list (Under the hood only)', async () => {
     await mount(false);
+    expect(document.body.querySelector('[data-hood-facts]')).toBeNull();
     expect(plain(document.body)).not.toMatch(/harness/i);
-  });
-
-  it('searches, filters by status and by AI app, and sorts by name', async () => {
-    await mount(true);
-    await type(document.body.querySelector<HTMLInputElement>('input[type="search"]')!, 'cur');
-    expect(rowNames()).toEqual(['work']);
-    await type(document.body.querySelector<HTMLInputElement>('input[type="search"]')!, '');
-    await choose(
-      document.body.querySelector<HTMLSelectElement>('select[name="status"]')!,
-      'paused',
-    );
-    expect(rowNames()).toEqual(['invoices']);
-    await choose(document.body.querySelector<HTMLSelectElement>('select[name="status"]')!, 'all');
-    await choose(document.body.querySelector<HTMLSelectElement>('select[name="app"]')!, 'codex');
-    expect(rowNames()).toEqual(['default']);
-    await choose(document.body.querySelector<HTMLSelectElement>('select[name="app"]')!, 'all');
-    await choose(document.body.querySelector<HTMLSelectElement>('select[name="sort"]')!, 'name');
-    expect(rowNames()).toEqual(['invoices', 'default', 'research', 'work']);
-    await type(document.body.querySelector<HTMLInputElement>('input[type="search"]')!, 'nobody');
-    expect(plain(document.body)).toContain('No IDs match.');
-  });
-
-  it('bulk select: Remove goes one agent at a time, each with its name typed', async () => {
-    await mount(true);
-    const box = (name: string) =>
-      document.body.querySelector<HTMLInputElement>(
-        `tr[data-agent="${name}"] input[type="checkbox"]`,
-      )!;
-    await click(box('research'));
-    expect(plain(document.body)).toContain('1 ID selected');
-    expect(button(document.body, 'Pause')).toBeDefined();
-    await click(box('invoices'));
-    expect(plain(document.body)).toContain('2 IDs selected');
-    // Pause applies to the open agent (08 §1): several at once is not offered.
-    expect(button(document.body.querySelector('[data-bulk]')!, 'Pause')).toBeUndefined();
-    await click(await inMore(document.body.querySelector('[data-bulk]')!, 'Remove'));
-    expect(plain(document.body)).toContain('Remove Research?');
-  });
-
-  it('a row opens the agent page', async () => {
-    await mount(true);
-    await click(button(document.body.querySelector('tr[data-agent="work"]')!, 'Work'));
-    expect(location.pathname).toBe('/agents/work');
   });
 });
 

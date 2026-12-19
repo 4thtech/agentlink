@@ -3,7 +3,7 @@
 // the paths that replace it:
 // - the old `?add-contact` marker opens the Invite screen and leaves the address at once;
 // - W4-INVITES-LIST: the open invites come from the server, with Cancel on each row;
-// - "Have an invite link? Paste it" on the Invite screen: POST /api/ui/invites/check first (no
+// - "Have an invite link?" on the Invite screen: POST /api/ui/invites/check first (no
 //   presence), then the friend's card with the name under the name rule and the short owner
 //   fingerprint; only Accept asks for presence and posts once to /api/ui/invites/accept, with the
 //   link as the operation input. No element attribute or console line ever holds the link (I-5).
@@ -427,7 +427,8 @@ describe('W4-WIRE-2: Paste it on the Invite screen', () => {
     await click(P.go);
     const sentence = { expired: P.expired, own: P.own, damaged: P.damaged }[kind];
     expect(text()).toContain(sentence);
-    expect(text()).toContain(P.askForNew);
+    // BETA-060-BUGS: your own link has its own next step.
+    expect(text()).toContain(kind === 'own' ? P.ownNext : P.askForNew);
     expect(buttons('Accept with your master code')).toEqual([]);
   });
 

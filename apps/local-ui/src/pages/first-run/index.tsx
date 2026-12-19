@@ -36,7 +36,7 @@
 // in the app (no reload), and the agents are read again.
 import { RECEIPTS_NOTICE_KEY } from '../../layout/receipts-notice.js';
 import { dismissNotice } from '../../notices/index.js';
-import { Banner, Button, InlineError, ProgressBar, TextField } from '@4thtech-io/ui';
+import { Banner, Button, ButtonLink, InlineError, ProgressBar, TextField } from '@4thtech-io/ui';
 import {
   useCallback,
   useEffect,
@@ -574,15 +574,11 @@ function ConnectFirstStep({
   };
   const proof = primary === 'passkey' ? sensor : T.yourMasterCode;
   // W7-ID-B1: the name is asked for (the owner's name is not known here); nothing goes on without it.
-  const shown = name.trim() === '' ? (appName ?? T.yourAiApp) : name.trim();
   const unnamed = name.trim() === '';
   return (
     <section className="st-screen st-w-560" aria-labelledby="fr-h">
       <BackButton onBack={onBack} label={S.back} />
       <div className="st-intro">
-        <span className="st-eyebrow">
-          {appName === undefined ? T.protectTitle : S.eyebrow(appName)}
-        </span>
         <h1 id="fr-h" ref={title} tabIndex={-1} className="st-title">
           {S.title}
         </h1>
@@ -590,8 +586,6 @@ function ConnectFirstStep({
           {appName === undefined ? T.noAppCreateBody : S.body(appName, proof)}
         </p>
       </div>
-      <IdExplainerCard />
-      <AgentCard name={shown} line={appName === undefined ? T.noAppYet : S.worksIn(appName)} />
       {
         <TextField
           label={N.label}
@@ -608,6 +602,7 @@ function ConnectFirstStep({
           onKeyDown={press}
         />
       }
+      <IdExplainerCard />
       {/* FILES-ONB-1 (D-152): the folder the one confirmation allows, before it is given. */}
       <SendFolderCard
         folder={shownFolder(DEFAULT_SEND_FOLDER, platform)}
@@ -1453,9 +1448,10 @@ export function FirstRunPage({
   // FILES-ONB-1: five steps (Files fourth); Connect another AI app has four.
   const connectOnly = mode?.k === 'more' || (mode === undefined && memory.connectOnly === true);
   const steps = connectOnly ? CONNECT_ONLY_STEP_IDS : STEP_IDS;
-  const frame = (body: ReactElement, at: StepId = step): ReactElement => (
+  const frame = (body: ReactElement, at: StepId = step, stepName?: string): ReactElement => (
     <WizardFrame
       step={at}
+      {...(stepName === undefined ? {} : { stepName })}
       steps={steps}
       {...(guardedSkip === undefined ? {} : { onSkip: guardedSkip })}
       {...(noIdYet ? { hideSkip: true } : {})}
@@ -1623,9 +1619,9 @@ export function FirstRunPage({
           </h1>
           <p className="st-lead">{U.doneBody(sensor)}</p>
           <div className="st-actions">
-            <a className="al-btn al-btn-primary al-btn-lg" href={HOME}>
+            <ButtonLink variant="primary" size="lg" href={HOME}>
               {U.toHome}
-            </a>
+            </ButtonLink>
           </div>
         </section>,
       );
@@ -1701,8 +1697,8 @@ export function FirstRunPage({
               </Banner>
             </div>
           )}
-          {line === undefined ? null : (
-            <Banner tone={done.sendFolder === 'allowed' ? 'success' : 'warning'}>{line}</Banner>
+          {line === undefined || done.sendFolder === 'allowed' ? null : (
+            <Banner tone="warning">{line}</Banner>
           )}
           {/* DESK-D12c: in the desktop app, "Turn on Touch ID for approvals" (one gesture). */}
           {done.ownerCode === undefined ? null : (
@@ -1719,8 +1715,13 @@ export function FirstRunPage({
             sensor={done.passkey ? sensor : SENSOR.other}
             onSaved={() => leave(done)}
           />
+          {/* What the one confirmation also did, as a quiet line: the code is this screen's one job. */}
+          {line !== undefined && done.sendFolder === 'allowed' ? (
+            <p className="al-text-body-sm al-muted">{line}</p>
+          ) : null}
         </section>,
         'connect',
+        T.stepName,
       );
     }
     case 'step':
@@ -1767,7 +1768,6 @@ export function FirstRunPage({
       <section className="st-screen st-w-560" aria-labelledby="fr-h">
         <BackButton onBack={() => toStep('app')} label={S.back} />
         <div className="st-intro">
-          <span className="st-eyebrow">{S.eyebrow(appName)}</span>
           <h1 id="fr-h" className="st-title">
             {S.title}
           </h1>
@@ -1822,7 +1822,6 @@ export function FirstRunPage({
       <section className="st-screen st-w-560" aria-labelledby="fr-h">
         <BackButton onBack={() => toStep('app')} label={S.back} />
         <div className="st-intro">
-          <span className="st-eyebrow">{S.eyebrow(appName)}</span>
           <h1 id="fr-h" className="st-title-2">
             {T.notFoundTitle(appName)}
           </h1>

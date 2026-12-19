@@ -117,20 +117,36 @@ export function capturePage(page: Page): PageCapture {
 export async function openConversation(page: Page, name: string): Promise<void> {
   await withDiagnostics(page, `open the conversation with ${name}`, async () => {
     await navTo(page, 'Home');
-    const composer = page.getByRole('button', { name: 'Ask to confirm…' }).first();
+    // BETA-060-DESIGN: "Ask to confirm…" is never twice on one screen: the composer button, or, while
+    // a message above offers "Ask to confirm", the person's ⋯ menu. Either shows the conversation.
+    const open = page
+      .getByRole('button', { name: 'Ask to confirm…' })
+      .or(page.getByRole('button', { name: `More for ${name}` }))
+      .first();
     // Home keeps a person open across moves; a click on an open person would close it.
     await page.waitForTimeout(500);
-    if (!(await composer.isVisible())) {
+    if (!(await open.isVisible())) {
       await page
         .getByRole('button', { name: new RegExp(`^${name}\\b`) })
         .first()
         .click();
     }
-    await page
-      .getByRole('button', { name: 'Ask to confirm…' })
-      .first()
-      .waitFor({ timeout: 30_000 });
+    await open.waitFor({ timeout: 30_000 });
   });
+}
+
+/** Opens the ask sheet: the composer's "Ask to confirm…", or the same item in the person's ⋯ menu. */
+async function openAsk(page: Page, name: string): Promise<void> {
+  const composer = page.getByRole('button', { name: 'Ask to confirm…' }).first();
+  if (await composer.isVisible()) {
+    await composer.click();
+    return;
+  }
+  await page
+    .getByRole('button', { name: `More for ${name}` })
+    .first()
+    .click();
+  await page.getByRole('menuitem', { name: 'Ask to confirm…' }).click();
 }
 
 /** How many approvals the app lists (`GET /api/approvals`, as the page reads it). */
@@ -159,7 +175,7 @@ export async function askInApp(page: Page, statement: string, name: string): Pro
     // 0.5.21 owner preview: the owner's own ask never raises an "Approval needed" card (the
     // approvals the app lists come from `GET /api/approvals`).
     const before = await listedApprovals(page);
-    await page.getByRole('button', { name: 'Ask to confirm…' }).first().click();
+    await openAsk(page, name);
     const sheet = page.getByRole('dialog', { name: 'Ask to confirm' });
     await sheet.getByLabel('What they confirm').fill(statement);
     await sheet.getByRole('button', { name: 'Continue', exact: true }).click();

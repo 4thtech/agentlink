@@ -16,7 +16,14 @@
 // parts (Button, the own message bubble, StatusChip); the sheet follows the delete sheet's layout.
 // AGREE-CREDITS: an ask that needs credits on a test network waits while the server's free test
 // credits claim lands ("Getting free test credits…"), then goes on (agree-api withFreeCredits).
-import { Button, InlineError, ProgressBar, UntrustedContent, formatUsd } from '@4thtech-io/ui';
+import {
+  Button,
+  InlineError,
+  ProgressBar,
+  TextArea,
+  UntrustedContent,
+  formatUsd,
+} from '@4thtech-io/ui';
 import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
 import { notify } from '../../notices/index.js';
 import { PayConfirm } from '../../pay-confirm/index.js';
@@ -34,8 +41,6 @@ import '../history/history.css';
 /** What the conversation hands the ask and confirm parts (absent: a removed connection). */
 export interface AgreeContext {
   readonly contactId: string;
-  /** Who wrote your messages, as the conversation names it ("Your AI", "You (Claude Code)"). */
-  readonly ours: string;
   readonly api: AgreeApi;
   /** Reads the passkey this browser can use (the presence button). */
   readonly owner: OwnerClient;
@@ -232,21 +237,18 @@ export function AskSheet({
       aria-labelledby={titleId}
       className="hs-sheet hm-ask-sheet al-reveal"
     >
-      <h3 id={titleId} className="al-text-h3">
+      <h3 id={titleId} className="al-text-title-3">
         {mode.kind === 'change' ? A.changeTitle : A.sheetTitle}
       </h3>
       {phase.kind === 'compose' ? (
         <>
-          <label htmlFor={fieldId} className="hs-field al-text-body-sm">
-            <span>{A.statementLabel}</span>
-            <textarea
-              id={fieldId}
-              className="al-input"
-              rows={2}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-            />
-          </label>
+          <TextArea
+            id={fieldId}
+            label={A.statementLabel}
+            rows={2}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
           {text !== '' && !fits ? (
             <InlineError>{A.tooLong}</InlineError>
           ) : (
@@ -287,18 +289,16 @@ export function AskSheet({
         <>
           {mode.kind === 'message' ? (
             // The text is a message your AI sent: the untrusted frame (I-5).
-            <UntrustedContent from={agree.ours} kind="offer">
-              {review.untrusted.statement}
-            </UntrustedContent>
+            <UntrustedContent yourAi>{review.untrusted.statement}</UntrustedContent>
           ) : (
             <OwnAsk statement={review.untrusted.statement} />
           )}
           <p className="al-text-body">
             {A.sheetLine(name, review.feeUsd === undefined ? undefined : formatUsd(review.feeUsd))}
           </p>
-          <p className="al-text-body-sm">{A.notCharged}</p>
-          <p className="al-text-caption al-muted">{A.publicLine}</p>
-          <p className="al-text-caption al-muted">{A.publicSecond(name)}</p>
+          <p className="al-text-body">{A.notCharged}</p>
+          <p className="al-text-body-sm al-muted">{A.publicLine}</p>
+          <p className="al-text-body-sm al-muted">{A.publicSecond(name)}</p>
           {phase.kind === 'unsent' ? <InlineError>{phase.error}</InlineError> : null}
           {waitingWords !== undefined ? (
             <ProgressBar indeterminate label={waitingWords} />
@@ -368,31 +368,38 @@ export function AskButton({
   );
 }
 
-/** The composer's "Ask to confirm…": new words, one line. */
+/**
+ * "Ask to confirm…": new words, one line. BETA-060-DESIGN: never twice on one screen. While a message
+ * above offers "Ask to confirm", the button steps aside (`button` false) and the person's ⋯ menu
+ * opens this sheet.
+ */
 export function ComposerAsk({
   name,
   agree,
+  open,
+  button,
+  onOpen,
+  onClose,
 }: {
   readonly name: string;
   readonly agree: AgreeContext;
-}): ReactElement {
-  const [open, setOpen] = useState(false);
+  readonly open: boolean;
+  readonly button: boolean;
+  readonly onOpen: () => void;
+  readonly onClose: () => void;
+}): ReactElement | null {
+  if (!open && !button) return null;
   return (
     <div className="hm-ask-composer">
       {open ? (
-        <AskSheet
-          name={name}
-          agree={agree}
-          mode={{ kind: 'compose' }}
-          onClose={() => setOpen(false)}
-        />
+        <AskSheet name={name} agree={agree} mode={{ kind: 'compose' }} onClose={onClose} />
       ) : (
         <Button
           variant="secondary"
           size="sm"
           icon="commitment"
           title={P.askHelper(name)}
-          onClick={() => setOpen(true)}
+          onClick={onOpen}
         >
           {A.askComposer}
         </Button>

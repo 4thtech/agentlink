@@ -403,7 +403,12 @@ export function UnderTheHood({ fields }: UnderTheHoodProps): ReactElement | null
                 f.kind === 'proofLink' ? (
                   <div className="al-hood-row" key={i}>
                     <dd>
-                      <a href={f.href} target="_blank" rel="noopener noreferrer">
+                      <a
+                        className="al-link"
+                        href={f.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
                         {HOOD_STRINGS.proofLink}
                       </a>
                     </dd>

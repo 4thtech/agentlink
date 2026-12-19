@@ -234,7 +234,7 @@ describe('the invite panel (A3/A5)', () => {
     await show(panel(w));
     expect(w.created).toEqual([{ label: undefined, long: false }]);
     // IR SEC-1 L2: the full https:// link, so a copied or selected link never loads over http.
-    expect(host.querySelector('.inv-link')?.textContent).toBe(SHORT_A);
+    expect(host.querySelector('.inv-url')?.textContent).toBe(SHORT_A);
     expect(text()).toContain(S.linkLabel);
     expect(text()).toContain('Works for 7 days. Only the person with the link can accept.');
     expect(text()).toContain("Only for your list. It isn't sent anywhere.");
@@ -358,7 +358,7 @@ describe('the invite panel (A3/A5)', () => {
   it('copying the link by selecting it anywhere counts as sent: it stays when you leave', async () => {
     const w = world();
     await show(panel(w));
-    const box = host.querySelector('.inv-link') as HTMLElement;
+    const box = host.querySelector('.inv-url') as HTMLElement;
     const range = document.createRange();
     range.selectNodeContents(box);
     const selection = document.getSelection();
@@ -393,7 +393,7 @@ describe('the invite panel (A3/A5)', () => {
   it('SEC-INVITE-CAPS: a long link is chosen before Create', async () => {
     const w = world();
     await show(panel(w), true, false);
-    const box = host.querySelector<HTMLInputElement>('input[type="checkbox"]');
+    const box = host.querySelector<HTMLButtonElement>('button[role="switch"]');
     await act(async () => box?.click());
     await confirmCreate();
     expect(w.created).toEqual([{ label: undefined, long: true }]);
@@ -409,7 +409,7 @@ describe('the invite panel (A3/A5)', () => {
 });
 
 describe('the Invite screen (A5)', () => {
-  it('has the title, the intro, a way back Home, "See what they\'ll see" and Done', async () => {
+  it('has the title, the intro, no back link, "See what they\'ll see" and Done', async () => {
     const w = world();
     const done = vi.fn();
     await show(
@@ -422,7 +422,8 @@ describe('the Invite screen (A5)', () => {
     );
     expect(host.querySelector('h1')?.textContent).toBe(S.title);
     expect(text()).toContain(S.intro);
-    expect(text()).toContain(S.back);
+    // BETA-060-W2-PEOPLE: no way-back link above the title; Done is the way out.
+    expect(text()).not.toContain('Home');
     await click(S.seeTheirs);
     expect(text()).toContain('Tali invites you to connect your AIs');
     expect(text()).toContain(S.nameBySender);

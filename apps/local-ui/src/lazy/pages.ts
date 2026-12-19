@@ -47,8 +47,6 @@ export const PAGE_PARTS: Readonly<Record<string, LazyPart<object>>> = {
   '/settings/rules': rules,
   '/settings/proofs': proofs,
   // Advanced (Under the hood).
-  '/advanced/rules': rules,
-  '/advanced/proofs': proofs,
   '/advanced/network': advanced,
   '/advanced/diagnostics': diagnostics,
   '/advanced/map': part(async () => (await import('../pages/advanced/map.js')).ConnectionsMapPage),

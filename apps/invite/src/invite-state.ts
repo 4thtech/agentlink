@@ -31,12 +31,14 @@ import {
   ownerFingerprint,
 } from '@4thtech-io/crypto';
 import type { Invite } from '@4thtech-io/types';
+import type { LimitedFetch } from './app-open.js';
 import {
   CANONICAL_PREFIX,
   buildAppLink,
   buildAskAi,
   buildCommands,
   isCanonicalLink,
+  isShortLink,
   type InviteCommands,
 } from './prompt.js';
 
@@ -72,30 +74,49 @@ export type InviteView =
       readonly sentence: string;
       /** WP-D9: `agentlink://join#<payload>`, for "Open in the AgentLink app". */
       readonly appLink: string;
-      readonly inviter: Inviter;
+      /**
+       * Absent when this tab may fetch the short link no more (BETA-060-DEEPLINK, app-open.ts): the
+       * link is well formed, but who sent it, and whether it still works, only the app can tell.
+       */
+      readonly inviter?: Inviter;
     };
 
 const DAMAGED: InviteView = { kind: 'damaged' };
 
+/** The texts and addresses for a checked canonical link. They hold the link and nothing else. */
+const waysFor = (inviteUrl: string) => ({
+  kind: 'ready' as const,
+  inviteUrl,
+  commands: buildCommands(inviteUrl),
+  sentence: buildAskAi(inviteUrl),
+  appLink: buildAppLink(inviteUrl),
+});
+
 /**
  * `hash` is `location.hash` (with its `#`) or the bare payload; `nowSeconds` is the current time.
- * `fetchObject` fetches a short link's invite object (drop-fetch.ts); without it a short link is
- * damaged, as before D-139.
+ * `fetchObject` fetches a short link's invite object (drop-fetch.ts), alone or with this tab's limit
+ * (app-open.ts); without it a short link is damaged, as before D-139.
  */
 export async function evaluateFragment(
   hash: string,
   nowSeconds: number,
-  fetchObject?: ShortInviteFetch,
+  fetchObject?: ShortInviteFetch | LimitedFetch,
 ): Promise<InviteView> {
   const payload = hash.startsWith('#') ? hash.slice(1) : hash;
   if (payload === '') return { kind: 'none' };
   if (payload.length > INVITE_MAX_PAYLOAD_CHARS) return { kind: 'oversized' };
   try {
+    const limited = typeof fetchObject === 'object' ? fetchObject : undefined;
+    const fetchShort = typeof fetchObject === 'object' ? fetchObject.fetch : fetchObject;
+    if (limited !== undefined && !limited.allowed()) {
+      const inviteUrl = `${CANONICAL_PREFIX}${payload}`;
+      if (isShortLink(inviteUrl)) return waysFor(inviteUrl);
+    }
     let invite: Invite;
     try {
       invite = await decodeInviteLink(
         payload,
-        fetchObject === undefined ? {} : { fetchShortInvite: fetchObject },
+        fetchShort === undefined ? {} : { fetchShortInvite: fetchShort },
       );
     } catch (error) {
       if (error instanceof CoreError && error.code === 'invite_unavailable') {
@@ -127,11 +148,7 @@ export async function evaluateFragment(
     const inviteUrl = `${CANONICAL_PREFIX}${payload}`;
     if (!isCanonicalLink(inviteUrl)) return DAMAGED;
     return {
-      kind: 'ready',
-      inviteUrl,
-      commands: buildCommands(inviteUrl),
-      sentence: buildAskAi(inviteUrl),
-      appLink: buildAppLink(inviteUrl),
+      ...waysFor(inviteUrl),
       inviter: { name, fallback, label: 'self-declared', fingerprint, expiresAt: invite.expiresAt },
     };
   } catch {

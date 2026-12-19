@@ -10,6 +10,7 @@ import { useCallback, useEffect, useRef, useState, type ReactElement } from 'rea
 import { subscribeContactChanges, type ContactChange } from '../api/contact-changes.js';
 import { INTERIM_PEOPLE_PATH } from '../nav.js';
 import { subscribeToasts } from '../notices/index.js';
+import { isConnectedShown, onConnectedShown } from '../pages/invite/connected-shown.js';
 import { FEEDBACK_STRINGS as F, changeText } from '../pages/invite/strings.js';
 
 /** Opens People without a reload (the router follows popstate; it imports this layout itself). */
@@ -35,13 +36,24 @@ let seq = 0;
  * toasts on screen at that moment are handed to the next mount, in the same commit, so an outcome
  * ("{label} was removed.") is still read. Cleared right after, so nothing lingers.
  */
-let handOver: readonly ToastItem[] = [];
+let handOver: readonly ShellToast[] = [];
 
-function contactToast(change: ContactChange): ToastItem {
+/**
+ * A "connected" toast knows its contact: while that contact's own Connected screen is on screen, no
+ * toast repeats it. Any other connection is always said, on every page.
+ */
+interface ShellToast extends ToastItem {
+  readonly connectedRef?: string;
+}
+const repeated = (t: ShellToast): boolean =>
+  t.connectedRef !== undefined && isConnectedShown(t.connectedRef);
+
+function contactToast(change: ContactChange): ShellToast {
   seq += 1;
   return {
     id: `c${seq}`,
     text: changeText(change),
+    ...(change.kind === 'connected' ? { connectedRef: change.ref } : {}),
     ...(change.kind === 'again' ? { action: F.checkAction, onAction: openPeople } : {}),
   };
 }
@@ -51,22 +63,27 @@ export function ContactToasts({
   subscribeNotices = subscribeToasts,
   ms,
 }: ContactToastsProps): ReactElement | null {
-  const [shown, setShown] = useState<readonly ToastItem[]>([]);
+  const [shown, setShown] = useState<readonly ShellToast[]>([]);
   const add = useCallback(
-    (item: ToastItem) => setShown((list) => [...list, item].slice(-MAX_SHOWN)),
+    (item: ShellToast) => setShown((list) => [...list, item].slice(-MAX_SHOWN)),
     [],
   );
 
-  const live = useRef<readonly ToastItem[]>(shown);
+  const live = useRef<readonly ShellToast[]>(shown);
   live.current = shown;
 
   useEffect(() => {
     for (const item of handOver) add(item);
     handOver = [];
-    const offContacts = subscribe((change) => add(contactToast(change)));
+    const offContacts = subscribe((change) => {
+      const toast = contactToast(change);
+      if (!repeated(toast)) add(toast);
+    });
+    const offShown = onConnectedShown(() => setShown((list) => list.filter((t) => !repeated(t))));
     const offNotices = subscribeNotices(add);
     return () => {
       offContacts();
+      offShown();
       offNotices();
       handOver = live.current;
       setTimeout(() => {

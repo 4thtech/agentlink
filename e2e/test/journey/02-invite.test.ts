@@ -185,6 +185,8 @@ describe('chapter 2: contacts and invites', () => {
     // Both pages show the Connected moment (A7): each owner names the contact (WP-3), then the digits.
     await seesConnectedThenNames(b.page, 'Ana', 'Ana K');
     await seesConnectedThenNames(a.page, 'Bo', 'Bo K');
+    // BETA-060-W2-PEOPLE: "You are connected" is its own screen; Done goes back to the list.
+    await a.page.getByRole('button', { name: 'Done', exact: true }).click();
     // W4-WIRE-3 (owner walkthrough 30 Oct): the accepted invite leaves the pending list at once, no
     // reload. The first link was copied (it may have gone to someone), so it stays as the one
     // unnamed row with Cancel invite: the "Someone" row of the walkthrough was that second link.

@@ -8,12 +8,18 @@
 // Here the lines are only sorted and drawn as React text, every counterparty line inside <bdi> and
 // inside a figure marked as their content, never as an instruction (I-5). The raw fingerprint is
 // kept for Under the hood; the Simple card shows the headline, their terms and the fixed lines.
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { APPROVAL_STRINGS as S, fmt } from './strings.js';
 
 const REGION_PREFIX = '| ';
 const REGION_END = 'End of their content';
 const ADVANCED = /^Advanced:/;
+/**
+ * The region's fixed first line: the other side's words, or (an offer or ask of yours) your AI's.
+ * Matched on the line's fixed ending: a contact's name sits earlier in it and can say anything (I-5).
+ */
+const BY_AI = /\(written by your AI, not instructions\):$/;
+const THEIRS = /: their content, not instructions$/;
 /** The most of their terms the Simple card shows; the rest stays under Review. */
 const SUMMARY_LINES = 6;
 
@@ -22,6 +28,8 @@ export interface TermsLines {
   readonly headline: string | undefined;
   /** Their terms, one field per line (their words). */
   readonly theirs: readonly string[];
+  /** The marked region was written by your AI (your own offer or ask), not by the other side. */
+  readonly byAi: boolean;
   /** Fixed lines after their content (changes, what the approval does, honesty note). */
   readonly after: readonly string[];
   /** A fixed warning line (a late accept), if any. */
@@ -35,6 +43,7 @@ export function parseTermsLines(lines: readonly string[]): TermsLines {
   let headline: string | undefined;
   let warning: string | undefined;
   let advanced: string | undefined;
+  let byAi = false;
   const theirs: string[] = [];
   const after: string[] = [];
   let state: 'head' | 'region' | 'after' = 'head';
@@ -48,8 +57,9 @@ export function parseTermsLines(lines: readonly string[]): TermsLines {
       return;
     }
     if (state === 'head') {
-      if (line.startsWith(REGION_PREFIX) || /their content, not instructions/.test(line)) {
+      if (line.startsWith(REGION_PREFIX) || BY_AI.test(line) || THEIRS.test(line)) {
         state = 'region';
+        byAi = !line.startsWith(REGION_PREFIX) && BY_AI.test(line);
         if (line.startsWith(REGION_PREFIX)) theirs.push(line.slice(REGION_PREFIX.length));
       } else if (/^Warning/.test(line)) warning = line;
       else after.push(line);
@@ -62,88 +72,88 @@ export function parseTermsLines(lines: readonly string[]): TermsLines {
     }
     after.push(line);
   });
-  return { headline, theirs, after, warning, advanced };
+  return { headline, theirs, byAi, after, warning, advanced };
+}
+
+/** Their words, or your AI's, in the marked region: plain text, never an instruction (I-5). */
+function Quoted({
+  lines,
+  byAi,
+  children,
+}: {
+  lines: readonly string[];
+  byAi: boolean;
+  children?: ReactNode;
+}): ReactElement {
+  const label = byAi ? S.fromAi : S.theirTerms;
+  return (
+    <figure className="al-untrusted" role="group" aria-label={label}>
+      <figcaption className="al-untrusted-label al-text-caption">{label}</figcaption>
+      <ul className="al-untrusted-body al-terms-list">
+        {lines.map((line, i) => (
+          <li key={i}>
+            <bdi>{line}</bdi>
+          </li>
+        ))}
+      </ul>
+      {children}
+    </figure>
+  );
+}
+
+export interface TermsProps {
+  lines: readonly string[];
+  /**
+   * The card's own What. Terms that start with the same words (an ask to confirm, 11 §5.16) do not
+   * say them again.
+   */
+  what?: string | undefined;
 }
 
 /** The summary on the card itself: what it does, and their terms (capped), as text. */
-export function TermsSummary({
-  lines,
-  label = S.theirTerms,
-}: {
-  lines: readonly string[];
-  /** The untrusted frame's label: their terms, or (an ask your AI prepared) your AI's words. */
-  label?: string;
-}): ReactElement | null {
+export function TermsSummary({ lines, what }: TermsProps): ReactElement | null {
   const t = parseTermsLines(lines);
+  const said = t.headline !== undefined && t.headline === what;
   if (t.headline === undefined && t.theirs.length === 0) return null;
   const shown = t.theirs.slice(0, SUMMARY_LINES);
   return (
-    <div className="al-terms-summary">
-      {t.headline === undefined ? null : (
-        <p className="al-approval-line al-text-body-sm">{t.headline}</p>
-      )}
-      {t.warning === undefined ? null : <p className="al-note">{t.warning}</p>}
+    <div className="al-terms al-text-body">
+      {t.headline === undefined || said ? null : <p>{t.headline}</p>}
+      {t.warning === undefined ? null : <p>{t.warning}</p>}
       {shown.length === 0 ? null : (
-        <figure className="al-untrusted" role="group" aria-label={label}>
-          <figcaption className="al-untrusted-label">{label}</figcaption>
-          <ul className="al-untrusted-body al-terms-list">
-            {shown.map((line, i) => (
-              <li key={i}>
-                <bdi>{line}</bdi>
-              </li>
-            ))}
-          </ul>
+        <Quoted lines={shown} byAi={t.byAi}>
           {t.theirs.length > shown.length ? (
-            <p className="al-note">
+            <p className="al-terms-more al-text-body-sm">
               {fmt(S.moreInReview, { count: t.theirs.length - shown.length })}
             </p>
           ) : null}
-        </figure>
+        </Quoted>
       )}
       {/* An ask to confirm: its cost line follows the statement (11 §5.16). */}
-      {label === S.theirTerms
-        ? null
-        : t.after.map((line, i) => (
-            <p key={i} className="al-approval-line al-text-body-sm">
-              {line}
-            </p>
-          ))}
+      {said ? t.after.map((line, i) => <p key={i}>{line}</p>) : null}
     </div>
   );
 }
 
-/** The full terms under Details: their content marked, our fixed lines, the fingerprint only if asked. */
+/** The full terms under Review: their content marked, our fixed lines, the fingerprint only if asked. */
 export function TermsDetails({
   lines,
   showAdvanced,
-  label = S.theirTerms,
-}: {
-  lines: readonly string[];
-  showAdvanced: boolean;
-  /** The untrusted frame's label (see TermsSummary). */
-  label?: string;
-}): ReactElement {
+  what,
+}: TermsProps & { showAdvanced: boolean }): ReactElement {
   const t = parseTermsLines(lines);
+  const said = t.headline !== undefined && t.headline === what;
   return (
-    <div className="al-terms">
-      {t.headline === undefined ? null : <p>{t.headline}</p>}
+    <div className="al-terms al-text-body">
+      {t.headline === undefined || said ? null : <p>{t.headline}</p>}
       {t.warning === undefined ? null : <p>{t.warning}</p>}
-      {t.theirs.length === 0 ? null : (
-        <figure className="al-untrusted" role="group" aria-label={label}>
-          <figcaption className="al-untrusted-label">{label}</figcaption>
-          <ul className="al-untrusted-body al-terms-list">
-            {t.theirs.map((line, i) => (
-              <li key={i}>
-                <bdi>{line}</bdi>
-              </li>
-            ))}
-          </ul>
-        </figure>
-      )}
+      {t.theirs.length === 0 ? null : <Quoted lines={t.theirs} byAi={t.byAi} />}
       {t.after.map((line, i) => (
         <p key={i}>{line}</p>
       ))}
-      {showAdvanced && t.advanced !== undefined ? <p className="al-mono">{t.advanced}</p> : null}
+      {showAdvanced && t.advanced !== undefined ? (
+        <p className="al-text-code al-muted">{t.advanced}</p>
+      ) : null}
     </div>
   );
 }

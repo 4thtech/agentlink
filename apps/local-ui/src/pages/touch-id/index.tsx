@@ -12,7 +12,17 @@
 //   Finish and at Cancel, never logged, stored or put in a URL.
 // - The desktop app's native Touch ID switch mounts in the `native-touch-id-switch` slot of card 1
 //   (`nativeSwitch` prop, or native-slot.ts).
-import { Button, CopyButton, Icon, PageNotice, Surface } from '@4thtech-io/ui';
+import {
+  Button,
+  ButtonLink,
+  Card,
+  CopyButton,
+  Icon,
+  PageHeader,
+  PageNotice,
+  SettingRow,
+  StatusChip,
+} from '@4thtech-io/ui';
 import {
   useCallback,
   useEffect,
@@ -295,237 +305,234 @@ export function TouchIdPage({
 
   return (
     <div className="ti-page">
-      <header className="ti-head">
-        <h1 className="al-text-title-1">{S.title(sensor)}</h1>
-        <p className="al-text-body al-muted ti-lead">{S.lead}</p>
-      </header>
+      <PageHeader title={S.title(sensor)} lead={S.lead} />
 
       {/* Card 1: the sensor. */}
-      <Surface as="section" level={1} className="ti-card" aria-labelledby="ti-sensor">
-        <div className="ti-hero">
-          <span className={`ti-hero-ic${sensorOn ? ' is-on' : ''}`} aria-hidden="true">
+      <Card label={S.title(sensor)} rows>
+        <div className="al-setrow">
+          <span className="al-setrow-ic" aria-hidden="true">
             <SettingsIcon name="fingerprint" />
           </span>
-          <div className="ti-hero-text">
+          <div className="al-setrow-text">
             {sensorOn ? (
               <>
-                <h2 id="ti-sensor" className="al-text-h3">
+                <span id="ti-sensor" className="al-setrow-title al-text-body">
                   {S.on(sensor)}
-                </h2>
-                <p className="al-text-body-sm al-muted">{S.onLine}</p>
+                </span>
+                <span className="al-setrow-desc al-text-body-sm">{S.onLine}</span>
               </>
             ) : nativeAvailable ? (
               <>
-                <h2 id="ti-sensor" className="al-text-h3">
+                <span id="ti-sensor" className="al-setrow-title al-text-body">
                   {S.off(sensor)}
-                </h2>
-                <p className="al-text-body-sm al-muted">{S.offNativeLine}</p>
+                </span>
+                <span className="al-setrow-desc al-text-body-sm">{S.offNativeLine}</span>
               </>
             ) : desktop && ready === undefined ? (
               // HOTFIX-NOID: the desktop app is not a browser: never "This browser … open
               // AgentLink in Safari". Until its own Touch ID status arrives, the title only.
               native === undefined ? (
-                <h2 id="ti-sensor" className="al-text-h3 al-muted">
+                <span id="ti-sensor" className="al-setrow-title al-text-body">
                   {S.title(sensor)}
-                </h2>
+                </span>
               ) : (
                 <>
-                  <h2 id="ti-sensor" className="al-text-h3">
+                  <span id="ti-sensor" className="al-setrow-title al-text-body">
                     {S.off(sensor)}
-                  </h2>
-                  <p className="al-text-body-sm al-muted">{PASSKEY_WHY.desktopOff(sensor)}</p>
+                  </span>
+                  <span className="al-setrow-desc al-text-body-sm">
+                    {PASSKEY_WHY.desktopOff(sensor)}
+                  </span>
                 </>
               )
             ) : status === undefined ? (
-              <h2 id="ti-sensor" className="al-text-h3 al-muted">
+              <span id="ti-sensor" className="al-setrow-title al-text-body">
                 {S.title(sensor)}
-              </h2>
+              </span>
             ) : ready !== undefined ? (
               <>
-                <h2 id="ti-sensor" className="al-text-h3">
+                <span id="ti-sensor" className="al-setrow-title al-text-body">
                   {S.on(sensor)}
-                </h2>
-                <p className="al-text-body-sm al-muted">{S.onLine}</p>
+                </span>
+                <span className="al-setrow-desc al-text-body-sm">{S.onLine}</span>
               </>
             ) : canSwitch ? (
               <>
-                <h2 id="ti-sensor" className="al-text-h3">
+                <span id="ti-sensor" className="al-setrow-title al-text-body">
                   {S.off(sensor)}
-                </h2>
-                <p className="al-text-body-sm al-muted">{S.offLine}</p>
+                </span>
+                <span className="al-setrow-desc al-text-body-sm">{S.offLine}</span>
               </>
             ) : status.kind === 'unavailable' && status.reason === 'unknown' ? (
               // R1-UI-13: a failed read is not "can't be used here".
               <>
-                <h2 id="ti-sensor" className="al-text-h3">
+                <span id="ti-sensor" className="al-setrow-title al-text-body">
                   {S.couldntCheckTitle(sensor)}
-                </h2>
-                <p className="al-text-body-sm al-muted">{S.couldntCheckLine}</p>
+                </span>
+                <span className="al-setrow-desc al-text-body-sm">{S.couldntCheckLine}</span>
               </>
             ) : (
               <>
-                <h2 id="ti-sensor" className="al-text-h3">
+                <span id="ti-sensor" className="al-setrow-title al-text-body">
                   {S.cantTitle(sensor)}
-                </h2>
-                <p className="al-text-body-sm al-muted">{whyText()}</p>
+                </span>
+                <span className="al-setrow-desc al-text-body-sm">{whyText()}</span>
               </>
             )}
           </div>
-          {sensorOn ? (
-            <Button variant="secondary" onClick={() => void test()} disabled={working}>
-              {working ? S.testing : S.test(sensor)}
-            </Button>
-          ) : canSwitch && panel !== 'turn-on' ? (
-            <Button variant="primary" icon="key-round" onClick={() => open('turn-on')}>
-              {S.turnOn(sensor)}
-            </Button>
-          ) : status?.kind === 'unavailable' && status.reason === 'unknown' ? (
-            <Button variant="secondary" onClick={readStatus}>
-              {S.tryAgain}
-            </Button>
+          <span className="al-setrow-ctl">
+            {sensorOn ? (
+              <Button variant="secondary" onClick={() => void test()} disabled={working}>
+                {working ? S.testing : S.test(sensor)}
+              </Button>
+            ) : canSwitch && panel !== 'turn-on' ? (
+              <Button variant="primary" icon="key-round" onClick={() => open('turn-on')}>
+                {S.turnOn(sensor)}
+              </Button>
+            ) : status?.kind === 'unavailable' && status.reason === 'unknown' ? (
+              <Button variant="secondary" onClick={readStatus}>
+                {S.tryAgain}
+              </Button>
+            ) : null}
+          </span>
+        </div>
+        <div className="ti-extra">
+          {panel === 'turn-on' && canSwitch && status?.kind === 'unavailable' && status.switchTo ? (
+            <TurnOn
+              sensor={sensor}
+              platform={platform}
+              switchPasskey={switchPasskey}
+              values={status.switchTo}
+              onDone={() => {
+                setPanel('none');
+                notify({ text: S.turnedOn(sensor), tone: 'success' });
+                readStatus();
+              }}
+              onCancel={() => setPanel('none')}
+            />
+          ) : null}
+          <NoteLine note={sensorNote} />
+          {/* The desktop app's native Touch ID switch (NativeSettings) mounts here. */}
+          {nativeSwitch !== undefined || Native !== undefined ? (
+            <div className="ti-native" data-slot="native-touch-id-switch">
+              {nativeSwitch ??
+                (Native === NativeSettings ? (
+                  <NativeSettings
+                    onStatus={setNative}
+                    {...(userAgent === undefined ? {} : { userAgent })}
+                    {...(nativeStatus === undefined ? {} : { nativeStatus })}
+                    {...(nativeOps === undefined ? {} : { ops: nativeOps })}
+                  />
+                ) : Native === undefined ? null : (
+                  <Native />
+                ))}
+            </div>
           ) : null}
         </div>
-        {panel === 'turn-on' && canSwitch && status?.kind === 'unavailable' && status.switchTo ? (
-          <TurnOn
-            sensor={sensor}
-            platform={platform}
-            switchPasskey={switchPasskey}
-            values={status.switchTo}
-            onDone={() => {
-              setPanel('none');
-              notify({ text: S.turnedOn(sensor), tone: 'success' });
-              readStatus();
-            }}
-            onCancel={() => setPanel('none')}
-          />
-        ) : null}
-        <NoteLine note={sensorNote} />
-        {/* The desktop app's native Touch ID switch (NativeSettings) mounts here. */}
-        {nativeSwitch !== undefined || Native !== undefined ? (
-          <div className="ti-native" data-slot="native-touch-id-switch">
-            {nativeSwitch ??
-              (Native === NativeSettings ? (
-                <NativeSettings
-                  onStatus={setNative}
-                  {...(userAgent === undefined ? {} : { userAgent })}
-                  {...(nativeStatus === undefined ? {} : { nativeStatus })}
-                  {...(nativeOps === undefined ? {} : { ops: nativeOps })}
-                />
-              ) : Native === undefined ? null : (
-                <Native />
-              ))}
-          </div>
-        ) : null}
-      </Surface>
+      </Card>
 
       {/* Card 2: the master code. */}
-      <Surface as="section" level={1} className="ti-card ti-code" aria-labelledby="ti-code">
-        <div className="ti-code-head">
-          <span className="ti-code-ic" aria-hidden="true">
-            <Icon name="key-round" size={20} />
-          </span>
-          <div className="ti-hero-text">
-            <h2 id="ti-code" className="al-text-h3">
-              {S.codeTitle}
-            </h2>
-            <p className="al-text-body-sm al-muted">
-              {unsaved ? S.codeLineUnsaved(sensor) : S.codeLine(sensor)}
-            </p>
+      <Card label={S.codeTitle} rows>
+        <SettingRow
+          icon={<Icon name="key-round" size={20} />}
+          title={<span id="ti-code">{S.codeTitle}</span>}
+          description={unsaved ? S.codeLineUnsaved(sensor) : S.codeLine(sensor)}
+          status={
+            unsaved ? (
+              <StatusChip tone="warning">{S.codeNotSaved}</StatusChip>
+            ) : (
+              <StatusChip tone="success">{S.codeSet}</StatusChip>
+            )
+          }
+        />
+        <div className="ti-extra">
+          <div className="ti-code-actions">
+            <Button
+              variant="secondary"
+              aria-expanded={panel === 'check'}
+              onClick={() => open('check')}
+              disabled={panel === 'replace'}
+            >
+              {S.check}
+            </Button>
+            <Button
+              variant="secondary"
+              aria-expanded={panel === 'replace'}
+              onClick={() => open('replace')}
+              disabled={panel === 'replace'}
+            >
+              {S.replace}
+            </Button>
+            <Button
+              variant="ghost"
+              aria-expanded={panel === 'lost'}
+              onClick={() => open('lost')}
+              disabled={panel === 'replace'}
+            >
+              {S.lost}
+            </Button>
           </div>
-          {unsaved ? (
-            <span className="ti-state">{S.codeNotSaved}</span>
-          ) : (
-            <span className="ti-state is-good">{S.codeSet}</span>
-          )}
-        </div>
-        <div className="ti-code-actions">
-          <Button
-            variant="secondary"
-            aria-expanded={panel === 'check'}
-            onClick={() => open('check')}
-            disabled={panel === 'replace'}
-          >
-            {S.check}
-          </Button>
-          <Button
-            variant="secondary"
-            aria-expanded={panel === 'replace'}
-            onClick={() => open('replace')}
-            disabled={panel === 'replace'}
-          >
-            {S.replace}
-          </Button>
-          <Button
-            variant="ghost"
-            className="ti-lost-link"
-            aria-expanded={panel === 'lost'}
-            onClick={() => open('lost')}
-            disabled={panel === 'replace'}
-          >
-            {S.lost}
-          </Button>
-        </div>
-        {panel === 'check' ? (
-          <CheckCode
-            api={api}
-            onNote={setCodeNote}
-            onCancel={() => {
-              setPanel('none');
-              setCodeNote(undefined);
-            }}
-          />
-        ) : null}
-        {panel === 'replace' ? (
-          <ReplaceCode
-            api={api}
-            sensor={sensor}
-            sensorProof={sensorProof}
-            autoStart={autoStart}
-            onEnd={(note) => {
-              setAutoStart(false);
-              setPanel('none');
-              setCodeNote(note);
-              if (note?.tone === 'good') setUnsaved(false);
-            }}
-          />
-        ) : null}
-        {panel === 'lost' ? (
-          <div className="ti-panel" role="region" aria-label={S.lost}>
-            <p className="al-text-body">{S.lostBody(sensor)}</p>
-            <div className="ti-row">
-              {sensorOn ? (
-                <Button variant="secondary" onClick={() => open('replace')}>
-                  {S.lostReplace}
-                </Button>
-              ) : null}
-              <a className="al-btn al-btn-ghost al-btn-md" href="/settings/backup">
-                {S.lostRestore}
-              </a>
-              {/* OWNER-START-OVER (D-153): no kit and no Touch ID: start over on this computer. */}
-              <a className="al-btn al-btn-ghost al-btn-md" href="/restore/start-over">
-                {S.lostStartOver}
-              </a>
+          {panel === 'check' ? (
+            <CheckCode
+              api={api}
+              onNote={setCodeNote}
+              onCancel={() => {
+                setPanel('none');
+                setCodeNote(undefined);
+              }}
+            />
+          ) : null}
+          {panel === 'replace' ? (
+            <ReplaceCode
+              api={api}
+              sensor={sensor}
+              sensorProof={sensorProof}
+              autoStart={autoStart}
+              onEnd={(note) => {
+                setAutoStart(false);
+                setPanel('none');
+                setCodeNote(note);
+                if (note?.tone === 'good') setUnsaved(false);
+              }}
+            />
+          ) : null}
+          {panel === 'lost' ? (
+            <div className="ti-panel" role="region" aria-label={S.lost}>
+              <p className="al-text-body">{S.lostBody(sensor)}</p>
+              <div className="ti-row">
+                {sensorOn ? (
+                  <Button variant="secondary" onClick={() => open('replace')}>
+                    {S.lostReplace}
+                  </Button>
+                ) : null}
+                <ButtonLink variant="ghost" href="/settings/backup">
+                  {S.lostRestore}
+                </ButtonLink>
+                {/* OWNER-START-OVER (D-153): no kit and no Touch ID: start over on this computer. */}
+                <ButtonLink variant="ghost" href="/restore/start-over">
+                  {S.lostStartOver}
+                </ButtonLink>
+              </div>
             </div>
-          </div>
-        ) : null}
-        <NoteLine note={codeNote} />
-      </Surface>
+          ) : null}
+          <NoteLine note={codeNote} />
+        </div>
+      </Card>
 
       {/* Card 3: what asks. */}
-      <Surface as="section" level={1} className="ti-card" aria-labelledby="ti-asks">
-        <h2 id="ti-asks" className="al-text-body ti-strong">
-          {S.asksTitle(sensor)}
-        </h2>
-        <ul className="ti-ticks">
-          {S.asks.map((line) => (
-            <li key={line} className="al-text-body">
-              <Icon name="check" size={16} className="ti-tick" />
-              {line}
-            </li>
-          ))}
-        </ul>
-        <p className="al-text-body-sm al-muted">{S.neverAsks}</p>
-      </Surface>
+      <Card title={S.asksTitle(sensor)}>
+        <div className="ti-asks">
+          <ul className="ti-ticks">
+            {S.asks.map((line) => (
+              <li key={line} className="al-text-body">
+                <Icon name="check" size={16} className="ti-tick" />
+                {line}
+              </li>
+            ))}
+          </ul>
+          <p className="al-text-body-sm al-muted">{S.neverAsks}</p>
+        </div>
+      </Card>
 
       <PageNotice tone="neutral" title={S.keepTitle}>
         <p className="ti-keep">

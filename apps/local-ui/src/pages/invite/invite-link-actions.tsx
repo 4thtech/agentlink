@@ -134,7 +134,7 @@ export function InviteLinkReveal({
     <>
       <div id={link.revealId}>
         {link.shown === undefined ? null : (
-          <div className="inv-link inv-link-kept" tabIndex={0} role="group" aria-label={label}>
+          <div className="inv-url inv-url-kept" tabIndex={0} role="group" aria-label={label}>
             {link.shown}
           </div>
         )}

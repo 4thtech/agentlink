@@ -273,11 +273,11 @@ describe('ConnectedMoment (A7)', () => {
     // S-1: no digits by default, nothing read, one quiet optional line, and a hello to copy.
     expect(client.paths).toEqual([]);
     expect(text()).not.toContain('4821');
-    expect(text()).toContain("Optional: make sure it's really Denis. Contact check");
+    expect(text()).toContain('Contact check');
     expect(text()).toContain('Say hello to Denis');
     expect(text()).toContain('Say hello to Denis on AgentLink.');
     expect(host.querySelector('[role="group"][aria-label="Contact check"]')).toBeNull();
-    const toggle = byText(S.optionalCheck('Denis'));
+    const toggle = byText(S.checkCode);
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     await click(toggle);
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
@@ -287,10 +287,18 @@ describe('ConnectedMoment (A7)', () => {
     expect(text()).toContain('5512');
     expect(host.querySelector('[aria-label^="Contact check: 4 8 2 1"]')).not.toBeNull();
     expect(text()).toContain(S.checkPurpose('Denis'));
+    // BETA-060-FINAL: the check explains itself once, and its name shows once.
+    expect(text()).not.toContain(S.checkWhy('Denis'));
+    expect(text().split(S.checkCode)).toHaveLength(2);
     await click(byText(S.dontMatch));
     expect(text()).toContain(
       "Don't send anything yet. Remove Denis from People and invite them again, in person or on a call.",
     );
+    // Closing the check hides the digits, never the warning.
+    await click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(text()).not.toContain('4821');
+    expect(text()).toContain(S.mismatch('Denis'));
     await click(byText(S.done));
     expect(done).toHaveBeenCalledTimes(1);
   });
@@ -384,7 +392,7 @@ describe('ConnectedMoment (A7)', () => {
       }),
     );
     expect(text()).not.toContain(S.codeLater);
-    await click(byText(S.optionalCheck('Ana')));
+    await click(byText(S.checkCode));
     expect(text()).toContain(S.codeLater);
   });
 });

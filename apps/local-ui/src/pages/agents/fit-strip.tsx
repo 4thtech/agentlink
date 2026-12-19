@@ -1,11 +1,10 @@
 // WP-I1 (spec §2.1, §4): the "how it fits" strip on My IDs: AI app -> ID -> people. It shows until the
 // owner hides it, and always while there is exactly one ID with no people yet. The hiding is a
 // preference in this browser (try/catch; no storage means it shows again), not setup state.
-import { Icon } from '@4thtech-io/ui';
+import { Banner } from '@4thtech-io/ui';
 import { keepInApp } from '../../prefs/app-kept.js';
 import { useState, type ReactElement } from 'react';
 import type { AgentRow } from './data.js';
-import { BotIcon, IdCardIcon } from './icons.js';
 import { AGENTS_STRINGS as S } from './strings.js';
 
 export const FIT_STRIP_HIDDEN_KEY = 'agentlink.idsFit.hidden';
@@ -37,39 +36,14 @@ export function FitStrip({ rows }: { rows: readonly AgentRow[] }): ReactElement 
     setHidden(true);
   };
   return (
-    <aside className="ag-fit" aria-label={S.fitLabel}>
-      <div className="ag-fit-box">
-        <BotIcon size={20} />
-        <span className="ag-fit-text">
-          <strong className="al-text-body-sm">{S.fitApp}</strong>
-          <span className="al-text-body-sm al-muted">{S.fitAppBody}</span>
-        </span>
-      </div>
-      <span className="ag-fit-arrow al-text-caption al-muted" aria-hidden="true">
-        {S.fitUses}
-      </span>
-      <div className="ag-fit-box is-id">
-        <IdCardIcon size={20} />
-        <span className="ag-fit-text">
-          <strong className="al-text-body-sm">{S.fitId}</strong>
-          <span className="al-text-body-sm al-muted">{S.fitIdBody}</span>
-        </span>
-      </div>
-      <span className="ag-fit-arrow al-text-caption al-muted" aria-hidden="true">
-        {S.fitTalks}
-      </span>
-      <div className="ag-fit-box">
-        <Icon name="users" size={20} />
-        <span className="ag-fit-text">
-          <strong className="al-text-body-sm">{S.fitPeople}</strong>
-          <span className="al-text-body-sm al-muted">{S.fitPeopleBody}</span>
-        </span>
-      </div>
-      {forced ? null : (
-        <button type="button" className="ag-fit-hide" aria-label={S.fitHide} onClick={hide}>
-          <Icon name="x" size={16} />
-        </button>
-      )}
-    </aside>
+    <Banner
+      tone="info"
+      icon="agent"
+      compact
+      className="ag-fit"
+      {...(forced ? {} : { onDismiss: hide, dismissLabel: S.fitHide })}
+    >
+      {S.fitLine}
+    </Banner>
   );
 }

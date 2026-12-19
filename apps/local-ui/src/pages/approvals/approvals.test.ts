@@ -78,7 +78,7 @@ function item(c: string, over: Record<string, unknown> = {}) {
     commitment: false,
     details: {
       headline: `Headline ${c}`,
-      who: 'Ana (self-declared)',
+      who: '“Ana” (Not checked yet)',
       what: 'Send a message',
       cost: 'Free',
       expires: '12 Oct 2026 14:02 UTC',

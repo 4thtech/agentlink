@@ -292,20 +292,16 @@ describe('row keys', () => {
   });
 });
 
-describe('the credits ring', () => {
-  it('is hidden from screen readers until it has filled, then announced with its value', async () => {
+describe('the credits', () => {
+  it('are read out at once with their real value (BETA-060: words, no ring that fills up)', async () => {
     await mount({
       '/api/ui/proofs?limit=20': { status: 'ok', items: [] },
       [CREDITS]: OK_CREDITS,
       [TOP_UP]: {},
     });
-    const meter = host.querySelector('[role="meter"]');
-    expect(meter).not.toBeNull();
-    expect(meter?.getAttribute('aria-valuenow')).toBe('0');
-    expect(meter?.closest('[aria-hidden="true"]')).not.toBeNull();
-    await tick(100);
-    const filled = host.querySelector('[role="meter"]');
-    expect(filled?.getAttribute('aria-valuenow')).toBe('48');
-    expect(filled?.closest('[aria-hidden="true"]')).toBeNull();
+    const left = host.querySelector('.pf-left');
+    expect(left?.textContent).toBe('48 proofs left');
+    expect(left?.closest('[aria-hidden="true"]')).toBeNull();
+    expect(host.querySelector('[role="meter"]')).toBeNull();
   });
 });

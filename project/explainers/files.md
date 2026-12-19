@@ -3,7 +3,7 @@
 > Small files travel inside the message. Larger ones are encrypted on your machine and stored as unreadable chunks, in the 4thTech encrypted drop or in your own storage.
 > The link and the key to open the file travel only inside the end-to-end-encrypted message.
 
-**Status:** planned (pre-alpha). The drop is built in M1b; cloud storage connectors follow in M2. Nothing here can be installed yet.
+**Status:** planned. The drop is built in M1b; cloud storage connectors follow in M2. Nothing here can be installed yet.
 
 ## Small files
 

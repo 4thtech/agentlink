@@ -6,7 +6,7 @@
 // the existing confirm screen (Touch ID or master code) → "Adding to your credits…" → "Added to
 // credits" only when the credits balance rose (never on the relay's word, I-3).
 // Owner questions Q3 and Q6 are kept in top-up-gasless-api.ts (BASE_TOPUP_QUESTIONS), not decided.
-import { Button, CopyButton } from '@4thtech-io/ui';
+import { Button, Card, CopyButton } from '@4thtech-io/ui';
 import type { ReactElement } from 'react';
 import { BASE_TOPUP_QUESTIONS } from './top-up-gasless-api.js';
 import type { GaslessReady } from './top-up.js';
@@ -31,7 +31,7 @@ function arrivedBody(
           ? microsOf(leastUsd) - received
           : microsOf(funds.stillNeeded.usd);
       return (
-        <p className="al-text-caption al-muted">
+        <p className="al-text-body-sm al-muted">
           {need > 0n ? sendLeast(usdOfMicros(need)) : S.stepWaitingHint}
         </p>
       );
@@ -39,7 +39,7 @@ function arrivedBody(
     return (
       <>
         {limited ? (
-          <p className="al-text-caption al-muted">{S.baseLimit}</p>
+          <p className="al-text-body-sm al-muted">{S.baseLimit}</p>
         ) : (
           <Button
             variant="primary"
@@ -55,7 +55,7 @@ function arrivedBody(
           </Button>
         )}
         {(funds.capped ?? (received > addable && addable >= microsOf(mostUsd))) ? (
-          <p className="al-text-caption al-muted">{atATime(funds.maximum?.usd ?? mostUsd)}</p>
+          <p className="al-text-body-sm al-muted">{atATime(funds.maximum?.usd ?? mostUsd)}</p>
         ) : null}
       </>
     );
@@ -76,13 +76,13 @@ export function AddBasePanel({
   readonly onCheckAgain: () => void;
 }): ReactElement {
   return (
-    <section className="al-credits pf-topup" aria-label={S.addCreditsTitle}>
+    <Card label={S.addCreditsTitle} className="pf-topup">
       <h2 className="al-text-title-3">{S.addCreditsTitle}</h2>
       <p className="al-text-body-sm">{S.baseIntro}</p>
       <p className="al-text-body-sm">{S.baseRange}</p>
       <div className="pf-details" role="group" aria-label={S.detailsLabel}>
         <QrCode value={net.address} label={S.qrLabel} exposeValue />
-        <div className="al-text-caption al-muted">{S.addressLabel}</div>
+        <div className="al-text-body-sm al-muted">{S.addressLabel}</div>
         <div className="pf-address-row">
           <code className="pf-address al-text-code">{net.address}</code>
           <CopyButton
@@ -94,7 +94,7 @@ export function AddBasePanel({
           />
         </div>
       </div>
-      <p className="al-text-caption al-muted">{S.privacy}</p>
+      <p className="al-text-body-sm al-muted">{S.privacy}</p>
       {s === undefined || !net.available ? null : (
         <AddCreditsTrack
           s={s}
@@ -105,6 +105,6 @@ export function AddBasePanel({
           arrivedBody={arrivedBody(net)}
         />
       )}
-    </section>
+    </Card>
   );
 }

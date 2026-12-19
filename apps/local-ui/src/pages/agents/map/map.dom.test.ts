@@ -66,7 +66,11 @@ function setWorld(n: number, pulse: [number, number, string][], flow: unknown[] 
         status: 'ok',
         contacts: [
           ...Array.from({ length: n }, (_, i) => contactRow(i + 1)),
-          contactRow(99, { nameSource: 'counterparty', name: 'Mallory <b>x</b>' }),
+          contactRow(99, {
+            nameSource: 'counterparty',
+            name: 'Mallory <b>x</b>',
+            fingerprint: '7F3A91C20B4ED8A5',
+          }),
         ],
       },
     },
@@ -129,7 +133,7 @@ const byLabel = (re: RegExp): HTMLButtonElement | undefined =>
   buttons().find((b) => re.test(b.getAttribute('aria-label') ?? ''));
 
 describe('the map: boxes and words', () => {
-  it('shows each agent with its AI app name, and contacts by owner-confirmed name only', async () => {
+  it('shows each agent with its AI app name, and contacts by the app name rule', async () => {
     setWorld(2, [
       [1, 5, 'active_now'],
       [2, 1, 'today'],
@@ -141,7 +145,12 @@ describe('the map: boxes and words', () => {
     expect(text()).toContain('Not connected to an AI app');
     expect(text()).toContain('Person 1');
     expect(text()).toContain('Active now');
-    expect(text()).toContain('Unnamed contact');
+    // BETA-060-FINAL: the same rule as People: a usable own name shows, anything else falls back to
+    // "Contact" and the short fingerprint, and is never drawn as markup (I-5).
+    expect(text()).not.toContain('Unnamed contact');
+    expect(text()).toContain('Contact 7F3A');
+    // L-1: no self-chosen name without its label, in the text or a box's accessible name.
+    for (const b of buttons()) expect(b.getAttribute('aria-label') ?? '').not.toMatch(/Mallory/);
     expect(text()).not.toContain('Mallory');
     expect(host.querySelector('b')).toBeNull();
   });
@@ -311,7 +320,7 @@ describe('the map: states and clicks', () => {
     expect(location.pathname).toBe('/settings/contacts');
   });
 
-  it('empty: "No one to talk to yet." with Add contact', async () => {
+  it('empty: "No one to talk to yet." with Invite someone', async () => {
     answers = {
       '/api/ui/contacts': { status: 200, body: { status: 'ok', contacts: [] } },
       '/api/ui/messages/pulse': { status: 200, body: { now: NOW, partial: false, contacts: [] } },
@@ -322,7 +331,7 @@ describe('the map: states and clicks', () => {
     };
     await mount();
     expect(text()).toContain('No one to talk to yet.');
-    expect(buttons().some((b) => /Add contact/.test(b.textContent ?? ''))).toBe(true);
+    expect(buttons().some((b) => /Invite someone/.test(b.textContent ?? ''))).toBe(true);
   });
 
   it('no recent activity: the note, and no lines', async () => {

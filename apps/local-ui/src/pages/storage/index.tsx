@@ -3,7 +3,16 @@
 // sheet behind presence) and Show in Finder for the Inbox folder (one fixed POST, no input).
 // Names other people chose render as plain text only (I-5). Styled from the Settings pages
 // (design-1112 §3.1): same surfaces, tokens and type.
-import { Button, InlineError, Skeleton, Surface } from '@4thtech-io/ui';
+import {
+  Banner,
+  Button,
+  Card,
+  InlineError,
+  PageHeader,
+  SettingRow,
+  Skeleton,
+  StatusChip,
+} from '@4thtech-io/ui';
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import { createApiClient, type ApiClient } from '../../api/client.js';
 import { createHistoryApi } from '../history/api.js';
@@ -52,57 +61,54 @@ function Row(props: {
   readonly size: string;
 }): ReactElement {
   return (
-    <li className="sto-row">
-      <span className="sto-row-text">
-        <span className="sto-row-title">{props.title}</span>
-        {props.detail === undefined ? null : (
-          <span className="al-text-body-sm al-muted">{props.detail}</span>
-        )}
-      </span>
-      <span className="sto-size">{props.size}</span>
-    </li>
+    <SettingRow
+      title={props.title}
+      {...(props.detail === undefined ? {} : { description: props.detail })}
+      status={<span className="sto-size">{props.size}</span>}
+    />
   );
 }
 
 function IdCard({ id }: { readonly id: IdUse | IdUnavailable }): ReactElement {
   const heading = (
-    <div className="sto-id-head">
-      <h2 className="al-text-h3">{id.label}</h2>
-      {id.current ? <span className="sto-tag">{S.current}</span> : null}
-    </div>
+    <>
+      {id.label}
+      {id.current ? (
+        <>
+          {' '}
+          <StatusChip tone="neutral">{S.current}</StatusChip>
+        </>
+      ) : null}
+    </>
   );
   if ('unavailable' in id) {
     return (
-      <Surface as="section" level={1} className="sto-card" aria-label={id.label}>
-        {heading}
+      <Card title={heading}>
         <p className="al-text-body-sm al-muted">{S.idUnavailable}</p>
-      </Surface>
+      </Card>
     );
   }
   const total = id.storeBytes + id.walBytes;
   return (
-    <Surface as="section" level={1} className="sto-card" aria-label={id.label}>
-      {heading}
-      <ul className="sto-list">
-        <Row title={S.messages} size={sizeWords(id.messageBytes)} />
-        <Row title={S.savedFiles} detail={S.files(id.fileCount)} size={sizeWords(id.fileBytes)} />
-        <Row title={S.total} size={sizeWords(total)} />
-        {id.drop === undefined ? null : (
-          <Row
-            title={S.exchange}
-            size={S.exchangeLine(sizeWords(id.drop.usedBytes), sizeWords(id.drop.quotaBytes))}
-          />
-        )}
-      </ul>
+    <Card title={heading} rows>
+      <Row title={S.messages} size={sizeWords(id.messageBytes)} />
+      <Row title={S.savedFiles} detail={S.files(id.fileCount)} size={sizeWords(id.fileBytes)} />
+      <Row title={S.total} size={sizeWords(total)} />
+      {id.drop === undefined ? null : (
+        <Row
+          title={S.exchange}
+          size={S.exchangeLine(sizeWords(id.drop.usedBytes), sizeWords(id.drop.quotaBytes))}
+        />
+      )}
       {id.people === undefined ? (
-        <p className="al-text-body-sm al-muted">{S.otherId}</p>
+        <p className="sto-extra al-text-body-sm al-muted">{S.otherId}</p>
       ) : (
         <>
-          <h3 className="al-text-body sto-sub">{S.peopleTitle}</h3>
+          <h3 className="sto-sub al-text-label">{S.peopleTitle}</h3>
           {id.people.length === 0 && id.other === undefined ? (
-            <p className="al-text-body-sm al-muted">{S.peopleNone}</p>
+            <p className="sto-extra al-text-body-sm al-muted">{S.peopleNone}</p>
           ) : (
-            <ul className="sto-list" aria-label={S.peopleTitle}>
+            <>
               {id.people.map((p, i) => (
                 <Row
                   key={`${String(i)}-${p.name}`}
@@ -118,12 +124,12 @@ function IdCard({ id }: { readonly id: IdUse | IdUnavailable }): ReactElement {
                   size={sizeWords(id.other.messageBytes + id.other.fileBytes)}
                 />
               )}
-            </ul>
+            </>
           )}
-          <p className="al-text-body-sm al-muted">{S.filesNote}</p>
+          <p className="sto-extra al-text-body-sm al-muted">{S.filesNote}</p>
         </>
       )}
-    </Surface>
+    </Card>
   );
 }
 
@@ -160,10 +166,7 @@ export function StoragePage({
 
   return (
     <div className="sto-page">
-      <header className="sto-head">
-        <h1 className="al-text-title-1">{S.title}</h1>
-        <p className="al-text-body al-muted">{S.lead}</p>
-      </header>
+      <PageHeader title={S.title} lead={S.lead} />
 
       <FreeUpSpace
         api={api}
@@ -180,12 +183,16 @@ export function StoragePage({
           <Skeleton loading lines={4} />
         </div>
       ) : load.kind === 'failed' ? (
-        <div className="sto-failed" role="alert">
-          <p className="al-text-body">{S.failed}</p>
-          <Button variant="secondary" onClick={read}>
-            {S.retry}
-          </Button>
-        </div>
+        <Banner
+          tone="warning"
+          action={
+            <Button variant="secondary" onClick={read}>
+              {S.retry}
+            </Button>
+          }
+        >
+          {S.failed}
+        </Banner>
       ) : // UX-LEFT-1 (STORAGE-NOID): an owner with no ID has nothing stored; a calm line, no Inbox read.
       load.view.ids.length === 0 ? (
         <p className="al-muted">{S.noIds}</p>
@@ -194,42 +201,40 @@ export function StoragePage({
           {load.view.ids.map((id) => (
             <IdCard key={id.name} id={id} />
           ))}
-          <Surface as="section" level={1} className="sto-card" aria-labelledby="sto-inbox">
-            <h2 id="sto-inbox" className="al-text-h3">
-              {S.inboxTitle}
-            </h2>
+          <Card title={S.inboxTitle} rows>
             {load.view.inbox === undefined ? (
-              <p className="al-text-body-sm al-muted">{S.inboxUnknown}</p>
+              <p className="sto-extra al-text-body-sm al-muted">{S.inboxUnknown}</p>
             ) : (
               <>
-                <p className="al-text-body-sm al-muted">{S.inboxLine(load.view.inbox.folder)}</p>
-                <div>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => {
-                      setRevealFailed(false);
-                      void history.revealInbox().then((r) => setRevealFailed(r !== 'shown'));
-                    }}
-                  >
-                    {onMac() ? H.showInFinder : H.showInFolder}
-                  </Button>
+                <SettingRow
+                  title={S.inboxLine(load.view.inbox.folder)}
+                  control={
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        setRevealFailed(false);
+                        void history.revealInbox().then((r) => setRevealFailed(r !== 'shown'));
+                      }}
+                    >
+                      {onMac() ? H.showInFinder : H.showInFolder}
+                    </Button>
+                  }
+                >
                   {revealFailed ? <InlineError>{H.revealFailed}</InlineError> : null}
-                </div>
-                <ul className="sto-list">
-                  <Row
-                    title={S.unassigned}
-                    detail={S.unassignedHelp}
-                    size={S.unassignedLine(
-                      unassignedIn(load.view)?.files ?? 0,
-                      sizeWords(unassignedIn(load.view)?.bytes ?? 0),
-                      load.view.inbox.truncated,
-                    )}
-                  />
-                </ul>
+                </SettingRow>
+                <Row
+                  title={S.unassigned}
+                  detail={S.unassignedHelp}
+                  size={S.unassignedLine(
+                    unassignedIn(load.view)?.files ?? 0,
+                    sizeWords(unassignedIn(load.view)?.bytes ?? 0),
+                    load.view.inbox.truncated,
+                  )}
+                />
               </>
             )}
-          </Surface>
+          </Card>
         </>
       )}
     </div>

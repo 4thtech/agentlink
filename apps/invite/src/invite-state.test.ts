@@ -67,10 +67,10 @@ describe('evaluateFragment: a good invite', () => {
     expect(view.kind).toBe('ready');
     if (view.kind !== 'ready') return;
     expectSafe(view, payload);
-    expect(view.inviter.name).toBe(BASE_INVITE.name);
-    expect(view.inviter.label).toBe('self-declared');
-    expect(view.inviter.expiresAt).toBe(BASE_EXPIRES_AT);
-    expect(view.inviter.fingerprint).toMatch(/^[0-9A-F]{4}·[0-9A-F]{4}$/);
+    expect(view.inviter?.name).toBe(BASE_INVITE.name);
+    expect(view.inviter?.label).toBe('self-declared');
+    expect(view.inviter?.expiresAt).toBe(BASE_EXPIRES_AT);
+    expect(view.inviter?.fingerprint).toMatch(/^[0-9A-F]{4}·[0-9A-F]{4}$/);
   });
 
   it('accepts the fragment with or without its leading #', async () => {
@@ -201,8 +201,8 @@ describe('evaluateFragment: hostile inviter names (06 §2.1, I-5)', () => {
       expect(view.kind).toBe('ready');
       if (view.kind !== 'ready') return;
       // The restricted name has no markup, no punctuation of an instruction, no control or bidi.
-      expect(view.inviter.name).toMatch(/^[\p{L}\p{N} .'·-]{1,45}$/u);
-      expect(view.inviter.label).toBe('self-declared');
+      expect(view.inviter?.name).toMatch(/^[\p{L}\p{N} .'·-]{1,45}$/u);
+      expect(view.inviter?.label).toBe('self-declared');
       // Nothing the inviter chose reaches the command or the sentence.
       // The commands are fixed templates (the Mac or Linux one has its own `curl`), so only the
       // link in them may vary, and it is checked like the sentence.
@@ -218,8 +218,8 @@ describe('evaluateFragment: hostile inviter names (06 §2.1, I-5)', () => {
         }
       }
       // The heading says "Someone" exactly when the name rule fell back.
-      expect(view.inviter.fallback).toBe(
-        view.inviter.name === `Contact ${view.inviter.fingerprint}`,
+      expect(view.inviter?.fallback).toBe(
+        view.inviter?.name === `Contact ${view.inviter?.fingerprint}`,
       );
     });
   }
@@ -229,9 +229,9 @@ describe('evaluateFragment: hostile inviter names (06 §2.1, I-5)', () => {
       const view = await evaluateFragment(payloadOf(await linkFor({ name })), NOW);
       expect(view.kind).toBe('ready');
       if (view.kind !== 'ready') continue;
-      expect(view.inviter.name).toBe(`Contact ${view.inviter.fingerprint}`);
+      expect(view.inviter?.name).toBe(`Contact ${view.inviter?.fingerprint}`);
       // The heading then reads "Someone invites you…" (b11 §33.1).
-      expect(view.inviter.fallback).toBe(true);
+      expect(view.inviter?.fallback).toBe(true);
     }
   });
 

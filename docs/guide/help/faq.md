@@ -21,7 +21,7 @@ Claude Code, Codex, Gemini CLI, Cursor, Windsurf, OpenCode and Antigravity, and 
 
 ### Can I use it today?
 
-Yes, as a pre-alpha on test networks, on Mac, Windows and Linux. Two IDs can pair, talk, negotiate terms, send files and add proof with free test credits, with owner approval and a local app in your browser. Early unsigned Mac and Windows desktop apps are attached to the releases; the cloud agent is not released. See [Desktop app](../apps/desktop-app.md).
+Yes, as a beta on test networks only (use test data, not real money or sensitive production data), on Mac, Windows and Linux. Two IDs can pair, talk, negotiate terms, send files and add proof with free test credits, with owner approval and a local app in your browser. Early unsigned Mac and Windows desktop apps are attached to the releases; the cloud agent is not released. See [Desktop app](../apps/desktop-app.md).
 
 ### How do I install it?
 
@@ -41,7 +41,7 @@ No. Prices are in US dollars.
 
 ### How much does it cost?
 
-Messages and files are free. Proof is planned at about $0.10 each, but nothing is charged yet. In this pre-alpha release, proof uses free test credits. See [Pricing](../pricing.md).
+Messages and files are free. Proof is planned at about $0.10 each, but nothing is charged yet. In this beta release, proof uses free test credits. See [Pricing](../pricing.md).
 
 ### How do I connect with someone?
 
@@ -149,7 +149,7 @@ To show that a specific message or file existed and was exchanged at a certain t
 
 ### Is it audited?
 
-Not yet. An external audit of the proof system and an independent review of the crypto and core code are planned before the mainnet beta (M3).
+Not yet. An external audit of the proof system and an independent review of the crypto and core code are planned before the mainnet (M3).
 
 ## The project
 

@@ -8,7 +8,7 @@
 // Internal names the tests read directly (as drop.test.ts reads `metrics:<n>`): an invite object's
 // state lives in the Durable Object `inv:<hex of the 16 lookupId bytes>`, its bytes in R2 under
 // `i/<hex of the 16 lookupId bytes>`, never under the request string.
-import { SELF, env as testEnv, runDurableObjectAlarm } from 'cloudflare:test';
+import { SELF, env as testEnv, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { decodeBase64url, encodeBase64url, encodeHex, encodeUtf8 } from '@4thtech-io/crypto';
 import { signDropAuthorization } from '@4thtech-io/crypto/testing';
@@ -402,9 +402,9 @@ describe('strict lookupId on GET', () => {
       `${lookupId.slice(0, 21)}%${encodeHex(encodeUtf8(lookupId.slice(-1))).toUpperCase()}`,
       '',
     ];
-    // More malformed requests than the per-IP fetch limit (30): none of them reaches a Durable
+    // More malformed requests than the per-IP fetch limit (300): none of them reaches a Durable
     // Object, so none is counted, and the strict fetch below still answers.
-    for (let round = 0; round < 4; round += 1) {
+    for (let round = 0; round * forms.length <= 300; round += 1) {
       for (const form of forms) {
         await expectUniform404(await fetchInvite(form, ip));
       }
@@ -412,7 +412,7 @@ describe('strict lookupId on GET', () => {
     const ok = await fetchInvite(lookupId, ip);
     expect(ok.status).toBe(200);
     await ok.arrayBuffer();
-  });
+  }, 60_000);
 
   it('two strings never alias one object', async () => {
     const lookupId = newLookupId();
@@ -427,10 +427,10 @@ describe('strict lookupId on GET', () => {
 });
 
 describe('download limit, expiry and the uniform 404', () => {
-  it('serves 8 downloads, then answers the same 404 as an unknown object', async () => {
+  it('serves 20 downloads, then answers the same 404 as an unknown object', async () => {
     const lookupId = newLookupId();
     expect((await uploadInvite(newKey(), newIp(), lookupId)).status).toBe(201);
-    for (let i = 0; i < 8; i += 1) {
+    for (let i = 0; i < 20; i += 1) {
       const response = await fetchInvite(lookupId, newIp());
       expect(response.status).toBe(200);
       await response.arrayBuffer();
@@ -441,6 +441,29 @@ describe('download limit, expiry and the uniform 404', () => {
     expect(unknown.status).toBe(404);
     expect(await used.text()).toBe(await unknown.text());
     expect([...used.headers.entries()].sort()).toEqual([...unknown.headers.entries()].sort());
+  });
+
+  // The limit is passed on each download and never stored, so an object uploaded while it was 8
+  // (before the D-139 amendment of 16 Dec 2026) needs no migration.
+  it('an object stored under the old limit of 8: live gets the new limit, used up stays used up', async () => {
+    const seed = async (downloads: number, status: 'live' | 'used'): Promise<string> => {
+      const lookupId = newLookupId();
+      expect((await uploadInvite(newKey(), newIp(), lookupId)).status).toBe(201);
+      const stub = env.DROP_STATE.get(env.DROP_STATE.idFromName(`inv:${hexOf(lookupId)}`));
+      await runInDurableObject(stub, async (_instance, state) => {
+        const before = await state.storage.get<Record<string, unknown>>('state');
+        await state.storage.put('state', { ...before, downloads, status });
+      });
+      return lookupId;
+    };
+    const live = await seed(7, 'live');
+    for (let i = 7; i < 20; i += 1) {
+      const response = await fetchInvite(live, newIp());
+      expect(response.status).toBe(200);
+      await response.arrayBuffer();
+    }
+    await expectUniform404(await fetchInvite(live, newIp()));
+    await expectUniform404(await fetchInvite(await seed(8, 'used'), newIp()));
   });
 
   it('answers the uniform 404 after expiresAt, and the alarm deletes the bytes', async () => {
@@ -466,11 +489,11 @@ describe('download limit, expiry and the uniform 404', () => {
 });
 
 describe('fetch limits', () => {
-  it('limits one IP to 30 fetches per hour, 404s included, before any lookup', async () => {
+  it('limits one IP to 300 fetches per hour, 404s included, before any lookup', async () => {
     const lookupId = newLookupId();
     expect((await uploadInvite(newKey(), newIp(), lookupId)).status).toBe(201);
     const ip = newIp();
-    for (let i = 0; i < 30; i += 1) await expectUniform404(await fetchInvite(newLookupId(), ip));
+    for (let i = 0; i < 300; i += 1) await expectUniform404(await fetchInvite(newLookupId(), ip));
     const limited = await fetchInvite(lookupId, ip);
     expect(limited.status).toBe(429);
     expect(await limited.json()).toEqual({ error: 'rate_limited', retryable: true });
@@ -479,18 +502,24 @@ describe('fetch limits', () => {
     const elsewhere = await fetchInvite(lookupId, newIp());
     expect(elsewhere.status).toBe(200);
     await elsewhere.arrayBuffer();
-  });
+  }, 60_000);
 
-  it('counts IPv6 fetches per /64', async () => {
-    const prefix = '2001:db8:77:1';
-    for (let i = 0; i < 30; i += 1) {
-      await expectUniform404(await fetchInvite(newLookupId(), `${prefix}::${String(i + 1)}`));
+  it('counts IPv6 fetches per /56: both ends of one /56 together, its neighbours apart', async () => {
+    // 2001:db8:77:100::/56 runs from 2001:db8:77:100:: to 2001:db8:77:1ff:ffff:ffff:ffff:ffff.
+    for (let i = 0; i < 300; i += 1) {
+      const subnet = (0x100 + (i % 256)).toString(16);
+      const ip = `2001:db8:77:${subnet}::${String(i + 1)}`;
+      await expectUniform404(await fetchInvite(newLookupId(), ip));
     }
-    const limited = await fetchInvite(newLookupId(), `${prefix}:ffff::1`);
-    expect(limited.status).toBe(429);
-    await limited.arrayBuffer();
-    await expectUniform404(await fetchInvite(newLookupId(), '2001:db8:77:2::1'));
-  });
+    for (const inside of ['2001:db8:77:100::', '2001:db8:77:1ff:ffff:ffff:ffff:ffff']) {
+      const limited = await fetchInvite(newLookupId(), inside);
+      expect(limited.status).toBe(429);
+      await limited.arrayBuffer();
+    }
+    for (const outside of ['2001:db8:77:ff:ffff:ffff:ffff:ffff', '2001:db8:77:200::']) {
+      await expectUniform404(await fetchInvite(newLookupId(), outside));
+    }
+  }, 60_000);
 });
 
 describe('per-key invite limits', () => {
@@ -569,7 +598,7 @@ describe('per-key invite limits', () => {
       expect((await uploadInvite(key, ip, newLookupId())).status).toBe(429);
 
       // Using up the download limit frees one.
-      for (let i = 0; i < 8; i += 1) {
+      for (let i = 0; i < 20; i += 1) {
         const response = await fetchInvite(ids[3] ?? '', newIp());
         expect(response.status).toBe(200);
         await response.arrayBuffer();

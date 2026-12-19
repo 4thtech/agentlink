@@ -444,6 +444,7 @@ export function RemoveSheet({
                 spellCheck={false}
                 value={typed}
                 onChange={(e) => setTyped(e.currentTarget.value)}
+                {...(matches ? {} : { hint: S.typeNameDisabled })}
               />
             )}
             <div className="ag-actions">
@@ -468,11 +469,6 @@ export function RemoveSheet({
                 {S.cancel}
               </Button>
             </div>
-            {matches ? null : (
-              <p id={`${nameId}-why`} className="al-text-caption al-muted">
-                {S.typeNameDisabled}
-              </p>
-            )}
           </>
         ) : null}
 

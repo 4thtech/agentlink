@@ -4,7 +4,7 @@
 // (automatic, or their own servers, paused, a change still finishing, offline, not running, needs
 // setup), opens the add/test/review sheet or the reset sheet, and shows the progress of telling
 // contacts. The page never signs; owner steps are the existing presence flow.
-import { Banner, Button, Skeleton } from '@4thtech-io/ui';
+import { Banner, Button, Card, SettingRow, Skeleton } from '@4thtech-io/ui';
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { notify } from '../../../../notices/index.js';
 import { createOwnerClient, type OwnerClient } from '../../../contacts/owner.js';
@@ -80,7 +80,7 @@ export function ServersEntry({
 
   if (read.kind === 'loading') {
     return (
-      <div className="nw-card" data-servers-entry="loading" aria-busy="true">
+      <div className="al-group-card" data-servers-entry="loading" aria-busy="true">
         <Skeleton loading lines={2}>
           {null}
         </Skeleton>
@@ -125,34 +125,36 @@ export function ServersEntry({
         </Banner>
       ) : null}
       {showProgress ? <ProgressCard progress={progress} ownCount={status.ownCount} /> : null}
-      <section className="nw-card" aria-label={S.entryTitle}>
-        {custom ? (
-          <h3 className="al-text-title-3">{S.customNow}</h3>
-        ) : (
-          <>
-            <h3 className="al-text-title-3">{S.entryTitle}</h3>
-            <p className="al-text-body al-muted">{S.entryBody}</p>
-            <p className="al-text-body-sm">{S.automaticNow(status.ownCount)}</p>
-          </>
-        )}
-        {away ? (
-          <p className="al-text-body-sm al-muted">
-            {status.agent === 'needs_setup' ? S.needsSetup : S.notRunning}
-          </p>
-        ) : offline ? (
-          <p className="al-text-body-sm al-muted">{S.offline}</p>
-        ) : null}
-        <div className="nw-head">
-          <Button disabled={off} onClick={() => setFlow('own')}>
-            {custom ? S.changeServers : S.useOwn}
-          </Button>
-          {custom ? (
-            <Button disabled={off} onClick={() => setFlow('reset')}>
-              {S.useAutomatic}
-            </Button>
+      <Card rows label={S.entryTitle}>
+        <SettingRow
+          title={custom ? S.customNow : S.entryTitle}
+          description={custom ? (off ? undefined : S.anyTime) : S.entryBody}
+          control={
+            <span className="nw-head">
+              <Button size="sm" disabled={off} onClick={() => setFlow('own')}>
+                {custom ? S.changeServers : S.useOwn}
+              </Button>
+              {custom ? (
+                <Button size="sm" disabled={off} onClick={() => setFlow('reset')}>
+                  {S.useAutomatic}
+                </Button>
+              ) : null}
+            </span>
+          }
+        >
+          {custom ? null : (
+            <span className="al-setrow-desc al-text-body-sm">
+              {S.automaticNow(status.ownCount)}
+            </span>
+          )}
+          {away ? (
+            <span className="al-setrow-desc al-text-body-sm">
+              {status.agent === 'needs_setup' ? S.needsSetup : S.notRunning}
+            </span>
+          ) : offline ? (
+            <span className="al-setrow-desc al-text-body-sm">{S.offline}</span>
           ) : null}
-        </div>
-        {custom && !off ? <p className="al-text-body-sm al-muted">{S.anyTime}</p> : null}
+        </SettingRow>
         {/* NET-ANNOUNCE-OPTOUT: the opt-out on its own, only with the mix-in off (D-158 (7)). */}
         {status.optOutOffered ? (
           <AnnounceSwitch
@@ -166,7 +168,7 @@ export function ServersEntry({
             }}
           />
         ) : null}
-      </section>
+      </Card>
       {flow === 'own' ? (
         <ServersFlow
           open

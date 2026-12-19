@@ -36,14 +36,8 @@
   flex-direction: column;
   gap: var(--al-space-6);
 }
-/* Settings (design-1112 §3.1): the route column is 980 px. */
-.al-route[data-settings] {
-  max-width: 980px;
-}
-/* Under the hood: Home and Agents grow into tables (A10/A11). */
-.al-app[data-hood='on'] .al-route {
-  max-width: 1040px;
-}
+/* Under the hood, every page keeps its width: the same layout with more lines in it (DESIGN.md
+   rule 11; My IDs too since BETA-060-FINAL). */
 
 /* The top bar. */
 .al-top {
@@ -78,7 +72,7 @@
   background: var(--al-color-bg-canvas);
   color: var(--al-color-fg-muted);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--al-text-body-sm-size);
   cursor: pointer;
 }
 .al-iconbtn {
@@ -103,7 +97,8 @@
 }
 
 /* The agent chip. */
-.al-chip {
+/* Scoped: StatusChip is .al-chip too, and must not turn into this 44 px pill. */
+.al-chip-wrap > .al-chip {
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -122,7 +117,7 @@
   text-align: left;
   cursor: pointer;
 }
-.al-chip.is-static {
+.al-chip-wrap > .al-chip.is-static {
   cursor: default;
   padding: 4px 14px;
   max-width: 100%;
@@ -141,7 +136,7 @@
   line-height: 16px;
 }
 .al-chip-name {
-  font-size: 13px;
+  font-size: var(--al-text-body-sm-size);
   font-weight: var(--al-font-weight-semibold);
   white-space: nowrap;
   overflow: hidden;
@@ -150,7 +145,7 @@
 .al-chip-status {
   /* The status line is there before the first answer, so the name never moves up when it comes. */
   min-height: 16px;
-  font-size: 12px;
+  font-size: var(--al-text-caption-size);
   color: var(--al-color-fg-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -192,9 +187,8 @@
 }
 .al-menu-head {
   padding: 6px 10px 4px;
-  font-family: var(--al-font-family-mono);
-  font-size: 11px;
-  line-height: 16px;
+  font-size: var(--al-text-label-size);
+  line-height: var(--al-text-label-line);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--al-color-fg-subtle);
@@ -218,7 +212,7 @@
   background: transparent;
   color: var(--al-color-fg-default);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--al-text-body-size);
   text-align: left;
   text-decoration: none;
   cursor: pointer;
@@ -259,7 +253,7 @@
   text-overflow: ellipsis;
 }
 .al-am-status {
-  font-size: 12px;
+  font-size: var(--al-text-caption-size);
   color: var(--al-color-fg-muted);
 }
 .al-am-item .al-am-check {
@@ -276,7 +270,7 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  font-size: 12px;
+  font-size: var(--al-text-caption-size);
   line-height: 18px;
 }
 .al-am-app-name {
@@ -338,48 +332,23 @@
   flex: none;
 }
 
-/* The Under the hood switch, top right. */
+/* The Under the hood switch, top right: the shared square track (.al-switch) after its name. */
 .al-hood-switch {
   display: inline-flex;
   align-items: center;
-  gap: var(--al-space-2);
+  gap: var(--al-space-3);
   min-height: 44px;
   padding: 0 4px 0 8px;
   border: 0;
   background: transparent;
   color: var(--al-color-fg-default);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--al-text-body-sm-size);
   cursor: pointer;
 }
 .al-hood-label {
   white-space: nowrap;
 }
-.al-hood-track {
-  position: relative;
-  display: inline-block;
-  flex: none;
-  width: 36px;
-  height: 20px;
-  border-radius: var(--al-radius-full);
-  background: var(--al-color-border-default);
-}
-.al-hood-knob {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--al-color-fg-default);
-}
-.al-hood-switch[aria-checked='true'] .al-hood-track {
-  background: var(--al-color-accent-default);
-}
-.al-hood-switch[aria-checked='true'] .al-hood-knob {
-  transform: translateX(16px);
-}
-
 /* The live status strip (Under the hood). OWNER-FB-0512: never scrolls sideways. The items wrap onto a
    second line when they do not fit; a long value is cut with an ellipsis (the full text is the item's
    title); the server facts (Version, Port, ...) sit together at the right edge of the line. */
@@ -400,8 +369,19 @@
   margin: 0;
   padding: 8px clamp(16px, 4vw, 40px);
   list-style: none;
-  font-size: 12px;
+  font-size: var(--al-text-caption-size);
   line-height: 18px;
+}
+/* At phone width the items take two lines: their room is there before they are, and the AI app has the
+   first line to itself, so a longer or shorter status never moves the items after it. */
+@media (max-width: 600px) {
+  .al-strip-list {
+    min-height: 54px;
+    align-content: flex-start;
+  }
+  .al-strip-item:first-child {
+    flex-basis: 100%;
+  }
 }
 .al-strip-item {
   display: inline-flex;
@@ -476,15 +456,37 @@
 }
 .al-rail-item:hover {
   color: var(--al-color-fg-default);
+  background: var(--al-color-bg-raised);
+}
+.al-rail-item:focus-visible {
+  outline-offset: calc(-1 * var(--al-focus-ring-width));
 }
 .al-rail-item.is-current {
   color: var(--al-color-accent-fg);
   background: var(--al-color-accent-subtle);
   font-weight: var(--al-font-weight-semibold);
 }
-.al-rail-toggle {
+.al-rail-fold {
   color: var(--al-color-fg-subtle);
-  font-size: 13px;
+}
+/* In Settings: Back on top, the fold button beside it (under it while the rail is folded). */
+.al-rail-top {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.al-rail[data-expanded='true'] .al-rail-top {
+  flex-direction: row;
+}
+.al-rail[data-expanded='true'] .al-rail-top > .al-rail-fold {
+  width: auto;
+}
+.al-rail-back {
+  color: var(--al-color-fg-default);
+  font-weight: var(--al-font-weight-medium);
+}
+.al-rail[data-menu='settings'] .al-rail-item {
+  min-height: 40px;
 }
 .al-rail-label {
   white-space: nowrap;
@@ -509,8 +511,9 @@
   background: var(--al-color-border-subtle);
 }
 .al-rail-head {
-  padding: 4px 12px;
+  padding: var(--al-space-4) 12px var(--al-space-2);
   white-space: nowrap;
+  color: var(--al-color-fg-subtle);
 }
 
 /* The phone bar and its sheet (600 px and under). */
@@ -543,6 +546,7 @@
 .al-secsheet-item {
   display: flex;
   align-items: center;
+  gap: var(--al-space-2);
   min-height: 44px;
   padding: 0 12px;
   border-radius: var(--al-radius-sm);
@@ -587,7 +591,7 @@
     right: 16px;
     width: auto;
   }
-  .al-chip {
+  .al-chip-wrap > .al-chip {
     width: 100%;
     max-width: 100%;
   }
@@ -703,7 +707,7 @@
   flex: 1;
 }
 .al-goto-hint {
-  font-size: 11px;
+  font-size: var(--al-text-label-size);
   color: var(--al-color-fg-subtle);
 }
 .al-goto-none {
@@ -747,7 +751,7 @@
 .al-nc-head .al-nc-headbtn {
   width: auto;
   min-height: 36px;
-  font-size: 13px;
+  font-size: var(--al-text-body-sm-size);
   color: var(--al-color-accent-fg);
 }
 .al-nc-head .al-nc-headbtn[aria-disabled='true'] {
@@ -795,7 +799,7 @@
   overflow-wrap: anywhere;
 }
 .al-nc-sub {
-  font-size: 12px;
+  font-size: var(--al-text-caption-size);
   color: var(--al-color-fg-muted);
 }
 .al-nc-dot {

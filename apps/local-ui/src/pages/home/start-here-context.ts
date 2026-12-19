@@ -26,14 +26,6 @@ export function useStartHereContext(): StartHereModel | null {
   return useContext(StartHereContext);
 }
 
-/** True while the card is part of Home: the dot in the sidebar follows it. */
-export function startHereShown(model: StartHereModel | null): boolean {
-  return (
-    model !== null &&
-    (model.phase === 'shown' || model.phase === 'allset' || model.phase === 'leaving')
-  );
-}
-
 /** The empty states show their "Invite someone first" line only while step 2 is known not done. */
 export function inviteStillToDo(model: StartHereModel | null): boolean {
   return model !== null && model.inviteDone === false;

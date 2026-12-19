@@ -34,4 +34,4 @@ Serialized envelopes are at most 24 KB and inline files at most 12 255 bytes (12
 - **Local (stdio):** subscriptions stay open while the server runs; each inbox read does a short catch-up sync.
 - **Desktop app (Mac, Windows):** the app runs while you are logged in and keeps the inbox synced between AI-app sessions.
 - **Paused ID:** no subscription or catch-up runs until the owner resumes it; the usual look-back then fetches what the relays kept.
-- **Self-hosted cloud agent (planned, 0.6.0):** Durable Object alarms sync every 60 seconds by default.
+- **Self-hosted cloud agent (planned, 0.7.0):** Durable Object alarms sync every 60 seconds by default.

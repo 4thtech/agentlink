@@ -449,14 +449,13 @@ describe('W4-WIZARD step 1: pick your AI app (A1)', () => {
 });
 
 describe('W4-WIZARD step 2 → 3: one Touch ID, the master code once, Connected ✓ (A1, A2; D-140)', () => {
-  it('Continue opens /start/connect: "Confirm it\'s you", the agent card, Connect with Touch ID', async () => {
+  it('Continue opens /start/connect: "Confirm it\'s you", what it does, Connect with Touch ID', async () => {
     const { went } = await mount();
     await click(PICK_STEP.next('Claude Code'));
     expect(went).toEqual(['/start/connect']);
     expect(h1()).toBe(CONNECT_STEP.title);
-    expect(text()).toContain(CONNECT_STEP.eyebrow('Claude Code'));
-    expect(text()).toContain('Claude Code');
-    expect(text()).toContain(CONNECT_STEP.worksIn('Claude Code'));
+    // What it does, once: the ID and the app it is added to.
+    expect(text()).toContain(CONNECT_STEP.body('Claude Code', 'Touch ID'));
     // W7-ID-B1: the explainer card is on the Confirm screen.
     expect(text()).toContain(ID_EXPLAINER.body);
     expect(text()).toContain(WIZARD.stepLabel(2, 5, WIZARD.stepNames.connect));

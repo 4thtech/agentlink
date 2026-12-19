@@ -1,6 +1,6 @@
 // W7-ID-B1 (improvement b; D-144): "An ID is your AI app's identity on AgentLink…", a small dismissible
 // card. Shown on first run (the Confirm and Name screens); the empty IDs page imports it from here.
-// Styled from the Get started card (`st-card`); hiding is a preference in this browser, not setup
+// Styled from the Get started card (`st-box` on the shared card); hiding is a preference in this browser, not setup
 // state (the same way the Get started card is hidden).
 import { Icon } from '@4thtech-io/ui';
 import { keepInApp } from '../../prefs/app-kept.js';
@@ -31,7 +31,7 @@ export function IdExplainerCard(): ReactElement | null {
   const [hidden, setHidden] = useState(hiddenHere);
   if (hidden) return null;
   return (
-    <aside className="st-card st-explainer" aria-labelledby="st-explainer-h">
+    <aside className="al-group-card st-box st-explainer" aria-labelledby="st-explainer-h">
       <div className="st-card-head">
         <h2 id="st-explainer-h" className="st-eyebrow">
           {T.title}

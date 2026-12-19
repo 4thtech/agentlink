@@ -493,7 +493,7 @@ describe('the approvals as the owner sees them (M1-11a-ux; Chromium)', () => {
     'https://agentlink.4thtech.io/i#c2VjcmV0LWludml0ZS1ib2R5LXRoYXQtaXMtcXVpdGUtbG9uZw';
   const WHO = '“Ana” (self-declared) · owner 7F3A·19C2 · not in your contacts yet';
   const HEADLINE = 'Connect with “Ana” (self-declared)';
-  const HINT = 'Paste the master code AgentLink showed you when you set up';
+  const HINT = 'Your master code is the code you saved when you first set up AgentLink.';
   const addInvite = (source: FakeSource): void => {
     source.add(1, {
       summary: `Connect with a new contact · ${WHO} · Free`,

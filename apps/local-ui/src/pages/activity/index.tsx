@@ -18,9 +18,12 @@ import {
   Button,
   EmptyState,
   Icon,
+  Link,
   LiveDot,
+  PageHeader,
   Segmented,
   Skeleton,
+  StatusChip,
   useRowPresence,
   useVisibilityPause,
 } from '@4thtech-io/ui';
@@ -219,7 +222,7 @@ function Row({
         aria-controls={id}
         onClick={onToggle}
       >
-        <span className="al-act-time al-text-code">
+        <span className="al-act-time al-text-body-sm">
           {presence.highlight}
           <time dateTime={date.toISOString()}>{TIME.format(date)}</time>
         </span>
@@ -232,7 +235,9 @@ function Row({
           </span>
           <span className="al-act-grey al-text-body-sm">{r.grey}</span>
         </span>
-        <span className={`al-act-pill al-tone-${r.tone} al-text-body-sm`}>{r.pill}</span>
+        <span className="al-act-state">
+          <StatusChip tone={r.tone}>{r.pill}</StatusChip>
+        </span>
         <span className="al-act-chevron" aria-hidden="true">
           <Icon name={open ? 'chevron-down' : 'chevron-right'} size={16} />
         </span>
@@ -251,9 +256,7 @@ function Row({
             <div className="al-act-fact">
               <dt className="al-muted">{S.rowResult}</dt>
               <dd>
-                <a className="al-act-link" href={r.link.href}>
-                  {r.link.label}
-                </a>
+                <Link href={r.link.href}>{r.link.label}</Link>
               </dd>
             </div>
           )}
@@ -319,11 +322,11 @@ export interface ActivityPageProps {
   readonly api?: ApiClient;
 }
 
-const COUNTS: readonly { key: CountKey; label: string; sub: string }[] = [
-  { key: 'approved', label: S.countApproved, sub: S.countApprovedSub },
-  { key: 'rules', label: S.countRules, sub: S.countRulesSub },
-  { key: 'blocked', label: S.countBlocked, sub: S.countBlockedSub },
-  { key: 'proofs', label: S.countProofs, sub: '' },
+const COUNTS: readonly { key: CountKey; label: string }[] = [
+  { key: 'approved', label: S.countApproved },
+  { key: 'rules', label: S.countRules },
+  { key: 'blocked', label: S.countBlocked },
+  { key: 'proofs', label: S.countProofs },
 ];
 
 export function ActivityPage({ api }: ActivityPageProps): ReactElement {
@@ -474,17 +477,22 @@ export function ActivityPage({ api }: ActivityPageProps): ReactElement {
 
   return (
     <>
-      <div className="al-activity-head">
-        <h1 className="al-text-title-1">{S.title}</h1>
-        <LiveDot state={dot} />
-        {view.state === 'ready' && view.stale ? (
-          <span className="al-activity-asof al-text-caption al-muted">
-            {S.asOf}{' '}
-            <time dateTime={new Date(view.asOf).toISOString()}>{TIME.format(view.asOf)}</time>
-          </span>
-        ) : null}
-      </div>
-      <p className="al-text-body al-muted al-activity-lead">{S.lead}</p>
+      <PageHeader
+        className="al-activity-head"
+        title={S.title}
+        lead={S.lead}
+        actions={
+          <>
+            {view.state === 'ready' && view.stale ? (
+              <span className="al-activity-asof al-text-caption al-muted">
+                {S.asOf}{' '}
+                <time dateTime={new Date(view.asOf).toISOString()}>{TIME.format(view.asOf)}</time>
+              </span>
+            ) : null}
+            <LiveDot state={dot} />
+          </>
+        }
+      />
       {view.state === 'loading' ? (
         <>
           <p className="al-text-body al-muted al-sr-only" role="status">
@@ -500,32 +508,33 @@ export function ActivityPage({ api }: ActivityPageProps): ReactElement {
         <EmptyState icon="activity" title={S.emptyTitle} prompt={S.emptyPrompt} />
       ) : (
         <>
-          <div className="al-act-counts" role="group" aria-label={S.countsLabel}>
-            {COUNTS.map((c) => {
-              const sub =
-                c.key === 'proofs'
-                  ? totals.credits === '0'
-                    ? S.countProofsNoCredits
-                    : S.countProofsCredits.replace('{usd}', formatUsd(totals.credits))
-                  : c.sub;
-              return (
-                <button
-                  key={c.key}
-                  type="button"
-                  className="al-act-count"
-                  aria-pressed={count === c.key}
-                  onClick={() => {
-                    setCount(count === c.key ? undefined : c.key);
-                    setFilter('all');
-                    setOpenKey(undefined);
-                  }}
-                >
-                  <span className="al-act-count-n">{totals.n[c.key]}</span>
-                  <span className="al-act-count-label">{c.label}</span>
-                  <span className="al-act-count-sub al-muted al-text-body-sm">{sub}</span>
-                </button>
-              );
-            })}
+          <div className="al-act-summary" role="group" aria-label={S.countsLabel}>
+            <span className="al-text-body-sm al-muted">{S.lastWeek}</span>
+            {COUNTS.map((c) => (
+              <Button
+                key={c.key}
+                variant="ghost"
+                size="sm"
+                className="al-act-count"
+                aria-pressed={count === c.key}
+                onClick={() => {
+                  setCount(count === c.key ? undefined : c.key);
+                  setFilter('all');
+                  setOpenKey(undefined);
+                }}
+              >
+                {`${String(totals.n[c.key])} ${
+                  c.key === 'proofs' && totals.n.proofs === 1 ? S.countProof : c.label
+                }`}
+              </Button>
+            ))}
+            {totals.n.proofs === 0 && totals.credits === '0' ? null : (
+              <span className="al-text-body-sm al-muted">
+                {totals.credits === '0'
+                  ? S.countProofsNoCredits
+                  : S.countProofsCredits.replace('{usd}', formatUsd(totals.credits))}
+              </span>
+            )}
           </div>
           <div className="al-activity-filter">
             <Segmented

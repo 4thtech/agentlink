@@ -22,11 +22,13 @@
 import {
   Banner,
   Button,
-  ContactName,
   EmptyState,
+  IdentityLabel,
   Icon,
+  PageHeader,
   Sheet,
   Skeleton,
+  StatusChip,
   SuccessMoment,
   Surface,
   TextField,
@@ -36,7 +38,6 @@ import {
 } from '@4thtech-io/ui';
 import { UnderTheHood } from '../../lazy/hood.js';
 import { ShellIcon } from '../../layout/shell-icons.js';
-import type { IdentityKind } from '@4thtech-io/ui';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactElement } from 'react';
 import { createApiClient, type ApiClient } from '../../api/client.js';
 import { usePrefs } from '../../prefs/index.js';
@@ -62,13 +63,16 @@ import {
   createInviteApi,
   parseConnecting,
   parseOpenInvites,
+  parseUsedInvites,
   type ConnectingRow,
   type InviteApi,
   type LinkOutcome,
   type OpenInvite,
+  type UsedInvite,
 } from './invite-api.js';
 import { CONTACTS_CHANGED, diffContacts } from '../../api/contact-changes.js';
 import { ConnectingInviteRow } from '../invite/pending-row.js';
+import { InviteActions } from '../../layout/invite-actions.js';
 import { PASTE_MARKER } from '../invite/paste-entry.js';
 import { FEEDBACK_STRINGS as F } from '../invite/strings.js';
 import { isKept, keep, loadKept } from './kept.js';
@@ -83,13 +87,15 @@ import { PresenceButton } from './presence-button.js';
 import { useAliasCheck } from './alias-check.js';
 import { canCompareCode, clearCheckParam, peekCheckRef } from './safety.js';
 import { useInviteFirst } from '../home/start-here-empty.js';
+import { tintOf } from '../home/tint.js';
 import { ConnectedMoment, type ConnectedMomentProps } from '../invite/connected.js';
 import { useOwnName } from '../invite/own-name.js';
 import { InviteScreen, PasteScreen } from '../invite/invite-screen.js';
 import { PendingInviteRow, type CancelResult } from '../invite/pending-row.js';
 import { initials } from '../../initials.js';
 import { PersonMenu } from '../invite/person-menu.js';
-import { INVITE_STRINGS as I } from '../invite/strings.js';
+import { CONNECTING_NO_ANSWER_MS } from '../invite/connecting-stage.js';
+import { INVITE_STRINGS as I, letterOf, usedLine } from '../invite/strings.js';
 import { START_STRINGS } from '../home/strings.js';
 import {
   ALL_IDS,
@@ -183,50 +189,38 @@ export const renameNote = (c: ContactRow): string => {
   return parts.join(' ');
 };
 
-const labelKind = (c: ContactRow): IdentityKind =>
-  c.label === 'safety-code-checked' ? 'checked' : 'selfdeclared';
-
-function Chip({ icon, tone, children }: { icon: string; tone: string; children: string }) {
-  return (
-    <span className={`ct-chip al-tone-${tone}`}>
-      <Icon name={icon} size={12} strokeWidth={2.25} />
-      <span className="al-text-body-sm">{children}</span>
-    </span>
-  );
-}
-
 function StateChip({ contact }: { contact: ContactRow }): ReactElement | null {
   if (contact.status === 'blocked')
     return (
-      <Chip icon="ban" tone="neutral">
+      <StatusChip tone="neutral" icon="ban">
         {S.blocked}
-      </Chip>
+      </StatusChip>
     );
   if (contact.status === 'revoked')
     return (
-      <Chip icon="x" tone="neutral">
+      <StatusChip tone="neutral" icon="x">
         {S.revoked}
-      </Chip>
+      </StatusChip>
     );
   if (contact.pairing === 'pending')
     return (
-      <Chip icon="clock" tone="neutral">
+      <StatusChip tone="neutral" icon="clock">
         {S.waiting}
-      </Chip>
+      </StatusChip>
     );
   if (contact.pairing === 'mismatch') {
     return (
-      <Chip icon="triangle-alert" tone="warning">
+      <StatusChip tone="warning" icon="triangle-alert">
         {S.mismatchChip}
-      </Chip>
+      </StatusChip>
     );
   }
   // SEC-INVITE-CAPS: connected by your AI, waiting for you to Keep or Remove.
   if (contact.waitingForOwner === true) {
     return (
-      <Chip icon="user-plus" tone="warning">
+      <StatusChip tone="warning" icon="user-plus">
         {S.viaAiChip}
-      </Chip>
+      </StatusChip>
     );
   }
   return null;
@@ -269,7 +263,7 @@ function PersonRow({
   const last = other ? undefined : pulse?.contacts.get(c.ref)?.lastAt;
   const connected = DAY.format(new Date((c.pairedAt ?? c.since) * 1000));
   const name = (
-    <span className="al-contact-name">
+    <span className="ct-name">
       <bdi>{shownName(c)}</bdi>
       {renameNote(c) === '' ? null : (
         <span className="al-text-caption al-muted ct-former">
@@ -282,20 +276,22 @@ function PersonRow({
       ) : null}
     </span>
   );
+  const checked =
+    c.status === 'active' && c.pairing === 'complete' && c.label === 'safety-code-checked';
   return (
     <li>
       <button
         type="button"
-        className={`al-contact ct-row${c.status === 'active' ? '' : ` is-${c.status}`}${c.ref === fresh ? ' is-fresh' : ''}`}
+        className={`ct-row${c.status === 'active' ? '' : ` is-${c.status}`}${c.ref === fresh ? ' is-fresh' : ''}`}
         aria-current={c.ref === selected && !other ? 'true' : undefined}
         onClick={() => onSelect(c.ref, c)}
       >
-        <span className="al-avatar al-text-label" aria-hidden="true">
+        <span className="al-avatar ct-avatar" data-tint={tintOf(shownName(c))} aria-hidden="true">
           {initials(shownName(c))}
         </span>
-        <span className="al-contact-main">
+        <span className="ct-main">
           {name}
-          <span className="al-text-caption al-muted ct-line">
+          <span className="al-text-body-sm al-muted ct-line">
             {archived === true
               ? `${S.theyRemoved}${again === undefined ? '' : ` ${S.connectedAgain(again)}`} ${S.oldConversation}`
               : personLine(
@@ -309,29 +305,26 @@ function PersonRow({
                   : '')}
           </span>
         </span>
-        <span className="al-contact-side">
-          {c.id === undefined ? null : (
-            <span className="al-text-body-sm al-muted ct-with">
-              {ALL_IDS.with} <bdi>{c.id.label}</bdi>
-            </span>
-          )}
-          {archived === true ? (
-            <span className="al-text-body-sm ct-open">{S.open}</span>
-          ) : (
-            <>
-              <StateChip contact={c} />
-              {c.status === 'active' && c.pairing === 'complete' ? (
-                c.label === 'safety-code-checked' ? (
-                  <Chip icon="check" tone="success">
-                    {HOOD.checked}
-                  </Chip>
-                ) : (
-                  <span className="al-text-body-sm ct-check">{S.checkContact}</span>
-                )
-              ) : null}
-            </>
-          )}
-        </span>
+        {c.id === undefined ? null : (
+          <span className="al-text-body-sm al-muted ct-with">
+            {ALL_IDS.with} <bdi>{c.id.label}</bdi>
+          </span>
+        )}
+        {archived === true ? null : (
+          <span className="ct-chips">
+            {/* 11 §5.2: the check state, seen without opening the person; quiet until checked. */}
+            {c.status === 'active' && c.pairing === 'complete' ? (
+              <StatusChip
+                tone={checked ? 'success' : 'neutral'}
+                {...(checked ? { icon: 'identity-checked' } : {})}
+              >
+                {checked ? HOOD.checked : HOOD.selfDeclared}
+              </StatusChip>
+            ) : null}
+            <StateChip contact={c} />
+          </span>
+        )}
+        <Icon name="chevron-right" size={18} className="ct-go" />
       </button>
     </li>
   );
@@ -353,7 +346,7 @@ function ContactList({
 }): ReactElement {
   const repeated = repeatedNames(contacts);
   return (
-    <Surface as="ul" level={1} className="ct-list" aria-label={S.listLabel}>
+    <ul className="al-group-card is-rows ct-list" aria-label={S.listLabel}>
       {contacts.map((c) => (
         <PersonRow
           key={personKey(c)}
@@ -365,7 +358,7 @@ function ContactList({
           onSelect={onSelect}
         />
       ))}
-    </Surface>
+    </ul>
   );
 }
 
@@ -399,7 +392,7 @@ function ArchivedList({
   return (
     <details className="ct-archived">
       <summary className="al-text-body ct-sum">{`${S.archivedLabel} (${String(gone.length)})`}</summary>
-      <Surface as="ul" level={1} className="ct-list ct-list-archived" aria-label={S.archivedLabel}>
+      <ul className="al-group-card is-rows ct-list ct-list-archived" aria-label={S.archivedLabel}>
         {gone.map((c) => (
           <PersonRow
             key={personKey(c)}
@@ -411,7 +404,7 @@ function ArchivedList({
             again={againOf(c)}
           />
         ))}
-      </Surface>
+      </ul>
       <p className="al-text-caption al-muted">{S.archivedFoot}</p>
     </details>
   );
@@ -454,7 +447,6 @@ function SafetyCodeBlock({
         <span className="al-text-label">{S.safetyCode}</span>
       </div>
       <p className="al-text-body">{nudge(shownName(contact))}</p>
-      <p className="al-text-body-sm al-muted">{S.safetyExplain}</p>
       <div
         className="al-sc-code al-text-code-lg"
         role="img"
@@ -466,9 +458,7 @@ function SafetyCodeBlock({
       </div>
       <div className="al-sc-actions ct-actions">
         {renderMatch(code.code)}
-        <Button variant="ghost" icon="x" onClick={onMismatch}>
-          {S.theyDontMatch}
-        </Button>
+        <Button onClick={onMismatch}>{S.theyDontMatch}</Button>
         <Button variant="ghost" onClick={onSkip}>
           {S.skip}
         </Button>
@@ -736,9 +726,11 @@ function Detail({
   return (
     <section className="ct-detail" aria-label={name}>
       <div className="ct-detail-head">
-        <h2 className="al-text-title-2">
-          <ContactName {...nameInput(contact)} label={labelKind(contact)} showLabel />
-        </h2>
+        <p className="ct-detail-who">
+          <IdentityLabel
+            kind={contact.label === 'safety-code-checked' ? 'checked' : 'selfdeclared'}
+          />
+        </p>
         {!renaming && !confirmRemove && !confirmBlock && !confirmOlder ? (
           <PersonMenu
             name={name}
@@ -949,7 +941,7 @@ function PendingInvites({
   if (rows.length === 0 && gone.length === 0 && connecting.length === 0) return null;
   const done = new Set(cancelled.map((c) => c.inviteId));
   return (
-    <Surface as="ul" level={1} className="ct-list ct-invites" aria-label={I.pendingLabel}>
+    <ul className="al-group-card is-rows ct-list ct-invites" aria-label={I.pendingLabel}>
       {connecting.map((c) => (
         <ConnectingInviteRow
           key={`c-${c.ref}`}
@@ -974,7 +966,32 @@ function PendingInvites({
           {...(onLink === undefined ? {} : { onLink })}
         />
       ))}
-    </Surface>
+    </ul>
+  );
+}
+
+/**
+ * BETA-060-BUGS: links that did their one connection, apart from the open ones: who used each and
+ * when. Nothing to copy or show: the app no longer keeps a used link.
+ */
+function UsedLinks({ rows }: { readonly rows: readonly UsedInvite[] }): ReactElement | null {
+  if (rows.length === 0) return null;
+  return (
+    <details className="ct-archived ct-used">
+      <summary className="al-text-body ct-sum">{`${I.usedLinks} (${String(rows.length)})`}</summary>
+      <ul className="al-group-card is-rows ct-list" aria-label={I.usedLinks}>
+        {rows.map((r) => (
+          <li key={r.inviteId} className="inv-pending is-done">
+            <span className="inv-pending-letter" aria-hidden="true">
+              {letterOf(r.name ?? '')}
+            </span>
+            <span className="inv-pending-main">
+              <span className="al-text-body-sm al-muted">{usedLine(r.name, r.usedAt)}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
@@ -1048,6 +1065,11 @@ export function ContactsPage({
   // W5-SAFETY-STEP: Home's "Compare the 12 digits" link (`?check=<ref>`) opens that contact's panel.
   const wantsCheck = useRef(peekCheckRef());
   const [rows, setRows] = useState<readonly OpenInvite[]>([]);
+  const [usedRows, setUsedRows] = useState<readonly UsedInvite[]>([]);
+  // BETA-060-BUGS: the pasted invite the "Connecting to {name}…" line is about.
+  const [connectingName, setConnectingName] = useState<string | undefined>(undefined);
+  // BETA-060-BUGS: a waiting accept that left the server's list after its invite ran out.
+  const [ranOut, setRanOut] = useState<ConnectingRow | undefined>(undefined);
   const [highlight, setHighlight] = useState<string | undefined>(undefined);
   const [justCreated, setJustCreated] = useState(false);
   const [cancelledRows, setCancelledRows] = useState<readonly OpenInvite[]>([]);
@@ -1108,7 +1130,12 @@ export function ContactsPage({
           lastOpen.current = read.length;
           if (read.length > 0) expecting.current = true;
         }
+        setUsedRows(parseUsedInvites(res.data));
         const waiting = parseConnecting(res.data);
+        const lapsed = lastConnecting.current.find(
+          (c) => c.expiresAt <= Date.now() && !waiting.some((w) => w.ref === c.ref),
+        );
+        if (lapsed !== undefined) setRanOut(lapsed);
         lastConnecting.current = waiting;
         setConnectingRows(waiting);
       },
@@ -1288,29 +1315,15 @@ export function ContactsPage({
     setInviting(true);
   };
   const ready = list.phase === 'ok';
-  const empty = ready && list.contacts.length === 0;
-  // Start here step 2 not done yet: the empty state carries the one Add contact (b11 §27.4), and it
-  // opens the sheet here directly.
-  const inviteInEmpty = empty && rows.length === 0 && inviteFirst;
+  // BETA-060-DESIGN: the shared header with the one invite pair; both open their screen in place.
   const title = (
-    <div className="ct-title-row">
-      <h1 className="al-text-title-1">{PAGE_TITLES.contacts}</h1>
-      {ready ? (
-        <div className="ct-actions">
-          <Button
-            variant={inviteInEmpty ? 'secondary' : 'primary'}
-            icon="user-plus"
-            className="al-press"
-            onClick={openInvite}
-          >
-            {I.title}
-          </Button>
-          <Button variant="secondary" className="al-press" onClick={openPaste}>
-            {F.pasteEntry}
-          </Button>
-        </div>
-      ) : null}
-    </div>
+    <PageHeader
+      title={PAGE_TITLES.contacts}
+      {...(ready && list.contacts.length > 0 ? { lead: S.lead } : {})}
+      {...(ready
+        ? { actions: <InviteActions onInvite={openInvite} onHaveLink={openPaste} /> }
+        : {})}
+    />
   );
   // W4-WIRE-2 (Decision 52 (3)): the Add contact sheet is retired. Invite someone opens the Invite
   // screen, and its "Have an invite link? Paste it" accepts an invite someone sent.
@@ -1330,6 +1343,8 @@ export function ContactsPage({
     }
     // W5-INVITE-FEEDBACK: honest about an accept that could not leave this computer yet.
     setNotice(info?.sent === false ? F.waitingOnline(name) : connectingTo(name));
+    setConnectingName(name);
+    setRanOut(undefined);
     setConnectingSince(Date.now());
     expecting.current = true;
     setTick((n) => n + 1);
@@ -1345,10 +1360,36 @@ export function ContactsPage({
     acceptArrived.current = false;
     acceptInFlight.current = false;
   };
+  // BETA-060-BUGS: the line about a pasted invite never says "Connecting" for good. A used link can
+  // look fine here (04 §3.6: the inviter's app sends no refusal), so after the bound it says why it may
+  // not connect and what to do; once the invite ran out without connecting, it says that.
+  const aboutConnecting =
+    connectingName !== undefined &&
+    (notice === connectingTo(connectingName) || notice === F.waitingOnline(connectingName));
+  const unanswered =
+    aboutConnecting &&
+    connectingSince !== undefined &&
+    Date.now() - connectingSince >= CONNECTING_NO_ANSWER_MS;
+  const lapsedRow =
+    ranOut !== undefined &&
+    list.phase === 'ok' &&
+    !list.contacts.some(
+      (c) =>
+        c.ref === ranOut.ref &&
+        (!ranOut.again || (c.pairedAt ?? 0) * 1000 >= (ranOut.startedAt ?? 0)),
+    )
+      ? ranOut
+      : undefined;
+  const statusText =
+    lapsedRow !== undefined && (notice === undefined || aboutConnecting)
+      ? F.ranOut(lapsedRow.name)
+      : unanswered
+        ? F.noAnswer(connectingName)
+        : notice;
   const status =
-    notice === undefined ? null : (
+    statusText === undefined ? null : (
       <p className="al-text-body" role="status">
-        {notice}
+        {statusText}
       </p>
     );
   const cancelInvite = async (inviteId: string): Promise<CancelResult> => {
@@ -1412,7 +1453,7 @@ export function ContactsPage({
   const invitesList = (
     <>
       {waitingCount > 0 ? (
-        <h2 className="al-text-body ct-group">{`${S.invitesWaiting} (${String(waitingCount)})`}</h2>
+        <h2 className="al-group-title al-text-label ct-group">{`${S.invitesWaiting} (${String(waitingCount)})`}</h2>
       ) : null}
       <PendingInvites
         rows={rows}
@@ -1472,20 +1513,17 @@ export function ContactsPage({
   );
   const moment =
     arrived === undefined ? null : (
-      <div className="inv-connected-card">
-        <OwnMoment
-          name={shownName(arrived)}
-          selfDeclared={arrived.nameSource !== 'owner'}
-          owner={owner}
-          contactRef={arrived.ref}
-          api={api}
-          headingLevel={2}
-          onDone={() => {
-            setArrived(undefined);
-            setSelected(arrived.ref);
-          }}
-        />
-      </div>
+      <OwnMoment
+        name={shownName(arrived)}
+        selfDeclared={arrived.nameSource !== 'owner'}
+        owner={owner}
+        contactRef={arrived.ref}
+        api={api}
+        onDone={() => {
+          setArrived(undefined);
+          setSelected(arrived.ref);
+        }}
+      />
     );
 
   // WP-P2 (spec §5): with 2+ IDs every row says "with {ID}" and the filter shows; the open ID's
@@ -1574,27 +1612,14 @@ export function ContactsPage({
           {status}
           {rows.length === 0 && connectingRows.length === 0 ? (
             inviteFirst ? (
-              <EmptyState
-                icon="users"
-                title={START_STRINGS.emptyContacts}
-                prompt={S.emptyPrompt}
-                action={
-                  <Button
-                    variant="primary"
-                    icon="user-plus"
-                    className="al-press"
-                    onClick={openInvite}
-                  >
-                    {START_STRINGS.addContact}
-                  </Button>
-                }
-              />
+              <EmptyState icon="users" title={START_STRINGS.emptyContacts} prompt={S.emptyPrompt} />
             ) : (
               <EmptyState icon="users" title={S.emptyTitle} prompt={S.emptyPrompt} />
             )
           ) : (
             <div className="ct-layout">{invitesList}</div>
           )}
+          <UsedLinks rows={usedRows} />
         </>
       );
     }
@@ -1608,6 +1633,8 @@ export function ContactsPage({
         : list.contacts.find(
             (c) => c.ref === olderRef && c.ref !== current.ref && c.status === 'active',
           );
+    // BETA-060-W2-PEOPLE: the search and the sort are for a long list (more than 5 people).
+    const many = ownPeople.filter((c) => c.status !== 'revoked').length > 5;
     const live = shownPeople.filter((c) => c.status !== 'revoked');
     const liveSorted =
       activitySort === 'active'
@@ -1623,60 +1650,60 @@ export function ContactsPage({
     return (
       <>
         {title}
-        <p className="al-text-body al-muted ct-lead">{S.lead}</p>
-
         {removed ? (
           <p className="al-text-body" role="status">
             {S.removed}
           </p>
         ) : null}
         {status}
-        <div className="ct-toolbar">
-          {multi ? (
-            <span className="al-input-wrap ct-idfilter">
-              <label className="al-visually-hidden" htmlFor={filterId}>
-                {ALL_IDS.filterLabel}
+        {many || multi ? (
+          <div className="ct-toolbar">
+            {multi ? (
+              <span className="al-input-wrap ct-idfilter">
+                <label className="al-visually-hidden" htmlFor={filterId}>
+                  {ALL_IDS.filterLabel}
+                </label>
+                <span className="al-input-prefix" aria-hidden="true">
+                  <ShellIcon name="idcard" size={14} />
+                </span>
+                <select
+                  id={filterId}
+                  className="al-input"
+                  value={idFilter}
+                  onChange={(e) => setIdFilter(e.currentTarget.value)}
+                >
+                  <option value="">{ALL_IDS.allIds}</option>
+                  {(ids ?? []).map((id) => (
+                    <option key={id.name} value={id.name}>
+                      {id.label}
+                    </option>
+                  ))}
+                </select>
+              </span>
+            ) : null}
+            <span className="al-input-wrap ct-search">
+              <label className="al-visually-hidden" htmlFor={searchId}>
+                {ALL_IDS.search}
               </label>
               <span className="al-input-prefix" aria-hidden="true">
-                <ShellIcon name="idcard" size={14} />
+                <Icon name="search" size={14} />
               </span>
-              <select
-                id={filterId}
+              <input
+                id={searchId}
                 className="al-input"
-                value={idFilter}
-                onChange={(e) => setIdFilter(e.currentTarget.value)}
-              >
-                <option value="">{ALL_IDS.allIds}</option>
-                {(ids ?? []).map((id) => (
-                  <option key={id.name} value={id.name}>
-                    {id.label}
-                  </option>
-                ))}
-              </select>
+                type="search"
+                placeholder={ALL_IDS.search}
+                autoComplete="off"
+                value={query}
+                onChange={(e) => setQuery(e.currentTarget.value)}
+              />
             </span>
-          ) : null}
-          <span className="al-input-wrap ct-search">
-            <label className="al-visually-hidden" htmlFor={searchId}>
-              {ALL_IDS.search}
-            </label>
-            <span className="al-input-prefix" aria-hidden="true">
-              <Icon name="search" size={14} />
-            </span>
-            <input
-              id={searchId}
-              className="al-input"
-              type="search"
-              placeholder={ALL_IDS.search}
-              autoComplete="off"
-              value={query}
-              onChange={(e) => setQuery(e.currentTarget.value)}
-            />
-          </span>
-          <ActivitySort />
-          <p className="al-text-body-sm al-muted ct-count">
-            {countLine(live.length + otherCount, rows.length)}
-          </p>
-        </div>
+            <ActivitySort />
+            <p className="al-text-body-sm al-muted ct-count">
+              {countLine(live.length + otherCount, rows.length)}
+            </p>
+          </div>
+        ) : null}
         {missingIds.length > 0 ? (
           <p className="al-text-body-sm al-muted ct-missing" role="status">
             {ALL_IDS.missing(missingIds)}
@@ -1696,24 +1723,19 @@ export function ContactsPage({
             />
           ) : null}
           {otherIds.length === 0 ? null : (
-            <Surface
-              as="ul"
-              level={1}
-              className="ct-list ct-list-ids"
-              aria-label={ALL_IDS.otherIds}
-            >
-              {otherIds.map((id) => (
-                <li key={id.name} className="al-contact ct-row ct-idrow">
-                  <span className="al-avatar al-text-label" aria-hidden="true">
-                    <Icon name="agent" size={16} />
-                  </span>
-                  <span className="al-contact-main">
-                    <span className="al-contact-name">{countLine(id.count ?? 0)}</span>
-                    <span className="al-text-caption al-muted ct-line">{ALL_IDS.openToSee}</span>
-                  </span>
-                  <span className="al-contact-side">
-                    <span className="al-text-body-sm al-muted ct-with">
-                      {ALL_IDS.with} <bdi>{id.label}</bdi>
+            <section className="al-group">
+              <h2 className="al-group-title al-text-label">{ALL_IDS.otherIds}</h2>
+              <ul className="al-group-card is-rows ct-list" aria-label={ALL_IDS.otherIds}>
+                {otherIds.map((id) => (
+                  <li key={id.name} className="ct-row ct-idrow">
+                    <span className="al-avatar ct-avatar" aria-hidden="true">
+                      <Icon name="agent" size={16} />
+                    </span>
+                    <span className="ct-main">
+                      <span className="ct-name">{countLine(id.count ?? 0)}</span>
+                      <span className="al-text-body-sm al-muted ct-line ct-with">
+                        {ALL_IDS.with} <bdi>{id.label}</bdi>
+                      </span>
                     </span>
                     <Button
                       size="sm"
@@ -1722,10 +1744,10 @@ export function ContactsPage({
                     >
                       {ALL_IDS.open}
                     </Button>
-                  </span>
-                </li>
-              ))}
-            </Surface>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
           <ArchivedList
             gone={shownPeople.filter((c) => c.status === 'revoked')}
@@ -1734,10 +1756,12 @@ export function ContactsPage({
             pulse={activity.pulse}
             onSelect={openRow}
           />
+          <UsedLinks rows={usedRows} />
         </div>
         <Sheet
+          className="ct-sheet"
           open={sheetOpen && current !== undefined}
-          title={S.detailTitle}
+          title={current === undefined ? S.detailTitle : shownName(current)}
           closeLabel={S.closeSheet}
           onClose={() => setSheetOpen(false)}
         >
@@ -1817,10 +1841,6 @@ export function ContactsPage({
     );
   }
 
-  return (
-    <>
-      {moment}
-      {page}
-    </>
-  );
+  // The Connected screen takes the place of the list while it shows (never on top of it).
+  return <>{moment ?? page}</>;
 }

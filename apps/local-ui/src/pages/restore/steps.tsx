@@ -2,7 +2,17 @@
 // page (UX1113-R3; spec §6.4 to §6.6). They draw only what their props hold: the page (index.tsx)
 // owns the calls. Names from a kit are rendered as text. The master code is held in a prop for as
 // long as the card is on screen: never stored, never put in an attribute or a URL.
-import { Banner, Button, Icon, InlineError, Lockup, useHood } from '@4thtech-io/ui';
+import {
+  Banner,
+  Button,
+  Icon,
+  InlineError,
+  Link,
+  Lockup,
+  StatusChip,
+  TextField,
+  useHood,
+} from '@4thtech-io/ui';
 import {
   useEffect,
   useId,
@@ -31,6 +41,7 @@ import {
   type StepId,
 } from './strings.js';
 import { SetupExitLinks } from '../start/setup-exit.js';
+import { AppGlyph } from '../start/wizard.js';
 import './restore.css';
 
 // --- formatting ---------------------------------------------------------------------------------
@@ -114,9 +125,9 @@ export function Frame({ step, check, onCancel, children }: FrameProps): ReactEle
           </span>
           {/* FIRSTRUN-EXIT: Check for updates and Help on every restore step. */}
           <SetupExitLinks />
-          <button type="button" className="rs-cancel al-text-body-sm" onClick={onCancel}>
+          <Button variant="ghost" size="sm" className="rs-cancel" onClick={onCancel}>
             {WIZARD.cancel}
-          </button>
+          </Button>
         </div>
       </header>
       <div className="rs-body">{children}</div>
@@ -209,9 +220,7 @@ export function KitStep(p: KitStepProps): ReactElement {
                 checked={p.choice === k.handle}
                 onChange={() => p.onChoice(k.handle)}
               />
-              <span className="rs-kit-icon" aria-hidden="true">
-                <Icon name="file" size={20} />
-              </span>
+              <Icon name="file" size={20} />
               <span className="rs-kit-text">
                 <span className="rs-kit-name">{k.name}</span>
                 <span className="rs-kit-meta">
@@ -275,14 +284,9 @@ export function KitStep(p: KitStepProps): ReactElement {
         <Button variant="primary" size="lg" disabled={p.working} onClick={p.onContinue}>
           {p.working ? KIT.working : KIT.next}
         </Button>
-        <button
-          type="button"
-          className="rs-link"
-          onClick={() => setFresh(!fresh)}
-          aria-expanded={fresh}
-        >
+        <Button variant="ghost" size="lg" onClick={() => setFresh(!fresh)} aria-expanded={fresh}>
           {KIT.noFile}
-        </button>
+        </Button>
       </div>
       {fresh ? (
         <Banner
@@ -319,7 +323,6 @@ export function PresenceStep(p: PresenceStepProps): ReactElement {
   useEffect(() => {
     if (!p.hasPasskey) setUseCode(true);
   }, [p.hasPasskey]);
-  const id = useId();
   return (
     <section className="rs-screen" aria-labelledby="rs-h">
       <div className="rs-intro">
@@ -336,13 +339,9 @@ export function PresenceStep(p: PresenceStepProps): ReactElement {
             if (value !== '') p.onCode(value);
           }}
         >
-          <label htmlFor={id} className="rs-label">
-            {PRESENCE.codeLabel}
-          </label>
-          <input
-            id={id}
-            className="rs-code-box"
-            style={{ textAlign: 'start', paddingInline: 'var(--al-space-4)' }}
+          <TextField
+            label={PRESENCE.codeLabel}
+            hint={PRESENCE.warning}
             type="password"
             autoComplete="off"
             spellCheck={false}
@@ -350,7 +349,6 @@ export function PresenceStep(p: PresenceStepProps): ReactElement {
             disabled={p.working}
             onChange={(e) => setCode(e.currentTarget.value)}
           />
-          <p className="rs-hint">{PRESENCE.warning}</p>
           <div className="rs-actions">
             <Button variant="primary" size="lg" type="submit" disabled={p.working || code === ''}>
               {PRESENCE.useCode}
@@ -450,14 +448,15 @@ export function CodeStep(p: CodeStepProps): ReactElement {
         <Button variant="ghost" size="lg" disabled={p.working} onClick={p.onBack}>
           {WIZARD.back}
         </Button>
-        <button
-          type="button"
-          className="rs-link rs-end"
+        <Button
+          variant="ghost"
+          size="lg"
+          className="rs-end"
           aria-expanded={lost}
           onClick={() => setLost(!lost)}
         >
           {CODE.lost}
-        </button>
+        </Button>
       </div>
       {lost ? (
         <Banner
@@ -625,16 +624,16 @@ function Row({
                 : REVIEW.removedLine('')}
         </span>
       </span>
-      <span
-        className="rs-chip"
-        data-tone={row.state === 'new' || row.state === 'name_taken' ? 'success' : 'neutral'}
+      <StatusChip
+        className="rs-row-end"
+        tone={row.state === 'new' || row.state === 'name_taken' ? 'success' : 'neutral'}
       >
         {row.state === 'new' || row.state === 'name_taken'
           ? REVIEW.willBeRestored
           : row.state === 'already_here'
             ? REVIEW.alreadyHere
             : REVIEW.removedEarlier}
-      </span>
+      </StatusChip>
     </li>
   );
 }
@@ -652,7 +651,7 @@ export function ReviewStep(p: ReviewStepProps): ReactElement {
         <Title id="rs-h">{REVIEW.title}</Title>
         <p className="rs-lead">{REVIEW.lead}</p>
       </div>
-      <ul className="rs-list" aria-label={REVIEW.listLabel}>
+      <ul className="al-group-card is-rows rs-plain" aria-label={REVIEW.listLabel}>
         {summary.ids.map((row) => (
           <Row
             key={row.agentId}
@@ -802,17 +801,15 @@ function Code({
   const [copied, setCopied] = useState<'no' | 'yes' | 'failed'>('no');
   return (
     <>
-      <div className="rs-secret-head">
-        <span>
-          <Icon name="key-round" size={18} /> {PROTECT.codeTitle}
-        </span>
-        <span className="rs-chip">{PROTECT.shownOnce}</span>
+      <div className="al-secret-head">
+        <span className="al-text-label">{PROTECT.codeTitle}</span>
+        <span className="al-text-caption al-muted">{PROTECT.shownOnce}</span>
       </div>
-      <p className="rs-secret-val" data-master-code="">
+      <p className="al-secret-val al-text-code-lg rs-secret-val" data-master-code="">
         {code}
       </p>
-      <p>{body}</p>
-      <div className="rs-actions">
+      <p className="al-text-body-sm">{body}</p>
+      <div className="al-secret-actions">
         <Button
           icon={copied === 'yes' ? 'check' : 'copy'}
           onClick={() => void copyBackupCode(code).then((ok) => setCopied(ok ? 'yes' : 'failed'))}
@@ -865,7 +862,7 @@ export function ProtectStep(p: ProtectStepProps): ReactElement {
       {code === undefined ? (
         <Banner tone="success">{PROTECT.unchanged(p.sensor)}</Banner>
       ) : (
-        <div className="rs-secret">
+        <div className="al-secret rs-secret">
           <Code
             code={code}
             body={p.touchId ? PROTECT.codeBody(p.sensor) : PROTECT.codeBodyNoSensor}
@@ -912,13 +909,11 @@ export function ProtectStep(p: ProtectStepProps): ReactElement {
         ) : p.apps.length === 0 ? (
           <p className="rs-hint">{PROTECT.noApps}</p>
         ) : (
-          <ul className="rs-apps">
+          <ul className="al-group-card is-rows rs-plain">
             {p.apps.map((app) => (
               <li key={app.id} className="rs-app-wrap">
                 <div className="rs-app">
-                  <span className="rs-mark" aria-hidden="true">
-                    {[...app.name][0]?.toUpperCase() ?? '?'}
-                  </span>
+                  <AppGlyph id={app.id} name={app.name} />
                   <span className="rs-row-text">
                     <span className="rs-row-name">{app.name}</span>
                     <span className="rs-row-line">
@@ -928,12 +923,13 @@ export function ProtectStep(p: ProtectStepProps): ReactElement {
                     </span>
                   </span>
                   {app.state === 'connected' && app.agent === p.idName ? (
-                    <span className="rs-chip" data-tone="success">
-                      <Icon name="check" size={14} /> {PROTECT.connected}
-                    </span>
+                    <StatusChip tone="success" icon="check" className="rs-row-end">
+                      {PROTECT.connected}
+                    </StatusChip>
                   ) : (
                     <Button
                       size="sm"
+                      className="rs-row-end"
                       disabled={app.state === 'not_ours' || app.state === 'unreadable'}
                       onClick={() => p.onConnect(app.id)}
                     >
@@ -951,10 +947,7 @@ export function ProtectStep(p: ProtectStepProps): ReactElement {
       </div>
       {p.storage ? <Banner tone="info">{PROTECT.storage}</Banner> : null}
       <Banner tone="warning" title={PROTECT.oldTitle}>
-        {PROTECT.old}{' '}
-        <a href="/restore/move" className="rs-link">
-          {PROTECT.how}
-        </a>
+        {PROTECT.old} <Link href="/restore/move">{PROTECT.how}</Link>
       </Banner>
       <div className="rs-actions">
         <Button variant="primary" size="lg" disabled={!ready} onClick={p.onHome}>

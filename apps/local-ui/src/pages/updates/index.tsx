@@ -1,9 +1,10 @@
 // DESK051-UPD, REL051-UPD2: Settings > Updates, the one update surface in the desktop app and in the
 // browser app (listed by nav.ts settingsPages). The app's version, "Check for updates", and when a
 // newer version is ready, the one right action for how this copy was installed:
-// - desktop app: "Download update" with short steps. The link opens in the default browser (the app
-//   window's link rules); the page never builds a link itself and uses only the exact forms data.ts
-//   accepts.
+// - desktop app: "Update now" (below), its one action. BETA-060-BUGS: no browser download beside it; a
+//   Mac copy that can't update where it is open says to move it to Applications. That and a real failure
+//   keep a quiet link to the exact release file (the window's link rules open it; the page never
+//   builds a link and uses only the exact forms data.ts accepts).
 // - browser app from the installer's `agentlink` or npx: "Restart AgentLink to update" (both start
 //   the newest version every time) and the start command with Copy.
 // - browser app from a global npm install: the one update command with Copy, then the start command.
@@ -11,7 +12,7 @@
 // the page. Styled from the Settings pages (design-1112 §3.1): same surfaces, tokens and type as Storage.
 // UPD-5 (the Mac app with the in-app update on): "Update now" → Downloading (progress bar, %) →
 // "Checking the new version" → "Restart now" (a note first when a request waits for the owner) →
-// "Restarting"; "Couldn't update here" keeps the download link. Both buttons are POSTs with no body
+// "Restarting"; a failure says where it stopped and keeps a quiet download link. Both buttons are POSTs with no body
 // (owner session + CSRF); the shell installs only the update it verified itself.
 // UPD-BUTTON-FIX: a refused or failed answer (or one that did not start anything) shows one plain
 // line on the card; the page never just draws the same card again in silence.
@@ -19,8 +20,20 @@
 // update here (`installable`): downloading has no percentage (npm gives none), Restart now says the
 // new version opens in a new tab, and both say to quit and reopen AI apps. A failed update, or a
 // global install this user cannot write, shows the steps and fixed commands instead.
-import { Button, CopyButton, InlineError, ProgressBar, Skeleton, Surface } from '@4thtech-io/ui';
-import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
+import {
+  Banner,
+  Button,
+  ButtonLink,
+  Card,
+  CopyButton,
+  InlineError,
+  Link,
+  PageHeader,
+  ProgressBar,
+  SettingRow,
+  Skeleton,
+} from '@4thtech-io/ui';
+import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { createApiClient, type ApiClient } from '../../api/client.js';
 import { inDesktopApp } from '../../desktop.js';
 import { detectOs, type OsName } from '../../layout/os.js';
@@ -58,12 +71,17 @@ type Load =
 /** A read: the view, `not_here` (this server has no update check, 501), or undefined (failed). */
 type Read = UpdateView | 'not_here' | undefined;
 
-/** A check is given this many reads to finish (the shell gives up after 15 s). */
-const MAX_POLLS = 30;
+/** A check is given this many reads (the shell asks GitHub, then the signed manifest: under a minute). */
+const MAX_POLLS = 60;
 /** UPD-5: a download and its checks are followed for up to an hour of reads. */
 const MAX_INSTALL_POLLS = 3600;
 /** The states the page follows by reading again (a restart ends the page's server). */
 const FOLLOWED: readonly UpdateState[] = ['checking', 'downloading', 'verifying'];
+/**
+ * BETA-060-BUGS: the desktop app's restart can still be refused (the signed update is checked once
+ * more), so the page reads this many times more before it leaves "Restarting" alone.
+ */
+const MAX_RESTART_POLLS = 60;
 /** UPD-5: an in-app update is under way (no check meanwhile). */
 const RUNNING: readonly UpdateState[] = ['downloading', 'verifying', 'ready', 'restarting'];
 
@@ -84,6 +102,32 @@ function statusLine(view: UpdateView): string | undefined {
     default:
       return undefined;
   }
+}
+
+/** One card for what the page offers now: its title, then plain lines (one surface, no card inside). */
+function Panel({
+  id,
+  title,
+  state,
+  children,
+}: {
+  readonly id: string;
+  readonly title: string;
+  readonly state?: UpdateState;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <div {...(state === undefined ? {} : { 'data-update-state': state })}>
+      <Card label={title}>
+        <div className="upd-body">
+          <h2 id={id} className="al-text-title-3">
+            {title}
+          </h2>
+          {children}
+        </div>
+      </Card>
+    </div>
+  );
 }
 
 /** One fixed command with Copy (REL051-UPD2). */
@@ -109,10 +153,7 @@ function BrowserReady({ view }: { readonly view: UpdateView }): ReactElement {
   const start = view.install === 'npx' ? S.npxCommand : S.installerCommand;
   const global = view.install === 'global';
   return (
-    <Surface as="section" level={1} className="upd-card upd-ready" aria-labelledby="upd-ready-t">
-      <h2 id="upd-ready-t" className="al-text-h3">
-        {S.ready(view.latest)}
-      </h2>
+    <Panel id="upd-ready-t" title={S.ready(view.latest)}>
       {view.state === 'install_failed' ? <InlineError>{S.cantUpdateBrowser}</InlineError> : null}
       <p className="al-text-body-sm al-muted">{global ? S.commandLead : S.restartLead}</p>
       <ol className="upd-steps" aria-label={S.stepsLabel}>
@@ -130,7 +171,7 @@ function BrowserReady({ view }: { readonly view: UpdateView }): ReactElement {
         <li className="al-text-body-sm">{S.reopen}</li>
       </ol>
       <p className="al-text-body-sm al-muted">{S.keeps}</p>
-    </Surface>
+    </Panel>
   );
 }
 
@@ -154,16 +195,7 @@ function InApp({
   const title = view.state === 'available' ? S.availableTitle(view.latest) : S.ready(view.latest);
   const browser = view.install !== 'desktop';
   return (
-    <Surface
-      as="section"
-      level={1}
-      className="upd-card upd-ready"
-      aria-labelledby="upd-ready-t"
-      data-update-state={view.state}
-    >
-      <h2 id="upd-ready-t" className="al-text-h3">
-        {title}
-      </h2>
+    <Panel id="upd-ready-t" title={title} state={view.state}>
       {view.state === 'available' ? (
         <>
           <p className="al-text-body-sm al-muted">{S.availableLead}</p>
@@ -213,7 +245,7 @@ function InApp({
         <p className="al-text-body-sm">{S.aiAppsReopen}</p>
       ) : null}
       <p className="al-text-body-sm al-muted">{S.keeps}</p>
-    </Surface>
+    </Panel>
   );
 }
 
@@ -223,20 +255,17 @@ function InApp({
  */
 function WindowsDownload(): ReactElement {
   return (
-    <Surface as="section" level={1} className="upd-card" aria-labelledby="upd-win-t">
-      <h2 id="upd-win-t" className="al-text-h3">
-        {X.windowsTitle}
-      </h2>
+    <Panel id="upd-win-t" title={X.windowsTitle}>
       <p className="al-text-body-sm al-muted">{X.windowsLead}</p>
       <div>
-        <a
-          className="al-btn al-btn-secondary"
+        <ButtonLink
+          variant="secondary"
           href={WINDOWS_SETUP_URL}
           target="_blank"
           rel="noopener noreferrer"
         >
           {X.windowsDownload}
-        </a>
+        </ButtonLink>
       </div>
       <ol className="upd-steps" aria-label={S.stepsLabel}>
         {S.winSteps.map((step) => (
@@ -245,7 +274,7 @@ function WindowsDownload(): ReactElement {
           </li>
         ))}
       </ol>
-    </Surface>
+    </Panel>
   );
 }
 
@@ -262,46 +291,103 @@ function BrowserHow({
       ? S.installerCommand
       : S.npxCommand;
   return (
-    <Surface as="section" level={1} className="upd-card" aria-labelledby="upd-how-t">
-      <h2 id="upd-how-t" className="al-text-h3">
-        {X.browserHowTitle}
-      </h2>
+    <Panel id="upd-how-t" title={X.browserHowTitle}>
       <p className="al-text-body-sm al-muted">{global ? S.commandLead : X.browserHowLead}</p>
       <Command command={command} />
-    </Surface>
+    </Panel>
   );
 }
 
-function Ready({ view }: { readonly view: UpdateView }): ReactElement {
-  if (view.install !== 'desktop') return <BrowserReady view={view} />;
+/** BETA-060-BUGS: the step an in-app update was last seen in, for the reason of a failure. */
+type Step = 'downloading' | 'verifying' | 'restarting' | undefined;
+
+function failedReason(step: Step): string | undefined {
+  if (step === 'downloading') return S.failedDownload;
+  if (step === 'verifying') return S.failedChecks;
+  return step === 'restarting' ? S.failedSwitch : undefined;
+}
+
+/**
+ * BETA-060-BUGS: the desktop app without Update now. A Mac copy that can't update where it is open:
+ * what to do. A real failure: the reason and how to try again. Both keep the exact release file as a
+ * quiet link in a closed part, so no state is a dead end.
+ */
+function DesktopOther({
+  view,
+  step,
+}: {
+  readonly view: UpdateView;
+  readonly step: Step;
+}): ReactElement {
+  const move = view.state === 'available' && view.macFile;
+  const reason = failedReason(step);
   const steps = view.macFile ? S.macSteps : view.winFile ? S.winSteps : S.otherSteps;
-  const failed = view.state === 'install_failed';
   return (
-    <Surface as="section" level={1} className="upd-card upd-ready" aria-labelledby="upd-ready-t">
-      <h2 id="upd-ready-t" className="al-text-h3">
-        {S.ready(view.latest)}
-      </h2>
-      {failed ? <InlineError>{S.cantUpdate}</InlineError> : null}
+    <Panel id="upd-ready-t" title={S.availableTitle(view.latest)}>
+      {move ? (
+        <>
+          <p className="al-text-body-sm">
+            {S.cantHere} {S.moveHere}
+          </p>
+          <p className="al-text-body-sm al-muted">{S.keepName}</p>
+        </>
+      ) : (
+        <>
+          <InlineError>
+            {S.failedTitle}
+            {reason === undefined ? '' : ` ${reason}`}
+          </InlineError>
+          <p className="al-text-body-sm al-muted">
+            {S.stillHave(view.current)} {S.tryAgain}
+          </p>
+        </>
+      )}
+      <details className="upd-hand">
+        <summary className="al-text-body-sm al-muted">{S.byHand}</summary>
+        <p className="al-text-body-sm">
+          <Link href={view.download} external>
+            {S.byHandLink(view.latest)}
+          </Link>
+        </p>
+        <ol className="upd-steps" aria-label={S.stepsLabel}>
+          {steps.map((line) => (
+            <li key={line} className="al-text-body-sm">
+              {line}
+            </li>
+          ))}
+        </ol>
+      </details>
+      <p className="al-text-body-sm al-muted">{S.keeps}</p>
+    </Panel>
+  );
+}
+
+function Ready({ view, step }: { readonly view: UpdateView; readonly step: Step }): ReactElement {
+  if (view.install !== 'desktop') return <BrowserReady view={view} />;
+  if (view.macFile || view.winFile) return <DesktopOther view={view} step={step} />;
+  // A computer with no file of its own in the release (no in-app update there): the release page.
+  return (
+    <Panel id="upd-ready-t" title={S.ready(view.latest)}>
       <p className="al-text-body-sm al-muted">{S.readyLead}</p>
       <div>
-        <a
-          className="al-btn al-btn-primary"
+        <ButtonLink
+          variant="primary"
           href={view.download}
           target="_blank"
           rel="noopener noreferrer"
         >
           {S.download}
-        </a>
+        </ButtonLink>
       </div>
       <ol className="upd-steps" aria-label={S.stepsLabel}>
-        {steps.map((step) => (
-          <li key={step} className="al-text-body-sm">
-            {step}
+        {S.otherSteps.map((line) => (
+          <li key={line} className="al-text-body-sm">
+            {line}
           </li>
         ))}
       </ol>
       <p className="al-text-body-sm al-muted">{S.keeps}</p>
-    </Surface>
+    </Panel>
   );
 }
 
@@ -349,8 +435,15 @@ export function UpdatesPage({
       if (polling.current) return;
       polling.current = true;
       try {
-        const followed = (v: UpdateView | undefined): boolean =>
-          v !== undefined && FOLLOWED.includes(v.state);
+        let restartPolls = 0;
+        const followed = (v: UpdateView | undefined): boolean => {
+          if (v === undefined) return false;
+          if (v.state === 'restarting' && v.install === 'desktop') {
+            restartPolls += 1;
+            return restartPolls <= MAX_RESTART_POLLS;
+          }
+          return FOLLOWED.includes(v.state);
+        };
         const cap = view?.state === 'checking' ? MAX_POLLS : MAX_INSTALL_POLLS;
         for (let i = 0; i < cap && followed(view); i += 1) {
           await new Promise((r) => setTimeout(r, pollMs));
@@ -409,6 +502,13 @@ export function UpdatesPage({
   };
 
   const view = load.kind === 'ready' ? load.view : undefined;
+  // BETA-060-BUGS: where a running update was last seen, kept while its failure shows.
+  const [stoppedIn, setStoppedIn] = useState<Step>(undefined);
+  const now = view?.state;
+  useEffect(() => {
+    if (now === 'downloading' || now === 'verifying' || now === 'restarting') setStoppedIn(now);
+    else if (now !== undefined && now !== 'install_failed') setStoppedIn(undefined);
+  }, [now]);
   const line = view === undefined ? undefined : statusLine(view);
   const canCheck =
     view !== undefined &&
@@ -440,10 +540,7 @@ export function UpdatesPage({
 
   return (
     <div className="upd-page">
-      <header className="upd-head">
-        <h1 className="al-text-title-1">{S.title}</h1>
-        <p className="al-text-body al-muted">{S.lead}</p>
-      </header>
+      <PageHeader title={S.title} lead={S.lead} />
 
       {load.kind === 'loading' ? (
         <div role="status" aria-label={S.loading}>
@@ -452,41 +549,38 @@ export function UpdatesPage({
       ) : load.kind === 'not_here' ? (
         <p className="al-text-body al-muted">{S.notHere}</p>
       ) : load.kind === 'failed' ? (
-        <div className="upd-failed" role="alert">
-          <p className="al-text-body">{S.unreadable}</p>
-          <Button variant="secondary" onClick={read}>
-            {S.retry}
-          </Button>
-        </div>
+        <Banner
+          tone="warning"
+          action={
+            <Button variant="secondary" onClick={read}>
+              {S.retry}
+            </Button>
+          }
+        >
+          {S.unreadable}
+        </Banner>
       ) : (
         <>
-          <Surface as="section" level={1} className="upd-card" aria-labelledby="upd-version">
-            <div className="upd-row">
-              <span className="upd-ic" aria-hidden="true">
-                <SettingsIcon name="download" />
-              </span>
-              <div className="upd-text">
-                <h2 id="upd-version" className="upd-version">
-                  {S.version(load.view.current)}
-                </h2>
-                {line === undefined ? null : (
-                  <p
-                    className="al-text-body-sm al-muted"
-                    role="status"
-                    aria-live="polite"
-                    data-state={load.view.state}
-                  >
+          <Card label={S.version(load.view.current)} rows>
+            <SettingRow
+              icon={<SettingsIcon name="download" />}
+              title={<span id="upd-version">{S.version(load.view.current)}</span>}
+              description={
+                line === undefined ? undefined : (
+                  <span role="status" aria-live="polite" data-state={load.view.state}>
                     {line}
-                  </p>
-                )}
-              </div>
-              {load.view.state === 'off' ? null : (
-                <Button variant="secondary" onClick={check} disabled={!canCheck}>
-                  {load.view.state === 'checking' ? S.checking : S.check}
-                </Button>
-              )}
-            </div>
-          </Surface>
+                  </span>
+                )
+              }
+              control={
+                load.view.state === 'off' ? undefined : (
+                  <Button variant="secondary" onClick={check} disabled={!canCheck}>
+                    {load.view.state === 'checking' ? S.checking : S.check}
+                  </Button>
+                )
+              }
+            />
+          </Card>
           {inApp ? (
             <InApp
               view={load.view}
@@ -501,7 +595,7 @@ export function UpdatesPage({
               onRestart={() => step(APP_UPDATE_RESTART_PATH, 'restart')}
             />
           ) : load.view.state === 'available' || load.view.state === 'install_failed' ? (
-            <Ready view={load.view} />
+            <Ready view={load.view} step={stoppedIn} />
           ) : null}
         </>
       )}

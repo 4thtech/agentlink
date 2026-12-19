@@ -16,30 +16,29 @@
   visibility: hidden;
 }
 
+/* A long folder path wraps; it never widens the page. */
+.st-screen p {
+  overflow-wrap: anywhere;
+}
 .st-body {
   flex: 1;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  padding: 56px clamp(16px, 4vw, 40px);
+  padding: var(--al-space-10) clamp(16px, 4vw, 40px);
 }
 .st-screen {
   inline-size: 100%;
   display: flex;
   flex-direction: column;
-  gap: var(--al-space-8);
+  gap: var(--al-space-7);
 }
-.st-w-640 {
-  max-inline-size: 640px;
-}
-.st-w-600 {
-  max-inline-size: 600px;
-}
-.st-w-560 {
-  max-inline-size: 560px;
-}
+/* One column width on every first-run screen. */
+.st-w-640,
+.st-w-600,
+.st-w-560,
 .st-w-520 {
-  max-inline-size: 520px;
+  max-inline-size: 560px;
 }
 .st-center {
   align-items: center;
@@ -51,15 +50,14 @@
   font-weight: var(--al-font-weight-semibold);
   overflow-wrap: anywhere;
 }
-.st-title {
-  font-size: 40px;
-  line-height: 44px;
-  letter-spacing: -0.025em;
-}
+.st-title,
 .st-title-2 {
-  font-size: 28px;
-  line-height: 34px;
-  letter-spacing: -0.02em;
+  font-size: var(--al-text-title-1-size);
+  line-height: var(--al-text-title-1-line);
+  letter-spacing: var(--al-text-title-1-tracking);
+}
+.st-screen > h1 + .st-lead {
+  margin-block-start: calc(-1 * var(--al-space-4));
 }
 .st-title:focus,
 .st-title-2:focus {
@@ -67,15 +65,9 @@
 }
 .st-note {
   margin: 0;
-  font-size: 13px;
-  line-height: 18px;
-  color: var(--al-color-fg-subtle);
-}
-@media (max-width: 480px) {
-  .st-title {
-    font-size: 32px;
-    line-height: 36px;
-  }
+  font-size: var(--al-text-body-sm-size);
+  line-height: var(--al-text-body-sm-line);
+  color: var(--al-color-fg-muted);
 }
 
 /* Step 1: the app tiles. */
@@ -118,24 +110,13 @@
   gap: var(--al-space-3);
   inline-size: 100%;
 }
-.st-tile-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  inline-size: 36px;
-  block-size: 36px;
-  border: var(--al-border-width-thin) solid var(--al-color-border-default);
-  border-radius: var(--al-radius-sm);
-  background: var(--al-color-bg-sunken);
-  color: var(--al-color-fg-muted);
-}
 .st-tile-check {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   inline-size: 22px;
   block-size: 22px;
-  border-radius: 9999px;
+  border-radius: var(--al-radius-full);
   background: var(--al-color-accent-default);
   color: var(--al-color-fg-on-accent);
 }
@@ -143,8 +124,8 @@
   display: inline-flex;
   align-items: center;
   gap: var(--al-space-2);
-  font-size: 13px;
-  color: var(--al-color-fg-subtle);
+  font-size: var(--al-text-body-sm-size);
+  color: var(--al-color-fg-muted);
 }
 /* The loading tile reserves the line the answer fills in (same height as .st-tile-state), so the
    answer moves nothing (CLS). */
@@ -159,7 +140,7 @@
 .st-dot {
   inline-size: 6px;
   block-size: 6px;
-  border-radius: 9999px;
+  border-radius: var(--al-radius-full);
   background: currentColor;
 }
 .st-actions {
@@ -168,9 +149,9 @@
   align-items: flex-start;
   gap: var(--al-space-5);
 }
-.st-actions .al-btn-primary,
-.st-row .al-btn-lg {
-  min-block-size: 48px;
+/* A field is as wide as the column, whatever the buttons under it are. */
+.st-actions > .al-field {
+  align-self: stretch;
 }
 
 /* Step 2: back, the agent card, Connect with Touch ID. */
@@ -187,42 +168,19 @@
   font: inherit;
   cursor: pointer;
 }
-.st-agent {
-  display: flex;
-  align-items: center;
-  gap: var(--al-space-5);
-  padding: var(--al-space-6);
-  border: var(--al-border-width-thin) solid var(--al-color-border-default);
-  border-radius: var(--al-radius-md);
-  background: var(--al-color-bg-surface);
-}
 .st-agent-letter {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: none;
-  inline-size: 44px;
-  block-size: 44px;
-  border-radius: 9999px;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: var(--al-radius-full);
   background: var(--al-color-accent-subtle);
   color: var(--al-color-accent-hover);
-  font-size: 18px;
+  font-size: var(--al-text-body-size);
   font-weight: var(--al-font-weight-semibold);
 }
-.st-agent-words {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-inline-size: 0;
-}
-.st-go {
-  gap: var(--al-space-3);
-  min-block-size: 48px;
-}
-
-/* Step 2: what the one confirmation also sets up (D-130 (2)), folded under the button. */
-
 /* Step 3: the Connected ✓ moment. */
 .st-done {
   display: flex;
@@ -231,7 +189,7 @@
   inline-size: 72px;
   block-size: 72px;
   border: var(--al-border-width-thin) solid var(--al-color-status-success-border);
-  border-radius: 9999px;
+  border-radius: var(--al-radius-full);
   background: var(--al-color-status-success-bg);
   color: var(--al-color-status-success-icon);
 }
@@ -255,43 +213,11 @@
 .st-row.st-end {
   justify-content: flex-end;
 }
-.st-then {
-  display: flex;
-  align-items: center;
-  gap: var(--al-space-3);
-  padding: var(--al-space-3) var(--al-space-5);
-  border: var(--al-border-width-thin) solid var(--al-color-border-subtle);
-  border-radius: var(--al-radius-md);
-  background: var(--al-color-bg-surface);
-  font-size: 13px;
-  color: var(--al-color-fg-muted);
-  text-align: start;
-}
-
-/* Step 4: the invite panel slot. */
-.st-panel {
+/* The Home card (A4): "Get started · n of 3 done", on the shared card. */
+.st-box {
   display: flex;
   flex-direction: column;
   gap: var(--al-space-4);
-  padding: var(--al-space-7);
-  border: var(--al-border-width-thin) solid var(--al-color-border-default);
-  border-radius: var(--al-radius-md);
-  background: var(--al-color-bg-surface);
-}
-.st-panel .al-btn {
-  align-self: flex-start;
-  gap: var(--al-space-3);
-}
-
-/* The Home card (A4): "Get started · n of 3 done". */
-.st-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--al-space-4);
-  padding: var(--al-space-5) var(--al-space-6);
-  border: var(--al-border-width-thin) solid var(--al-color-border-default);
-  border-radius: var(--al-radius-md);
-  background: var(--al-color-bg-surface);
 }
 .st-card-head h2 {
   flex: 1;
@@ -326,7 +252,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 13px;
+  font-size: var(--al-text-body-sm-size);
 }
 .st-card-steps li {
   display: inline-flex;
@@ -337,23 +263,6 @@
 .st-card-steps .st-ok {
   color: var(--al-color-status-success-icon);
 }
-.st-card-steps a {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--al-space-2);
-  font-weight: var(--al-font-weight-medium);
-}
-/* W7-ID-RENAME: the app's own link style (fg-link, as .ag-link), not the browser's default blue. */
-.st-card-steps a,
-.st-card-suggest a {
-  color: var(--al-color-fg-link);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-.st-card-steps a:hover,
-.st-card-suggest a:hover {
-  color: var(--al-color-fg-default);
-}
 /* W7-ID-B1: the ID explainer is the Get started card with less padding and no bar. */
 .st-explainer {
   gap: var(--al-space-2);
@@ -363,7 +272,7 @@
   margin: 0;
 }
 
-/* Phones: logo and "Skip to Home" share the first row; the step bar sits on its own row below. */
+/* Phones: the logo and the ways out share the first row; the step bar and "Skip to Home" the second. */
 @media (max-width: 480px) {
   .st-head {
     gap: 0 var(--al-space-4);
@@ -372,14 +281,18 @@
     display: contents;
   }
   .st-skip {
-    order: 1;
     padding-inline-end: 0;
+  }
+  .st-head-end > .st-skip {
+    order: 3;
   }
   .st-progress {
     order: 2;
-    flex: 1 0 100%;
-    flex-wrap: wrap;
-    gap: var(--al-space-2) var(--al-space-3);
+    flex: 1 1 auto;
+    gap: var(--al-space-3);
+  }
+  .st-seg {
+    inline-size: 14px;
   }
 }
 
@@ -389,10 +302,7 @@
   align-items: center;
   gap: var(--al-space-3);
 }
-/* "Use your master code instead" reads at the normal 14 px, not the small button's 12. */
-.st-actions > .al-btn-ghost {
-  font-size: 14px;
-  line-height: 20px;
+/* The letter of an AI app's mark comes from the attribute, so it never joins the tile's text. */
+.st-app-letter::before {
+  content: attr(data-letter);
 }
-
-/* R1-UI-01: Home before any ID exists. */

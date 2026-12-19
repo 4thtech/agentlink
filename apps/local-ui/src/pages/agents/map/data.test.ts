@@ -136,7 +136,7 @@ describe('buildMap', () => {
     expect(shown.contacts.map((c) => c.ref)).toEqual([ref(3), ref(2), ref(1)]);
   });
 
-  it('names: owner-confirmed only, others are "Unnamed contact"', () => {
+  it('names: by the app name rule, as People shows them (BETA-060-FINAL)', () => {
     const m = buildMap({
       ...base,
       contacts: [contact(1), contact(2, { nameSource: 'counterparty', name: 'Mallory' })],
@@ -145,7 +145,8 @@ describe('buildMap', () => {
         [2, 1, 'today'],
       ]),
     });
-    expect(m.contacts.map((c) => c.name).sort()).toEqual(['Person 1', 'Unnamed contact']);
+    // L-1: a name they chose carries its label, as People shows it.
+    expect(m.contacts.map((c) => c.name).sort()).toEqual(['Mallory (Not checked yet)', 'Person 1']);
   });
 
   it('line weight follows the count (1 to 3) and a line needs an exchange in 24 hours', () => {

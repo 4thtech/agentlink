@@ -58,7 +58,7 @@ export const CREATE_INVITE_WITH = /^Create invite with (Touch ID|Windows Hello|y
 /** The invite panel's Create invite step: one Touch ID (the virtual authenticator), then the link. */
 export async function createInviteWithPresence(page: Page): Promise<void> {
   await page.getByRole('button', { name: CREATE_INVITE_WITH }).click();
-  await page.locator('.inv-link[data-state="ready"]').waitFor();
+  await page.locator('.inv-url[data-state="ready"]').waitFor();
 }
 /** Format 1 (D-69) links: the whole card in the fragment. */
 export const LONG_INVITE = /https:\/\/agentlink\.4thtech\.io\/i#[A-Za-z0-9_.-]+/;
@@ -318,11 +318,22 @@ export async function navTo(page: Page, requested: string): Promise<void> {
   if ((await bar.isVisible()) && (await bar.getAttribute('aria-expanded')) !== 'true') {
     await bar.click();
   }
-  await page
-    .getByRole('navigation', { name: 'Sections' })
-    .getByRole('link', { name })
-    .first()
-    .click();
+  // BETA-060-DESIGN: one menu at a time. Inside Settings the menu is the settings list ("Settings
+  // pages"), with Back on top; to reach a section, go Back first, then choose it.
+  const sections = page.getByRole('navigation', { name: 'Sections' });
+  const settingsNav = page.getByRole('navigation', { name: 'Settings pages' });
+  await sections.or(settingsNav).first().waitFor({ state: 'attached', timeout: 30_000 });
+  if ((await sections.count()) === 0) {
+    await settingsNav
+      .getByRole('link', { name: /^Back(,|$)/ })
+      .first()
+      .click();
+    await sections.first().waitFor({ state: 'attached', timeout: 15_000 });
+    if ((await bar.isVisible()) && (await bar.getAttribute('aria-expanded')) !== 'true') {
+      await bar.click();
+    }
+  }
+  await sections.getByRole('link', { name }).first().click();
 }
 
 /** Polls `check` until it is true. */
@@ -477,7 +488,7 @@ export async function createInviteInApp(jp: JourneyPage): Promise<string> {
   await goTo(page, 'Invite someone');
   await page.getByRole('heading', { name: 'Invite someone', level: 1 }).waitFor();
   await createInviteWithPresence(page);
-  const shown = page.locator('.inv-link[data-state="ready"]');
+  const shown = page.locator('.inv-url[data-state="ready"]');
   await shown.waitFor();
   const value = (await shown.innerText()).trim();
   const link =
@@ -492,7 +503,7 @@ export async function createInviteInApp(jp: JourneyPage): Promise<string> {
 export const ACCEPT_WITH = /^Accept with (Touch ID|Windows Hello|your passkey)$/;
 
 /**
- * W4-WIRE-2 (Decision 52 (3)): Invite someone → "Have an invite link? Paste it" → paste → Continue
+ * W4-WIRE-2 (Decision 52 (3)): Invite someone → "Have an invite link?" → paste → Continue
  * (stops on the friend's card, "{name} invites you to connect your AIs"). The Add contact sheet is
  * retired.
  */
@@ -500,7 +511,7 @@ export async function checkInviteInApp(jp: JourneyPage, link: string): Promise<v
   const { page } = jp;
   await goTo(page, 'Invite someone');
   await page.getByRole('heading', { name: 'Invite someone', level: 1 }).waitFor();
-  await page.getByRole('button', { name: 'Have an invite link? Paste it' }).click();
+  await page.getByRole('button', { name: 'Have an invite link?' }).click();
   await page.getByLabel('Paste the invite link').fill(link);
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
 }

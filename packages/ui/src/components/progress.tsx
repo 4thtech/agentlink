@@ -348,10 +348,7 @@ export function Skeleton({
   }
   if (loading) return null;
   return (
-    <div
-      key="content"
-      className={cx('al-skeleton-content', wasShown.current && 'al-skeleton-reveal')}
-    >
+    <div key="content" className={cx(wasShown.current && 'al-skeleton-reveal')}>
       {children}
     </div>
   );

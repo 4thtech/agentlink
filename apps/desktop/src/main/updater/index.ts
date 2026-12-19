@@ -50,6 +50,15 @@ export function documentUrl(channel: Channel, pinnedKey: string): string {
   return `${DOCUMENT_BASES[channel]}desktop-update-${updateKeyId(pinnedKey)}.json`;
 }
 
+/**
+ * BETA-060-BUGS: the signed documents a release carries (release.yml `sign-update-manifest`): the one
+ * of this app's pinned key and the one with no key id. Only the second means the key changed: this app
+ * then finds the release but refuses its document, and the page says it can't update itself.
+ */
+export function signedDocumentNames(pinnedKey: string): readonly string[] {
+  return Object.freeze([`desktop-update-${updateKeyId(pinnedKey)}.json`, 'desktop-update.json']);
+}
+
 /** User-facing words (11 §5): plain, no internals. */
 export const UPDATE_COPY = Object.freeze({
   title: 'Update available',

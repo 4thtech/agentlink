@@ -247,7 +247,7 @@ describe('a new person: Welcome to a reply (U3-k)', () => {
     await page.getByRole('heading', { name: 'Invite someone', level: 1 }).waitFor();
     // SEC-INVITE-CAPS (owner decision 18 Nov 2026; 11 §5.12): Create invite with Touch ID first.
     await createInviteWithPresence(page);
-    const shown = page.locator('.inv-link[data-state="ready"]');
+    const shown = page.locator('.inv-url[data-state="ready"]');
     await shown.waitFor();
     const value = (await shown.innerText()).trim();
     const inviteUrl =
@@ -260,9 +260,9 @@ describe('a new person: Welcome to a reply (U3-k)', () => {
 
     // Switch (nothing signed), and the second agent accepts it with Touch ID.
     await switchTo(page, link, 'Second agent');
-    // W4-WIRE-2 (Decision 52 (3)): the Invite screen's "Have an invite link? Paste it".
+    // W4-WIRE-2 (Decision 52 (3)): the Invite screen's "Have an invite link?".
     await page.goto(new URL('/contacts?invite', link).href);
-    await page.getByRole('button', { name: 'Have an invite link? Paste it' }).click();
+    await page.getByRole('button', { name: 'Have an invite link?' }).click();
     await page.getByLabel('Paste the invite link').fill(inviteUrl);
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await page
@@ -385,7 +385,7 @@ describe('a friend joins from an invite link on a fresh home (U3-k)', () => {
     await page.getByRole('heading', { name: 'Ana invites you to connect your AIs' }).waitFor();
     const text = await page.locator('body').innerText();
     expect(text).toContain('Name set by the sender');
-    expect(text).toContain('Invite from Ana');
+    expect(text).toContain('Invite works until');
     expect(text).not.toContain(inviteUrl.split('#')[1] ?? '?');
     await page
       .getByRole('button', { name: /^Accept with (Touch ID|Windows Hello|your passkey)$/ })
@@ -411,7 +411,7 @@ describe('a friend joins from an invite link on a fresh home (U3-k)', () => {
     await page.getByRole('heading', { name: /^You and “?Ana”? are connected$/ }).waitFor();
     await page.getByText('Say hello to Ana on AgentLink.').first().waitFor();
     // The 12 digits are behind the optional check.
-    await page.getByRole('button', { name: /^Optional: make sure it's really Ana/ }).click();
+    await page.getByRole('button', { name: 'Contact check', exact: true }).click();
     await page
       .getByText(/\d{4}\D{1,3}\d{4}\D{1,3}\d{4}/)
       .first()

@@ -3,8 +3,8 @@
 // server, so they survive a reload: the inviter's open invites (with Cancel) and the accepter's
 // "Connecting to {name}…", or, while the accept could not leave this computer yet, "Waiting for
 // {name} to come online. This finishes on its own." A `contacts` event reads the list again at
-// once, and the contact that just connected is highlighted. "Someone invited you? Paste link" is a
-// top-level button, and `?paste` opens the paste screen.
+// once, and the contact that just connected is highlighted. "Have an invite link?" is a
+// top-level link, and `?paste` opens the paste screen.
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -118,7 +118,7 @@ describe('the contacts event', () => {
 });
 
 describe('W5-PASTE-ENTRY on People', () => {
-  it('has a top-level "Someone invited you? Paste link" button that opens the paste screen', async () => {
+  it('has a top-level "Have an invite link?" link that opens the paste screen', async () => {
     contacts = [
       {
         ref: MARKO,
@@ -131,8 +131,8 @@ describe('W5-PASTE-ENTRY on People', () => {
       },
     ];
     await mount();
-    const open = [...host.querySelectorAll('button')].find(
-      (b) => b.textContent?.trim() === 'Someone invited you? Paste link',
+    const open = [...host.querySelectorAll('a')].find(
+      (b) => b.textContent?.trim() === 'Have an invite link?',
     );
     expect(open).toBeDefined();
     await act(async () => {

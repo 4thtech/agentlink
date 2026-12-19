@@ -66,6 +66,8 @@ export interface PersonSummary {
   readonly files: number;
   /** A message your AI sent still waits to send: read again next time. */
   readonly pending: boolean;
+  /** Asks from this person that wait for the owner to confirm (D-160): read again next time. */
+  readonly asksWaiting: number;
 }
 
 export interface HomeData {
@@ -116,6 +118,8 @@ export function summarize(lastAt: number, inbox: MessagePage, sent: MessagePage)
     proofs: all.filter((m) => m.proof).length,
     files: all.reduce((n, m) => n + m.files.length, 0),
     pending: sent.items.some((m) => m.status === 'queued'),
+    asksWaiting: inbox.items.filter((m) => m.ask?.side === 'confirmer' && m.ask.state === 'waiting')
+      .length,
   };
 }
 

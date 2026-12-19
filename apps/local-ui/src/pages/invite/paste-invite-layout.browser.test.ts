@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // HOTFIX-045-PASTE-FIELD in a real browser: in the paste field the label, the paste box and the hint
 // sit one under the other and never overlap, even with a long pasted invite. W4-WIRE-2: the field is
-// the Invite screen's "Have an invite link? Paste it" now (the Add contact sheet is retired). Renders
+// the Invite screen's "Have an invite link?" now (the Add contact sheet is retired). Renders
 // the real part to markup, loads the app's real stylesheets and measures bounding boxes in Chromium at
 // 1440 and 360 px, light and dark. Needs the Playwright Chromium; without it the test is skipped
 // locally (in CI a missing browser fails it). AGENTLINK_TEST_CHROMIUM names another executable.
@@ -48,9 +48,9 @@ async function pageHtml(): Promise<string> {
       createElement(PasteInvite, { invites: {} as unknown as InviteApi, platform: 'mac' }),
     );
   });
-  // The real state after "Have an invite link? Paste it".
+  // The real state after "Have an invite link?".
   await act(async () => {
-    document.querySelector<HTMLElement>('.inv-link-button')?.click();
+    document.querySelector<HTMLElement>('.inv-paste > div > button')?.click();
   });
   const markup = document.body.innerHTML;
   act(() => root.unmount());

@@ -337,6 +337,44 @@ describe('Home simple (A4)', () => {
     expect(lintVocabulary(document.body.textContent ?? '')).toEqual([]);
   });
 
+  it('BETA-060-FINAL: an ask from a person that waits for you shows on their row, not only on the bell', async () => {
+    const offer = (id: string, at: number, state: string) => ({
+      ...msg(id, '', at),
+      type: 'offer',
+      ask: { side: 'confirmer', state, version: 1, validUntil: 1_900_000_000 },
+    });
+    await render(
+      base({
+        [box(ANA, 'in')]: ok({
+          items: [
+            offer('DQ0NDQ0NDQ0NDQ0NDQ0NDQ', AT + 12, 'waiting'),
+            msg('DAwMDAwMDAwMDAwMDAwMDA', 'March numbers.', AT + 10),
+          ],
+        }),
+      }),
+    );
+    expect(row('Ana')?.textContent).toContain(S.asksYou);
+    expect(row('Ana')?.querySelector('.al-chip')).toBeTruthy();
+    expect(row('Denis')?.textContent).not.toContain(S.asksYou);
+  });
+
+  it('BETA-060-FINAL: an answered ask leaves no chip on the row', async () => {
+    await render(
+      base({
+        [box(ANA, 'in')]: ok({
+          items: [
+            {
+              ...msg('DQ0NDQ0NDQ0NDQ0NDQ0NDQ', '', AT + 12),
+              type: 'offer',
+              ask: { side: 'confirmer', state: 'agreed', version: 1, validUntil: 1_900_000_000 },
+            },
+          ],
+        }),
+      }),
+    );
+    expect(row('Ana')?.textContent).not.toContain(S.asksYou);
+  });
+
   it('B9: terms decided with a person appear inline in their conversation (what, who, state, when)', async () => {
     const feed = ok({
       items: [
@@ -562,15 +600,40 @@ describe('Home simple (A4)', () => {
     expect(byText('button', fmtCount(S.hideMore, 1))).toBeTruthy();
   });
 
+  it('the second click of a double click on "Hide details" opens nothing below the approvals', async () => {
+    await render(base({ [APPROVALS]: ok({ approvals: [approval(APR_FREE)] }) }));
+    await click(byText('button', 'Review'));
+    const press = async (el: HTMLElement | null | undefined, detail: number): Promise<void> => {
+      if (el === null || el === undefined) throw new Error('nothing to press');
+      await act(async () => {
+        el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail }));
+      });
+    };
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1_000);
+    try {
+      await press(byText('button', 'Hide details'), 1);
+      await press(row('Ana'), 2);
+      expect(row('Ana')?.getAttribute('aria-expanded')).toBe('false');
+      now.mockReturnValue(1_300);
+      await press(row('Ana'), 1);
+      expect(row('Ana')?.getAttribute('aria-expanded')).toBe('true');
+    } finally {
+      now.mockRestore();
+    }
+  });
+
   it('the ⋯ menu offers Rename, Contact check and Remove; Remove asks first, then presence', async () => {
     await render(base());
     await click(row('Ana'));
     await click(all('button').find((b) => b.getAttribute('aria-label') === 'More for Ana'));
     const items = all('[role="menuitem"]').map((e) => e.textContent?.trim());
+    // BETA-060-DESIGN: Ask to confirm… and Select messages start here, not from loose buttons.
     // RET-4 + RET-5: Delete history… (and Archive when an ID is open) sit before Remove.
     expect(items.filter((i) => i !== 'Archive')).toEqual([
       S.rename,
       S.checkSafetyCode,
+      'Ask to confirm…',
+      S.selectMessages,
       'Delete history…',
       S.remove,
     ]);
@@ -843,7 +906,12 @@ describe('W6-FLOW-FIXES: a connection the other side removed', () => {
     expect(document.body.textContent).toContain('Sending the brief.');
     await click(all('button').find((b) => b.getAttribute('aria-label') === 'More for Denis'));
     const items = all('[role="menuitem"]').map((e) => e.textContent?.trim());
-    expect(items.filter((i) => i !== 'Archive')).toEqual([S.rename, 'Delete history…', S.remove]);
+    expect(items.filter((i) => i !== 'Archive')).toEqual([
+      S.rename,
+      S.selectMessages,
+      'Delete history…',
+      S.remove,
+    ]);
   });
 
   const withId = (): Answers => ({
@@ -922,14 +990,22 @@ describe('W6-FLOW-FIXES: a connection the other side removed', () => {
 describe('Home pro (A10, Under the hood on)', () => {
   beforeEach(() => setPref('hood', true));
 
-  it('People is a table to assistive technology: rows and cells', async () => {
+  // BETA-060-DESIGN (owner): Under the hood adds detail to the same layout, never another design.
+  it('is the same Home: the same header, pair, rows and order; only more lines', async () => {
+    const shape = (): unknown => ({
+      actions: all('.al-pagehead-acts a').map((a) => a.textContent),
+      rows: all('button.hm-row').map((r) => r.textContent),
+      headings: all('h1, h2').map((h) => h.textContent),
+    });
+    setPref('hood', false);
     await render(base());
-    const table = q('[role="table"]');
-    expect(table).toBeTruthy();
-    const rows = all('[role="table"] [role="row"]');
-    expect(rows.length).toBeGreaterThanOrEqual(3);
-    expect(all('[role="columnheader"]').map((e) => e.textContent)).toContain(S.colPerson);
-    expect(all('[role="cell"]').length).toBeGreaterThan(0);
+    const simple = shape();
+    expect(q('[data-person-more]')).toBeNull();
+    await act(async () => setPref('hood', true));
+    await settle();
+    expect(shape()).toEqual(simple);
+    expect(q('[role="table"]')).toBeNull();
+    expect(all('[data-person-more]').length).toBeGreaterThan(0);
   });
 
   it('the card on top can be picked for the bulk approve when it is a free plain request', async () => {
@@ -969,20 +1045,17 @@ describe('Home pro (A10, Under the hood on)', () => {
     expect(document.body.textContent).toContain('A request in this list changed.');
   });
 
-  it('shows People as a table with search and the agent filter; search filters', async () => {
+  it('a row gets its last message, exact time, delivery and proofs; search filters', async () => {
     await render(base());
-    const head = q('[data-people-head]');
-    expect(head?.textContent).toContain(S.colPerson);
-    expect(head?.textContent).toContain(S.colHandledBy);
-    expect(head?.textContent).toContain(S.colDelivery);
-    expect(head?.textContent).toContain(S.colProofs);
-    expect(head?.textContent).toContain(S.colFiles);
-    // The toggle is the person cell (stretched over the row); the cells are the row's.
     const denis = row('Denis')?.closest('[data-person]');
-    expect(denis?.textContent).toContain(S.notDelivered);
+    const more = denis?.querySelector('[data-person-more]');
+    expect(more?.textContent).toContain(S.colProofs);
+    expect(more?.textContent).toContain(`${S.colDelivery}${S.notDelivered}`);
     expect(denis?.textContent).toContain('Tali will look at the terms tonight.');
-    // No big Invite card in pro: the small Invite button sits in the People header.
     expect(all('a').filter((a) => a.textContent?.trim() === S.inviteSomeone)).toHaveLength(1);
+    expect(all('a').filter((a) => a.textContent?.trim() === 'Have an invite link?')).toHaveLength(
+      1,
+    );
     const search = q<HTMLInputElement>('input[type="search"]');
     expect(search).toBeTruthy();
     await act(async () => {

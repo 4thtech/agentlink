@@ -58,6 +58,15 @@ export interface OpenInvite {
   readonly expiresAt: number;
 }
 
+/** BETA-060-BUGS: one used invite: who it connected and when. Never a link. */
+export interface UsedInvite {
+  readonly inviteId: string;
+  /** The name the list shows for them, or null when it can't be told. Text only (I-5). */
+  readonly name: string | null;
+  /** Unix milliseconds. */
+  readonly usedAt: number;
+}
+
 /**
  * REL051-B2: an open invite's kept link, on the owner's click only. `no_link`: the invite was made
  * before the app kept links; `not_found`: it was accepted, cancelled or expired meanwhile.
@@ -136,7 +145,10 @@ export type InviteRefusal = 'expired' | 'own' | 'damaged' | 'cant_use' | 'unavai
 export type CheckOutcome =
   | { readonly kind: 'ok'; readonly invite: CheckedInvite }
   | { readonly kind: 'refused'; readonly why: InviteRefusal }
-  | { readonly kind: 'not_set_up' | 'session_expired' | 'offline' | 'failed' | 'try_again' };
+  | {
+      readonly kind:
+        'not_set_up' | 'session_expired' | 'offline' | 'failed' | 'try_again' | 'paused';
+    };
 
 export type AcceptOutcome =
   | {
@@ -151,6 +163,7 @@ export type AcceptOutcome =
   | {
       readonly kind:
         | 'try_again'
+        | 'paused'
         | 'presence_rejected'
         | 'presence_required'
         | 'busy'
@@ -183,6 +196,13 @@ export interface InviteApi {
   cancelConnecting?(ref: string): Promise<CancelOutcome>;
   /** REL051-B2: the kept link of one open invite. Optional so older fakes stay valid. */
   link?(inviteId: string): Promise<LinkOutcome>;
+  /**
+   * BETA-060-BUGS: the open and the used invites (IDs, names and times; never a link); undefined when
+   * they can't be read. Optional (older fakes).
+   */
+  listed?(): Promise<
+    { readonly open: readonly OpenInvite[]; readonly used: readonly UsedInvite[] } | undefined
+  >;
 }
 
 export interface InviteApiOptions {
@@ -256,6 +276,21 @@ export function parseOpenInvites(data: unknown): readonly OpenInvite[] | undefin
     if (expiresAt === undefined) continue;
     if (name !== null && (typeof name !== 'string' || name.length > MAX_NAME_CHARS)) continue;
     out.push({ inviteId, name, expiresAt });
+  }
+  return out;
+}
+
+/** BETA-060-BUGS: the used invites (`used`, absent when there is none), through an allowlist. */
+export function parseUsedInvites(data: unknown): readonly UsedInvite[] {
+  if (!isObject(data) || !Array.isArray(data['used'])) return [];
+  const out: UsedInvite[] = [];
+  for (const item of data['used'] as unknown[]) {
+    if (!isObject(item)) continue;
+    const { inviteId, name } = item;
+    const usedAt = timeOf(item['usedAt']);
+    if (typeof inviteId !== 'string' || !INVITE_ID.test(inviteId) || usedAt === undefined) continue;
+    if (name !== null && (typeof name !== 'string' || name.length > MAX_NAME_CHARS)) continue;
+    out.push({ inviteId, name, usedAt });
   }
   return out;
 }
@@ -482,6 +517,23 @@ export function createInviteApi(options: InviteApiOptions = {}): InviteApi {
       return { kind: 'failed' };
     },
 
+    async listed() {
+      try {
+        const res = await doFetch(INVITES_LIST_PATH, {
+          method: 'GET',
+          headers: new Headers({ [CSRF_HEADER]: token() }),
+          credentials: 'same-origin',
+          cache: 'no-store',
+        });
+        if (res.status !== 200) return undefined;
+        const data: unknown = await res.json();
+        const open = parseOpenInvites(data);
+        return open === undefined ? undefined : { open, used: parseUsedInvites(data) };
+      } catch {
+        return undefined;
+      }
+    },
+
     async check(invite) {
       const body = encode({ invite });
       const answer = await call(INVITE_CHECK_PATH, { headers: inviteHeaders(), body });
@@ -494,6 +546,7 @@ export function createInviteApi(options: InviteApiOptions = {}): InviteApi {
       if (status === 401) return { kind: 'session_expired' };
       if (json['error'] === 'not_set_up') return { kind: 'not_set_up' };
       if (json['error'] === 'try_again') return { kind: 'try_again' };
+      if (json['error'] === 'agent_paused') return { kind: 'paused' };
       const why = refusal(json['error']);
       return why === undefined ? { kind: 'failed' } : { kind: 'refused', why };
     },
@@ -525,6 +578,7 @@ export function createInviteApi(options: InviteApiOptions = {}): InviteApi {
         return { kind: 'wait', seconds };
       }
       if (json['error'] === 'try_again') return { kind: 'try_again' };
+      if (json['error'] === 'agent_paused') return { kind: 'paused' };
       if (gate === 'needs_setup' || json['error'] === 'not_set_up') return { kind: 'not_set_up' };
       const why = refusal(json['error']);
       if (why !== undefined) return { kind: 'refused', why };

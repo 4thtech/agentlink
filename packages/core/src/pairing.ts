@@ -326,6 +326,18 @@ export interface OpenInvite {
   readonly expiresAt: number;
 }
 
+/** BETA-060-BUGS: one used invite as the owner's list shows it; never a link. */
+export interface UsedInvite {
+  readonly inviteId: string;
+  /** The connected contact's display name (name rule or alias), or null when it can't be told. */
+  readonly name: string | null;
+  /** When it was used, unix seconds. */
+  readonly usedAt: number;
+}
+
+/** The used list is a short reminder, not a history. */
+export const MAX_USED_INVITES = 20;
+
 /** A short link's code after the prefix (04 §3.6.2): `2.` and 43 base64url characters. */
 const SHORT_LINK = /^2\.[A-Za-z0-9_-]{43}$/;
 
@@ -454,6 +466,9 @@ export class PairingService implements PairingHandler {
   /** Failed deletes: when to try again (memory only; the drop's hard expiry is the backstop). */
   readonly #retry = new Map<string, { failures: number; nextAt: number }>();
   #sweeping: Promise<void> | undefined;
+
+  /** usedInvites: the contact each used invite connected (undefined: its handshake is gone). */
+  readonly #usedBy = new Map<string, string | undefined>();
 
   constructor(
     ctx: CoreContext,
@@ -758,6 +773,35 @@ export class PairingService implements PairingHandler {
         }
       }
       out.push({ inviteId: row.invite_id, label, expiresAt: row.expires_at });
+    }
+    return out;
+  }
+
+  /**
+   * BETA-060-BUGS: the newest used invites: who each one connected (from its stored, signed
+   * `handshake`) and when. Never a link (cleared on use) or a secret; a contact or handshake that is
+   * no longer stored leaves the date.
+   */
+  async usedInvites(): Promise<readonly UsedInvite[]> {
+    const ctx = this.#ctx;
+    const rows = await ctx.store.transaction((tx) =>
+      tx.select('invites').filter((r) => r.used_at != null),
+    );
+    rows.sort((a, b) => b.used_at! - a.used_at! || (a.invite_id < b.invite_id ? -1 : 1));
+    const out: UsedInvite[] = [];
+    for (const row of rows.slice(0, MAX_USED_INVITES)) {
+      let name: string | null = null;
+      try {
+        // The pairing that used an invite never changes: each is looked up once (the list is polled).
+        if (!this.#usedBy.has(row.invite_id)) {
+          this.#usedBy.set(row.invite_id, await this.#invitePairedContact(row.invite_id));
+        }
+        const id = this.#usedBy.get(row.invite_id);
+        if (id !== undefined) name = (await this.#contacts.get(id)).display.name;
+      } catch {
+        name = null;
+      }
+      out.push({ inviteId: row.invite_id, name, usedAt: row.used_at! });
     }
     return out;
   }

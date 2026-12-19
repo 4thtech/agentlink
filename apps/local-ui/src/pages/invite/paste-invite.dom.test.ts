@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// W4-WIRE-2 (owner Decision 52 (3)): the Invite screen's small "Have an invite link? Paste it". A
+// W4-WIRE-2 (owner Decision 52 (3)): the Invite screen's small "Have an invite link?". A
 // pasted short or long AgentLink link goes to the existing accept path (`POST /api/ui/invites/check`,
 // then the friend's card with Accept with Touch ID, `POST /api/ui/invites/accept`); the page then
 // shows the Connected moment (People). The pasted text is untrusted (I-5): only the AgentLink invite
@@ -140,20 +140,23 @@ async function paste(value: string): Promise<void> {
   });
 }
 async function openAndPaste(value: string): Promise<void> {
-  await click('Have an invite link? Paste it');
+  await click('Have an invite link?');
   await paste(value);
   await click('Continue');
 }
 
-describe('W4-WIRE-2: "Have an invite link? Paste it" on the Invite screen', () => {
+describe('W4-WIRE-2: "Have an invite link?" on the Invite screen', () => {
   it('is one small secondary option that opens the field in place', async () => {
     await mount();
-    const open = button('Have an invite link? Paste it');
+    const open = button('Have an invite link?');
     expect(open.getAttribute('aria-expanded')).toBe('false');
     expect(open.className).not.toContain('al-btn-primary');
     expect(host.querySelector('textarea[name="invite-link"]')).toBeNull();
-    await click('Have an invite link? Paste it');
-    expect(button('Have an invite link? Paste it').getAttribute('aria-expanded')).toBe('true');
+    await click('Have an invite link?');
+    // INV-2: once the field is open the opener goes (it would only look like a live control).
+    expect(
+      [...host.querySelectorAll('button')].some((b) => b.textContent === 'Have an invite link?'),
+    ).toBe(false);
     const label = host.querySelector(`label[for="${field().id}"]`);
     expect(label?.textContent).toContain('Paste the invite link');
   });
@@ -282,7 +285,7 @@ describe('W4-WIRE-2: "Have an invite link? Paste it" on the Invite screen', () =
 
   it('axe finds nothing; the words pass lintVocabulary; motion only from the U0 kit', async () => {
     await mount();
-    await click('Have an invite link? Paste it');
+    await click('Have an invite link?');
     const seen: string[] = [];
     const check = async (): Promise<void> => {
       const result = await axe.run(host, { rules: { region: { enabled: false } } });

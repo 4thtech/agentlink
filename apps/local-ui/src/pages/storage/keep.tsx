@@ -9,14 +9,14 @@
 //   exactly `{base, messagesKeepDays, filesKeepDays}` to the presence route; the server signs the
 //   `policy.set` that changes `history` and nothing else. The daily pass does the deleting later.
 // Nothing here deletes, and no AI can reach it (I-4). Nothing here logs.
-import { Button, InlineError, Surface } from '@4thtech-io/ui';
-import { useCallback, useEffect, useId, useMemo, useState, type ReactElement } from 'react';
+import { Button, Card, InlineError } from '@4thtech-io/ui';
+import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
 import type { ApiClient } from '../../api/client.js';
 import { createOwnerClient, type OwnerResult, type PresenceProof } from '../contacts/owner.js';
 import { PresenceButton } from '../contacts/presence-button.js';
 import { CONTACTS_STRINGS as C, waitSeconds } from '../contacts/strings.js';
-import { SettingsIcon } from '../settings/icons.js';
 import { sizeWords } from './data.js';
+import { SelectRow } from './rows.js';
 import { KEEP_STRINGS as S } from './strings.js';
 
 export const RETENTION_PATH = '/api/ui/storage/retention';
@@ -111,9 +111,6 @@ export function KeepAutomatically({
   readonly fetch?: typeof fetch | undefined;
   readonly token?: string | undefined;
 }): ReactElement {
-  const titleId = useId();
-  const messagesId = useId();
-  const filesId = useId();
   const owner = useMemo(
     () =>
       createOwnerClient({
@@ -236,19 +233,13 @@ export function KeepAutomatically({
   if (load.kind === 'hidden') return <></>;
 
   return (
-    <Surface as="section" level={1} className="sto-coming" aria-labelledby={titleId}>
-      <span className="sto-ic" aria-hidden="true">
-        <SettingsIcon name="download" />
-      </span>
-      <div className="sto-coming-text">
-        <h2 id={titleId} className="al-text-h3">
-          {S.title}
-        </h2>
+    <Card title={S.title} rows>
+      <div className="sto-extra">
         <p className="al-text-body-sm al-muted">{S.lead}</p>
         {load.kind === 'loading' ? (
           <p className="al-text-body-sm al-muted">{S.loading}</p>
         ) : load.kind === 'failed' ? (
-          <div className="sto-filters">
+          <div className="sto-inline">
             <InlineError>{S.failed}</InlineError>
             <Button variant="ghost" size="sm" onClick={read}>
               {S.retry}
@@ -256,41 +247,34 @@ export function KeepAutomatically({
           </div>
         ) : load.kind === 'not_valid' || choice === undefined ? (
           <InlineError>{S.notValid}</InlineError>
-        ) : (
-          <>
-            <div className="sto-filters">
-              <label htmlFor={messagesId} className="sto-field al-text-body-sm">
-                <span>{S.messages}</span>
-                <select
-                  id={messagesId}
-                  className="al-input"
-                  value={String(choice.messagesKeepDays)}
-                  onChange={(e) => pick({ messagesKeepDays: Number(e.target.value) })}
-                >
-                  {MESSAGES_KEEP_DAYS.map((d) => (
-                    <option key={d} value={String(d)}>
-                      {words(d)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label htmlFor={filesId} className="sto-field al-text-body-sm">
-                <span>{S.files}</span>
-                <select
-                  id={filesId}
-                  className="al-input"
-                  value={String(choice.filesKeepDays)}
-                  onChange={(e) => pick({ filesKeepDays: Number(e.target.value) })}
-                >
-                  {FILES_KEEP_DAYS.map((d) => (
-                    <option key={d} value={String(d)}>
-                      {words(d)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <p className="al-text-body-sm al-muted">{S.filesHelp}</p>
+        ) : null}
+      </div>
+      {load.kind === 'ready' && choice !== undefined ? (
+        <>
+          <SelectRow
+            title={S.messages}
+            value={String(choice.messagesKeepDays)}
+            onChange={(v) => pick({ messagesKeepDays: Number(v) })}
+          >
+            {MESSAGES_KEEP_DAYS.map((d) => (
+              <option key={d} value={String(d)}>
+                {words(d)}
+              </option>
+            ))}
+          </SelectRow>
+          <SelectRow
+            title={S.files}
+            description={S.filesHelp}
+            value={String(choice.filesKeepDays)}
+            onChange={(v) => pick({ filesKeepDays: Number(v) })}
+          >
+            {FILES_KEEP_DAYS.map((d) => (
+              <option key={d} value={String(d)}>
+                {words(d)}
+              </option>
+            ))}
+          </SelectRow>
+          <div className="sto-extra">
             {ready?.active === false ? (
               <p className="al-text-body-sm al-muted">{S.notActive}</p>
             ) : null}
@@ -316,9 +300,9 @@ export function KeepAutomatically({
               <InlineError>{error}</InlineError>
             )}
             {saved ? <p className="al-text-body-sm">{S.saved}</p> : null}
-          </>
-        )}
-      </div>
-    </Surface>
+          </div>
+        </>
+      ) : null}
+    </Card>
   );
 }

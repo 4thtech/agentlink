@@ -12,10 +12,18 @@
 //   the master code). The inviter's name is React text under the name rule; the link is never in an
 //   attribute, the address, the title, a log or an error.
 // - Accepted: the page shows the Connected moment once the new contact arrives (People).
-import { Button, InlineError, ProgressBar, TextArea, formatContactName } from '@4thtech-io/ui';
-import { useId, useState, type FormEvent, type ReactElement } from 'react';
+import {
+  Banner,
+  Button,
+  InlineError,
+  ProgressBar,
+  TextArea,
+  formatContactName,
+} from '@4thtech-io/ui';
+import { useEffect, useId, useState, type FormEvent, type ReactElement } from 'react';
 import type {
   AcceptOutcome,
+  CheckOutcome,
   CheckedInvite,
   InviteApi,
   InviteRefusal,
@@ -28,15 +36,10 @@ import { UseCodeInstead } from '../first-run/backup-code.js';
 import { detectPlatform } from '../first-run/passkey.js';
 import type { Platform } from '../first-run/strings.js';
 import { JOIN_STRINGS as J } from '../join/strings.js';
+import { FriendCard } from './friend-card.js';
 import { FingerprintIcon } from './icons.js';
 import { ClipboardOffer } from './paste-entry.js';
-import {
-  FEEDBACK_STRINGS as F,
-  INVITE_STRINGS as S,
-  PASTE_STRINGS as P,
-  invitesYou,
-  letterOf,
-} from './strings.js';
+import { FEEDBACK_STRINGS as F, INVITE_STRINGS as S, PASTE_STRINGS as P } from './strings.js';
 
 export { inviteLinkOf } from './invite-link-of.js';
 import { inviteLinkOf } from './invite-link-of.js';
@@ -47,6 +50,14 @@ const REFUSED: Readonly<Record<InviteRefusal, string>> = {
   damaged: P.damaged,
   cant_use: P.cantUse,
   unavailable: P.unavailable,
+};
+/** BETA-060-BUGS: the next step under the sentence; `unavailable` already says it. */
+const NEXT: Readonly<Record<InviteRefusal, string | undefined>> = {
+  expired: P.askForNew,
+  own: P.ownNext,
+  damaged: P.askForNew,
+  cant_use: P.askForNew,
+  unavailable: undefined,
 };
 
 const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
@@ -81,6 +92,8 @@ export interface PasteInviteProps {
   readonly onOpen?: () => void;
   /** The field shows at once (the paste screen). */
   readonly startOpen?: boolean;
+  /** True while the read invite's card is on screen (the paste screen then shows only the card). */
+  readonly onCard?: (shown: boolean) => void;
 }
 
 type Phase =
@@ -88,7 +101,7 @@ type Phase =
   | { readonly k: 'form' }
   | { readonly k: 'checking' }
   | { readonly k: 'who'; readonly invite: CheckedInvite; readonly code: boolean }
-  | { readonly k: 'refused'; readonly sentence: string };
+  | { readonly k: 'refused'; readonly why: InviteRefusal };
 
 export function PasteInvite({
   invites,
@@ -100,6 +113,7 @@ export function PasteInvite({
   onAcceptFailed,
   onOpen,
   startOpen = false,
+  onCard,
 }: PasteInviteProps): ReactElement {
   const regionId = useId();
   const [platform] = useState<Platform>(() => givenPlatform ?? detectPlatform());
@@ -113,6 +127,10 @@ export function PasteInvite({
   const flight = usePresenceFlight(busy);
   const held = busy || flight.asking;
   const open = phase.k !== 'closed';
+  const carded = phase.k === 'who';
+  useEffect(() => {
+    onCard?.(carded);
+  }, [carded, onCard]);
 
   const restart = (): void => {
     setText('');
@@ -131,25 +149,29 @@ export function PasteInvite({
     }
     setMessage(undefined);
     setPhase({ k: 'checking' });
-    void invites.check(found).then((outcome) => {
+    // BETA-060-BUGS: a check that breaks is an answer too; "Checking" never stays for good.
+    const checked = invites.check(found).catch((): CheckOutcome => ({ kind: 'failed' }));
+    void checked.then((outcome) => {
       if (outcome.kind === 'ok') {
         setLink(found);
         setPhase({ k: 'who', invite: outcome.invite, code: false });
         return;
       }
       if (outcome.kind === 'refused') {
-        setPhase({ k: 'refused', sentence: REFUSED[outcome.why] });
+        setPhase({ k: 'refused', why: outcome.why });
         return;
       }
       setPhase({ k: 'form' });
       setMessage(
-        outcome.kind === 'try_again'
+        outcome.kind === 'try_again' || outcome.kind === 'failed'
           ? P.busy
-          : outcome.kind === 'not_set_up'
-            ? S.notSetUp
-            : outcome.kind === 'session_expired'
-              ? S.sessionExpired
-              : P.offline,
+          : outcome.kind === 'paused'
+            ? P.paused
+            : outcome.kind === 'not_set_up'
+              ? S.notSetUp
+              : outcome.kind === 'session_expired'
+                ? S.sessionExpired
+                : P.offline,
       );
     });
   };
@@ -177,22 +199,24 @@ export function PasteInvite({
       if (outcome.kind === 'presence_required') return setMessage(C.presenceRequired);
       if (outcome.kind === 'wait') return setMessage(waitSeconds(outcome.seconds));
       if (outcome.kind === 'busy') return setMessage(C.busy);
-      if (outcome.kind === 'try_again') return setMessage(P.busy);
+      if (outcome.kind === 'try_again') return setMessage(P.acceptBusy);
       if (outcome.kind === 'refused') {
-        setPhase({ k: 'refused', sentence: REFUSED[outcome.why] });
+        setPhase({ k: 'refused', why: outcome.why });
         return;
       }
       setPhase({ k: 'form' });
       setMessage(
         outcome.kind === 'offline'
           ? P.offline
-          : outcome.kind === 'session_expired'
-            ? S.sessionExpired
-            : outcome.kind === 'not_set_up'
-              ? S.notSetUp
-              : outcome.kind === 'not_applied'
-                ? C.notApplied
-                : P.notConnected,
+          : outcome.kind === 'paused'
+            ? P.paused
+            : outcome.kind === 'session_expired'
+              ? S.sessionExpired
+              : outcome.kind === 'not_set_up'
+                ? S.notSetUp
+                : outcome.kind === 'not_applied'
+                  ? C.notApplied
+                  : P.notConnected,
       );
     });
   };
@@ -234,7 +258,7 @@ export function PasteInvite({
         <div className="inv-paste-actions">
           <Button
             type="submit"
-            variant="secondary"
+            variant="primary"
             className="al-press"
             disabled={text.trim() === '' || phase.k === 'checking'}
           >
@@ -256,8 +280,10 @@ export function PasteInvite({
   } else if (phase.k === 'refused') {
     body = (
       <div className="inv-paste-form al-reveal">
-        <InlineError>{phase.sentence}</InlineError>
-        <p className="al-text-body-sm al-muted inv-paste-note">{P.askForNew}</p>
+        <InlineError>{REFUSED[phase.why]}</InlineError>
+        {NEXT[phase.why] === undefined ? null : (
+          <p className="al-text-body-sm al-muted inv-paste-note">{NEXT[phase.why]}</p>
+        )}
         <div className="inv-paste-actions">
           <Button variant="ghost" onClick={restart}>
             {P.another}
@@ -270,25 +296,19 @@ export function PasteInvite({
     const shown = formatContactName({ name: invite.name, fingerprint: invite.fingerprint }).text;
     const until = DAY.format(new Date(invite.expiresAt));
     body = (
-      <div className="inv-friend-card al-reveal">
-        <div className="inv-friend-who">
-          <span className="inv-avatar inv-avatar--them" aria-hidden="true">
-            {letterOf(shown)}
-          </span>
-          <span className="inv-badge al-text-caption">{S.nameBySender}</span>
-        </div>
-        <h2 className="inv-friend-title">{invitesYou(shown)}</h2>
-        <p className="al-text-body-sm al-muted inv-paste-note">{S.acceptBody(shown)}</p>
-        <p className="al-text-body-sm al-muted inv-paste-note">
-          {J.check(shown)} · {J.until(until)}
-        </p>
-        {invite.already === undefined ? null : (
-          // W5-INVITE-FEEDBACK (04 §2.9): a re-pair, said before Touch ID.
-          <div className="inv-again" role="note">
-            <p className="al-text-body">{F.already(invite.already.name)}</p>
-            <p className="al-text-body-sm al-muted">{F.againResets}</p>
-          </div>
-        )}
+      <FriendCard
+        name={shown}
+        detail={J.worksUntil(until)}
+        label={J.regionLabel}
+        notice={
+          invite.already === undefined ? null : (
+            // W5-INVITE-FEEDBACK (04 §2.9): a re-pair, said before Touch ID.
+            <Banner tone="info" title={F.already(invite.already.name)}>
+              {F.againResets}
+            </Banner>
+          )
+        }
+      >
         {phase.code ? (
           <PresencePrompt
             summary={J.statement(shown, invite.fingerprint, P.thisAgent)}
@@ -301,53 +321,55 @@ export function PasteInvite({
           />
         ) : (
           <>
-            <Button
-              variant="primary"
-              size="lg"
-              block
-              className="al-press"
-              disabled={held}
-              onClick={() => accept(invite)}
-            >
-              <span className="inv-btn-in">
-                {passkey === undefined ? null : <FingerprintIcon />}
-                {passkey === undefined ? J.acceptWithCode : J.acceptWith(platform)}
-              </span>
-            </Button>
-            {/* FB-8: the master code is always a way to confirm, also with a passkey here. */}
-            {passkey === undefined ? null : (
-              <UseCodeInstead
+            <div className="inv-actions">
+              <Button
+                variant="primary"
+                size="lg"
+                className="al-press"
                 disabled={held}
-                onClick={() => {
-                  setMessage(undefined);
-                  setPhase({ k: 'who', invite, code: true });
-                }}
-              />
-            )}
+                onClick={() => accept(invite)}
+              >
+                <span className="inv-btn-in">
+                  {passkey === undefined ? null : <FingerprintIcon />}
+                  {passkey === undefined ? J.acceptWithCode : J.acceptWith(platform)}
+                </span>
+              </Button>
+              {/* FB-8: the master code is always a way to confirm, also with a passkey here. */}
+              {passkey === undefined ? null : (
+                <UseCodeInstead
+                  disabled={held}
+                  onClick={() => {
+                    setMessage(undefined);
+                    setPhase({ k: 'who', invite, code: true });
+                  }}
+                />
+              )}
+              <Button variant="ghost" disabled={held} onClick={restart}>
+                {S.notNow}
+              </Button>
+            </div>
             {busy ? <ProgressBar label={P.connecting(shown)} indeterminate /> : null}
             {message === undefined ? null : <InlineError>{message}</InlineError>}
-            <Button variant="ghost" disabled={held} onClick={restart}>
-              {S.notNow}
-            </Button>
           </>
         )}
-      </div>
+      </FriendCard>
     );
   }
 
   return (
     <div className="inv-paste">
-      <button
-        type="button"
-        className="inv-link-button"
-        aria-expanded={open}
-        aria-controls={regionId}
-        onClick={() =>
-          onOpen !== undefined ? onOpen() : open ? setPhase({ k: 'closed' }) : restart()
-        }
-      >
-        {P.open}
-      </button>
+      {/* Once the field is open the opener goes: it would only look like a live control. */}
+      {open ? null : (
+        <div>
+          <Button
+            aria-expanded={false}
+            aria-controls={regionId}
+            onClick={() => (onOpen !== undefined ? onOpen() : restart())}
+          >
+            {P.open}
+          </Button>
+        </div>
+      )}
       <div id={regionId}>{body}</div>
     </div>
   );

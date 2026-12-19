@@ -71,8 +71,6 @@ export const ROUTES: readonly RouteDef[] = [
   { path: '/settings/rules', page: lazyPage('/settings/rules') },
   { path: '/settings/proofs', page: lazyPage('/settings/proofs') },
   // Advanced (Under the hood).
-  { path: '/advanced/rules', page: lazyPage('/advanced/rules') },
-  { path: '/advanced/proofs', page: lazyPage('/advanced/proofs') },
   { path: '/advanced/network', page: lazyPage('/advanced/network') },
   { path: '/advanced/diagnostics', page: lazyPage('/advanced/diagnostics') },
   { path: '/advanced/map', page: lazyPage('/advanced/map') },
@@ -229,7 +227,7 @@ export function AppRoutes(): ReactElement {
   const Page = oneRequest ? ApprovePage : (route?.page ?? NotFoundPage);
   return (
     <>
-      <Layout key={epoch} path={shown}>
+      <Layout key={epoch} path={shown} routed={oneRequest || route !== undefined}>
         <Page key={shown} />
       </Layout>
       {/* "Now showing {label}" after a switch (b11 §29.9), outside the views that remount. */}

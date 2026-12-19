@@ -3,9 +3,12 @@ const plural = (n: number, one: string, many: string): string =>
   `${String(n)} ${n === 1 ? one : many}`;
 
 export const MAP_STRINGS = {
+  // A name the contact chose, with its label (11 §5.2, as People shows it).
+  labelled: (name: string, label: string): string => `${name} (${label})`,
+  notChecked: 'Not checked yet',
+  checked: 'Contact checked',
   title: 'Live connections',
   showQuiet: 'Show quiet',
-  unnamed: 'Unnamed contact',
   sending: 'Sending',
   receiving: 'Receiving',
   now: 'now',
@@ -14,7 +17,7 @@ export const MAP_STRINGS = {
   moreContacts: (n: number): string => `+${String(n)} more`,
   moreAgents: (n: number): string => `+${String(n)} more IDs`,
   empty: 'No one to talk to yet.',
-  addContact: 'Add contact',
+  addContact: 'Invite someone',
   noActivity: 'Nothing has moved in the last 24 hours.',
   legend: 'A line shows people who exchanged something in the last 24 hours.',
   loadError: "Couldn't load what's moving.",

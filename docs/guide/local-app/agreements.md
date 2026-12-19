@@ -57,7 +57,7 @@ While it waits, your ask shows **Change** and **Withdraw**.
 
 1. You get a notification: "{name} asks you to confirm", with the name you gave them (else "A contact"). It never shows the words. Click it to open the conversation at the ask. Nothing is confirmed from a notification or a link.
 2. The card says "{name} asks you to confirm", with their words in a frame, and **Confirm** and **Decline**.
-3. **Confirm** opens a sheet with the words (shown once, in the sheet): "Confirming commits you to these words.", "Your AI can't confirm this for you." and "Free for you. {name} pays for the proof." Confirm with Touch ID, Windows Hello or your passkey, or with your master code.
+3. **Confirm** shows what it means, in the same card under the words: "Confirming commits you to these words.", "Your AI can't confirm this for you." and "Free for you. {name} pays for the proof." Confirm with Touch ID, Windows Hello or your passkey, or with your master code. Or choose **Decline**, or **Not now** to leave it waiting.
 4. **Decline** is free and needs no Touch ID. A decline is final for that version: if they ask again, it is a new ask.
 
 <figure><img src="../../assets/screens/agree-recipient-card.webp" alt="Marko's conversation with Tali: the card "Tali asks you to confirm" with Tali's words in a frame, and Confirm and Decline."><figcaption><p>The card your contact sees.</p></figcaption></figure>

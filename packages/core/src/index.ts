@@ -71,6 +71,7 @@ export {
   // W4-SHORT-INVITE / W4-INVITES-LIST (D-139): the drop fetcher of a short link, and an open invite.
   shortInviteFetcher,
   type OpenInvite,
+  type UsedInvite,
   type InviteLinkResult,
   type CheckedInviteLink,
   type CreateInviteInput,
@@ -127,7 +128,13 @@ export {
   type ContactCheckVerdict,
   type PairingDigestLookup,
 } from './contact-check.js';
-export { isOwnIdName, isRestrictedAlias, renderContactName, restrictName } from './names.js';
+export {
+  appContactName,
+  isOwnIdName,
+  isRestrictedAlias,
+  renderContactName,
+  restrictName,
+} from './names.js';
 export {
   computeActionDigest,
   ownerActionHash,

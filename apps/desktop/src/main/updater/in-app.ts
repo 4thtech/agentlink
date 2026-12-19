@@ -19,11 +19,18 @@
 // %LOCALAPPDATA%\Programs\AgentLink (install-win.ts); the page then shows the Windows setup link.
 // After a failed in-app update the next launch says "Couldn't update here" with the download link
 // (the failed version is never offered in-app again).
+// BETA-060-BUGS: one offer, the right one first. The release check (GitHub) also runs daily, so it can
+// name a release this updater has not asked the signed manifest about: `follow(latest)` asks, and
+// until the answer is in the page sees "checking", never a release without Update now. A manifest that
+// does not name it yet: nothing newer. A manifest that is missing or refused, or can't be read after a
+// check the person asked for (or three quiet tries), is a failure, whose fallback is the download link. A copy that must
+// move first (`place`, swap-mac.ts updatePlace) is found before anything is offered: `available`
+// without `installable` means exactly that on a Mac. No signature or manifest rule changes.
 import { appBundleOf } from './swap-mac.js';
 import { configuredRoot } from './index.js';
 import { winInstallDirOf } from './install-win.js';
 import type { InstallOutcome } from './install.js';
-import type { AcceptedUpdate } from './manifest.js';
+import { UpdateRefusal, type AcceptedUpdate } from './manifest.js';
 import {
   isNewerVersion,
   macDownloadUrl,
@@ -77,7 +84,21 @@ export interface InAppUpdaterDeps {
   readonly install: (accepted: AcceptedUpdate, hooks: InstallHooks) => Promise<InstallOutcome>;
   /** The view changed (main.ts sends it to the core). */
   readonly onChange: () => void;
+  /** Why `enabled` is false: the copy must move first, or it can never update itself. */
+  readonly blocked?: 'move' | 'unable';
+  /** Whether this copy can be swapped where it is open (swap-mac.ts updatePlace). Absent: yes. */
+  readonly place?: () => Promise<'ok' | 'move'>;
+  /** Asks again later after a quiet check that failed (main.ts: RETRY_MS). Absent: never. */
+  readonly retryLater?: (again: () => void) => void;
 }
+
+/** How long after a quiet manifest check that failed the next one runs. */
+export const RETRY_MS = 60 * 60 * 1000;
+/** So many quiet checks may fail on the network before the page says so. */
+const QUIET_FAILURES = 3;
+
+/** What the last finished manifest check said (`offer`: see #offered). */
+type Answer = 'offer' | 'none' | 'failed' | 'move';
 
 type Phase = 'idle' | 'downloading' | 'verifying' | 'ready' | 'restarting' | 'failed';
 
@@ -102,19 +123,75 @@ export class InAppUpdater {
   #phase: Phase = 'idle';
   #percent = 0;
   #confirm: (() => void) | undefined;
+  /** The newest release the release check named ('' for none yet). */
+  #release = '';
+  /** The release the last finished manifest check was asked about; undefined: ask again. */
+  #settledFor: string | undefined;
+  #answer: Answer = 'none';
+  #failures = 0;
+  #manual = false;
+  #retrying = false;
+  #running: Promise<void> | undefined;
 
   constructor(deps: InAppUpdaterDeps) {
     this.#deps = deps;
   }
 
-  /** Asks the signed manifest (enabled only, and not while an install runs). Never throws. */
-  async check(): Promise<void> {
-    if (!this.#deps.enabled || (this.#phase !== 'idle' && this.#phase !== 'failed')) return;
+  /**
+   * Asks the signed manifest (enabled only, and not while an install runs). Never throws. `manual`:
+   * the person asked, so a check that fails is shown at once. One at a time: a call while one runs
+   * joins it, and a release named meanwhile is asked about right after.
+   */
+  check(manual = false): Promise<void> {
+    if (!this.#canCheck()) return Promise.resolve();
+    if (manual) {
+      this.#manual = true;
+      this.#settledFor = undefined;
+    }
+    this.#running ??= this.#checkAll().finally(() => {
+      this.#running = undefined;
+    });
+    return this.#running;
+  }
+
+  /**
+   * The release check names `latest`: asks the signed manifest about it, once per release. `again`
+   * (the daily tick): also when the last answer was "nothing newer", which may have been a stale copy.
+   */
+  follow(latest: string, again = false): void {
+    const settled = this.#settledFor === latest && !(again && this.#answer === 'none');
+    if (this.#release === latest && (this.#running !== undefined || settled)) return;
+    this.#release = latest;
+    void this.check();
+  }
+
+  #canCheck(): boolean {
+    return this.#deps.enabled && (this.#phase === 'idle' || this.#phase === 'failed');
+  }
+
+  async #checkAll(): Promise<void> {
+    let asked: string;
+    do {
+      asked = this.#release;
+      await this.#checkOnce(asked);
+    } while (this.#canCheck() && this.#release !== asked && !this.#covers(this.#release));
+    // A release named meanwhile that the answer already offers needs no question of its own.
+    if (this.#covers(this.#release)) this.#settledFor = this.#release;
+  }
+
+  async #checkOnce(release: string): Promise<void> {
     let accepted: AcceptedUpdate | undefined;
+    let answer: Answer = 'none';
+    let definite = false;
     try {
-      accepted = await this.#deps.check();
-    } catch {
-      accepted = undefined;
+      if ((await this.#deps.place?.()) === 'move') answer = 'move';
+      else accepted = await this.#deps.check();
+    } catch (error) {
+      // "Not newer" is an answer of a manifest that passed every check; anything else is no answer.
+      if (!(error instanceof UpdateRefusal && error.code === 'not_newer')) answer = 'failed';
+      // A document that is missing or refused does not get better by waiting: said at once. Only a
+      // request that failed is tried again in silence.
+      definite = error instanceof UpdateRefusal && error.code !== 'download_failed';
     }
     let failed: string | null;
     try {
@@ -122,25 +199,83 @@ export class InAppUpdater {
     } catch {
       failed = null;
     }
-    if (this.#phase !== 'idle' && this.#phase !== 'failed') return;
+    // Read at the end: the person may have asked while this check ran.
+    const manual = this.#manual;
+    this.#manual = false;
+    if (!this.#canCheck()) return;
     this.#failed = failed;
     const plain =
       accepted !== undefined && isNewerVersion(accepted.version, this.#deps.currentVersion);
     this.#offered = plain ? accepted : undefined;
+    this.#answer = plain ? 'offer' : answer;
+    if (answer !== 'failed') this.#failures = 0;
+    else {
+      this.#failures = manual || definite ? QUIET_FAILURES : this.#failures + 1;
+      if (release !== '') this.#retry();
+    }
+    this.#settledFor = release;
     this.#phase = 'idle';
     this.#deps.onChange();
+  }
+
+  /** One later try at a time. */
+  #retry(): void {
+    if (this.#retrying || this.#deps.retryLater === undefined) return;
+    this.#retrying = true;
+    this.#deps.retryLater(() => {
+      this.#retrying = false;
+      if (this.#answer === 'failed') void this.check();
+    });
+  }
+
+  /** The offered update is `latest` or newer. */
+  #covers(latest: string): boolean {
+    return this.#offered !== undefined && !isNewerVersion(latest, this.#offered.version);
   }
 
   /** The page's view on top of the release check's `base`. */
   view(base: AppUpdateView): AppUpdatePipeView {
     const plainBase: AppUpdatePipeView = Object.freeze({ ...base, installable: false, percent: 0 });
+    const without = (state: 'checking' | 'current' | 'idle'): AppUpdatePipeView =>
+      Object.freeze({
+        state,
+        current: base.current,
+        latest: '',
+        download: '',
+        installable: false,
+        percent: 0,
+      });
+    const failedView = (): AppUpdatePipeView =>
+      Object.freeze({ ...plainBase, state: 'install_failed' });
+    const found = base.state === 'available';
+    if (!this.#deps.enabled)
+      return found && this.#deps.blocked === 'unable' ? failedView() : plainBase;
+    if (this.#phase === 'idle' || this.#phase === 'failed') {
+      if (base.state === 'checking') return plainBase;
+      const asking = this.#settledFor === undefined && this.#running !== undefined;
+      // The person asked again after a failure, or before anything was offered.
+      if (
+        asking &&
+        (this.#phase === 'failed' || (this.#offered === undefined && base.state === 'current'))
+      )
+        return without('checking');
+      // The last in-app update of exactly this version failed (it is never offered again, so there is
+      // nothing to ask): say so, keep the download link.
+      if (
+        found &&
+        this.#offered === undefined &&
+        this.#failed !== null &&
+        base.latest === this.#failed
+      )
+        return failedView();
+      if (found && !this.#covers(base.latest) && this.#settledFor !== base.latest)
+        return without('checking');
+    }
     const offered = this.#offered;
-    if (!this.#deps.enabled) return plainBase;
     if (offered === undefined) {
-      // The last in-app update of exactly this version failed: say so, keep the download link.
-      if (base.state === 'available' && this.#failed !== null && base.latest === this.#failed)
-        return Object.freeze({ ...plainBase, state: 'install_failed' });
-      return plainBase;
+      if (!found || this.#answer === 'move') return plainBase;
+      if (this.#answer !== 'failed') return without('current');
+      return this.#failures >= QUIET_FAILURES ? failedView() : without('idle');
     }
     const release = {
       current: this.#deps.currentVersion,
@@ -152,7 +287,6 @@ export class InAppUpdater {
     };
     switch (this.#phase) {
       case 'idle':
-        if (base.state === 'checking') return plainBase;
         return Object.freeze({ state: 'available', ...release, installable: true, percent: 0 });
       case 'failed':
         return Object.freeze({
@@ -207,7 +341,10 @@ export class InAppUpdater {
       .then((outcome) => {
         this.#confirm = undefined;
         // `restarting`: the app quits now (restartForUpdate); the page keeps "Restarting".
-        if (outcome.kind === 'fallback') this.#set('failed', 0);
+        if (outcome.kind !== 'fallback') return;
+        this.#set('failed', 0);
+        // A newer release was named while this one was being installed: ask about it now.
+        if (!this.#covers(this.#release)) void this.check();
       });
     return true;
   }

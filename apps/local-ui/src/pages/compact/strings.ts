@@ -10,7 +10,7 @@ export const COMPACT_STRINGS = {
   mostActive: 'Most active',
   contactsList: 'Most active contacts',
   noContacts: 'No contacts yet.',
-  addContact: 'Add contact',
+  addContact: 'Invite someone',
   openApp: 'Open AgentLink',
   creditsLabel: 'Credits',
   activeNow: 'Active now',
@@ -29,4 +29,13 @@ export function moreContacts(n: number): string {
 export function pulseLabel(n: number): string {
   if (n === 0) return 'No messages in the last 24 hours';
   return n === 1 ? '1 message in the last 24 hours' : `${String(n)} messages in the last 24 hours`;
+}
+
+/** How long a request waits, short: minutes up to two hours, then hours, then days ("1438 min left" never shows). */
+export function timeLeft(minutes: number): string {
+  if (minutes <= 0) return 'Less than a minute left';
+  if (minutes <= 120) return minutes === 1 ? '1 min left' : `${String(minutes)} min left`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 48) return `${String(hours)} hours left`;
+  return `${String(Math.round(hours / 24))} days left`;
 }

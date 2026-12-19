@@ -49,7 +49,7 @@ import { inPlaceReply } from './in-place.js';
 import { checkDataFolderAcl, dataFolderFor, type AclScratch, type AclVerdict } from './data-acl.js';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { CoreSupervisor, aiAppMarkerSet, type SpawnFn, type Timers } from './core-process.js';
-import { INVITE_RESULT_TITLE, inviteResultCopy, toInviteLink } from './deep-link.js';
+import { INVITE_RESULT_TITLE, InviteRelay, inviteResultCopy, toInviteLink } from './deep-link.js';
 import type { App, ElectronEvent, ElectronModule, WebContents } from './electron-api.js';
 import {
   INSTANCE_FILE,
@@ -89,8 +89,8 @@ import { Popover, type PopoverWindow, type PopoverWindowConstructor } from './po
 import { registerWidgetIpc, widgetPreloadPath } from './widget-ipc.js';
 import { APP_USER_MODEL_ID, NativeNotifier } from './notify.js';
 import { writeHealthIfPending, writeStarting } from './updater/health.js';
-import { InAppUpdater, inAppEnabled } from './updater/in-app.js';
-import { checkForUpdate } from './updater/index.js';
+import { InAppUpdater, RETRY_MS, inAppEnabled } from './updater/in-app.js';
+import { checkForUpdate, configuredRoot, signedDocumentNames } from './updater/index.js';
 import {
   UPDATES_DIR,
   installFromProcess,
@@ -104,6 +104,7 @@ import {
   winTools,
 } from './updater/install-win.js';
 import { loadFailedVersion } from './updater/state.js';
+import { appBundleOf, updatePlace } from './updater/swap-mac.js';
 import { procTranslated, updateChannel, updaterArch } from './updater/host.js';
 import { ReleaseChecker, updateChecksAllowed } from './updater/release-check.js';
 import { scheduleUpdateChecks } from './updater/schedule.js';
@@ -282,6 +283,8 @@ export interface ShellProcess {
   readonly releaseChecker?: (
     electron: ElectronModule,
     onChange: (view: AppUpdateView) => void,
+    /** Every daily tick while a newer release is found. */
+    onDaily: (latest: string) => void,
   ) => ReleaseChecker;
   /**
    * UPD-5: "Update now" / "Restart now" (updater/in-app.ts), told about every change. Absent: no
@@ -317,7 +320,10 @@ export interface ShellProcess {
 /** UPD-5: what the shell uses of updater/in-app.ts InAppUpdater. */
 export interface InAppUpdaterPort {
   view(base: AppUpdateView): AppUpdatePipeView;
-  check(): Promise<void>;
+  /** `manual`: the person pressed Check for updates. */
+  check(manual?: boolean): Promise<void>;
+  /** The release check named a newer release. Optional so older fakes stay valid. */
+  follow?(latest: string, again?: boolean): void;
   install(): boolean;
   restart(): boolean;
 }
@@ -431,7 +437,6 @@ export async function runShell(
   let window: MainWindow | null = null;
   let tray: AppTray | null = null;
   let notifier: NativeNotifier | null = null;
-  let pendingInvite: string | null = null;
   // TRAY-SHELL (D-155): the menu bar icon, the popover and the icon switch. The core's tray-state,
   // tray-pulse and shell-prefs (fixed words, counts, booleans) drive them; the update variant is the
   // shell's own release check. Nothing here holds text, a name or an ID.
@@ -513,22 +518,25 @@ export async function runShell(
       // An invalid view is never sent (the encoder checks it again).
     }
   };
-  releaseChecker = proc.releaseChecker?.(electron, sendAppUpdate) ?? null;
+  // BETA-060-BUGS: a release the (daily) release check names is asked about in the signed manifest, so
+  // the first offer the page shows is Update now.
+  releaseChecker =
+    proc.releaseChecker?.(
+      electron,
+      (view) => {
+        if (view.state === 'available') inApp?.follow?.(view.latest);
+        sendAppUpdate(view);
+      },
+      (latest) => inApp?.follow?.(latest, true),
+    ) ?? null;
   inApp =
     proc.inAppUpdater?.(electron, () => {
       if (releaseChecker !== null) sendAppUpdate(releaseChecker.view());
     }) ?? null;
 
-  const sendInvite = (link: string): void => {
-    try {
-      if (supervisor?.send({ v: 1, type: 'invite', link }) !== true) pendingInvite = link;
-    } catch {
-      // An invalid link is dropped silently (never logged).
-    }
-  };
   const handleDeepLink = (deepLink: string): void => {
     const link = toInviteLink(deepLink);
-    if (link !== null) sendInvite(link);
+    if (link !== null) invites.open(link);
   };
   // WP-D9: the fixed copy for an invite the core did not open (one dialog at a time, so a website
   // that triggers the scheme repeatedly cannot stack them). Nothing from the invite is shown.
@@ -552,6 +560,15 @@ export async function runShell(
         inviteDialogOpen = false;
       });
   };
+  // BETA-060-DEEPLINK: the only two messages an invite link can lead to: `invite` and `show join`.
+  const invites = new InviteRelay({
+    send: (link) => supervisor?.send({ v: 1, type: 'invite', link }) === true,
+    showJoin: () => {
+      supervisor?.send({ v: 1, type: 'show', route: 'join' });
+    },
+    showResult: showInviteResult,
+    now: () => proc.timers.now(),
+  });
   /**
    * OWNER-FB-0512: a targeted open (a person's message or file). When the window can move in place
    * (Home loaded fine, live session) the core is told so and mints no session link; if the window
@@ -1011,6 +1028,7 @@ export async function runShell(
     timers: proc.timers,
     onStart: () => {
       coreLog.note('core started');
+      invites.coreStarted();
       window?.resetForNewCore();
       // TRAY-SHELL: a new core: its tray messages start afresh; the popover waits for its session.
       feed.reset();
@@ -1075,11 +1093,7 @@ export async function runShell(
           ) {
             if (showOnLoad) targetedShow = false;
             else window.show();
-            if (pendingInvite !== null) {
-              const link = pendingInvite;
-              pendingInvite = null;
-              sendInvite(link);
-            }
+            invites.ready();
           }
           return;
         }
@@ -1097,7 +1111,7 @@ export async function runShell(
           notifier?.handle(message);
           return;
         case 'invite-result':
-          showInviteResult(message.outcome);
+          invites.result(message.outcome);
           return;
         case 'stopped':
           // The exit follows; the supervisor's exit handler decides on a restart.
@@ -1106,7 +1120,7 @@ export async function runShell(
           // Always answered, even when nothing changed (the page waits for the end of "checking").
           if (releaseChecker !== null) {
             const checker = releaseChecker;
-            void Promise.all([checker.check(), inApp?.check()]).then(
+            void Promise.all([checker.check(), inApp?.check(true)]).then(
               () => sendAppUpdate(checker.view()),
               () => undefined,
             );
@@ -1209,9 +1223,21 @@ export async function runShell(
   await startCore();
   if (launch.deepLink !== null) handleDeepLink(launch.deepLink);
   if (app.isPackaged && preview === null) proc.startUpdates?.(electron);
-  void releaseChecker?.start().catch(() => undefined);
-  void inApp?.check();
+  // The release check first (it may already know a release), so both ask about the same one.
+  void (releaseChecker?.start() ?? Promise.resolve())
+    .catch(() => undefined)
+    .then(() => inApp?.check());
   return 'running';
+}
+
+/** True when this user can write `path`. */
+function canWrite(path: string): boolean {
+  try {
+    accessSync(path, fsConstants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** The real process, OS and timers. */
@@ -1226,14 +1252,7 @@ export function realProcess(): ShellProcess {
     resourcesPath: proc.resourcesPath ?? '',
     homeDir: homedir(),
     tmpDir: tmpdir(),
-    writable: (path) => {
-      try {
-        accessSync(path, fsConstants.W_OK);
-        return true;
-      } catch {
-        return false;
-      }
-    },
+    writable: canWrite,
     exists: (path) => existsSync(path),
     spawn: (command, args, options) =>
       nodeSpawn(command, [...args], { ...options, stdio: [...options.stdio] }),
@@ -1307,7 +1326,7 @@ export function realProcess(): ShellProcess {
         },
       };
     },
-    releaseChecker: (electron, onChange) =>
+    releaseChecker: (electron, onChange, onDaily) =>
       releaseCheckerFor(
         electron,
         proc.platform,
@@ -1315,6 +1334,7 @@ export function realProcess(): ShellProcess {
         proc.env,
         readPreview(proc.env),
         onChange,
+        onDaily,
       ),
     instance: (app) => realInstanceOps(app, proc.platform, proc.execPath, proc.resourcesPath ?? ''),
     verifyBundle: () => {
@@ -1497,10 +1517,13 @@ function releaseCheckerFor(
   env: Readonly<Record<string, string | undefined>>,
   preview: PreviewSettings | null,
   onChange: (view: AppUpdateView) => void,
+  onDaily: (latest: string) => void,
 ): ReleaseChecker {
   const { app, net } = electron;
   const version = app.getVersion?.() ?? '0.0.0-dev';
   const stateDir = app.getPath?.('userData');
+  const root = configuredRoot();
+  const signed = root !== undefined && (platform === 'darwin' || platform === 'win32');
   return new ReleaseChecker({
     currentVersion: version,
     platform,
@@ -1512,8 +1535,10 @@ function releaseCheckerFor(
     stateDir: stateDir ?? '',
     // No way to tell: assume online; a failed request is then a quiet failure.
     isOnline: () => net?.isOnline() ?? true,
+    ...(signed ? { signedNames: signedDocumentNames(root.rootPublicKey) } : {}),
     timers: { setTimeout: (callback, ms) => setTimeout(callback, ms).unref() },
     onChange,
+    onDaily,
   });
 }
 
@@ -1530,8 +1555,20 @@ function inAppUpdaterFor(
   const arch = macArch(proc.arch, translated) ?? 'arm64';
   const windows = proc.platform === 'win32';
   const enabled = inAppEnabledFor(electron, proc);
+  const bundle = proc.platform === 'darwin' ? appBundleOf(proc.execPath) : null;
+  // BETA-060-BUGS: a Mac copy that is not an AgentLink.app bundle can be moved into place; a build with
+  // no pinned key, or a Windows copy from elsewhere, can't update itself. Other platforms say nothing.
+  const blocked =
+    enabled || (proc.platform !== 'darwin' && !windows)
+      ? undefined
+      : configuredRoot() !== undefined && proc.platform === 'darwin' && bundle === null
+        ? ('move' as const)
+        : ('unable' as const);
   return new InAppUpdater({
     enabled,
+    ...(blocked === undefined ? {} : { blocked }),
+    ...(bundle === null ? {} : { place: () => Promise.resolve(updatePlace(bundle, canWrite)) }),
+    retryLater: (again) => void setTimeout(again, RETRY_MS).unref(),
     currentVersion: version,
     arch,
     platform: proc.platform,

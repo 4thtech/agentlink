@@ -1,33 +1,16 @@
 /* Agents (W4-AGENTS; A8 simple, A11 fleet, an agent's own page; was U3-h, b11 §29). Design tokens
    only, no inline styles (CSP). Motion only from the kit (al-reveal, al-expand, Pulse): nothing here
-   animates. At 600 px and under the cards stack their actions and the fleet table keeps Agent and
-   Status; every control is at least 44 px tall. */
+   animates. Under the hood keeps the same width and cards and adds a facts line (BETA-060-FINAL). At
+   600 px and under the cards stack their actions; every control is at least 44 px tall. */
 .ag-page {
   display: flex;
   flex-direction: column;
   gap: var(--al-space-5);
   max-width: 760px;
 }
-.ag-page[data-layer='pro'] {
-  max-width: 1040px;
-}
-.ag-page h1,
 .ag-page h2,
 .ag-page p {
   margin: 0;
-}
-.ag-head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--al-space-4);
-  align-items: flex-end;
-  justify-content: space-between;
-}
-.ag-head-text {
-  display: flex;
-  flex-direction: column;
-  gap: var(--al-space-1);
-  min-width: 0;
 }
 .ag-count {
   margin-left: var(--al-space-2);
@@ -53,7 +36,7 @@
 }
 
 /* Cards (A8). */
-.ag-card {
+.ag-id {
   display: flex;
   flex-direction: column;
   gap: var(--al-space-3);
@@ -76,7 +59,7 @@
   margin: 0;
   padding: 0;
 }
-.ag-chip {
+.ag-app {
   display: inline-flex;
   gap: var(--al-space-2);
   align-items: center;
@@ -137,7 +120,7 @@
   margin: 0;
 }
 .ag-note > .ag-actions,
-.ag-note > .al-btn {
+.ag-note > :is(button, a) {
   margin-block-start: var(--al-space-2);
 }
 .ag-note > .ct-presence {
@@ -153,108 +136,30 @@
 .ag-row-removing .ag-label {
   opacity: 0.7;
 }
-.ag-page a.al-btn {
-  text-decoration: none;
-}
-.ag-link {
-  border: 0;
-  background: none;
-  padding: 0;
-  font: inherit;
-  color: var(--al-color-fg-link);
-  text-decoration: underline;
-  cursor: pointer;
-  align-self: flex-start;
-}
 
-/* Fleet (A11, Under the hood). */
-.ag-filters {
+/* Under the hood: one quiet facts line under the card head. Only the folder is in monospace. */
+.ag-facts {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--al-space-3);
-  align-items: flex-end;
+  align-items: baseline;
+  gap: 0 var(--al-space-4);
+  margin: 0;
+  color: var(--al-color-fg-subtle);
 }
-.ag-field {
+.ag-facts > div {
   display: flex;
-  flex-direction: column;
   gap: var(--al-space-1);
+  min-width: 0;
 }
-.ag-field-grow {
-  flex: 1 1 220px;
+.ag-facts dt::after {
+  content: ':';
 }
-.ag-bulk {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--al-space-3);
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--al-space-3) var(--al-space-4);
-  border-radius: var(--al-radius-md);
-  background: var(--al-color-bg-raised);
-  border: var(--al-border-width-thin) solid var(--al-color-border-default);
+.ag-facts dt.al-visually-hidden::after {
+  content: none;
 }
-.ag-table-wrap {
-  border: var(--al-border-width-thin) solid var(--al-color-border-subtle);
-  border-radius: var(--al-radius-lg);
-  background: var(--al-color-bg-surface);
-  overflow: hidden;
-}
-.ag-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-.ag-table th {
-  padding: var(--al-space-2) var(--al-space-4);
-  text-align: left;
-  font-size: 12px;
-  font-weight: var(--al-font-weight-medium);
-  color: var(--al-color-fg-muted);
-  border-bottom: var(--al-border-width-thin) solid var(--al-color-border-subtle);
-}
-.ag-table td {
-  padding: var(--al-space-2) var(--al-space-4);
-  border-top: var(--al-border-width-thin) solid var(--al-color-border-subtle);
-  vertical-align: middle;
-}
-.ag-table tbody tr:first-child td {
-  border-top: 0;
-}
-.ag-table tr.is-picked td {
-  background: var(--al-color-bg-raised);
-}
-.ag-col-check {
-  width: 44px;
-}
-.ag-col-check input {
-  width: 18px;
-  height: 18px;
-}
-.ag-agent-cell,
-.ag-cell-apps {
-  display: inline-flex;
-  gap: var(--al-space-2);
-  align-items: center;
-}
-.ag-cell-apps {
-  flex-wrap: wrap;
-}
-.ag-rowlink {
-  min-height: 44px;
-  border: 0;
-  background: none;
-  padding: 0;
-  font: inherit;
-  font-weight: var(--al-font-weight-medium);
-  color: var(--al-color-fg-default);
-  text-align: left;
-  cursor: pointer;
+.ag-facts dd {
+  margin: 0;
   overflow-wrap: anywhere;
-}
-.ag-rowlink:hover {
-  text-decoration: underline;
-}
-.ag-empty {
-  padding: var(--al-space-4);
 }
 
 /* One agent's page. */
@@ -305,7 +210,7 @@
   flex: none;
   width: 3px;
   height: 2px;
-  border-radius: 1px;
+  border-radius: var(--al-radius-xs);
   background: var(--al-color-border-strong);
 }
 .ag-bar.is-working {
@@ -353,65 +258,20 @@
 }
 
 /* My IDs (WP-I1, spec §4): the fit strip, the card side column, the name nudge, the foot. */
-.ag-page:not([data-layer='pro']) {
-  max-width: 980px;
-}
-.ag-fit {
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--al-space-3);
-  align-items: center;
-  padding: var(--al-space-4) var(--al-space-8) var(--al-space-4) var(--al-space-4);
-  border: var(--al-border-width-thin) dashed var(--al-color-border-default);
-  border-radius: var(--al-radius-lg);
-  background: var(--al-color-bg-sunken);
-}
-.ag-fit-box {
-  display: flex;
-  flex: 1 1 180px;
-  gap: var(--al-space-3);
-  align-items: center;
-  padding: var(--al-space-3) var(--al-space-4);
-  border: var(--al-border-width-thin) solid var(--al-color-border-subtle);
-  border-radius: var(--al-radius-md);
-  background: var(--al-color-bg-surface);
-}
-.ag-fit-box.is-id {
-  border-color: var(--al-color-accent-default);
-}
-.ag-fit-arrow {
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-.ag-fit-hide {
-  position: absolute;
-  top: var(--al-space-2);
-  right: var(--al-space-2);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
-  border: 0;
-  background: transparent;
-  color: var(--al-color-fg-muted);
-  cursor: pointer;
-}
-.ag-card .ag-line,
-.ag-card .ag-line.is-working,
-.ag-card .ag-line.is-ready,
-.ag-card .ag-line.is-idle,
-.ag-card .ag-line.is-paused {
+.ag-id .ag-line,
+.ag-id .ag-line.is-working,
+.ag-id .ag-line.is-ready,
+.ag-id .ag-line.is-idle,
+.ag-id .ag-line.is-paused {
   color: var(--al-color-fg-muted);
 }
-.ag-card .al-agent-icon {
+.ag-id .al-agent-icon {
   width: 56px;
   height: 56px;
   border-radius: var(--al-radius-lg);
-  font-size: 22px;
+  font-size: var(--al-text-title-2-size);
 }
-.ag-card .al-agent-icon-dot {
+.ag-id .al-agent-icon-dot {
   right: -4px;
   bottom: -4px;
 }
@@ -427,16 +287,16 @@
   border-radius: var(--al-radius-sm);
   background: var(--al-color-fg-default);
   color: var(--al-color-bg-surface);
-  font-size: 11px;
+  font-size: var(--al-text-label-size);
   font-weight: var(--al-font-weight-semibold);
 }
 .ag-glyph {
   flex: none;
 }
-a.al-btn .ag-glyph {
+a > .ag-glyph {
   margin-right: var(--al-space-2);
 }
-.ag-foot .al-btn .ag-glyph {
+.ag-foot button > .ag-glyph {
   margin: 0;
 }
 .ag-side {
@@ -476,9 +336,6 @@ a.al-btn .ag-glyph {
 }
 
 @media (max-width: 600px) {
-  .ag-fit-arrow {
-    display: none;
-  }
   .ag-card-head {
     flex-wrap: wrap;
   }
@@ -488,22 +345,11 @@ a.al-btn .ag-glyph {
     width: 100%;
     text-align: left;
   }
-  .ag-card {
+  .ag-id {
     padding: var(--al-space-4);
   }
-  .ag-page .ag-actions .al-btn,
-  .ag-page .ag-head-tools .al-btn {
+  .ag-page .ag-actions :is(button, a),
+  .ag-page .al-pagehead-acts :is(button, a) {
     min-height: 44px;
-  }
-  .ag-col-opt {
-    display: none;
-  }
-  .ag-table th,
-  .ag-table td {
-    padding-left: var(--al-space-2);
-    padding-right: var(--al-space-2);
-  }
-  .ag-field {
-    flex: 1 1 140px;
   }
 }

@@ -14,7 +14,6 @@ import { SETTINGS_PAGES } from '../../nav.js';
 import { resetPrefsForTests, setPref } from '../../prefs/index.js';
 import { settingsGroups } from './groups.js';
 import { lineFor, SettingsPage } from './index.js';
-import { isSettingsSubpage, SettingsFrame } from './side-nav.js';
 import { parseBackup, readSettingsState } from './state.js';
 import { SETTINGS_STRINGS as S } from './strings.js';
 
@@ -131,7 +130,9 @@ async function mount(
   });
 }
 
-const rows = (): HTMLAnchorElement[] => [...host.querySelectorAll<HTMLAnchorElement>('a.set-row')];
+const rows = (): HTMLAnchorElement[] => [
+  ...host.querySelectorAll<HTMLAnchorElement>('a.al-setrow'),
+];
 const rowFor = (path: string): HTMLAnchorElement | undefined =>
   rows().find((r) => r.getAttribute('href') === path);
 
@@ -144,14 +145,14 @@ describe('Settings home', () => {
     expect(hrefs).toHaveLength(SETTINGS_PAGES.length);
     expect(new Set(hrefs).size).toBe(hrefs.length);
     for (const p of SETTINGS_PAGES) expect(hrefs).toContain(p.path);
-    const titles = [...host.querySelectorAll('.set-group-title')].map((e) => e.textContent);
+    const titles = [...host.querySelectorAll('.al-group-title')].map((e) => e.textContent);
     expect(titles).toEqual([S.groups.safety, S.groups.ai, S.groups.app]);
     expect(host.querySelector('.al-subnav')).toBeNull();
   });
 
   it('shows the Touch ID & master code row and the Advanced entry exactly once (integration)', async () => {
     await mount();
-    const titles = rows().map((r) => r.querySelector('.set-row-title')?.textContent);
+    const titles = rows().map((r) => r.querySelector('.al-setrow-title')?.textContent);
     expect(titles.filter((t) => t === S.touchId.title)).toHaveLength(1);
     expect(rows().filter((r) => r.getAttribute('href') === '/settings/advanced')).toHaveLength(1);
   });
@@ -197,7 +198,7 @@ describe('Settings home', () => {
     expect(text).toContain(S.proofs.fallback);
     expect(text).toContain(S.apps.fallback);
     expect(text).not.toMatch(/\$\d|connected|saved \d|\d+ folders/);
-    expect(host.querySelector('.set-state')?.textContent).toBe(S.appearance.system);
+    expect(host.querySelector('.al-setrow-state')?.textContent).toBe(S.appearance.system);
     expect(host.querySelector('.set-footer')).toBeNull();
   });
 
@@ -277,30 +278,6 @@ describe('Settings home', () => {
   });
 });
 
-describe('the two-pane frame', () => {
-  it('lists the same pages with a back link and marks the current one', () => {
-    act(() =>
-      root.render(h(SettingsFrame, { path: '/settings/files', children: h('p', null, 'page') })),
-    );
-    expect(host.querySelector('a.set-back')?.getAttribute('href')).toBe('/settings');
-    const links = [...host.querySelectorAll('a.set-side-link')].map((a) => a.getAttribute('href'));
-    for (const p of SETTINGS_PAGES) expect(links).toContain(p.path);
-    expect(host.querySelector('[aria-current="page"]')?.getAttribute('href')).toBe(
-      '/settings/files',
-    );
-    expect(host.querySelector('.set-body')?.textContent).toBe('page');
-  });
-
-  it('wraps the /settings/ pages of the list and Message network, not home or the other Advanced pages', () => {
-    expect(isSettingsSubpage('/settings')).toBe(false);
-    expect(isSettingsSubpage('/settings/files')).toBe(true);
-    // UX1113: Settings' Advanced row opens Message network inside the two-pane.
-    expect(isSettingsSubpage('/advanced/network')).toBe(true);
-    expect(isSettingsSubpage('/advanced/diagnostics')).toBe(false);
-    expect(isSettingsSubpage('/settings/join')).toBe(false);
-  });
-});
-
 describe('the kit record read', () => {
   it('reads the R2 record; a bad shape or an unreadable record is unknown, not a guess', () => {
     expect(parseBackup({ export: 'available' })).toBeUndefined();
@@ -332,16 +309,14 @@ describe('round 2', () => {
   it('tints the states: amber out of date, green working, plain values', async () => {
     await mount();
     const pill = (path: string): Element | null | undefined =>
-      rowFor(path)?.querySelector('.set-state');
-    expect(pill('/settings/backup')?.className).toContain('is-warn');
-    expect(rowFor('/settings/backup')?.querySelector('.set-row-ic')?.className).toContain(
-      'is-warn',
-    );
-    expect(pill('/settings/apps')?.className).toContain('is-plain');
-    expect(pill('/settings/proofs')?.className).toContain('is-plain');
-    expect(pill('/settings/appearance')?.className).toContain('is-plain');
+      rowFor(path)?.querySelector('.al-setrow-state');
+    // BETA-060-DESIGN: good or needing the owner is the shared solid chip; a plain fact is words.
+    expect(pill('/settings/backup')?.querySelector('.al-chip.al-tone-warning')).not.toBeNull();
+    expect(pill('/settings/apps')?.querySelector('.al-chip')).toBeNull();
+    expect(pill('/settings/proofs')?.querySelector('.al-chip')).toBeNull();
+    expect(pill('/settings/appearance')?.querySelector('.al-chip')).toBeNull();
     const adv = pill('/settings/advanced') ?? pill('/advanced/network');
-    expect(adv?.className).toContain('is-good');
+    expect(adv?.querySelector('.al-chip.al-tone-success')).not.toBeNull();
   });
 
   it('a Touch ID entry injected into the pages renders with its meta and state', async () => {
@@ -362,16 +337,16 @@ describe('round 2', () => {
     };
     await render(ANSWERS, true);
     const row = rowFor('/settings/touch-id');
-    expect(row?.querySelector('.set-row-title')?.textContent).toBe(S.touchId.title);
-    expect(row?.querySelector('.set-row-line')?.textContent).toBe(S.touchId.line);
-    expect(row?.querySelector('.set-state')?.className).toContain('is-good');
-    expect(row?.querySelector('.set-state')?.textContent).toMatch(/ on$/);
-    expect(row?.querySelector('.set-row-ic svg')).not.toBeNull();
+    expect(row?.querySelector('.al-setrow-title')?.textContent).toBe(S.touchId.title);
+    expect(row?.querySelector('.al-setrow-desc')?.textContent).toBe(S.touchId.line);
+    expect(row?.querySelector('.al-setrow-state .al-chip.al-tone-success')).not.toBeNull();
+    expect(row?.querySelector('.al-setrow-state')?.textContent).toMatch(/ on$/);
+    expect(row?.querySelector('.al-setrow-ic svg')).not.toBeNull();
     await render(
       { ...ANSWERS, '/api/owner/passkey': { passkey: { rpId: 'localhost', registered: false } } },
       false,
     );
-    expect(rowFor('/settings/touch-id')?.querySelector('.set-state')?.textContent).toBe(
+    expect(rowFor('/settings/touch-id')?.querySelector('.al-setrow-state')?.textContent).toBe(
       S.touchId.masterOnly,
     );
   });
@@ -407,8 +382,8 @@ describe('round 2', () => {
         ),
       );
     });
-    const state = rowFor('/settings/touch-id')?.querySelector('.set-state');
-    expect(state?.className).toContain('is-good');
+    const state = rowFor('/settings/touch-id')?.querySelector('.al-setrow-state');
+    expect(state?.querySelector('.al-chip.al-tone-success')).not.toBeNull();
     expect(state?.textContent).toMatch(/ on$/);
   });
 

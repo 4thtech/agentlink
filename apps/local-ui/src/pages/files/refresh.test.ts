@@ -142,19 +142,20 @@ describe('loading', () => {
 });
 
 describe('surfaces', () => {
-  it('puts the Received list on a raised card and rows on Surface 1', async () => {
+  it('puts the Received rows in one flat card, with no card inside it', async () => {
     await mount({ [RECEIVED]: page([received(), received({ id: 'b.00' })]) });
-    const card = host.querySelector('[data-level="2"]');
+    const card = host.querySelector('.al-group-card');
     expect(card).not.toBeNull();
     const rows = [...(card?.querySelectorAll('.fl-item') ?? [])];
     expect(rows.length).toBe(2);
-    for (const row of rows) expect(row.getAttribute('data-level')).toBe('1');
+    expect(card?.querySelector('.al-group-card, [data-level]')).toBeNull();
   });
-  it('puts Sent rows on Surface 1 and no raised card', async () => {
+  it('puts Sent rows in one flat card too', async () => {
     await mount({ [RECEIVED]: page([]), [SENT]: page([sent()]) });
     await click(tabs()[1]);
-    expect(host.querySelector('.fl-item')?.getAttribute('data-level')).toBe('1');
-    expect(host.querySelector('[data-level="2"]')).toBeNull();
+    const card = host.querySelector('.al-group-card');
+    expect(card?.querySelector('.fl-item')).not.toBeNull();
+    expect(host.querySelector('[data-level]')).toBeNull();
   });
 });
 

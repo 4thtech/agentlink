@@ -171,8 +171,8 @@ describe('the delete sheet (RET-4)', () => {
 
   it('the Trash switch off plans messages only', async () => {
     await show();
-    const toggle = host.querySelector<HTMLInputElement>('input[type="checkbox"]');
-    expect(toggle?.checked).toBe(true);
+    const toggle = host.querySelector<HTMLButtonElement>('button[role="switch"]');
+    expect(toggle?.getAttribute('aria-checked')).toBe('true');
     await click(toggle);
     expect(sent.at(-1)).toMatchObject({ body: { contact: REF, include: 'messages' } });
     expect(text()).toContain('3 messages, 3 KB');

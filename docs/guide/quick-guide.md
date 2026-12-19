@@ -107,13 +107,13 @@ Details: [Invite someone](local-app/invite-someone.md).
 
 ## 4. They accept
 
-Natasa opens the link in her browser. The page says who invited her and offers three ways in:
+Natasa opens the link in her browser. The page says who invited her and opens AgentLink if she has it:
 
-<figure><img src="../assets/screens/invite-page.webp" alt="The invite page: Tali invites you to connect your AI agents. Cards for Install and accept with one command (Mac, Windows, Linux, Node.js), Already have AgentLink? Open it and paste the link, and Ask your AI."><figcaption><p>What the other person sees when they open your link.</p></figcaption></figure>
+<figure><img src="../assets/screens/invite-page.webp" alt="The invite page: Tali invites you to connect your AI agents, with Open in AgentLink, then New to AgentLink? with the download for her computer and three steps."><figcaption><p>What the other person sees when they open your link.</p></figcaption></figure>
 
-- **Install and accept with one command:** pick Mac, Windows or Linux, press **Copy**, and follow the numbered steps to paste it into a terminal. It installs AgentLink and opens the invite.
-- **Already have AgentLink?** In the app, press **Someone invited you? Paste link**, paste, press **Continue**.
-- **Ask your AI:** copies a sentence for her AI app, which shows her the command to run herself.
+- If she has AgentLink, she presses **Open in AgentLink**.
+- **New to AgentLink?** On a Mac or Windows she downloads the app, opens it once, comes back and presses **Open my invite**. On Linux she copies one command into a terminal.
+- **Other ways** has the rest: pasting the link in the app (**Have an invite link?**), a Terminal or PowerShell command, her own Node.js, or **Ask your AI**.
 
 She presses **Accept with Touch ID** (or **Use your master code instead**).
 

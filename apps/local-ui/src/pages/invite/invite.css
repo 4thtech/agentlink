@@ -1,46 +1,20 @@
-/* W4-PEOPLE-INVITE: the Invite screen, its panel, the pending row, the person menu and the
-   Connected moment (prototype v23 A3, A5–A7). Tokens only. Motion comes from the U0 kit classes
-   (al-reveal, al-pop, al-press, al-menu, al-expand); nothing here animates by itself. Every box
-   keeps its size while its content loads (the link box is 48 px tall before and after), so the
-   screen does not shift. */
-.inv-screen {
+/* The Invite screen, the pasted invite, the pending row, the person menu and the Connected screen
+   (BETA-060-W2-PEOPLE). Layout only: the header, cards, switches, chips, buttons and links are the
+   shared parts. Tokens only. Motion comes from the U0 kit classes (al-reveal, al-pop, al-press,
+   al-menu, al-expand); nothing here animates by itself. Every box keeps its size while its content
+   loads (the link box is 48 px tall before and after), so the screen does not shift. */
+.inv-screen,
+.inv-connected {
   inline-size: 100%;
-  max-inline-size: 600px;
-  margin-inline: auto;
   display: flex;
   flex-direction: column;
-  gap: var(--al-space-7);
+  gap: var(--al-space-6);
   box-sizing: border-box;
-}
-.inv-back {
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--al-space-2);
-  min-block-size: var(--al-size-touch-min);
-  padding-inline-end: var(--al-space-2);
-  color: var(--al-color-fg-muted);
-  text-decoration: none;
-}
-.inv-back:hover {
-  color: var(--al-color-fg-default);
-}
-.inv-title {
-  margin: 0;
-  font-size: 28px;
-  line-height: 34px;
-  font-weight: var(--al-font-weight-semibold);
-  letter-spacing: -0.02em;
-}
-.inv-intro {
-  margin: 0;
-  font-size: 16px;
-  line-height: 24px;
 }
 .inv-panel {
   display: flex;
   flex-direction: column;
-  gap: var(--al-space-7);
+  gap: var(--al-space-5);
 }
 .inv-name-label {
   font-weight: var(--al-font-weight-medium);
@@ -54,26 +28,13 @@
 .inv-input {
   inline-size: 100%;
   padding-inline: var(--al-space-3);
-  font-size: 15px;
+  font-size: var(--al-text-body-size);
   box-sizing: border-box;
 }
-.inv-card {
+.inv-stack {
   display: flex;
   flex-direction: column;
   gap: var(--al-space-4);
-  padding: var(--al-space-6);
-  border: var(--al-border-width-thin) solid var(--al-color-border-default);
-  border-radius: var(--al-radius-md);
-  background: var(--al-color-bg-raised);
-}
-.inv-eyebrow {
-  margin: 0;
-  font-family: var(--al-font-family-mono);
-  font-size: 11px;
-  font-weight: var(--al-font-weight-regular);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--al-color-fg-muted);
 }
 .inv-row,
 .inv-ways {
@@ -82,38 +43,37 @@
   align-items: stretch;
   gap: var(--al-space-3);
 }
-.inv-link {
+/* The link as text, to read and copy: one line that scrolls inside its box. */
+.inv-url {
   flex: 1 1 280px;
   min-inline-size: 0;
   display: flex;
   align-items: center;
-  min-block-size: 48px;
+  min-block-size: var(--al-size-touch-min);
   padding-inline: var(--al-space-4);
   border: var(--al-border-width-thin) solid var(--al-color-border-default);
-  border-radius: var(--al-radius-sm);
+  border-radius: var(--al-radius-md);
   background: var(--al-color-bg-sunken);
   font-family: var(--al-font-family-mono);
-  font-size: 14px;
+  font-size: var(--al-text-code-size);
   white-space: nowrap;
   overflow-x: auto;
   user-select: all;
   box-sizing: border-box;
 }
-.inv-link[data-state='making'] {
+.inv-url[data-state='making'] {
   user-select: none;
 }
+.inv-url.inv-url-kept {
+  flex: 1 1 100%;
+  min-block-size: var(--al-size-control-lg);
+  margin-block-start: var(--al-space-2);
+}
 .inv-copy {
-  min-block-size: 48px;
+  min-block-size: var(--al-size-touch-min);
   min-inline-size: 112px;
   justify-content: center;
   gap: var(--al-space-2);
-}
-.inv-ways .al-btn {
-  min-block-size: var(--al-size-touch-min);
-  gap: var(--al-space-2);
-}
-.inv-mark {
-  display: inline-flex;
 }
 .inv-note {
   margin: 0;
@@ -124,6 +84,9 @@
   gap: var(--al-space-3);
   padding-block-start: var(--al-space-4);
   border-block-start: var(--al-border-width-thin) solid var(--al-color-border-subtle);
+}
+.inv-details h3 {
+  margin: 0;
 }
 .inv-facts {
   display: grid;
@@ -151,96 +114,104 @@
   inline-size: 200px;
   block-size: 200px;
 }
-.inv-foot,
-.inv-connected-actions {
+.inv-foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--al-space-4);
 }
-.inv-link-button {
-  min-block-size: var(--al-size-touch-min);
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--al-color-fg-link);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.inv-foot > :only-child {
+  margin-inline-start: auto;
 }
-/* W4-WIRE-2: "Have an invite link? Paste it" (the link button above), its field and the friend's card. */
+/* "Have an invite link?" and its field, and the preview of what a friend sees. */
+.inv-paste {
+  display: flex;
+  flex-direction: column;
+  gap: var(--al-space-4);
+}
 .inv-paste > div,
 .inv-paste-form,
 .inv-paste-form .al-field {
   align-self: stretch;
 }
-.inv-paste-note {
-  margin: 0;
-}
-/* "See what they'll see": a still picture of the friend's card (A6). */
-.inv-theirs {
-  margin: 0;
-}
-.inv-friend-card {
+.inv-paste-form {
   display: flex;
   flex-direction: column;
   gap: var(--al-space-4);
-  max-inline-size: 520px;
-  padding: var(--al-space-6);
-  border: var(--al-border-width-thin) solid var(--al-color-border-default);
-  border-radius: var(--al-radius-lg);
-  background: var(--al-color-bg-surface);
-  box-sizing: border-box;
 }
-.inv-friend-title {
+.inv-paste-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--al-space-3);
+}
+.inv-paste-note,
+.inv-theirs {
   margin: 0;
-  font-size: 20px;
-  line-height: 28px;
-  font-weight: var(--al-font-weight-semibold);
+}
+
+/* The one "someone invites you" card (friend-card.tsx): the header row, the facts, the confirm step. */
+.inv-friend p,
+.inv-friend h1,
+.inv-friend h2 {
+  margin: 0;
   overflow-wrap: anywhere;
 }
-.inv-badge {
-  padding: 2px var(--al-space-2);
-  border: var(--al-border-width-thin) dashed var(--al-color-border-strong);
-  border-radius: var(--al-radius-sm);
-  color: var(--al-color-fg-muted);
+.inv-friend h1:focus {
+  outline: none;
 }
-.inv-fake-primary {
+.inv-friend-head {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: var(--al-space-2);
-  min-block-size: 48px;
-  border-radius: var(--al-radius-sm);
-  background: var(--al-color-accent-default);
-  color: var(--al-color-fg-on-accent);
-  font-weight: var(--al-font-weight-semibold);
+  gap: var(--al-space-4);
 }
-.inv-center {
-  margin: 0;
-  text-align: center;
+.inv-friend-text {
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--al-space-2);
+}
+.inv-friend-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--al-space-2) var(--al-space-3);
+}
+.inv-friend-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--al-space-4);
+  padding-block-start: var(--al-space-4);
+  border-block-start: var(--al-border-width-thin) solid var(--al-color-border-subtle);
+}
+.inv-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--al-space-3);
+}
+.inv-fake-primary {
+  align-self: flex-start;
+  pointer-events: none;
 }
 
 /* Letters (letter icons until an icon set exists). */
 .inv-avatar {
-  inline-size: 48px;
-  block-size: 48px;
+  inline-size: 40px;
+  block-size: 40px;
   flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border-radius: var(--al-radius-full);
   font-weight: var(--al-font-weight-semibold);
-  font-size: 20px;
+  font-size: var(--al-text-body-lg-size);
 }
 .inv-avatar--me {
   background: var(--al-color-accent-subtle);
-  color: var(--al-color-accent-default);
+  color: var(--al-color-accent-fg);
 }
-/* The pending row (A4). */
+/* The pending row (A4): the same row as a person, with a quiet letter. */
 .inv-pending {
   display: flex;
   flex-wrap: wrap;
@@ -259,11 +230,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: var(--al-border-width-thin) dashed var(--al-color-border-strong);
   border-radius: var(--al-radius-full);
+  background: var(--al-color-bg-sunken);
   color: var(--al-color-fg-muted);
   font-weight: var(--al-font-weight-semibold);
-  font-size: 16px;
+  font-size: var(--al-text-body-lg-size);
 }
 .inv-pending-main {
   flex: 1 1 200px;
@@ -335,142 +306,92 @@
   color: var(--al-color-status-danger-fg);
 }
 
-/* The Connected moment (A7). */
-.inv-connected {
-  inline-size: 100%;
-  max-inline-size: 560px;
-  margin-inline: auto;
+/* The Connected screen (A7): the two letters, the name once, Say hello, then the quiet actions. */
+.inv-moment-who {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: var(--al-space-7);
-  text-align: center;
-  box-sizing: border-box;
+  gap: var(--al-space-4);
+}
+.inv-moment-who p {
+  margin: 0;
 }
 .inv-pair {
   display: flex;
   align-items: center;
 }
 .inv-pair .inv-avatar {
-  inline-size: 56px;
-  block-size: 56px;
-  font-size: 22px;
-  border: 3px solid var(--al-color-bg-canvas);
+  border: var(--al-border-width-thick) solid var(--al-color-bg-canvas);
 }
 .inv-meet {
   display: inline-flex;
 }
 /* The right letter comes from the right: the kit's slide, mirrored, with the letter turned back. */
 .inv-from-right {
-  margin-inline-start: -14px;
+  margin-inline-start: calc(-1 * var(--al-space-3));
   transform: scaleX(-1);
 }
 .inv-unflip {
   transform: scaleX(-1);
 }
 .inv-pair-check {
-  inline-size: 32px;
-  block-size: 32px;
+  inline-size: var(--al-size-icon-lg);
+  block-size: var(--al-size-icon-lg);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  margin-inline-start: -10px;
-  margin-block-start: 30px;
+  margin-inline-start: calc(-1 * var(--al-space-2));
+  margin-block-start: var(--al-space-6);
   border: var(--al-border-width-thin) solid var(--al-color-status-success-border);
   border-radius: var(--al-radius-full);
   background: var(--al-color-status-success-bg);
   color: var(--al-color-status-success-icon);
 }
-.inv-connected-head {
-  align-items: center;
-}
-h2.inv-connected-title {
-  font-size: 28px;
-  line-height: 34px;
-}
-.inv-hello {
-  inline-size: 100%;
-  text-align: start;
-}
-.inv-optional-check {
-  align-self: center;
-}
-a.al-btn.inv-email {
-  text-decoration: none;
-}
-.inv-code {
-  inline-size: 100%;
+.inv-quiet {
   display: flex;
   flex-direction: column;
-  gap: var(--al-space-3);
-  padding: var(--al-space-6);
-  border: var(--al-border-width-thin) solid var(--al-color-border-default);
-  border-radius: var(--al-radius-md);
-  background: var(--al-color-bg-sunken);
-  box-sizing: border-box;
+  gap: var(--al-space-1);
+}
+.inv-quiet-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--al-space-1) var(--al-space-3);
+}
+/* A quiet button has its own padding: the first one sits flush with the text above it. */
+.inv-quiet-row > .al-btn-ghost,
+.inv-code .al-btn-ghost,
+.inv-foot > .al-btn-ghost {
+  margin-inline-start: calc(-1 * var(--al-space-4));
+}
+.inv-name-contact,
+.inv-code {
+  display: flex;
+  flex-direction: column;
+  gap: var(--al-space-4);
+}
+.inv-code p {
+  margin: 0;
 }
 .inv-code-digits {
-  margin: 0;
   font-family: var(--al-font-family-mono);
-  font-size: 26px;
-  line-height: 36px;
+  font-size: var(--al-text-code-lg-size);
   font-weight: var(--al-font-weight-medium);
   letter-spacing: 0.04em;
 }
 .inv-code-sep {
   color: var(--al-color-fg-subtle);
 }
-.inv-mismatch {
-  inline-size: 100%;
-  padding: var(--al-space-3) var(--al-space-4);
-  border: var(--al-border-width-thin) solid var(--al-color-status-warning-border);
-  border-radius: var(--al-radius-md);
-  background: var(--al-color-status-warning-bg);
-  color: var(--al-color-status-warning-fg);
-  text-align: start;
-  font-size: 13px;
-  box-sizing: border-box;
-}
-.inv-connected-actions {
-  justify-content: center;
-}
-/* Inside a page (People), the moment is a card above the list. */
-.inv-connected-card {
-  padding: var(--al-space-7) var(--al-space-5);
-  border: var(--al-border-width-thin) solid var(--al-color-border-default);
-  border-radius: var(--al-radius-lg);
-  background: var(--al-color-bg-raised);
-}
 
 @media (max-width: 480px) {
-  .inv-title {
-    font-size: 24px;
-    line-height: 30px;
-  }
-  .inv-connected-title {
-    font-size: 30px;
-    line-height: 36px;
-  }
-  .inv-code-digits {
-    font-size: 22px;
-  }
   .inv-copy {
     flex: 1 1 100%;
   }
 }
 
-/* W5-INVITE-FEEDBACK: a re-pair, said before Touch ID; W5-PASTE-ENTRY: the clipboard check. */
-.inv-again {
-  display: flex;
-  flex-direction: column;
-  gap: var(--al-space-1);
-  padding: var(--al-space-3);
-  border-radius: var(--al-radius-md);
-  background: var(--al-color-status-info-bg);
-}
+/* W5-INVITE-FEEDBACK: the clipboard check. */
 .inv-clip {
   flex-direction: column;
-  align-items: flex-start;
+  align-items: stretch;
 }
 
 /* The standard success/status line: a check, then the words in the success tone, close under the
@@ -483,10 +404,11 @@ a.al-btn.inv-email {
   color: var(--al-color-status-success-fg);
 }
 
-/* REL051-B2: Copy link, Show link and Cancel invite on a waiting invite; the link shown below. */
-.inv-link.inv-link-kept {
-  flex: 1 1 100%;
-  min-block-size: 40px;
-  margin-block-start: var(--al-space-2);
-  font-size: 13px;
+/* BETA-060-BUGS: one link = one connection, above the panel's form. */
+.inv-one > p {
+  margin: 0;
+}
+/* The switch ends where the card's other controls end. */
+.inv-confirm .al-switch-row {
+  max-width: none;
 }

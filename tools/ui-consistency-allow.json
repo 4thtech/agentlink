@@ -1,0 +1,18 @@
+{
+  "note": "BETA-060-DESIGN ratchet: places that do not follow DESIGN.md yet. Fix one and remove its line (or run --seed, which only removes); never add lines.",
+  "entries": [
+    "one-off-part apps/local-ui/src/app.css .al-btn",
+    "one-off-part apps/local-ui/src/layout/shell.css .al-chip",
+    "one-off-part apps/local-ui/src/layout/shell.css .al-goto-btn",
+    "one-off-part apps/local-ui/src/layout/shell.css .al-hood-switch",
+    "one-off-part apps/local-ui/src/layout/shell.css .al-strip-link",
+    "one-off-part apps/local-ui/src/layout/shell.css .al-topnav-btn",
+    "one-off-part apps/local-ui/src/pages/home/file-reader.css .hm-chip",
+    "one-off-part apps/local-ui/src/pages/home/people.css .hm-id-chip",
+    "one-off-part apps/local-ui/src/pages/home/people.css .hm-menu-btn",
+    "raw-type packages/ui/src/components/components.css .al-md-icode 0.92em",
+    "undefined-class apps/local-ui/src/lazy/hood.tsx al-hood-loading",
+    "undefined-class packages/ui/src/components/motion.tsx al-count-in",
+    "undefined-class packages/ui/src/components/skeleton.tsx al-skel-thead"
+  ]
+}

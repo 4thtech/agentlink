@@ -126,7 +126,7 @@ describe('My IDs (WP-I1)', () => {
     await mount();
     const c = card('default');
     expect(c.textContent).toContain('Working now · this is the ID you are looking at');
-    expect(labels(c, '.ag-chip')).toEqual(['CClaude CodeWorking', 'DClaude DesktopReady']);
+    expect(labels(c, '.ag-app')).toEqual(['CClaude CodeWorking', 'DClaude DesktopReady']);
     expect(c.querySelector('.ag-people')?.textContent).toBe('3people');
     expect(foot(c)).toEqual(['Invite someone', 'Rename', 'Pause', 'Rules', 'Activity', 'More']);
     expect(c.querySelector('[data-nudge]')).toBeNull();
@@ -234,10 +234,9 @@ describe('My IDs (WP-I1)', () => {
   it('the fit strip shows, can be hidden (remembered), and is always shown with one ID with no people', async () => {
     await mount();
     const strip = host.querySelector('.ag-fit')!;
-    expect(strip.textContent).toContain('Your AI app');
-    expect(strip.textContent).toContain('Their AI apps, by invite');
+    expect(strip.textContent).toContain('Your AI app uses an ID to talk to people.');
     await act(async () => {
-      strip.querySelector<HTMLButtonElement>('.ag-fit-hide')!.click();
+      strip.querySelector<HTMLButtonElement>('.al-banner-x')!.click();
     });
     expect(host.querySelector('.ag-fit')).toBeNull();
     expect(localStorage.getItem(FIT_STRIP_HIDDEN_KEY)).toBe('1');
@@ -263,6 +262,6 @@ describe('My IDs (WP-I1)', () => {
     };
     await mount();
     expect(host.querySelector('.ag-fit')).not.toBeNull();
-    expect(host.querySelector('.ag-fit-hide')).toBeNull();
+    expect(host.querySelector('.ag-fit .al-banner-x')).toBeNull();
   });
 });

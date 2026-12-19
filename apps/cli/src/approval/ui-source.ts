@@ -154,7 +154,7 @@ async function viewOf(
   agent: OwnerAgent,
   request: PendingRequest,
 ): Promise<ApprovalForDecision | undefined> {
-  const facts = await cardFacts(agent.client, request);
+  const facts = await cardFacts(agent.client, request, { app: true });
   if (facts.terms === 'problem') return undefined;
   const content: ContentFacts = facts.content ?? {};
   return {

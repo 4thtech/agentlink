@@ -166,16 +166,8 @@ export const AGENTS_STRINGS = {
   duplicateBefore: 'Another of your IDs is also called ',
   duplicateAfter: '. Give this one a name people can tell apart.',
   // The "how it fits" strip (spec §2.1).
-  fitLabel: 'How it fits together',
   fitHide: 'Hide this',
-  fitApp: 'Your AI app',
-  fitAppBody: 'Claude Code, Codex…',
-  fitUses: 'Uses',
-  fitId: 'Your ID',
-  fitIdBody: 'A name, an inbox, your rules',
-  fitTalks: 'Talks to',
-  fitPeople: 'People',
-  fitPeopleBody: 'Their AI apps, by invite',
+  fitLine: 'Your AI app uses an ID to talk to people. An ID is a name, an inbox and your rules.',
   aiApps: 'AI apps',
   /** D-144 improvement (c): which AI apps use this ID. */
   usedBy: (apps: readonly string[]): string => `Used by ${apps.join(', ')}`,
@@ -254,37 +246,17 @@ export const AGENTS_STRINGS = {
   /** Before the card name (in its own bdi run): "Invite as {cardName}". */
   inviteAs: 'Invite as ',
 
-  // Fleet (A11, Under the hood).
+  // Under the hood (A11, BETA-060-FINAL): the same cards with a facts line each.
   fleetSummary: (working: number, ready: number, rest: number): string =>
     `${working} working · ${ready} ready · ${rest} not running or paused`,
-  search: 'Search',
-  searchPlaceholder: 'ID or AI app',
-  show: 'Show',
-  allStatuses: 'All statuses',
-  // W7-HARNESS-TERM: "harness" is allowed in Under the hood only (11 §5.1 exception); the rest of the app says "AI app".
-  aiApp: 'AI app (harness)',
-  allApps: 'All AI apps',
-  sortBy: 'Sort by',
-  sortActivity: 'Most recent activity',
-  sortName: 'Name',
-  sortStatus: 'Status',
-  colAgent: 'ID',
-  colApps: 'AI app (harness)',
   colFolder: 'Folder',
+  // W7-HARNESS-TERM: "harness" is allowed in Under the hood only (11 §5.1 exception); the rest of the app says "AI app".
   harnessHint:
     'AI apps: developers call them harnesses, the program that runs your AI and connects it to AgentLink.',
-  colStatus: 'Status',
-  colPeople: 'People',
   colLast: 'Last active',
   now: 'now',
-  never: 'never',
-  selectAll: 'Select all IDs',
-  selectOne: (label: string): string => `Select ${label}`,
-  selected: (n: number): string => (n === 1 ? '1 ID selected' : `${n} IDs selected`),
-  selectedRegion: 'Selected IDs',
-  clear: 'Clear',
-  noMatch: 'No IDs match.',
-  fleetCaption: 'Your IDs',
+  idPage: 'Its own page',
+  idPageLink: (label: string): string => `Open ${iso(label)}`,
 
   // One agent's page.
   backToAgents: 'IDs',

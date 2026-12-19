@@ -1,211 +1,248 @@
-/* M1-11b-2: the approvals page layout, from the former server-rendered approval page's stylesheet
-   (D1 approval card; that page was removed in M1-11b-2c) for the classes components.css does not
-   have. Design tokens only; no url(), no @import, no inline style (08 §4 CSP). The card, the fields,
-   the buttons and the untrusted region are components.css's. */
+/* The approval card on Home and on /approve/<id>, and that page's layout (M1-11b-2; D1 approval card;
+   BETA-060-W2-APPROVALS: one flat card). Design tokens only; no url(), no @import, no inline style
+   (08 §4 CSP). The card, the rows, the fields, the buttons and the untrusted region are
+   components.css's. */
 .al-approvals {
   width: 100%;
-  max-width: 480px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--al-space-7);
+}
+/* One request: the column every page has. */
+.al-approvals:not([data-layout]) {
+  max-width: 760px;
+  margin-inline: auto;
 }
 
 /* Every approval card, on Approvals and on /approve/<id>: long unbroken text (a file name, an ID,
    a term) wraps inside the card instead of running past it or making the page scroll sideways. */
 .al-approvals .ap-cards > *,
-.al-approvals .al-approval {
+.al-approvals .al-approval,
+.hm-approvals .al-approval {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-/* What the AI wrote is a <pre>, which by default never wraps; inside the region's hidden overflow a
-   long line was cut off, in List as well. Every space and line break is kept, and long lines wrap,
-   so the owner sees all of it (WYSIWYS). */
-.al-approvals .al-untrusted pre {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.al-approvals h1 {
-  margin: 0;
-}
-.al-approvals .al-lede,
-.al-approvals .al-note,
-.al-approvals .al-list,
-.al-approvals .al-notices,
-.al-approvals .al-slot,
-.al-approvals .al-step,
-.al-approvals .al-bar {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.al-approvals .al-step:focus {
-  outline: none;
-}
-.al-approvals .al-step:focus-visible {
-  outline: 2px solid var(--al-color-focus-ring);
-  outline-offset: 2px;
-}
-.al-approvals .al-notices:empty {
-  display: none;
-}
-.al-approvals .al-section-title {
-  margin: 0;
-  font-family: var(--al-font-family-mono);
-  font-size: 11px;
-  line-height: 16px;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--al-color-fg-muted);
-}
-.al-approvals .al-status {
-  margin: 0;
-  padding: 8px 12px;
-  border-radius: 4px;
-  background: var(--al-color-bg-sunken);
-  border: 1px solid var(--al-color-border-default);
-}
-.al-approvals .al-terms {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.al-approvals .al-mono {
-  font-family: var(--al-font-family-mono);
-}
-.al-approvals .al-toggle {
-  flex: none;
-}
-/* M1-11b-2c: the code field is as tall as its large Confirm button (the control-lg token), so the
-   master code box is never the tiny one of the owner test (M1-11a-ux, 2026-10-25). */
-.al-approvals .al-code .al-input-wrap {
-  height: var(--al-size-control-lg);
-}
-.al-approvals .al-code .al-btn-block {
-  margin-top: 8px;
-}
-
-.al-approvals .al-lines {
-  margin: 0;
-  padding-left: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-/* UI-REFRESH-o (B-11 §16, §6 rows 4 and 7; plan §7): cards and panels are Surfaces (level 1; the card
-   being decided and the review step on level 2; depth.css draws the fill, border and shadow). Not
-   frosted. The ring meter and the approved check are the shared components'. A denied card fades:
-   its own chrome (the type line with the ring, and the footer) over a token duration, the facts at
-   once, because content from the agent never animates (I-5). The status line stays at full
-   strength, and no rule here hides anything the owner confirms. Reduced motion: instant. */
 .al-approvals .al-approval,
 .al-approvals .al-panel {
   width: 100%;
   box-sizing: border-box;
-}
-.al-approvals .al-panel {
-  padding: var(--al-space-5);
-  display: flex;
-  flex-direction: column;
-  gap: var(--al-space-3);
-}
-.al-approvals .al-panel h2,
-.al-approvals .al-panel p,
-.al-approvals .al-approval-top .al-approval-type {
-  margin: 0;
-}
-.al-approvals .al-approval-top .al-ring {
-  margin-left: auto;
-}
-.al-approvals .al-approval[data-outcome='approved'] {
-  border-color: var(--al-color-status-success-border);
-}
-.al-approvals .al-approval > .al-approval-top,
-.al-approvals .al-approval > .al-approval-foot {
-  transition: opacity var(--al-duration-base) var(--al-easing-exit);
-}
-.al-approvals .al-approval[data-outcome='denied'] > .al-approval-top,
-.al-approvals .al-approval[data-outcome='denied'] > .al-approval-foot,
-.al-approvals .al-approval[data-outcome='denied'] > dl,
-.al-approvals .al-approval[data-outcome='denied'] > .al-terms,
-.al-approvals .al-approval[data-outcome='denied'] > .al-untrusted {
-  opacity: var(--al-opacity-disabled);
-}
-.al-approvals .ap-moment {
-  display: flex;
-}
-@media (prefers-reduced-motion: reduce) {
-  .al-approvals .al-approval > .al-approval-top,
-  .al-approvals .al-approval > .al-approval-foot {
-    transition: none;
-  }
-}
-:root[data-motion='reduced'] .al-approvals .al-approval > .al-approval-top,
-:root[data-motion='reduced'] .al-approvals .al-approval > .al-approval-foot {
-  transition: none;
-}
-@media (forced-colors: active) {
-  .al-approvals .al-approval[data-outcome='approved'] {
-    border-color: CanvasText;
-  }
+  padding: var(--al-space-6);
+  border: var(--al-border-width-thin) solid var(--al-color-border-default);
+  background: var(--al-color-bg-surface);
+  box-shadow: none;
 }
 
-/* UX1113: their terms on the card, plain list, never styled as an instruction. */
-.al-approvals .al-terms-summary {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.al-approvals .al-terms-list {
+/* What the AI wrote is a <pre>, which by default never wraps; inside the region's hidden overflow a
+   long line was cut off. Every space and line break is kept, and long lines wrap, so the owner sees
+   all of it (WYSIWYS). On Home too: these rules belong to the card, not to a page. */
+.al-approval .al-untrusted pre {
   margin: 0;
-  padding-left: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  white-space: normal;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-/* SEC-CARD-FULLTEXT: the exact content block. Every space and line break is kept and long lines
-   wrap, so the owner sees all of it; the text keeps its own direction per line (dir="auto"). */
-.al-approvals .al-content {
+.al-approval .al-untrusted dl,
+.al-approval .al-untrusted dd {
+  margin: 0;
+}
+.al-approval .al-untrusted dl {
   display: grid;
-  gap: var(--al-space-2);
+  gap: var(--al-space-3);
+}
+
+/* One column of parts, in reading order. */
+.al-approval .al-approval-review,
+.al-approval .al-terms,
+.al-approvals .al-list,
+.al-approvals .al-notices,
+.al-approval .al-slot,
+.al-step,
+.al-approvals .al-bar,
+.al-approvals .al-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--al-space-4);
+}
+.al-approval .al-terms {
+  gap: var(--al-space-3);
+}
+.al-approval .al-approval-review:empty,
+.al-approval .al-slot:empty,
+.al-approvals .al-notices:empty {
+  display: none;
+}
+.al-approval :is(p, ul),
+.al-approvals .al-panel :is(h2, p) {
+  margin: 0;
+}
+.al-approval
+  :is(.al-approval-line, .al-approval-what, .al-content-missing, .al-terms > p, .al-arow dd) {
+  max-width: 72ch;
+  text-wrap: pretty;
+}
+.al-approval .al-note,
+.al-approval .al-terms-more {
+  color: var(--al-color-fg-muted);
+}
+.al-approval .al-terms-more {
+  padding: 0 var(--al-space-3) var(--al-space-3);
+}
+
+.al-approval .al-arow dt {
+  padding-top: 0;
+}
+.al-approval-exp > .al-icon {
+  margin-inline-end: var(--al-space-1);
+}
+
+/* Their terms on the card: one plain line each, never styled as an instruction. */
+.al-approval .al-terms-list {
   padding: var(--al-space-3);
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--al-space-1);
+  overflow-wrap: anywhere;
+}
+
+/* SEC-CARD-FULLTEXT: the exact content block. Every space and line break is kept and long lines
+   wrap, so the owner sees all of it; the text keeps its own direction per line (dir="auto"). The
+   frame stays: it keeps what will be sent apart from what the app says. */
+.al-approval .al-content {
+  display: grid;
+  justify-items: start;
+  gap: var(--al-space-3);
+  padding: var(--al-space-4);
   background: var(--al-color-bg-sunken);
-  border: 1px solid var(--al-color-border-default);
-  border-radius: var(--al-radius-md, 8px);
+  border: var(--al-border-width-thin) solid var(--al-color-border-default);
+  border-radius: var(--al-radius-md);
 }
-.al-approvals .al-content-label {
-  margin: 0;
-  font-weight: 600;
+.al-approval .al-content-label {
+  color: var(--al-color-fg-muted);
 }
-.al-approvals .al-content-text {
+.al-approval .al-content-text {
+  justify-self: stretch;
   margin: 0;
+  font-family: inherit;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   unicode-bidi: plaintext;
 }
-.al-approvals .al-content-length,
-.al-approvals .al-check {
-  margin: 0;
+.al-approval :is(.al-check, .al-content-length) {
   color: var(--al-color-fg-muted);
 }
-.al-approvals .al-content-files {
-  margin: 0;
+.al-approval .al-content-files {
   padding: 0;
   list-style: none;
   display: grid;
-  gap: var(--al-space-1);
+  gap: var(--al-space-2);
 }
-.al-approvals .al-check code {
-  font-family: var(--al-font-family-mono);
+.al-approval .al-content-file {
+  font-weight: var(--al-font-weight-medium);
 }
-.al-approvals .al-content-missing {
-  margin: 0;
-  font-weight: 600;
+.al-approval .al-content-files .al-check {
+  display: block;
 }
-.al-approvals .al-from-ai > summary {
+.al-approval .al-from-ai > summary {
+  inline-size: fit-content;
   cursor: pointer;
   color: var(--al-color-fg-muted);
+}
+.al-approval .al-from-ai > figure {
+  margin-top: var(--al-space-3);
+}
+
+/* Quiet buttons start where the text starts. */
+.al-approval .ap-code-instead {
+  margin-block-start: calc(-1 * var(--al-space-2));
+}
+.al-approval .ap-code-instead,
+.al-step > .ap-quiet {
+  margin-inline-start: calc(-1 * var(--al-space-3));
+}
+
+/* The master code step: a part of the card, under a line. */
+.al-approval .al-step {
+  padding-top: var(--al-space-5);
+  border-top: var(--al-border-width-thin) solid var(--al-color-border-subtle);
+}
+.al-step > * {
+  max-width: 520px;
+}
+.al-step:focus {
+  outline: none;
+}
+.al-step:focus-visible {
+  outline: var(--al-focus-ring-width) solid var(--al-color-focus-ring);
+  outline-offset: var(--al-focus-ring-offset);
+}
+.al-step > .ap-quiet {
+  align-self: flex-start;
+}
+.al-step p {
+  margin: 0;
+}
+/* M1-11b-2c: the code field is as tall as its large Confirm button (the control-lg token), so the
+   master code box is never the tiny one of the owner test (M1-11a-ux, 2026-10-25). */
+.al-step .al-code .al-input-wrap {
+  height: var(--al-size-control-lg);
+}
+.al-step .al-code > button {
+  margin-top: var(--al-space-3);
+}
+/* Under the hood adds lines to the card, not a box in it. */
+.al-approval > .al-hood {
+  margin: 0;
+  border-width: var(--al-border-width-thin) 0 0;
+  border-radius: 0;
+  background: none;
+}
+
+.al-approvals .al-section-title {
+  margin: 0;
+  font-size: var(--al-text-label-size);
+  font-weight: var(--al-font-weight-medium);
+  color: var(--al-color-fg-subtle);
+}
+.al-approval .al-status,
+.al-approvals .al-status {
+  margin: 0;
+  color: var(--al-color-fg-default);
+}
+.al-approvals .al-lines {
+  margin: 0;
+  padding-left: var(--al-space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--al-space-1);
+}
+
+/* UI-REFRESH-o (B-11 §6 rows 4 and 7): a denied card fades: its own chrome (the top line and the
+   footer) over a token duration, the facts at once, because content from the agent never animates
+   (I-5). The status line stays at full strength, and no rule here hides anything the owner
+   confirms. Reduced motion: instant. */
+.al-approval .al-approval-top,
+.al-approval .al-approval-foot {
+  transition: opacity var(--al-duration-base) var(--al-easing-exit);
+}
+.al-approval[data-outcome='denied']
+  :is(.al-approval-top, .al-approval-foot, dl, .al-terms, .al-content) {
+  opacity: var(--al-opacity-disabled);
+}
+.al-approval .ap-moment {
+  display: flex;
+}
+@media (prefers-reduced-motion: reduce) {
+  .al-approval .al-approval-top,
+  .al-approval .al-approval-foot {
+    transition: none;
+  }
+}
+:root[data-motion='reduced'] .al-approval .al-approval-top,
+:root[data-motion='reduced'] .al-approval .al-approval-foot {
+  transition: none;
+}
+@media (forced-colors: active) {
+  .al-approvals .al-approval {
+    border-color: CanvasText;
+  }
 }

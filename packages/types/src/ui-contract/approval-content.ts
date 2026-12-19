@@ -102,6 +102,10 @@ const cutPoints = (text: string, max: number): string => {
 
 const COST = /^\$\d{1,9}(\.\d{2})?$/;
 
+/** `“name” (label)` at the start of a card's who, with one of the identity label words. */
+const LABELLED =
+  /^“([^“”]+)” \((self-declared|safety-code-checked|registered|verified-domain|Not checked yet|Contact checked|Registered|Verified domain)\)/u;
+
 /**
  * The presence prompt detail, "for Ana, $0.10" (or "for Ana, free"), built from the card's who and
  * cost only (never AI text beyond the 06 §2.1 name). The name is cut to PRESENCE_NAME_MAX code
@@ -110,12 +114,24 @@ const COST = /^\$\d{1,9}(\.\d{2})?$/;
  */
 export function presencePromptDetail(who: string, cost: string): string {
   // `$` and `,` are left out of the name, so a name can never read as another amount or party.
-  const name = cutPoints(
-    oneLine((typeof who === 'string' ? who : '').replace(/[$,]/g, ' ')),
-    PRESENCE_NAME_MAX,
-  );
+  const plain = oneLine((typeof who === 'string' ? who : '').replace(/[$,]/g, ' '));
   const price =
     typeof cost === 'string' ? (COST.test(cost) ? cost : cost === 'Free' ? 'free' : '') : '';
+  // BETA-060-FINAL L-2: a quoted name with its label keeps the quotes and the label; only the name
+  // inside the quotes is cut (to PRESENCE_NAME_MAX, and so the whole detail fits).
+  const labelled = LABELLED.exec(plain);
+  let name: string;
+  if (labelled === null) {
+    name = cutPoints(plain, PRESENCE_NAME_MAX);
+  } else {
+    const label = ` (${labelled[2] as string})`;
+    const room =
+      PRESENCE_DETAIL_MAX -
+      'for “”'.length -
+      Array.from(label).length -
+      (price === '' ? 0 : Array.from(price).length + 2);
+    name = `“${cutPoints(labelled[1] as string, Math.min(PRESENCE_NAME_MAX, room))}”${label}`;
+  }
   const parts = [name, price].filter((p) => p !== '');
   if (parts.length === 0) return '';
   return cutPoints(`for ${parts.join(', ')}`, PRESENCE_DETAIL_MAX);
