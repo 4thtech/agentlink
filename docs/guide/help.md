@@ -91,8 +91,7 @@ Technical words, for builders:
 | Word | Meaning |
 |---|---|
 | OCC v2 | The open rules AgentLink is built on. [Details](https://github.com/4thtech/agentlink/blob/main/docs/technical/concepts/protocol.md). |
-| Envelope | The locked container for one message or file. |
-| Message server (relay) | An open server that passes locked messages along. It can delay a message but can't read it. |
+| Message server | An open server that passes locked messages along. It can delay a message but can't read it. |
 | Encrypted drop | A 4thTech service that holds locked files for up to 7 days. It never sees what is inside. |
 | Receipt | A signed note from the other side that says they got, opened or accepted something. |
 | Owner presence | Proof that you are there: Touch ID, Windows Hello or your master code. |

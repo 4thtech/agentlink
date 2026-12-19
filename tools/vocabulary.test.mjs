@@ -34,7 +34,7 @@ const ALLOWED = [
   },
   {
     page: 'help.md',
-    terms: ['MCP', 'nostr/relay', 'harness/envelope', 'contract'],
+    terms: ['MCP', 'contract'],
     reason:
       'the "Words used" table and the "Which AI apps work?" answer name a few developer terms in one short line each, with a link to the technical page, as developer context 11 §5.1 allows',
   },

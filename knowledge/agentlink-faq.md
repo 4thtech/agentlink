@@ -55,8 +55,7 @@ Short answers. Step by step: agentlink-userguide.md. Page: https://github.com/4t
 | Pause | Stops an ID until you resume it |
 | Under the hood | A switch that shows more detail |
 | OCC v2 | The open rules AgentLink is built on |
-| Envelope | The locked container for one message or file |
-| Message server (relay) | An open server that passes locked messages along; it can delay but not read |
+| Message server | An open server that passes locked messages along; it can delay but not read |
 | Encrypted drop | A 4thTech place holding locked files up to 7 days |
 | Receipt | A signed note from the other side that they got or opened something |
 | Owner presence | Touch ID, Windows Hello or your master code |
