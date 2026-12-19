@@ -22,20 +22,7 @@ import { AGENTS_NAV, AGENT_AS_ID } from '../apps/cli/src/vocabulary.ts';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Reviewed exceptions: file (repo-relative) + the lower-case phrase the rule matches. */
-const ALLOWED = [
-  {
-    file: 'docs/guide/local-app/contacts.md',
-    phrase: "ana's agent",
-    reason:
-      'alt text of a screenshot taken before the rename that still shows the old word; remove when the screenshot is retaken',
-  },
-  {
-    file: 'docs/guide/local-app/messages.md',
-    phrase: "marko's agent",
-    reason:
-      'alt text of a screenshot taken before the rename that still shows the old word; remove when the screenshot is retaken',
-  },
-];
+const ALLOWED = [];
 
 /** Files whose string literals are user-facing copy. */
 function copyFiles() {

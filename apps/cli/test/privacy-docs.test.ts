@@ -19,10 +19,10 @@ describe('the user guide matches the 11 §5.6 strings', () => {
     );
   });
   it('proof page: the proof string', () => {
-    expect(guide('everyday-use/agreements-and-proof.md')).toContain(en['common.privacy.proof']);
+    expect(guide('agree-and-prove.md')).toContain(en['common.privacy.proof']);
   });
   it('credits page: the top-up string', () => {
-    expect(guide('everyday-use/credits.md')).toContain(en['common.privacy.topUp']);
+    expect(guide('agree-and-prove.md')).toContain(en['common.privacy.topUp']);
   });
 });
 
@@ -30,7 +30,7 @@ describe('the user guide matches the 11 §5.6 strings', () => {
 // the 11 §5.6 lines the tools print, and no longer calls them planned.
 describe('the user guide covers delivery receipt requests (M1-33d)', () => {
   const privacy = guide('privacy-and-security.md');
-  const proof = guide('everyday-use/agreements-and-proof.md');
+  const proof = guide('agree-and-prove.md');
   it('quotes the ask and the request lines (contact name shown as "Ana")', () => {
     for (const page of [privacy, proof]) {
       expect(page).toContain(en['common.privacy.receiptAsk'].replace('{contactName}', 'Ana'));

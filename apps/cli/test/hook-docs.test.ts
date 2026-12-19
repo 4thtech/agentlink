@@ -4,9 +4,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const PAGES = [
-  '../../../docs/guide/get-started/claude-code.md',
-  '../../../docs/guide/get-started/codex.md',
-  '../../../docs/guide/get-started/gemini-cli.md',
+  '../../../docs/guide/connect-your-ai-app.md',
   '../../../docs/technical/reference/harness-configuration.md',
   '../../../docs/technical/reference/cli.md',
 ];
